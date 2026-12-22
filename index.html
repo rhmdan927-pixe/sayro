@@ -213,74 +213,153 @@
       pointer-events: none; transition: opacity 0.16s ease;
     }
     .manga-page-stage canvas.overlay-canvas.peeking { opacity: 0; }
+
+    /* iOS-Style Elevated Floating Pill Dock */
+    #ios-floating-dock {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: max(16px, calc(env(safe-area-inset-bottom, 0px) + 12px));
+      z-index: 45;
+      background: rgba(16, 18, 26, 0.84);
+      backdrop-filter: blur(24px) saturate(180%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      border-radius: 9999px;
+      padding: 6px 8px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      max-width: calc(100vw - 24px);
+      transition: transform 0.28s var(--ease), opacity 0.22s ease;
+    }
+    #ios-floating-dock.dock-hidden {
+      transform: translate(-50%, 140%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .dock-item {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-width: 58px;
+      padding: 7px 11px;
+      border-radius: 9999px;
+      color: #9ca3af;
+      font-size: 10px;
+      font-weight: 700;
+      transition: all 0.2s var(--ease);
+      white-space: nowrap;
+    }
+    @media (min-width: 640px) {
+      .dock-item { min-width: 72px; padding: 8px 14px; font-size: 11px; }
+    }
+    .dock-item:hover { color: #ffffff; background: rgba(255, 255, 255, 0.06); }
+    .dock-item.active {
+      color: #ffffff;
+      background: var(--accent-soft);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+    }
+    .dock-item.active svg { color: var(--accent-hover); }
+
+    /* Reader Always-Accessible Floating Back Arrow & Edge Swipe Pill */
+    #reader-floating-back {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top, 12px));
+      inset-inline-start: 12px;
+      z-index: 86;
+      width: 40px;
+      height: 40px;
+      border-radius: 9999px;
+      background: rgba(14, 16, 23, 0.74);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      transition: opacity 0.22s ease, transform 0.2s var(--ease);
+    }
+    #reader-floating-back.hud-is-open { opacity: 0; pointer-events: none; transform: scale(0.85); }
+    #reader-floating-back:active { transform: scale(0.92); }
+    #reader-edge-exit-pill {
+      position: fixed;
+      top: 50%;
+      z-index: 92;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(-50%) scale(0.85);
+      background: rgba(18, 20, 28, 0.92);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+      color: #ffffff;
+      border-radius: 9999px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+    #reader-edge-exit-pill.ready {
+      background: var(--accent);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
   </style>
 </head>
-<body data-theme="crimson" class="text-zinc-100 antialiased pb-16">
+<body data-theme="crimson" class="text-zinc-100 antialiased pb-28">
 
   <!-- ============================ HEADER ============================ -->
   <header id="main-header" class="sticky top-0 z-40 surface-header">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
       <!-- Strictly Isolated Brand Logo (5x rapid tap -> Stealth Owner Panel) -->
-      <button type="button" onclick="handleBrandTap()" class="brand-isolated group active:scale-[0.98] transition-transform shrink-0" aria-label="SAYRØ | سايرو">
-        <div class="w-9 h-9 rounded-xl bg-[#181b25] border border-white/10 flex items-center justify-center shrink-0">
-          <svg viewBox="0 0 36 36" class="w-5 h-5" fill="none">
-            <circle cx="18" cy="18" r="10" stroke="#f4f4f5" stroke-width="2.2" />
-            <line x1="7" y1="29" x2="29" y2="7" stroke="var(--accent-hover)" stroke-width="2.5" stroke-linecap="round" />
-          </svg>
-        </div>
-        <div class="flex items-center gap-2 leading-none">
-          <span class="font-latin font-bold text-base sm:text-[17px] tracking-[0.16em] text-zinc-100">SAYR<span class="accent-text">Ø</span></span>
-          <span class="w-px h-4 bg-white/15"></span>
-          <span dir="rtl" class="font-display text-2xl sm:text-[26px] text-white tracking-wide leading-none pt-0.5">سايرو</span>
-        </div>
-      </button>
-
-      <!-- Desktop Sub-Navigation -->
-      <nav id="desktop-nav" class="hidden lg:flex items-center gap-1 p-1 rounded-xl bg-[#12141c] border border-white/[0.06]"></nav>
-
-      <!-- Header Controls -->
-      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <!-- Smart Search (Ctrl+K) -->
-        <button type="button" onclick="openSearchModal()" class="flex items-center gap-2 px-2.5 sm:px-3 py-2 rounded-xl bg-[#12141c] hover:bg-[#181b25] border border-white/[0.08] text-zinc-300 text-xs sm:text-sm active:scale-95">
-          <svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path stroke-linecap="round" d="M20 20l-3.5-3.5" /></svg>
-          <span id="hdr-search-lbl" class="hidden sm:inline font-medium">بحث</span>
-          <kbd class="hidden md:inline-block font-latin text-[10px] px-1.5 py-0.5 rounded bg-[#0a0b0f] text-zinc-500 border border-white/10">Ctrl+K</kbd>
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" onclick="handleBrandTap()" class="brand-isolated group active:scale-[0.98] transition-transform shrink-0" aria-label="SAYRØ | سايرو">
+          <div class="w-9 h-9 rounded-xl bg-[#181b25] border border-white/10 flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 36 36" class="w-5 h-5" fill="none">
+              <circle cx="18" cy="18" r="10" stroke="#f4f4f5" stroke-width="2.2" />
+              <line x1="7" y1="29" x2="29" y2="7" stroke="var(--accent-hover)" stroke-width="2.5" stroke-linecap="round" />
+            </svg>
+          </div>
+          <div class="flex items-center gap-2 leading-none">
+            <span class="font-latin font-bold text-base sm:text-[17px] tracking-[0.16em] text-zinc-100">SAYR<span class="accent-text">Ø</span></span>
+            <span class="w-px h-4 bg-white/15"></span>
+            <span dir="rtl" class="font-display text-2xl sm:text-[26px] text-white tracking-wide leading-none pt-0.5">سايرو</span>
+          </div>
         </button>
+        <!-- Quick Owner Panel Badge (visible ONLY after owner unlocks once in this session) -->
+        <button type="button" id="hdr-owner-quick-btn" onclick="openOwnerModal()" class="hidden px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-[11px] font-extrabold active:scale-95 items-center gap-1" title="Owner CMS">
+          <span>👑</span><span class="hidden sm:inline" id="hdr-owner-quick-lbl">المالك</span>
+        </button>
+      </div>
 
-        <!-- Quick Local PDF / Images Reader -->
+      <!-- Header Utility Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <button type="button" onclick="openQuickUploadModal()" class="px-2.5 py-2 rounded-xl bg-[#12141c] hover:bg-[#181b25] border border-white/[0.08] text-zinc-200 active:scale-95 flex items-center gap-1.5 text-xs font-semibold">
           <svg class="w-4 h-4 accent-text" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 12V4m0 0l-4 4m4-4l4 4" /></svg>
-          <span id="hdr-upload-lbl" class="hidden md:inline">رفع / PDF</span>
+          <span id="hdr-upload-lbl" class="hidden sm:inline">رفع / PDF</span>
         </button>
-
-        <!-- Language Switcher -->
         <button type="button" id="lang-toggle-btn" onclick="toggleSiteLang()" class="px-2.5 py-2 rounded-xl bg-[#12141c] hover:bg-[#181b25] border border-white/[0.08] text-xs font-bold text-zinc-200 font-latin active:scale-95">EN</button>
-
-        <!-- Random Work -->
         <button type="button" id="hdr-random-btn" onclick="openRandomManga()" class="p-2 rounded-xl bg-[#12141c] hover:bg-[#181b25] border border-white/[0.08] text-zinc-300 active:scale-95">
           <svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" /></svg>
         </button>
-
-        <!-- Live Theme Accent Dot (Cycles 5 palettes) -->
         <button type="button" onclick="cycleTheme()" id="theme-cycle-btn" class="p-2 rounded-xl bg-[#12141c] hover:bg-[#181b25] border border-white/[0.08] active:scale-95" title="Theme">
           <span class="block w-4 h-4 rounded-full accent-bg ring-2 ring-white/15"></span>
         </button>
-
-        <!-- User Account Button -->
-        <button type="button" id="hdr-account-btn" onclick="openAccountModal()" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#12141c] hover:bg-[#181b25] border border-white/[0.08] text-xs font-bold text-zinc-200 active:scale-95">
-          <span id="hdr-account-avatar" class="w-5 h-5 rounded-full accent-soft-bg accent-text flex items-center justify-center text-[10px] font-extrabold">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-          </span>
-          <span id="hdr-account-name" class="hidden sm:inline max-w-[90px] truncate">دخول</span>
-        </button>
       </div>
     </div>
-
-    <!-- Mobile Sub-Navigation -->
-    <div class="lg:hidden border-t border-white/[0.06] overflow-x-auto no-scrollbar">
-      <div id="mobile-nav" class="flex items-center gap-1 px-3 py-2 min-w-max"></div>
-    </div>
   </header>
+
+  <!-- ============================ iOS ELEVATED FLOATING DOCK ============================ -->
+  <nav id="ios-floating-dock" aria-label="Main Navigation"></nav>
 
   <!-- ============================ MAIN VIEWPORT ============================ -->
   <main id="app-content" class="max-w-7xl mx-auto px-3 sm:px-6 pt-5 pb-12 min-h-[78vh]"></main>
@@ -343,11 +422,22 @@
       <div id="reader-progress-bar" class="h-full accent-bg transition-all duration-150" style="width: 0%"></div>
     </div>
 
+    <!-- Always-Accessible Floating Back Arrow (Top-Right in AR / Top-Left in EN when HUD is hidden) -->
+    <button type="button" id="reader-floating-back" onclick="closeReader()" aria-label="Exit Chapter" class="hud-is-open">
+      <svg id="reader-floating-back-icon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+    </button>
+
+    <!-- iOS Edge-Swipe Exit Visual Pill -->
+    <div id="reader-edge-exit-pill">
+      <svg id="reader-edge-exit-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+      <span id="reader-edge-exit-lbl">خروج</span>
+    </div>
+
     <!-- Auto-Hiding Top HUD -->
     <div id="reader-top-hud" class="fixed top-2 left-0 right-0 z-[80] px-2.5 sm:px-5">
       <div class="max-w-6xl mx-auto surface-panel rounded-xl px-2.5 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 shadow-2xl">
         <div class="flex items-center gap-2 min-w-0">
-          <button type="button" id="reader-back-btn" onclick="closeReader()" class="px-2.5 py-1.5 rounded-lg bg-[#181b25] hover:bg-white/15 text-white text-xs font-bold active:scale-95 shrink-0"></button>
+          <button type="button" id="reader-back-btn" onclick="closeReader()" class="px-2.5 py-1.5 rounded-lg bg-[#181b25] hover:bg-white/15 border border-white/10 text-white text-xs font-bold active:scale-95 shrink-0 flex items-center gap-1.5"></button>
           <div class="min-w-0">
             <h3 id="reader-manga-title" class="text-xs sm:text-sm font-bold text-white truncate max-w-[130px] sm:max-w-[240px]"></h3>
             <p id="reader-chapter-label" class="text-[11px] accent-text font-semibold truncate"></p>
@@ -388,6 +478,9 @@
             </button>
             <button type="button" id="rdr-orig-btn" onclick="toggleOriginalView()" class="px-2.5 py-1.5 rounded-lg bg-[#181b25] border border-white/10 text-[11px] font-bold text-zinc-200 active:scale-95">
               <span id="rdr-orig-lbl"></span>
+            </button>
+            <button type="button" id="rdr-apikey-btn" onclick="promptGeminiApiKey()" class="px-2.5 py-1.5 rounded-lg bg-[#181b25] hover:bg-white/15 border border-white/10 text-[11px] font-bold text-amber-300 active:scale-95" title="Gemini API Key">
+              🔑 <span id="rdr-apikey-lbl">API</span>
             </button>
           </div>
 
@@ -665,7 +758,18 @@
         fetchLabel: 'جلب تلقائي من MyAnimeList (أنمي/مانجا) أو بالاسم عبر AniList', fetchBtn: 'جلب تلقائي', fetching: 'جاري الجلب...',
         fetchSuccess: 'تم جلب البيانات والغلاف!', fetchFail: 'تعذر الجلب — تأكد من الرابط أو عبّئ يدوياً',
         saveWorkBtn: 'حفظ وإضافة العمل', saveChapterBtn: 'حفظ الفصل في IndexedDB', chapterSaved: 'تم حفظ الفصل بنجاح!',
-        exportJson: 'تصدير JSON', importJson: 'استيراد JSON', updatePin: 'تحديث الرمز', pinUpdated: 'تم تحديث رمز PIN'
+        exportJson: 'تصدير JSON', importJson: 'استيراد JSON', updatePin: 'تحديث الرمز', pinUpdated: 'تم تحديث رمز PIN',
+        profile: 'حسابي', exitChapter: 'خروج', hiatus: 'متوقف', ongoing: 'مستمر', completedStatus: 'مكتمل',
+        pickedForYou: 'مختارات ذكية لك', welcomeBack: 'أهلاً بعودتك', guestWelcome: 'خصّص تجربتك في سايرو',
+        customizeTaste: 'عدّل اهتماماتك', editProfile: 'تعديل الملف', favoriteGenres: 'تصنيفاتك المفضلة',
+        favGenresHint: 'اختر تصنيفاتك المفضلة لتتفاعل الصفحة الرئيسية وتقترح لك أعمالاً على ذوقك تلقائياً:',
+        readerRank: 'رتبة القارئ', overviewTab: 'نظرة عامة وذوقك', accountTab: 'الحساب والمزامنة',
+        ownerTabWorks: 'إدارة الأعمال', ownerTabShelves: 'الصفوف والبطاقة', ownerTabRecs: 'الترشيحات',
+        ownerTabSecAI: 'الترجمة والأمان', editWork: 'تعديل', hideWork: 'إخفاء', showWork: 'إظهار',
+        hiddenBadge: 'مخفي', restoreDeleted: 'استعادة المحذوفات', addShelf: 'إضافة صف أفقي جديد',
+        missingApiKey: 'أضف مفتاح Gemini API المجاني (من زر 🔑 أو لوحة المالك) لتشغيل الترجمة',
+        invalidApiKey: 'مفتاح Gemini غير صالح أو مقيّد — تحقق منه من لوحة المالك',
+        quotaApiKey: 'انتهت الحصة المؤقتة للمفتاح، حاول بعد دقيقة'
       },
       en: {
         home: 'Home', browse: 'Browse', library: 'Library', history: 'History', lists: 'Lists',
@@ -720,7 +824,18 @@
         fetchLabel: 'Auto-Fetch via MyAnimeList (Anime/Manga) or AniList search', fetchBtn: 'Auto-Fetch', fetching: 'Fetching...',
         fetchSuccess: 'Metadata & cover fetched!', fetchFail: 'Auto-fetch failed — check URL or enter manually',
         saveWorkBtn: 'Save & Add Work', saveChapterBtn: 'Save Chapter to IndexedDB', chapterSaved: 'Chapter saved!',
-        exportJson: 'Export JSON', importJson: 'Import JSON', updatePin: 'Update PIN', pinUpdated: 'PIN updated'
+        exportJson: 'Export JSON', importJson: 'Import JSON', updatePin: 'Update PIN', pinUpdated: 'PIN updated',
+        profile: 'Account', exitChapter: 'Exit', hiatus: 'Hiatus', ongoing: 'Ongoing', completedStatus: 'Completed',
+        pickedForYou: 'Picked For You', welcomeBack: 'Welcome back', guestWelcome: 'Personalize SAYRØ',
+        customizeTaste: 'Customize Taste', editProfile: 'Edit Profile', favoriteGenres: 'Your Favorite Genres',
+        favGenresHint: 'Pick your favorite genres so the Home screen dynamically adapts to your taste:',
+        readerRank: 'Reader Rank', overviewTab: 'Overview & Taste', accountTab: 'Account & Sync',
+        ownerTabWorks: 'Manage Works', ownerTabShelves: 'Shelves & Hero', ownerTabRecs: 'Recommendations',
+        ownerTabSecAI: 'AI & Security', editWork: 'Edit', hideWork: 'Hide', showWork: 'Show',
+        hiddenBadge: 'Hidden', restoreDeleted: 'Restore Deleted', addShelf: 'Create Custom Shelf',
+        missingApiKey: 'Add your free Gemini API key (via 🔑 or Owner Panel) to translate',
+        invalidApiKey: 'Invalid Gemini API key — please check it in Owner Panel',
+        quotaApiKey: 'API rate limit reached, please retry in a moment'
       }
     };
 
@@ -756,7 +871,7 @@
         aliases: ['رجل المنشار', 'تشينسو مان', 'شينسو مان', 'تشينسو', 'chainsaw man', 'denji', 'دينجي'],
         genres: ['action', 'dark_fantasy', 'horror', 'supernatural', 'shonen'],
         synopsis: { ar: 'يعيش دينجي حياة قاسية مثقلة بالديون برفقة شيطان المنشار الصغير بوتشيتا، قبل أن يندمج معه ليصبح صياد شياطين يُعرف برجل المنشار.', en: 'Burdened by crushing debt, Denji merges with his chainsaw-devil dog Pochita to be reborn as Chainsaw Man.' } },
-      { id: 'vagabond', anilistId: 30656, format: 'manga', status: 'ongoing', year: 1998, malScore: 9.26, pop: 95,
+      { id: 'vagabond', anilistId: 30656, format: 'manga', status: 'hiatus', year: 1998, malScore: 9.26, pop: 95,
         title: { ar: 'فاغابوند', en: 'Vagabond' }, author: { ar: 'تاكيهيكو إينوي', en: 'Takehiko Inoue' },
         aliases: ['فاغابوند', 'فاكابوند', 'فاجابوند', 'vagabond', 'musashi', 'موساشي'],
         genres: ['action', 'historical', 'drama', 'seinen', 'adventure'],
@@ -776,7 +891,7 @@
         aliases: ['مونستر', 'الوحش', 'monster', 'tenma', 'johan', 'يوهان'],
         genres: ['mystery', 'psychological', 'thriller', 'drama', 'seinen'],
         synopsis: { ar: 'الدكتور كينزو تينما يختار إنقاذ طفل صغير بدلاً من عمدة المدينة، ليكتشف بعد تسع سنوات أن الطفل يوهان كبر ليصبح قاتلاً غامضاً.', en: 'Neurosurgeon Dr. Tenma saves a young boy over a politician, only to learn nine years later that the boy has become a chilling sociopath.' } },
-      { id: 'vinland-saga', anilistId: 30642, format: 'manga', status: 'ongoing', year: 2005, malScore: 9.07, pop: 94,
+      { id: 'vinland-saga', anilistId: 30642, format: 'manga', status: 'completed', year: 2005, malScore: 9.07, pop: 94,
         title: { ar: 'ملحمة فينلاند', en: 'Vinland Saga' }, author: { ar: 'ماكوتو يوكيمورا', en: 'Makoto Yukimura' },
         aliases: ['فينلاند', 'ملحمة فينلاند', 'فينلاند ساجا', 'vinland saga', 'thorfinn', 'ثورفين'],
         genres: ['action', 'historical', 'adventure', 'drama', 'seinen'],
@@ -893,18 +1008,46 @@
     const COVER_CACHE_KEY = 'sayro_v12_covers';
     const THEMES = ['crimson', 'violet', 'amber', 'emerald', 'cyan'];
 
+    const DEFAULT_SHELVES = [
+      { id: 'for-you', type: 'for_you', title: { ar: 'مختارات ذكية لك', en: 'Picked For You' }, visible: true, pinnedIds: [], excludedIds: [] },
+      { id: 'popular', type: 'popular', title: { ar: 'الأكثر شعبية', en: 'Most Popular' }, visible: true, pinnedIds: [], excludedIds: [] },
+      { id: 'top-sayro', type: 'top_sayro', title: { ar: 'الأعلى تقييماً في سايرو', en: 'Top Rated on SAYRØ' }, visible: true, pinnedIds: [], excludedIds: [] },
+      { id: 'manga', type: 'manga', title: { ar: 'مانجا يابانية', en: 'Japanese Manga' }, visible: true, pinnedIds: [], excludedIds: [] },
+      { id: 'manhwa', type: 'manhwa', title: { ar: 'مانهوا كورية', en: 'Korean Manhwa' }, visible: true, pinnedIds: [], excludedIds: [] },
+      { id: 'mystery', type: 'mystery', title: { ar: 'غموض وإثارة نفسية', en: 'Mystery & Psychological' }, visible: true, pinnedIds: [], excludedIds: [] },
+      { id: 'action', type: 'action', title: { ar: 'أكشن وفانتازيا مظلمة', en: 'Action & Dark Fantasy' }, visible: true, pinnedIds: [], excludedIds: [] }
+    ];
+
     const defaultState = {
       lang: 'ar',
       theme: 'crimson',
       ownerPinHash: DEFAULT_PIN_SHA256,
       ownerPinFallback: DEFAULT_PIN_FALLBACK,
+      geminiApiKey: '',
+      geminiModel: 'gemini-2.5-flash',
       translateSfx: true,
       bubbleFontFamily: 'Tajawal',
       bubbleFontScale: 100,
       bubbleWhiteningPad: 6,
-      localUser: null, // { uid, name, email }
-      library: {}, // { mangaId: { status, addedAt } }
-      history: [], // [{ mangaId, chapterId, chapterNumber, chapterLang, page, totalPages, ts }]
+      localUser: null,
+      userProfile: {
+        bio: '',
+        avatarEmoji: '⚡',
+        avatarBg: '#e11d48',
+        favoriteGenres: ['mystery', 'psychological', 'action'],
+        defaultReaderMode: 'vertical'
+      },
+      catalogOverrides: {},
+      deletedWorkIds: [],
+      heroConfig: {
+        visible: true,
+        workIds: ['death-note', 'chainsaw-man', 'vagabond', 'berserk', 'solo-leveling']
+      },
+      homeShelves: DEFAULT_SHELVES,
+      showCommunityRecs: true,
+      showSmartBecauseShelf: true,
+      library: {},
+      history: [],
       customLists: [
         { id: 'list-top', name: 'مفضلتي / Top Picks', items: ['death-note', 'chainsaw-man', 'solo-leveling'] }
       ],
@@ -915,8 +1058,8 @@
         'solo-leveling': { sum: 92, count: 10, userScore: null },
         'vagabond': { sum: 95, count: 10, userScore: null }
       },
-      workComments: {}, // { mangaId: [{ id, author, uid, text, spoiler, likes, ts }] }
-      chapterComments: {}, // { chapterId: [{ id, author, uid, text, spoiler, likes, ts }] }
+      workComments: {},
+      chapterComments: {},
       recommendations: STARTER_RECS
     };
 
@@ -925,7 +1068,15 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return structuredClone(defaultState);
         const parsed = JSON.parse(raw);
-        return Object.assign(structuredClone(defaultState), parsed);
+        const merged = Object.assign(structuredClone(defaultState), parsed);
+        merged.userProfile = Object.assign(structuredClone(defaultState.userProfile), parsed.userProfile || {});
+        merged.heroConfig = Object.assign(structuredClone(defaultState.heroConfig), parsed.heroConfig || {});
+        if (!Array.isArray(merged.homeShelves) || !merged.homeShelves.length) {
+          merged.homeShelves = structuredClone(DEFAULT_SHELVES);
+        }
+        if (!merged.catalogOverrides || typeof merged.catalogOverrides !== 'object') merged.catalogOverrides = {};
+        if (!Array.isArray(merged.deletedWorkIds)) merged.deletedWorkIds = [];
+        return merged;
       } catch { return structuredClone(defaultState); }
     }
 
@@ -954,9 +1105,14 @@
     // Browse filters
     const filterState = { query: '', format: 'all', status: 'all', hasChapters: false, sort: 'popular', includeGenres: [], excludeGenres: [] };
 
-    // Owner state
+    // Profile & Owner CMS state
+    let profileTab = 'overview';
     let ownerUnlocked = false;
-    let ownerTab = 'add';
+    let ownerTab = 'works';
+    let ownerWorksQuery = '';
+    let ownerWorksFilter = 'all';
+    let ownerEditingWorkId = null;
+    let ownerEditingShelfId = null;
     let ownerFailed = 0;
     let ownerLockUntil = 0;
     let brandTapCount = 0;
@@ -1008,20 +1164,49 @@
       }
       return state.localUser;
     }
-    function getAllManga() {
-      const combined = customWorks.concat(BASE_CATALOG);
-      return combined.map(m => {
-        const cached = m.anilistId ? coverCache[m.anilistId] : null;
-        const r = state.sayroRatings[m.id];
-        const sayroAvg = r && r.count ? +(r.sum / r.count).toFixed(1) : 0;
-        return Object.assign({}, m, {
-          coverUrl: m.coverUrl || (cached && cached.cover) || '',
-          bannerUrl: m.bannerUrl || (cached && cached.banner) || '',
-          realChaptersCount: chapterCounts[m.id] || 0,
-          sayroAvg,
-          sayroCount: r ? r.count : 0
-        });
-      });
+    function statusLabel(st, forceLang) {
+      const l = forceLang || state.lang;
+      if (st === 'ongoing') return l === 'ar' ? 'مستمر' : 'Ongoing';
+      if (st === 'hiatus') return l === 'ar' ? 'متوقف' : 'Hiatus';
+      return l === 'ar' ? 'مكتمل' : 'Completed';
+    }
+    function statusColorClass(st) {
+      if (st === 'ongoing') return 'text-emerald-400';
+      if (st === 'hiatus') return 'text-amber-400';
+      return 'text-sky-400';
+    }
+    function getAllManga(opts = {}) {
+      const includeHidden = Boolean(opts.includeHidden);
+      const includeDeleted = Boolean(opts.includeDeleted);
+      const deletedSet = new Set(state.deletedWorkIds || []);
+      const overrides = state.catalogOverrides || {};
+      const combined = customWorks.map(w => Object.assign({}, w, { isCustom: true }))
+        .concat(BASE_CATALOG.map(w => Object.assign({}, w, { isCustom: false })));
+
+      return combined
+        .filter(m => includeDeleted || !deletedSet.has(m.id))
+        .map(m => {
+          const ov = overrides[m.id] || {};
+          const merged = Object.assign({}, m, ov, {
+            title: Object.assign({}, m.title, ov.title || {}),
+            author: Object.assign({}, m.author, ov.author || {}),
+            synopsis: Object.assign({}, m.synopsis, ov.synopsis || {}),
+            genres: Array.isArray(ov.genres) ? ov.genres : (m.genres || []),
+            hidden: Boolean(ov.hidden),
+            isDeleted: deletedSet.has(m.id)
+          });
+          const cached = merged.anilistId ? coverCache[merged.anilistId] : null;
+          const r = state.sayroRatings[merged.id];
+          const sayroAvg = r && r.count ? +(r.sum / r.count).toFixed(1) : 0;
+          return Object.assign({}, merged, {
+            coverUrl: merged.coverUrl || (cached && cached.cover) || '',
+            bannerUrl: merged.bannerUrl || (cached && cached.banner) || '',
+            realChaptersCount: chapterCounts[merged.id] || 0,
+            sayroAvg,
+            sayroCount: r ? r.count : 0
+          });
+        })
+        .filter(m => includeHidden || !m.hidden);
     }
 
     // -----------------------------------------------------------------------
@@ -1224,17 +1409,23 @@
       saveState();
     }
 
-    function updateAccountHeaderUI() {
-      const u = getActiveUser();
-      const nameEl = document.getElementById('hdr-account-name');
-      const avEl = document.getElementById('hdr-account-avatar');
-      if (u) {
-        nameEl.textContent = u.name;
-        avEl.textContent = (u.name || 'U').charAt(0).toUpperCase();
+    function updateOwnerQuickBadge() {
+      const btn = document.getElementById('hdr-owner-quick-btn');
+      const lbl = document.getElementById('hdr-owner-quick-lbl');
+      if (!btn) return;
+      if (ownerUnlocked) {
+        btn.classList.remove('hidden');
+        btn.classList.add('flex');
       } else {
-        nameEl.textContent = t('signIn');
-        avEl.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>';
+        btn.classList.add('hidden');
+        btn.classList.remove('flex');
       }
+      if (lbl) lbl.textContent = state.lang === 'ar' ? 'المالك' : 'Owner';
+    }
+
+    function updateAccountHeaderUI() {
+      renderNavMenus();
+      updateOwnerQuickBadge();
     }
 
     function applyLanguage() {
@@ -1242,12 +1433,14 @@
       document.documentElement.lang = isAr ? 'ar' : 'en';
       document.documentElement.dir = isAr ? 'rtl' : 'ltr';
       document.getElementById('lang-toggle-btn').textContent = isAr ? 'EN' : 'عربي';
-      document.getElementById('hdr-search-lbl').textContent = t('search');
-      document.getElementById('hdr-upload-lbl').textContent = t('uploadPdf');
-      document.getElementById('hdr-random-btn').title = t('randomTitle');
-      document.getElementById('instant-search-input').placeholder = t('searchPlaceholder');
+      const uploadLbl = document.getElementById('hdr-upload-lbl');
+      if (uploadLbl) uploadLbl.textContent = t('uploadPdf');
+      const rndBtn = document.getElementById('hdr-random-btn');
+      if (rndBtn) rndBtn.title = t('randomTitle');
+      const searchInp = document.getElementById('instant-search-input');
+      if (searchInp) searchInp.placeholder = t('searchPlaceholder');
 
-      updateAccountHeaderUI();
+      updateOwnerQuickBadge();
       renderNavMenus();
       renderFooter();
       renderCurrentView();
@@ -1266,22 +1459,39 @@
     }
 
     function renderNavMenus() {
+      const dock = document.getElementById('ios-floating-dock');
+      if (!dock) return;
       const libCount = Object.keys(state.library || {}).length;
-      const tabs = [
-        { id: 'home', label: t('home') },
-        { id: 'browse', label: t('browse') },
-        { id: 'library', label: t('library'), badge: libCount },
-        { id: 'history', label: t('history') },
-        { id: 'lists', label: t('lists') }
-      ];
-      document.getElementById('desktop-nav').innerHTML = tabs.map(tb =>
-        `<button type="button" onclick="switchView('${tb.id}')" class="nav-tab ${currentView === tb.id ? 'active' : ''} px-3.5 py-1.5 rounded-lg text-sm font-semibold text-zinc-400 hover:text-white active:scale-95 flex items-center gap-1.5">
-          <span>${tb.label}</span>${tb.badge !== undefined ? `<span class="text-[11px] px-1.5 py-0.5 rounded-md bg-white/[0.08] text-zinc-200 font-latin">${tb.badge}</span>` : ''}
-        </button>`
-      ).join('');
-      document.getElementById('mobile-nav').innerHTML = tabs.map(tb =>
-        `<button type="button" onclick="switchView('${tb.id}')" class="nav-tab ${currentView === tb.id ? 'active' : ''} px-3 py-1.5 rounded-lg text-xs font-bold text-zinc-400 whitespace-nowrap">${tb.label}</button>`
-      ).join('');
+      const u = getActiveUser();
+      const prof = state.userProfile || {};
+      const avBg = prof.avatarBg || '#e11d48';
+      const avText = u ? (prof.avatarEmoji || (u.name || 'U').charAt(0).toUpperCase()) : '';
+      const isProfileActive = currentView === 'profile' || currentView === 'history' || currentView === 'lists';
+
+      dock.innerHTML = `
+        <button type="button" onclick="switchView('home')" class="dock-item ${currentView === 'home' ? 'active' : ''}" aria-label="${escapeHTML(t('home'))}">
+          <svg class="w-5 h-5" fill="${currentView === 'home' ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6.5h-5V21H4a1 1 0 01-1-1v-9.5z"/></svg>
+          <span>${t('home')}</span>
+        </button>
+        <button type="button" onclick="switchView('browse')" class="dock-item ${currentView === 'browse' ? 'active' : ''}" aria-label="${escapeHTML(t('browse'))}">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>${state.lang === 'ar' ? 'القائمة' : 'Browse'}</span>
+        </button>
+        <button type="button" onclick="openSearchModal()" class="dock-item" aria-label="${escapeHTML(t('search'))}">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+          <span>${t('search')}</span>
+        </button>
+        <button type="button" onclick="switchView('library')" class="dock-item ${currentView === 'library' ? 'active' : ''}" aria-label="${escapeHTML(t('library'))}">
+          <span class="relative">
+            <svg class="w-5 h-5" fill="${currentView === 'library' ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>
+            ${libCount > 0 ? `<span class="absolute -top-1.5 -end-2.5 min-w-[16px] h-4 px-1 rounded-full accent-bg text-white text-[9px] font-extrabold font-latin flex items-center justify-center">${libCount}</span>` : ''}
+          </span>
+          <span>${t('library')}</span>
+        </button>
+        <button type="button" onclick="switchView('profile')" class="dock-item ${isProfileActive ? 'active' : ''}" aria-label="${escapeHTML(t('profile'))}">
+          ${u ? `<span class="w-5 h-5 rounded-full flex items-center justify-center text-[11px] text-white font-extrabold ring-1 ring-white/25" style="background:${escapeHTML(avBg)}">${escapeHTML(avText)}</span>` : `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`}
+          <span class="max-w-[54px] truncate">${u ? escapeHTML(u.name.split(' ')[0]) : t('profile')}</span>
+        </button>`;
     }
 
     function renderFooter() {
@@ -1319,6 +1529,7 @@
       else if (currentView === 'library') renderLibraryView();
       else if (currentView === 'history') renderHistoryView();
       else if (currentView === 'lists') renderListsView();
+      else if (currentView === 'profile') renderProfileView();
     }
 
     // -----------------------------------------------------------------------
@@ -1339,7 +1550,7 @@
             <div>
               <div class="flex items-center justify-between gap-1 mb-1">
                 <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/[0.06] text-zinc-300">${manga.format === 'manhwa' ? (state.lang === 'ar' ? 'مانهوا' : 'Manhwa') : (state.lang === 'ar' ? 'مانجا' : 'Manga')}</span>
-                <span class="text-[10px] font-medium ${manga.status === 'ongoing' ? 'text-emerald-400' : 'text-zinc-500'}">${manga.status === 'ongoing' ? (state.lang === 'ar' ? 'مستمر' : 'Ongoing') : (state.lang === 'ar' ? 'مكتمل' : 'Completed')}</span>
+                <span class="text-[10px] font-semibold ${statusColorClass(manga.status)}">${escapeHTML(statusLabel(manga.status))}</span>
               </div>
               <h3 class="text-xs sm:text-sm font-bold text-white truncate">${escapeHTML(loc(manga.title))}</h3>
             </div>
@@ -1442,27 +1653,125 @@
       }
     }
 
+    function getUserStats() {
+      const libVals = Object.values(state.library || {});
+      const totalLib = libVals.length;
+      const readingCnt = libVals.filter(x => x.status === 'reading').length;
+      const completedCnt = libVals.filter(x => x.status === 'completed').length;
+      const favCnt = libVals.filter(x => x.status === 'favorite').length;
+      const histCnt = (state.history || []).length;
+      const ratedCnt = Object.values(state.sayroRatings || {}).filter(r => r && r.userScore).length;
+      const wCom = Object.values(state.workComments || {}).reduce((acc, arr) => acc + (arr?.length || 0), 0);
+      const cCom = Object.values(state.chapterComments || {}).reduce((acc, arr) => acc + (arr?.length || 0), 0);
+      const xp = totalLib * 12 + completedCnt * 25 + histCnt * 18 + ratedCnt * 15 + (wCom + cCom) * 10;
+      let rank = { ar: 'قارئ جديد', en: 'New Reader', icon: '🌱', nextXp: 60 };
+      if (xp >= 400) rank = { ar: 'أسطورة سايرو', en: 'SAYRØ Legend', icon: '👑', nextXp: 1000 };
+      else if (xp >= 200) rank = { ar: 'خبير مانجا', en: 'Manga Veteran', icon: '⚔️', nextXp: 400 };
+      else if (xp >= 60) rank = { ar: 'مستكشف نشيط', en: 'Active Explorer', icon: '🔥', nextXp: 200 };
+      return { totalLib, readingCnt, completedCnt, favCnt, histCnt, ratedCnt, commentsCnt: wCom + cCom, xp, rank };
+    }
+
+    function getPersonalizedForYouWorks(all, limit = 14) {
+      const weights = {};
+      const favGenres = (state.userProfile && state.userProfile.favoriteGenres) || [];
+      favGenres.forEach(g => { weights[g] = (weights[g] || 0) + 3.5; });
+      Object.entries(state.library || {}).forEach(([id, entry]) => {
+        const w = all.find(x => x.id === id);
+        if (!w) return;
+        const boost = entry.status === 'favorite' ? 3 : 1.8;
+        (w.genres || []).forEach(g => { weights[g] = (weights[g] || 0) + boost; });
+      });
+      Object.entries(state.sayroRatings || {}).forEach(([id, r]) => {
+        if (!r || !r.userScore) return;
+        const w = all.find(x => x.id === id);
+        if (!w) return;
+        const delta = r.userScore >= 7 ? (r.userScore - 5) * 0.7 : (r.userScore <= 4 ? -1.5 : 0);
+        (w.genres || []).forEach(g => { weights[g] = (weights[g] || 0) + delta; });
+      });
+      (state.history || []).slice(0, 8).forEach(h => {
+        const w = all.find(x => x.id === h.mangaId);
+        if (!w) return;
+        (w.genres || []).forEach(g => { weights[g] = (weights[g] || 0) + 2; });
+      });
+      const readOrCompleted = new Set(Object.entries(state.library || {}).filter(([, e]) => e.status === 'completed').map(([id]) => id));
+      return all.slice().map(m => {
+        let score = (m.pop || 80) * 0.04 + (m.sayroAvg || m.malScore || 8) * 0.3;
+        (m.genres || []).forEach(g => { score += (weights[g] || 0); });
+        if (readOrCompleted.has(m.id)) score -= 6;
+        return { m, score };
+      }).sort((a, b) => b.score - a.score).slice(0, limit).map(x => x.m);
+    }
+
+    function resolveShelfWorks(shelf, all) {
+      const excluded = new Set(shelf.excludedIds || []);
+      const pinned = (shelf.pinnedIds || []).map(id => all.find(m => m.id === id)).filter(m => m && !excluded.has(m.id));
+      const pinnedSet = new Set(pinned.map(m => m.id));
+      let base = [];
+      if (shelf.type === 'custom') base = [];
+      else if (shelf.type === 'for_you') base = getPersonalizedForYouWorks(all, 16);
+      else if (shelf.type === 'popular') base = all.slice().sort((a, b) => (b.pop || 0) - (a.pop || 0)).slice(0, 14);
+      else if (shelf.type === 'top_sayro') base = all.slice().sort((a, b) => (b.sayroAvg || b.malScore || 0) - (a.sayroAvg || a.malScore || 0)).slice(0, 14);
+      else if (shelf.type === 'manga') base = all.filter(m => m.format === 'manga');
+      else if (shelf.type === 'manhwa') base = all.filter(m => m.format === 'manhwa');
+      else if (shelf.type === 'mystery') base = all.filter(m => (m.genres || []).includes('mystery') || (m.genres || []).includes('psychological'));
+      else if (shelf.type === 'action') base = all.filter(m => (m.genres || []).includes('action') || (m.genres || []).includes('dark_fantasy'));
+      else base = all.slice(0, 12);
+      return pinned.concat(base.filter(m => !excluded.has(m.id) && !pinnedSet.has(m.id)));
+    }
+
     function renderHomeView() {
       const all = getAllManga();
-      const heroWorks = all.slice(0, 5);
+      const heroCfg = state.heroConfig || { visible: true, workIds: [] };
+      let heroWorks = (heroCfg.workIds || []).map(id => all.find(m => m.id === id)).filter(Boolean);
+      if (!heroWorks.length) heroWorks = all.slice(0, 5);
+      if (heroIndex >= heroWorks.length) heroIndex = 0;
+
       const savedIds = Object.keys(state.library || {});
       const savedWorks = savedIds.map(id => all.find(m => m.id === id)).filter(Boolean);
       const histItems = (state.history || []).slice(0, 10).map(h => ({ h, m: all.find(x => x.id === h.mangaId) })).filter(x => x.m);
+      const u = getActiveUser();
+      const prof = state.userProfile || {};
+      const stats = getUserStats();
 
-      // Smart Shelf Seed
+      const lastHist = histItems[0];
+      const greetingHTML = `
+        <section class="surface-panel rounded-2xl px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <button type="button" onclick="switchView('profile')" class="w-11 h-11 rounded-2xl shrink-0 flex items-center justify-center text-lg font-extrabold text-white ring-2 ring-white/15 shadow-lg active:scale-95" style="background:${escapeHTML(prof.avatarBg || '#e11d48')}">
+              ${escapeHTML(u ? (prof.avatarEmoji || (u.name || 'U').charAt(0).toUpperCase()) : '✨')}
+            </button>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-sm sm:text-base font-extrabold text-white truncate">${u ? `${t('welcomeBack')}، ${escapeHTML(u.name)}` : t('guestWelcome')}</h2>
+                <span class="px-2 py-0.5 rounded-md accent-soft-bg accent-text text-[10px] font-bold">${stats.rank.icon} ${stats.rank[state.lang]}</span>
+              </div>
+              <p class="text-[11px] text-zinc-400 truncate mt-0.5">
+                ${(prof.favoriteGenres || []).length
+                  ? `${state.lang === 'ar' ? 'ذوقك:' : 'Your taste:'} ${prof.favoriteGenres.slice(0, 4).map(genreLabel).join(' • ')}`
+                  : t('favGenresHint')}
+              </p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            ${lastHist ? `<button type="button" onclick="openRealChapter('${escapeHTML(lastHist.m.id)}', '${escapeHTML(lastHist.h.chapterId)}')" class="px-3 py-2 rounded-xl accent-bg text-white text-xs font-bold active:scale-95 truncate max-w-[180px]">▶ ${escapeHTML(loc(lastHist.m.title))} (${lastHist.h.chapterNumber})</button>` : ''}
+            <button type="button" onclick="switchView('profile')" class="px-3 py-2 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-zinc-200 text-xs font-bold active:scale-95">${t('customizeTaste')}</button>
+          </div>
+        </section>`;
+
       const seedCandidates = savedWorks.length ? savedWorks.slice(0, 4) : all.slice(0, 4);
       const activeSeed = all.find(m => m.id === smartShelfSeedId) || seedCandidates[0] || all[0];
-      const smartSimilar = getSimilarWorks(activeSeed, 10);
+      const smartSimilar = activeSeed ? getSimilarWorks(activeSeed, 10) : [];
       const seedPillsHTML = `<div id="because-seed-pills" class="flex flex-wrap items-center gap-1.5">${seedCandidates.map(s =>
-        `<button type="button" onclick="setSmartShelfSeed('${escapeHTML(s.id)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${s.id === activeSeed.id ? 'accent-bg border-transparent text-white' : 'bg-[#12141c] border-white/10 text-zinc-400 hover:text-white'}">${escapeHTML(loc(s.title))}</button>`
+        `<button type="button" onclick="setSmartShelfSeed('${escapeHTML(s.id)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${activeSeed && s.id === activeSeed.id ? 'accent-bg border-transparent text-white' : 'bg-[#12141c] border-white/10 text-zinc-400 hover:text-white'}">${escapeHTML(loc(s.title))}</button>`
       ).join('')}</div>`;
 
-      // Community Recommendations Shelf
-      const recsHTML = (state.recommendations || []).length ? `
+      const visibleRecs = (state.recommendations || []).filter(r => !r.hidden)
+        .slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.votes || 0) - (a.votes || 0));
+      const recsHTML = (state.showCommunityRecs !== false && visibleRecs.length) ? `
         <section class="reveal-section space-y-3">
           <h2 class="text-base sm:text-lg font-extrabold text-white flex items-center gap-2.5"><span class="w-1 h-5 rounded-full accent-bg"></span>${t('communityRecsShelf')}</h2>
           <div class="shelf-track no-scrollbar">
-            ${state.recommendations.slice(0, 8).map(rec => {
+            ${visibleRecs.slice(0, 10).map(rec => {
               const srcM = all.find(m => m.id === rec.sourceId);
               const tgtM = all.find(m => m.id === rec.targetId);
               if (!srcM || !tgtM) return '';
@@ -1475,7 +1784,10 @@
                     <div class="min-w-0 flex-1">
                       <p class="text-[10px] text-zinc-400 truncate">${t('becauseYouLiked')} ${escapeHTML(loc(srcM.title))}</p>
                       <h4 class="text-xs font-extrabold text-white truncate">${escapeHTML(loc(tgtM.title))}</h4>
-                      <span class="text-[10px] text-amber-400 font-bold">▲ ${rec.votes || 0}</span>
+                      <div class="flex items-center gap-2">
+                        <span class="text-[10px] text-amber-400 font-bold">▲ ${rec.votes || 0}</span>
+                        ${rec.pinned ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 font-bold">★ ${state.lang === 'ar' ? 'مثبّت' : 'Pinned'}</span>` : ''}
+                      </div>
                     </div>
                   </div>
                   <p class="text-[11px] text-zinc-300 line-clamp-2 leading-relaxed">"${escapeHTML(rec.reason)}"</p>
@@ -1485,7 +1797,6 @@
           </div>
         </section>` : '';
 
-      // Continue Reading Shelf
       const continueHTML = histItems.length ? `
         <section class="reveal-section space-y-3">
           <h2 class="text-base sm:text-lg font-extrabold text-white flex items-center gap-2.5"><span class="w-1 h-5 rounded-full accent-bg"></span>${t('continueReading')}</h2>
@@ -1505,9 +1816,7 @@
       const isRtl = document.documentElement.dir === 'rtl';
       const heroTransform = isRtl ? heroIndex * 100 : -heroIndex * 100;
 
-      document.getElementById('app-content').innerHTML = `
-        <div class="space-y-9">
-          <!-- Hero Carousel (Full Uncropped Artwork + Full Unclipped Text on Mobile & Desktop) -->
+      const heroHTML = (heroCfg.visible !== false && heroWorks.length) ? `
           <section id="hero-viewport" class="hero-viewport relative rounded-2xl border border-white/[0.08] bg-[#12141c]">
             <div id="hero-track" class="hero-track" style="transform: translateX(${heroTransform}%);">
               ${heroWorks.map(m => {
@@ -1518,15 +1827,14 @@
                     <img data-banner-id="${escapeHTML(m.id)}" src="${bgUrl}" alt="" style="${bgUrl ? '' : 'display:none'}" class="absolute inset-0 w-full h-full object-cover opacity-30 scale-105 blur-[10px] brightness-50 pointer-events-none" />
                     <div class="absolute inset-0 bg-gradient-to-t from-[#0a0b0f] via-[#0a0b0f]/75 to-[#0a0b0f]/40 pointer-events-none"></div>
                     <div class="relative z-10 w-full max-w-full flex flex-col md:flex-row items-center md:items-center justify-between gap-5 sm:gap-8">
-                      <!-- Crisp Full 2:3 Framed Cover Poster (Visible & Uncropped on Mobile AND Desktop) -->
                       <div onclick="openDetailModal('${escapeHTML(m.id)}')" class="w-[128px] sm:w-[152px] md:w-[196px] aspect-[2/3] shrink-0 rounded-xl overflow-hidden border border-white/15 shadow-2xl cursor-pointer md:order-2">
                         ${renderCoverMedia(m)}
                       </div>
-                      <!-- Text Column (Zero Horizontal Clipping) -->
                       <div class="hero-text-col flex-1 space-y-2.5 sm:space-y-3 text-center md:text-start px-1 sm:px-0 md:order-1">
                         <div class="flex flex-wrap items-center justify-center md:justify-start gap-1.5 sm:gap-2">
                           <span class="px-2.5 py-0.5 rounded-md accent-soft-bg accent-text border border-white/10 text-[11px] font-bold">${t('featured')}</span>
                           <span class="px-2.5 py-0.5 rounded-md bg-white/[0.08] text-amber-400 text-[11px] font-bold font-latin">★ ${m.sayroCount ? m.sayroAvg : m.malScore}</span>
+                          <span class="px-2.5 py-0.5 rounded-md bg-white/[0.08] ${statusColorClass(m.status)} text-[11px] font-semibold">${escapeHTML(statusLabel(m.status))}</span>
                           <span class="px-2.5 py-0.5 rounded-md bg-white/[0.08] text-zinc-200 text-[11px] font-semibold">${m.year}</span>
                         </div>
                         <h1 class="font-display text-2xl sm:text-4xl md:text-5xl text-white tracking-wide leading-tight">${escapeHTML(loc(m.title))}</h1>
@@ -1540,16 +1848,14 @@
                   </div>`;
               }).join('')}
             </div>
-            <!-- Hero Arrows & Dots -->
             <button type="button" onclick="prevHero()" class="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-xl bg-[#0a0b0f]/75 hover:bg-[#181b25] border border-white/10 items-center justify-center text-white"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg></button>
             <button type="button" onclick="nextHero()" class="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-xl bg-[#0a0b0f]/75 hover:bg-[#181b25] border border-white/10 items-center justify-center text-white"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg></button>
             <div class="absolute bottom-3 left-0 right-0 z-20 flex items-center justify-center gap-1.5">
               ${heroWorks.map((_, i) => `<button type="button" data-hero-dot="${i}" onclick="goHero(${i})" class="h-1.5 rounded-full transition-all ${i === heroIndex ? 'w-8 accent-bg' : 'w-2 bg-white/25 hover:bg-white/50'}"></button>`).join('')}
             </div>
-          </section>
+          </section>` : '';
 
-          ${continueHTML}
-          ${savedWorks.length ? renderNetflixShelf('saved', t('savedShelf'), savedWorks) : ''}
+      const smartBecauseHTML = (state.showSmartBecauseShelf !== false && activeSeed && smartSimilar.length) ? `
           <section class="reveal-section space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-2.5">
@@ -1564,13 +1870,23 @@
               </div>
             </div>
             <div id="shelf-smart" class="shelf-track no-scrollbar">${smartSimilar.map(m => mangaCardHTML(m, true)).join('')}</div>
-          </section>
-          ${renderNetflixShelf('popular', t('mostPopular'), all.slice().sort((a, b) => b.pop - a.pop).slice(0, 14))}
-          ${renderNetflixShelf('top-sayro', t('topRatedSayro'), all.slice().sort((a, b) => (b.sayroAvg || b.malScore) - (a.sayroAvg || a.malScore)).slice(0, 14))}
-          ${renderNetflixShelf('manga', t('japaneseManga'), all.filter(m => m.format === 'manga'))}
-          ${renderNetflixShelf('manhwa', t('koreanManhwa'), all.filter(m => m.format === 'manhwa'))}
-          ${renderNetflixShelf('mystery', t('mysteryPsych'), all.filter(m => m.genres.includes('mystery') || m.genres.includes('psychological')))}
-          ${renderNetflixShelf('action', t('actionDark'), all.filter(m => m.genres.includes('action') || m.genres.includes('dark_fantasy')))}
+          </section>` : '';
+
+      const dynamicShelvesHTML = (state.homeShelves || [])
+        .filter(sh => sh.visible !== false)
+        .map(sh => {
+          const items = resolveShelfWorks(sh, all);
+          return renderNetflixShelf(sh.id, escapeHTML(loc(sh.title)), items);
+        }).join('');
+
+      document.getElementById('app-content').innerHTML = `
+        <div class="space-y-8">
+          ${greetingHTML}
+          ${heroHTML}
+          ${continueHTML}
+          ${savedWorks.length ? renderNetflixShelf('saved', t('savedShelf'), savedWorks) : ''}
+          ${smartBecauseHTML}
+          ${dynamicShelvesHTML}
           ${recsHTML}
         </div>`;
 
@@ -1672,8 +1988,9 @@
               </select>
               <select onchange="onBrowseFilter('status', this.value)" class="md:col-span-2 bg-[#0a0b0f] border border-white/10 rounded-xl px-3 py-2.5 text-xs font-semibold text-white">
                 <option value="all"${filterState.status === 'all' ? ' selected' : ''}>${t('statusLbl')}: ${t('all')}</option>
-                <option value="ongoing"${filterState.status === 'ongoing' ? ' selected' : ''}>Ongoing / مستمر</option>
-                <option value="completed"${filterState.status === 'completed' ? ' selected' : ''}>Completed / مكتمل</option>
+                <option value="ongoing"${filterState.status === 'ongoing' ? ' selected' : ''}>${state.lang === 'ar' ? 'مستمر' : 'Ongoing'}</option>
+                <option value="completed"${filterState.status === 'completed' ? ' selected' : ''}>${state.lang === 'ar' ? 'مكتمل' : 'Completed'}</option>
+                <option value="hiatus"${filterState.status === 'hiatus' ? ' selected' : ''}>${state.lang === 'ar' ? 'متوقف' : 'Hiatus'}</option>
               </select>
               <select onchange="onBrowseFilter('sort', this.value)" class="md:col-span-2 bg-[#0a0b0f] border border-white/10 rounded-xl px-3 py-2.5 text-xs font-semibold text-white">
                 <option value="popular"${filterState.sort === 'popular' ? ' selected' : ''}>${t('sortPopular')}</option>
@@ -1978,7 +2295,8 @@
     function updateDetailRecsBox(mangaId) {
       const box = document.getElementById('detail-recs-box');
       if (!box) return;
-      const recs = (state.recommendations || []).filter(r => r.sourceId === mangaId);
+      if (state.showCommunityRecs === false) { box.innerHTML = ''; return; }
+      const recs = (state.recommendations || []).filter(r => r.sourceId === mangaId && !r.hidden);
       box.innerHTML = `
         <h3 class="text-sm sm:text-base font-extrabold text-white">${t('readerRecs')} (${recs.length})</h3>
         <div class="p-4 rounded-xl bg-[#0a0b0f] border border-white/[0.08] space-y-2.5">
@@ -2053,14 +2371,17 @@
               <button type="button" onclick="toggleDetailDescLang()" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0a0b0f]/80 hover:bg-[#181b25] border border-white/10 text-xs font-bold text-white">
                 <span class="w-2 h-2 rounded-full accent-bg"></span><span>${dLang === 'ar' ? t('toggleDescEn') : t('toggleDescAr')}</span>
               </button>
-              <button type="button" onclick="closeDetailModal()" class="w-8 h-8 rounded-lg bg-[#0a0b0f]/80 hover:bg-[#181b25] border border-white/10 text-white flex items-center justify-center text-xs">✕</button>
+              <div class="flex items-center gap-2">
+                ${ownerUnlocked ? `<button type="button" onclick="ownerQuickEditWork('${escapeHTML(m.id)}')" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 text-amber-300 text-xs font-extrabold">👑 ${t('editWork')}</button>` : ''}
+                <button type="button" onclick="closeDetailModal()" class="w-8 h-8 rounded-lg bg-[#0a0b0f]/80 hover:bg-[#181b25] border border-white/10 text-white flex items-center justify-center text-xs">✕</button>
+              </div>
             </div>
             <div class="flex flex-col md:flex-row gap-6">
               <div class="w-36 sm:w-44 aspect-[5/7] mx-auto md:mx-0 shrink-0 rounded-xl overflow-hidden border border-white/15 shadow-2xl">${renderCoverMedia(m)}</div>
               <div class="flex-1 space-y-3.5 text-start" dir="${dLang === 'ar' ? 'rtl' : 'ltr'}">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="px-2.5 py-0.5 rounded-md bg-white/[0.08] text-[11px] font-semibold text-zinc-200">${m.format === 'manhwa' ? 'Manhwa' : 'Manga'}</span>
-                  <span class="px-2.5 py-0.5 rounded-md bg-emerald-500/15 text-[11px] font-semibold text-emerald-300">${m.status === 'ongoing' ? (dLang === 'ar' ? 'مستمر' : 'Ongoing') : (dLang === 'ar' ? 'مكتمل' : 'Completed')}</span>
+                  <span class="px-2.5 py-0.5 rounded-md bg-white/[0.08] text-[11px] font-semibold ${statusColorClass(m.status)}">${escapeHTML(statusLabel(m.status, dLang))}</span>
                   <span class="px-2.5 py-0.5 rounded-md bg-white/[0.06] text-[11px] font-bold text-zinc-300 font-latin">${t('malRef')}: ★ ${m.malScore}</span>
                 </div>
                 <div>
@@ -2244,50 +2565,255 @@
     }
 
     // -----------------------------------------------------------------------
-    // 14. ACCOUNT MODAL (Firebase Auth + Offline Local Account Fallback)
+    // 14. DEEP ACCOUNT & PERSONALIZATION HUB (Profile View + Stats + Taste + Sync)
     // -----------------------------------------------------------------------
-    function openAccountModal() {
-      const modal = document.getElementById('account-modal');
-      const body = document.getElementById('account-modal-body');
-      modal.classList.remove('hidden');
-      document.body.style.overflow = 'hidden';
-      const u = getActiveUser();
-      if (u) {
-        body.innerHTML = `
-          <div class="flex items-center justify-between mb-4">
-            <h3 class="text-sm sm:text-base font-extrabold text-white">${t('accountTitle')}</h3>
-            <button type="button" onclick="closeAccountModal()" class="w-8 h-8 rounded-lg bg-[#181b25] hover:bg-white/15 text-zinc-300 text-xs">✕</button>
-          </div>
-          <div class="p-4 rounded-xl bg-[#0a0b0f] border border-white/[0.08] space-y-2 mb-4">
-            <p class="text-[11px] text-zinc-400">${t('signedInAs')}</p>
-            <p class="text-base font-extrabold text-white">${escapeHTML(u.name)}</p>
-            ${u.email ? `<p class="text-xs text-zinc-400 font-latin">${escapeHTML(u.email)}</p>` : ''}
-            <div class="flex items-center gap-3 pt-2 text-[11px] text-zinc-300">
-              <span>${t('library')}: <strong class="accent-text font-latin">${Object.keys(state.library || {}).length}</strong></span>
-              <span>${t('lists')}: <strong class="accent-text font-latin">${(state.customLists || []).length}</strong></span>
-            </div>
-          </div>
-          <button type="button" onclick="handleSignOut()" class="w-full py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs sm:text-sm font-bold">${t('signOut')}</button>`;
-        return;
+    const AVATAR_EMOJIS = ['⚡', '🔥', '🦊', '🐉', '⚔️', '🌙', '👁️', '🎭', '💀', '👑', '🌸', '🐺'];
+    const AVATAR_COLORS = ['#e11d48', '#8b5cf6', '#f59e0b', '#10b981', '#06b6d4', '#3b82f6', '#ec4899', '#64748b'];
+
+    function setProfileTab(tab) {
+      profileTab = tab;
+      if (currentView === 'profile') renderProfileView();
+    }
+
+    function toggleFavGenre(key) {
+      if (!state.userProfile) state.userProfile = structuredClone(defaultState.userProfile);
+      const list = state.userProfile.favoriteGenres || [];
+      if (list.includes(key)) state.userProfile.favoriteGenres = list.filter(x => x !== key);
+      else state.userProfile.favoriteGenres = list.concat([key]);
+      saveState(); syncUserCloudProfile();
+      renderProfileView();
+      showToast(state.lang === 'ar' ? 'تم تحديث ذوقك — ستتكيف الصفحة الرئيسية تلقائياً' : 'Taste updated — Home will adapt automatically');
+    }
+
+    function setProfileAvatar(emoji, color) {
+      if (!state.userProfile) state.userProfile = structuredClone(defaultState.userProfile);
+      if (emoji) state.userProfile.avatarEmoji = emoji;
+      if (color) state.userProfile.avatarBg = color;
+      saveState(); syncUserCloudProfile();
+      renderNavMenus();
+      renderProfileView();
+    }
+
+    function saveProfileDetails(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      const nameVal = (document.getElementById('prof-name-inp')?.value || '').trim();
+      const bioVal = (document.getElementById('prof-bio-inp')?.value || '').trim();
+      const modeVal = document.getElementById('prof-reader-mode')?.value || 'vertical';
+      if (!state.userProfile) state.userProfile = structuredClone(defaultState.userProfile);
+      state.userProfile.bio = bioVal;
+      state.userProfile.defaultReaderMode = modeVal;
+      if (nameVal) {
+        if (!state.localUser) state.localUser = { uid: 'local-guest-' + Date.now(), name: nameVal, email: '' };
+        else state.localUser.name = nameVal;
       }
-      body.innerHTML = `
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="text-sm sm:text-base font-extrabold text-white">${t('accountTitle')}</h3>
-          <button type="button" onclick="closeAccountModal()" class="w-8 h-8 rounded-lg bg-[#181b25] hover:bg-white/15 text-zinc-300 text-xs">✕</button>
-        </div>
-        <form onsubmit="handleAuthSubmit(event, 'signin')" class="space-y-3">
-          <input id="auth-name-input" type="text" placeholder="${escapeHTML(t('displayNamePh'))}" class="w-full bg-[#0a0b0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white" />
-          <input id="auth-email-input" type="email" required placeholder="${escapeHTML(t('emailPh'))}" class="w-full bg-[#0a0b0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white font-latin" />
-          <input id="auth-pass-input" type="password" required minlength="6" placeholder="${escapeHTML(t('passPh'))}" class="w-full bg-[#0a0b0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white font-latin" />
-          <div class="grid grid-cols-2 gap-2 pt-1">
-            <button type="submit" class="py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold active:scale-95">${t('loginBtn')}</button>
-            <button type="button" onclick="handleAuthSubmit(event, 'signup')" class="py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-white text-xs sm:text-sm font-bold active:scale-95">${t('createAccount')}</button>
+      saveState(); syncUserCloudProfile();
+      renderNavMenus();
+      renderProfileView();
+      showToast(state.lang === 'ar' ? 'تم حفظ معلومات ملفك الشخصي' : 'Profile saved');
+    }
+
+    function renderProfileView() {
+      const u = getActiveUser();
+      const prof = state.userProfile || {};
+      const stats = getUserStats();
+      const all = getAllManga();
+      const xpPct = Math.min(100, Math.round((stats.xp / Math.max(1, stats.rank.nextXp)) * 100));
+
+      let subHTML = '';
+      if (profileTab === 'overview') {
+        const recentRated = Object.entries(state.sayroRatings || {})
+          .filter(([, r]) => r && r.userScore)
+          .map(([id, r]) => ({ m: all.find(x => x.id === id), score: r.userScore }))
+          .filter(x => x.m);
+        subHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-7 surface-panel rounded-2xl p-5 space-y-4">
+              <div>
+                <h3 class="text-sm sm:text-base font-extrabold text-white">${t('favoriteGenres')}</h3>
+                <p class="text-xs text-zinc-400 mt-1">${t('favGenresHint')}</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                ${GENRES.map(g => {
+                  const active = (prof.favoriteGenres || []).includes(g.key);
+                  return `<button type="button" onclick="toggleFavGenre('${g.key}')" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition active:scale-95 ${active ? 'accent-bg border-transparent text-white shadow' : 'bg-[#0a0b0f] border-white/10 text-zinc-300 hover:border-white/25'}">${active ? '✓ ' : ''}${escapeHTML(g[state.lang])}</button>`;
+                }).join('')}
+              </div>
+              <div class="pt-3 border-t border-white/[0.08] space-y-2.5">
+                <h4 class="text-xs font-extrabold text-zinc-300">${state.lang === 'ar' ? 'تخصيص مظهر القراءة والألوان' : 'Reading & Theme Preferences'}</h4>
+                <div class="flex flex-wrap items-center gap-2">
+                  ${THEMES.map(th => `<button type="button" onclick="state.theme='${th}';document.body.setAttribute('data-theme','${th}');saveState();renderProfileView();" class="px-3 py-1.5 rounded-lg text-xs font-bold border ${state.theme === th ? 'accent-border accent-soft-bg text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-400'}">${th}</button>`).join('')}
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 surface-panel rounded-2xl p-5 space-y-4">
+              <h3 class="text-sm sm:text-base font-extrabold text-white">${state.lang === 'ar' ? 'توزيع مكتبتك وتقييماتك' : 'Library & Ratings Breakdown'}</h3>
+              <div class="grid grid-cols-2 gap-2.5 text-xs">
+                <div class="p-3 rounded-xl bg-[#0a0b0f] border border-white/[0.07]"><span class="text-zinc-400 block">${t('reading')}</span><strong class="text-lg text-emerald-400 font-latin">${stats.readingCnt}</strong></div>
+                <div class="p-3 rounded-xl bg-[#0a0b0f] border border-white/[0.07]"><span class="text-zinc-400 block">${t('completed')}</span><strong class="text-lg text-sky-400 font-latin">${stats.completedCnt}</strong></div>
+                <div class="p-3 rounded-xl bg-[#0a0b0f] border border-white/[0.07]"><span class="text-zinc-400 block">${t('favorite')}</span><strong class="text-lg accent-text font-latin">${stats.favCnt}</strong></div>
+                <div class="p-3 rounded-xl bg-[#0a0b0f] border border-white/[0.07]"><span class="text-zinc-400 block">${state.lang === 'ar' ? 'تقييماتك' : 'Your Ratings'}</span><strong class="text-lg text-amber-400 font-latin">${stats.ratedCnt}</strong></div>
+              </div>
+              <div class="space-y-2 pt-2 border-t border-white/[0.08]">
+                <h4 class="text-xs font-bold text-zinc-400">${state.lang === 'ar' ? 'آخر تقييماتك في سايرو' : 'Recent SAYRØ Ratings'}</h4>
+                ${recentRated.length ? recentRated.slice(0, 5).map(({ m, score }) => `
+                  <div onclick="openDetailModal('${escapeHTML(m.id)}')" class="flex items-center justify-between p-2 rounded-xl bg-[#0a0b0f] hover:bg-white/[0.05] cursor-pointer">
+                    <span class="text-xs font-bold text-white truncate">${escapeHTML(loc(m.title))}</span>
+                    <span class="text-xs font-extrabold text-amber-400 font-latin">★ ${score}/10</span>
+                  </div>`).join('') : `<p class="text-xs text-zinc-500">${state.lang === 'ar' ? 'قيّم أي عمل ليظهر هنا ويحسّن اقتراحاتك.' : 'Rate any work to personalize your recommendations.'}</p>`}
+              </div>
+            </div>
+          </div>`;
+      } else if (profileTab === 'history') {
+        subHTML = `
+          <div class="surface-panel rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm sm:text-base font-extrabold text-white">${t('history')} (${(state.history || []).length})</h3>
+              ${(state.history || []).length ? `<button type="button" onclick="state.history=[];saveState();renderProfileView();" class="px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 text-xs font-bold">${t('clearHistory')}</button>` : ''}
+            </div>
+            ${(state.history || []).length ? `<div class="space-y-2.5">${state.history.map(h => {
+              const m = all.find(x => x.id === h.mangaId);
+              if (!m) return '';
+              return `<div onclick="openRealChapter('${escapeHTML(m.id)}', '${escapeHTML(h.chapterId)}')" class="manga-card rounded-xl p-3 flex items-center justify-between gap-3 cursor-pointer">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-11 h-16 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(m)}</div>
+                  <div class="min-w-0"><h4 class="text-xs sm:text-sm font-bold text-white truncate">${escapeHTML(loc(m.title))}</h4><p class="text-xs accent-text font-semibold">${t('chapter')} ${escapeHTML(h.chapterNumber)} • ${t('page')} ${h.page || 1}/${h.totalPages || 1}</p></div>
+                </div>
+                <span class="px-3 py-1.5 rounded-lg accent-bg text-xs font-bold text-white shrink-0">${t('read')}</span>
+              </div>`;
+            }).join('')}</div>` : `<p class="text-xs text-zinc-400 text-center py-8">${t('emptyHistory')}</p>`}
+          </div>`;
+      } else if (profileTab === 'lists') {
+        subHTML = `
+          <div class="surface-panel rounded-2xl p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h3 class="text-sm sm:text-base font-extrabold text-white">${t('customLists')}</h3>
+              <div class="flex gap-2">
+                <input id="new-list-name" type="text" placeholder="${escapeHTML(t('newListPlaceholder'))}" class="bg-[#0a0b0f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none" />
+                <button type="button" onclick="createCustomList();renderProfileView();" class="px-4 py-2 rounded-xl accent-bg text-white text-xs font-bold shrink-0">+ ${t('create')}</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              ${(state.customLists || []).map(list => `
+                <div class="p-4 rounded-xl bg-[#0a0b0f] border border-white/[0.08] space-y-3">
+                  <div class="flex items-center justify-between">
+                    <div><h4 class="text-sm font-extrabold text-white">${escapeHTML(list.name)}</h4><span class="text-[11px] text-zinc-400">${list.items.length} ${t('works')}</span></div>
+                    <button type="button" onclick="deleteCustomList('${escapeHTML(list.id)}');renderProfileView();" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 text-xs font-bold">${t('delete')}</button>
+                  </div>
+                  <div class="grid grid-cols-3 gap-2">${list.items.length ? list.items.map(id => {
+                    const m = all.find(x => x.id === id);
+                    if (!m) return '';
+                    return `<div onclick="openDetailModal('${escapeHTML(m.id)}')" class="cursor-pointer"><div class="aspect-[5/7] rounded-lg overflow-hidden border border-white/10">${renderCoverMedia(m)}</div><p class="text-[10px] font-bold text-zinc-200 truncate mt-1 text-center">${escapeHTML(loc(m.title))}</p></div>`;
+                  }).join('') : '<p class="col-span-3 text-xs text-zinc-500 py-3 text-center">—</p>'}</div>
+                </div>`).join('')}
+            </div>
+          </div>`;
+      } else {
+        subHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <form onsubmit="saveProfileDetails(event)" class="surface-panel rounded-2xl p-5 space-y-4">
+              <h3 class="text-sm sm:text-base font-extrabold text-white">${t('editProfile')}</h3>
+              <div class="space-y-2">
+                <label class="text-[11px] text-zinc-400 font-semibold block">${state.lang === 'ar' ? 'اختر رمز الأفاتار' : 'Avatar Icon'}</label>
+                <div class="flex flex-wrap gap-1.5">
+                  ${AVATAR_EMOJIS.map(em => `<button type="button" onclick="setProfileAvatar('${em}', null)" class="w-9 h-9 rounded-xl border text-base flex items-center justify-center ${prof.avatarEmoji === em ? 'accent-border accent-soft-bg' : 'bg-[#0a0b0f] border-white/10'}">${em}</button>`).join('')}
+                </div>
+              </div>
+              <div class="space-y-2">
+                <label class="text-[11px] text-zinc-400 font-semibold block">${state.lang === 'ar' ? 'لون الخلفية' : 'Avatar Color'}</label>
+                <div class="flex flex-wrap gap-2">
+                  ${AVATAR_COLORS.map(col => `<button type="button" onclick="setProfileAvatar(null, '${col}')" class="w-7 h-7 rounded-full ring-2 ${prof.avatarBg === col ? 'ring-white scale-110' : 'ring-transparent'}" style="background:${col}"></button>`).join('')}
+                </div>
+              </div>
+              <div class="space-y-2.5">
+                <input id="prof-name-inp" type="text" value="${escapeHTML(u ? u.name : '')}" placeholder="${escapeHTML(t('displayNamePh'))}" class="w-full bg-[#0a0b0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white" />
+                <textarea id="prof-bio-inp" rows="2" placeholder="${state.lang === 'ar' ? 'نبذة قصيرة عنك (مثال: عاشق مانجا الغموض والسينين)...' : 'Short bio (e.g. Seinen & mystery manga fan)...'}" class="w-full bg-[#0a0b0f] border border-white/10 rounded-xl p-3 text-xs sm:text-sm text-white">${escapeHTML(prof.bio || '')}</textarea>
+                <select id="prof-reader-mode" class="w-full bg-[#0a0b0f] border border-white/10 rounded-xl px-3 py-2.5 text-xs font-bold text-white">
+                  <option value="vertical"${(prof.defaultReaderMode || 'vertical') === 'vertical' ? ' selected' : ''}>${state.lang === 'ar' ? 'وضع القراءة الافتراضي: عمودي (ويبتون)' : 'Default Reader: Vertical'}</option>
+                  <option value="page"${prof.defaultReaderMode === 'page' ? ' selected' : ''}>${state.lang === 'ar' ? 'وضع القراءة الافتراضي: أفقي (صفحة بصفحة)' : 'Default Reader: Single Page'}</option>
+                </select>
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold">${state.lang === 'ar' ? 'حفظ التعديلات' : 'Save Profile'}</button>
+            </form>
+
+            <div class="surface-panel rounded-2xl p-5 space-y-4">
+              <h3 class="text-sm sm:text-base font-extrabold text-white">${t('accountTitle')}</h3>
+              ${u ? `
+                <div class="p-4 rounded-xl bg-[#0a0b0f] border border-white/[0.08] space-y-1.5">
+                  <p class="text-[11px] text-zinc-400">${t('signedInAs')}</p>
+                  <p class="text-base font-extrabold text-white">${escapeHTML(u.name)}</p>
+                  ${u.email ? `<p class="text-xs text-zinc-400 font-latin">${escapeHTML(u.email)}</p>` : ''}
+                </div>
+                <button type="button" onclick="handleSignOut()" class="w-full py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs sm:text-sm font-bold">${t('signOut')}</button>
+              ` : `
+                <form onsubmit="handleAuthSubmit(event, 'signin')" class="space-y-3">
+                  <input id="auth-name-input" type="text" placeholder="${escapeHTML(t('displayNamePh'))}" class="w-full bg-[#0a0b0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white" />
+                  <input id="auth-email-input" type="email" required placeholder="${escapeHTML(t('emailPh'))}" class="w-full bg-[#0a0b0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white font-latin" />
+                  <input id="auth-pass-input" type="password" required minlength="6" placeholder="${escapeHTML(t('passPh'))}" class="w-full bg-[#0a0b0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white font-latin" />
+                  <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button type="submit" class="py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold active:scale-95">${t('loginBtn')}</button>
+                    <button type="button" onclick="handleAuthSubmit(event, 'signup')" class="py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-white text-xs sm:text-sm font-bold active:scale-95">${t('createAccount')}</button>
+                  </div>
+                </form>`}
+            </div>
+          </div>`;
+      }
+
+      document.getElementById('app-content').innerHTML = `
+        <div class="space-y-6">
+          <section class="surface-panel rounded-2xl overflow-hidden">
+            <div class="h-24 sm:h-28 relative" style="background: linear-gradient(135deg, ${escapeHTML(prof.avatarBg || '#e11d48')}44 0%, #12141c 70%);">
+              <div class="absolute inset-0 bg-gradient-to-t from-[#12141c] to-transparent"></div>
+            </div>
+            <div class="px-5 sm:px-7 pb-6 -mt-12 relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div class="flex items-end gap-4 min-w-0">
+                <div class="w-20 h-20 rounded-2xl shrink-0 flex items-center justify-center text-3xl font-extrabold text-white border-4 border-[#12141c] shadow-2xl" style="background:${escapeHTML(prof.avatarBg || '#e11d48')}">
+                  ${escapeHTML(u ? (prof.avatarEmoji || (u.name || 'U').charAt(0).toUpperCase()) : '✨')}
+                </div>
+                <div class="min-w-0 pb-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h1 class="text-xl sm:text-2xl font-extrabold text-white truncate">${escapeHTML(u ? u.name : (state.lang === 'ar' ? 'زائر سايرو' : 'SAYRØ Guest'))}</h1>
+                    <span class="px-2.5 py-0.5 rounded-lg accent-soft-bg accent-text text-xs font-extrabold">${stats.rank.icon} ${stats.rank[state.lang]}</span>
+                  </div>
+                  <p class="text-xs text-zinc-400 mt-1">${escapeHTML(prof.bio || (state.lang === 'ar' ? 'خصّص ملفك الشخصي واهتماماتك من هنا' : 'Customize your profile and taste here'))}</p>
+                </div>
+              </div>
+              <div class="w-full sm:w-56 space-y-1.5">
+                <div class="flex items-center justify-between text-[11px] font-bold">
+                  <span class="text-zinc-400">${t('readerRank')}</span>
+                  <span class="accent-text font-latin">${stats.xp} / ${stats.rank.nextXp} XP</span>
+                </div>
+                <div class="h-2 rounded-full bg-[#0a0b0f] overflow-hidden border border-white/10">
+                  <div class="h-full accent-bg rounded-full transition-all" style="width:${xpPct}%"></div>
+                </div>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 border-t border-white/[0.08] bg-[#0e1017]">
+              <div class="p-3.5 text-center border-e border-white/[0.06]"><div class="text-lg font-extrabold text-white font-latin">${stats.totalLib}</div><div class="text-[11px] text-zinc-400">${t('library')}</div></div>
+              <div class="p-3.5 text-center sm:border-e border-white/[0.06]"><div class="text-lg font-extrabold accent-text font-latin">${stats.histCnt}</div><div class="text-[11px] text-zinc-400">${state.lang === 'ar' ? 'سجل القراءة' : 'Read History'}</div></div>
+              <div class="p-3.5 text-center border-t sm:border-t-0 border-e border-white/[0.06]"><div class="text-lg font-extrabold text-amber-400 font-latin">${stats.ratedCnt}</div><div class="text-[11px] text-zinc-400">${state.lang === 'ar' ? 'تقييماتك' : 'Ratings'}</div></div>
+              <div class="p-3.5 text-center border-t sm:border-t-0 border-white/[0.06]"><div class="text-lg font-extrabold text-emerald-400 font-latin">${stats.commentsCnt}</div><div class="text-[11px] text-zinc-400">${state.lang === 'ar' ? 'مشاركاتك' : 'Comments'}</div></div>
+            </div>
+          </section>
+
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="setProfileTab('overview')" class="px-4 py-2 rounded-xl text-xs font-bold border ${profileTab === 'overview' ? 'accent-bg border-transparent text-white' : 'bg-[#12141c] border-white/10 text-zinc-300'}">${t('overviewTab')}</button>
+            <button type="button" onclick="setProfileTab('history')" class="px-4 py-2 rounded-xl text-xs font-bold border ${profileTab === 'history' ? 'accent-bg border-transparent text-white' : 'bg-[#12141c] border-white/10 text-zinc-300'}">${t('history')}</button>
+            <button type="button" onclick="setProfileTab('lists')" class="px-4 py-2 rounded-xl text-xs font-bold border ${profileTab === 'lists' ? 'accent-bg border-transparent text-white' : 'bg-[#12141c] border-white/10 text-zinc-300'}">${t('customLists')}</button>
+            <button type="button" onclick="setProfileTab('account')" class="px-4 py-2 rounded-xl text-xs font-bold border ${profileTab === 'account' ? 'accent-bg border-transparent text-white' : 'bg-[#12141c] border-white/10 text-zinc-300'}">${t('accountTab')}</button>
           </div>
-        </form>`;
+
+          ${subHTML}
+        </div>`;
+    }
+
+    function openAccountModal() {
+      switchView('profile');
+      setProfileTab('account');
     }
 
     function closeAccountModal() {
-      document.getElementById('account-modal').classList.add('hidden');
+      document.getElementById('account-modal')?.classList.add('hidden');
       document.body.style.overflow = '';
     }
 
@@ -2310,7 +2836,7 @@
           }
           await syncUserCloudProfile();
           updateAccountHeaderUI();
-          closeAccountModal();
+          if (currentView === 'profile') renderProfileView();
           showToast(state.lang === 'ar' ? 'تم تسجيل الدخول بنجاح' : 'Signed in successfully');
           return;
         } catch (err) {
@@ -2318,11 +2844,10 @@
           return;
         }
       }
-      // Local standalone account fallback (works 100% without external server)
       state.localUser = { uid: 'local-' + fallbackHashHex(email), name: name || email.split('@')[0], email };
       saveState();
       updateAccountHeaderUI();
-      closeAccountModal();
+      if (currentView === 'profile') renderProfileView();
       showToast(state.lang === 'ar' ? 'تم حفظ حسابك بنجاح' : 'Account saved');
     }
 
@@ -2333,7 +2858,7 @@
       state.localUser = null;
       saveState();
       updateAccountHeaderUI();
-      closeAccountModal();
+      if (currentView === 'profile') renderProfileView();
       showToast(t('signOut'));
     }
 
@@ -2445,9 +2970,26 @@
       };
     }
 
+    function promptGeminiApiKey() {
+      const msg = state.lang === 'ar'
+        ? 'أدخل مفتاح Gemini API المجاني (تحصل عليه من aistudio.google.com/apikey):'
+        : 'Enter your free Gemini API key (from aistudio.google.com/apikey):';
+      const val = window.prompt(msg, state.geminiApiKey || '');
+      if (val === null) return;
+      state.geminiApiKey = val.trim();
+      saveState();
+      showToast(state.geminiApiKey
+        ? (state.lang === 'ar' ? 'تم حفظ مفتاح Gemini — اضغط ترجمة الصفحة الآن' : 'Gemini API key saved — tap Translate Page')
+        : (state.lang === 'ar' ? 'تم مسح مفتاح Gemini' : 'Gemini API key cleared'));
+    }
+
     async function callGeminiTranslate(base64Jpeg) {
-      const apiKey = "";
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      const apiKey = (state.geminiApiKey || '').trim();
+      if (!apiKey) throw new Error('MISSING_API_KEY');
+
+      const preferred = (state.geminiModel || 'gemini-2.5-flash').trim();
+      const models = Array.from(new Set([preferred, 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3-flash-preview']));
+
       const sfxRule = state.translateSfx
         ? 'Include speech bubbles, narration boxes, free text over art, sound effects (sfx), and vertical/side titles.'
         : 'Translate ONLY speech bubbles, narration boxes, and dialogue free text. Skip sfx and side titles.';
@@ -2483,26 +3025,36 @@
         }
       };
 
-      for (let attempt = 0; attempt <= 3; attempt++) {
-        try {
-          const res = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-          if (res.ok) {
-            const json = await res.json();
-            const txt = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (!txt) return [];
-            const parsed = JSON.parse(txt.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim());
-            return Array.isArray(parsed) ? parsed : [];
+      let lastErr = new Error('TRANSLATE_FAILED');
+      for (const modelName of models) {
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const res = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            if (res.ok) {
+              const json = await res.json();
+              const txt = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (!txt) return [];
+              const parsed = JSON.parse(txt.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim());
+              return Array.isArray(parsed) ? parsed : [];
+            }
+            if (res.status === 400 || res.status === 401 || res.status === 403) throw new Error('INVALID_API_KEY');
+            if (res.status === 404) { lastErr = new Error('MODEL_404'); break; }
+            if (res.status === 429) {
+              lastErr = new Error('QUOTA_EXCEEDED');
+              if (attempt === 0) { await new Promise(r => setTimeout(r, 1200)); continue; }
+              throw lastErr;
+            }
+            if (res.status >= 500 && attempt === 0) { await new Promise(r => setTimeout(r, 1000)); continue; }
+            lastErr = new Error('HTTP_' + res.status);
+          } catch (err) {
+            if (err && (err.message === 'INVALID_API_KEY' || err.message === 'QUOTA_EXCEEDED')) throw err;
+            lastErr = err;
+            if (attempt === 0) { await new Promise(r => setTimeout(r, 900)); continue; }
           }
-          if ((res.status === 429 || res.status >= 500) && attempt < 3) {
-            await new Promise(r => setTimeout(r, 1000 * Math.pow(2, attempt)));
-            continue;
-          }
-          throw new Error('HTTP_' + res.status);
-        } catch (err) {
-          if (attempt < 3) { await new Promise(r => setTimeout(r, 1000 * Math.pow(2, attempt))); continue; }
-          throw err;
         }
       }
+      throw lastErr;
     }
 
     function wrapArabicLines(ctx, text, maxWidth) {
@@ -2722,7 +3274,12 @@
         if (divBtn) divBtn.textContent = t('retranslate');
         showToast(items.length ? t('translateSuccess') : t('translateNoBubbles'));
       } catch (err) {
-        showToast(err && err.message === 'CORS_BLOCKED' ? t('corsError') : t('translateFail'), 'danger');
+        const code = err && err.message ? err.message : '';
+        if (code === 'MISSING_API_KEY') { showToast(t('missingApiKey'), 'danger'); promptGeminiApiKey(); }
+        else if (code === 'INVALID_API_KEY') showToast(t('invalidApiKey'), 'danger');
+        else if (code === 'QUOTA_EXCEEDED') showToast(t('quotaApiKey'), 'danger');
+        else if (code === 'CORS_BLOCKED') showToast(t('corsError'), 'danger');
+        else showToast(t('translateFail'), 'danger');
       } finally {
         inFlightPages.delete(key);
         if (scanEl) scanEl.classList.add('hidden');
@@ -2753,11 +3310,15 @@
     }
 
     function launchReader(mangaId, chapterId, chapterNumber, chapterLang, titleText, pages, chaptersList) {
+      const prefMode = (state.userProfile && state.userProfile.defaultReaderMode) || 'vertical';
       Object.assign(readerState, {
         mangaId, chapterId, chapterNumber, chapterLang: chapterLang || 'ar',
         chaptersList: chaptersList || [], pages: pages || [], page: 1, totalPages: (pages || []).length,
+        mode: prefMode, hudVisible: true,
         translatorActive: false, autoTranslate: false, showOriginal: false, commentsDrawerOpen: false
       });
+      document.getElementById('ios-floating-dock')?.classList.add('dock-hidden');
+      setReaderHudVisible(true);
 
       document.getElementById('reader-manga-title').textContent = titleText;
       document.getElementById('reader-chapter-label').textContent = `${t('chapter')} ${chapterNumber} • ${readerState.totalPages} ${t('page')} ${readerState.chapterLang === 'en' ? '(EN Raw)' : '(AR)'}`;
@@ -2794,7 +3355,16 @@
     }
 
     function updateReaderLabels() {
-      document.getElementById('reader-back-btn').textContent = t('back');
+      const isRtlDir = document.documentElement.dir === 'rtl';
+      const backArrowPath = isRtlDir ? 'M9 5l7 7-7 7' : 'M15 19l-7-7 7-7';
+      const backBtn = document.getElementById('reader-back-btn');
+      if (backBtn) {
+        backBtn.innerHTML = `<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${backArrowPath}"/></svg><span>${t('exitChapter')}</span>`;
+      }
+      const floatIcon = document.getElementById('reader-floating-back-icon');
+      if (floatIcon) floatIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" d="${backArrowPath}"/>`;
+      const edgeLbl = document.getElementById('reader-edge-exit-lbl');
+      if (edgeLbl) edgeLbl.textContent = t('exitChapter');
       document.getElementById('reader-mode-btn').textContent = readerState.mode === 'vertical' ? t('vertical') : t('singlePage');
       document.getElementById('rdr-translator-toggle-lbl').textContent = readerState.translatorActive ? t('hideTranslator') : t('translatorTools');
       document.getElementById('rdr-translate-lbl').textContent = t('translatePage');
@@ -2822,6 +3392,7 @@
       readerState.hudVisible = vis;
       document.getElementById('reader-top-hud').classList.toggle('hud-hidden', !vis);
       document.getElementById('reader-bottom-hud').classList.toggle('hud-hidden', !vis);
+      document.getElementById('reader-floating-back')?.classList.toggle('hud-is-open', vis);
       if (!vis) {
         document.getElementById('reader-settings-panel').classList.add('hidden');
         document.getElementById('reader-translator-bar').classList.add('hidden');
@@ -2908,10 +3479,85 @@
       _readerSwipeStartY = null;
     }
 
+    let edgeExitSide = null;
+    let edgeExitStartX = 0;
+    let edgeExitStartY = 0;
+    let edgeExitTriggered = false;
+
+    function resetEdgeExitPill() {
+      const pill = document.getElementById('reader-edge-exit-pill');
+      if (pill) {
+        pill.style.opacity = '0';
+        pill.style.transform = 'translateY(-50%) scale(0.85)';
+        pill.classList.remove('ready');
+      }
+      edgeExitSide = null;
+      edgeExitTriggered = false;
+    }
+
     (() => {
+      const overlay = document.getElementById('reader-overlay');
       const area = document.getElementById('reader-scroll-area');
       if (!area || area.dataset.edgeBound) return;
       area.dataset.edgeBound = '1';
+
+      if (overlay) {
+        overlay.addEventListener('touchstart', (e) => {
+          const tPt = e.touches && e.touches[0];
+          if (!tPt) return;
+          const vw = window.innerWidth || 375;
+          if (tPt.clientX <= 28) {
+            edgeExitSide = 'left'; edgeExitStartX = tPt.clientX; edgeExitStartY = tPt.clientY; edgeExitTriggered = false;
+          } else if (tPt.clientX >= vw - 28) {
+            edgeExitSide = 'right'; edgeExitStartX = tPt.clientX; edgeExitStartY = tPt.clientY; edgeExitTriggered = false;
+          } else {
+            edgeExitSide = null;
+          }
+        }, { passive: true });
+
+        overlay.addEventListener('touchmove', (e) => {
+          if (!edgeExitSide) return;
+          const tPt = e.touches && e.touches[0];
+          if (!tPt) return;
+          const dx = tPt.clientX - edgeExitStartX;
+          const dy = Math.abs(tPt.clientY - edgeExitStartY);
+          if (dy > 95) { resetEdgeExitPill(); return; }
+          const pull = edgeExitSide === 'left' ? dx : -dx;
+          if (pull > 14) {
+            clearTimeout(peekTimer);
+            const pill = document.getElementById('reader-edge-exit-pill');
+            const icon = document.getElementById('reader-edge-exit-icon');
+            if (pill) {
+              const progress = Math.min(1, pull / 90);
+              pill.style.left = edgeExitSide === 'left' ? `${Math.min(28, pull * 0.35)}px` : 'auto';
+              pill.style.right = edgeExitSide === 'right' ? `${Math.min(28, pull * 0.35)}px` : 'auto';
+              pill.style.opacity = String(0.35 + progress * 0.65);
+              pill.style.transform = `translateY(-50%) scale(${0.88 + progress * 0.14})`;
+              pill.classList.toggle('ready', pull >= 85);
+            }
+            if (icon) {
+              icon.innerHTML = edgeExitSide === 'right'
+                ? '<path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>'
+                : '<path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>';
+            }
+            edgeExitTriggered = pull >= 85;
+          }
+        }, { passive: true });
+
+        overlay.addEventListener('touchend', () => {
+          if (edgeExitTriggered) {
+            resetEdgeExitPill();
+            pageSwipeStartX = null;
+            _readerSwipeStartY = null;
+            closeReader();
+            return;
+          }
+          resetEdgeExitPill();
+        }, { passive: true });
+
+        overlay.addEventListener('touchcancel', resetEdgeExitPill, { passive: true });
+      }
+
       area.addEventListener('touchmove', (e) => {
         const tPt = e.touches && e.touches[0];
         if (!tPt) return;
@@ -2923,6 +3569,7 @@
         if (!e.target.closest('.manga-page-stage')) onPagePointerDown(readerState.page, e);
       }, { passive: true });
       area.addEventListener('touchend', (e) => {
+        if (edgeExitTriggered) return;
         if (!e.target.closest('.manga-page-stage')) onPagePointerUp(readerState.page, e);
       }, { passive: true });
       area.addEventListener('mousedown', (e) => {
@@ -3062,11 +3709,13 @@
     function closeReader() {
       if (pageObserver) { pageObserver.disconnect(); pageObserver = null; }
       clearTimeout(peekTimer);
+      resetEdgeExitPill();
       readerState.commentsDrawerOpen = false;
       document.getElementById('chapter-comments-drawer')?.classList.add('hidden');
       document.getElementById('reader-settings-panel')?.classList.add('hidden');
       document.getElementById('reader-translator-bar')?.classList.add('hidden');
       document.getElementById('reader-overlay')?.classList.add('hidden');
+      document.getElementById('ios-floating-dock')?.classList.remove('dock-hidden');
       document.body.style.overflow = '';
     }
     function toggleReaderMode() {
@@ -3109,7 +3758,7 @@
     function prevChapter() { const i = readerState.chaptersList.findIndex(c => c.id === readerState.chapterId); if (i > 0) openRealChapter(readerState.mangaId, readerState.chaptersList[i - 1].id); }
 
     // -----------------------------------------------------------------------
-    // 17. FULL STEALTH OWNER PANEL (5 Rapid Logo Taps / #owner / Ctrl+Shift+L)
+    // 17. FULL NO-CODE OWNER CMS (Works, Status, Hide/Delete, Shelves, Hero, Recs, Chapters, Gemini API)
     // -----------------------------------------------------------------------
     function handleBrandTap() {
       brandTapCount++; clearTimeout(brandTapTimer);
@@ -3119,7 +3768,14 @@
     }
     function openOwnerModal() { document.getElementById('owner-modal').classList.remove('hidden'); document.body.style.overflow = 'hidden'; renderOwnerModal(); }
     function closeOwnerModal() { document.getElementById('owner-modal').classList.add('hidden'); document.body.style.overflow = ''; }
-    function setOwnerTab(tab) { ownerTab = tab; renderOwnerModal(); }
+    function setOwnerTab(tab) { ownerTab = tab; ownerEditingWorkId = null; renderOwnerModal(); }
+
+    function ownerQuickEditWork(mangaId) {
+      closeDetailModal();
+      ownerTab = 'works';
+      ownerEditingWorkId = mangaId;
+      openOwnerModal();
+    }
 
     async function verifyOwnerPin(e) {
       e.preventDefault();
@@ -3127,11 +3783,248 @@
       const val = document.getElementById('owner-pin-input').value.trim();
       const h = await hashPin(val);
       if (h === state.ownerPinHash || h === state.ownerPinFallback || h === DEFAULT_PIN_SHA256) {
-        ownerUnlocked = true; ownerFailed = 0; renderOwnerModal();
+        ownerUnlocked = true; ownerFailed = 0;
+        updateOwnerQuickBadge();
+        renderOwnerModal();
       } else {
         ownerFailed++;
         if (ownerFailed >= 5) { ownerLockUntil = Date.now() + 30000; ownerFailed = 0; }
         showToast(t('pinWrong'), 'danger'); renderOwnerModal();
+      }
+    }
+
+    function ownerSetWorksQuery(q) { ownerWorksQuery = q; renderOwnerModal(); }
+    function ownerSetWorksFilter(f) { ownerWorksFilter = f; renderOwnerModal(); }
+    function ownerStartEditWork(id) { ownerEditingWorkId = (ownerEditingWorkId === id ? null : id); renderOwnerModal(); }
+
+    function ownerQuickChangeStatus(mangaId, newStatus) {
+      if (!state.catalogOverrides) state.catalogOverrides = {};
+      state.catalogOverrides[mangaId] = Object.assign({}, state.catalogOverrides[mangaId] || {}, { status: newStatus });
+      saveState();
+      renderCurrentView();
+      if (currentDetailId === mangaId && !document.getElementById('detail-modal').classList.contains('hidden')) {
+        const m = getAllManga().find(x => x.id === mangaId);
+        if (m) renderDetailModal(m);
+      }
+      showToast(`${state.lang === 'ar' ? 'تم تحديث الحالة إلى:' : 'Status updated:'} ${statusLabel(newStatus)}`);
+    }
+
+    function ownerToggleHideWork(mangaId) {
+      if (!state.catalogOverrides) state.catalogOverrides = {};
+      const cur = state.catalogOverrides[mangaId] || {};
+      const nextHidden = !cur.hidden;
+      state.catalogOverrides[mangaId] = Object.assign({}, cur, { hidden: nextHidden });
+      saveState();
+      renderOwnerModal();
+      renderCurrentView();
+      showToast(nextHidden ? (state.lang === 'ar' ? 'تم إخفاء العمل من الموقع' : 'Work hidden') : (state.lang === 'ar' ? 'تم إظهار العمل مجدداً' : 'Work visible'));
+    }
+
+    async function ownerDeleteWork(mangaId) {
+      const isCustom = customWorks.some(w => w.id === mangaId);
+      if (isCustom) {
+        await idbDelete('customWorks', mangaId);
+        customWorks = await idbGetAll('customWorks');
+      } else {
+        if (!Array.isArray(state.deletedWorkIds)) state.deletedWorkIds = [];
+        if (!state.deletedWorkIds.includes(mangaId)) state.deletedWorkIds.push(mangaId);
+      }
+      if (state.heroConfig && Array.isArray(state.heroConfig.workIds)) {
+        state.heroConfig.workIds = state.heroConfig.workIds.filter(x => x !== mangaId);
+      }
+      saveState();
+      if (ownerEditingWorkId === mangaId) ownerEditingWorkId = null;
+      renderOwnerModal();
+      renderCurrentView();
+      showToast(state.lang === 'ar' ? 'تم حذف العمل بالكامل' : 'Work deleted');
+    }
+
+    function ownerRestoreWork(mangaId) {
+      state.deletedWorkIds = (state.deletedWorkIds || []).filter(id => id !== mangaId);
+      saveState(); renderOwnerModal(); renderCurrentView();
+      showToast(state.lang === 'ar' ? 'تم استعادة العمل' : 'Work restored');
+    }
+
+    function ownerRestoreAllDeleted() {
+      state.deletedWorkIds = [];
+      saveState(); renderOwnerModal(); renderCurrentView();
+      showToast(state.lang === 'ar' ? 'تمت استعادة جميع الأعمال المحذوفة' : 'All deleted works restored');
+    }
+
+    function ownerSaveWorkEdit(e, mangaId) {
+      e.preventDefault();
+      const checkedGenres = Array.from(document.querySelectorAll('#owner-edit-genres input:checked')).map(el => el.value);
+      const ov = Object.assign({}, (state.catalogOverrides && state.catalogOverrides[mangaId]) || {}, {
+        title: { ar: document.getElementById('oe-title-ar').value.trim(), en: document.getElementById('oe-title-en').value.trim() },
+        author: { ar: document.getElementById('oe-author-ar').value.trim(), en: document.getElementById('oe-author-en').value.trim() },
+        status: document.getElementById('oe-status').value,
+        format: document.getElementById('oe-format').value,
+        year: Number(document.getElementById('oe-year').value) || 2024,
+        malScore: Number(document.getElementById('oe-score').value) || 8.5,
+        coverUrl: sanitizeURL(document.getElementById('oe-cover').value),
+        bannerUrl: sanitizeURL(document.getElementById('oe-banner').value),
+        synopsis: { ar: document.getElementById('oe-syn-ar').value.trim(), en: document.getElementById('oe-syn-en').value.trim() },
+        genres: checkedGenres.length ? checkedGenres : ['action']
+      });
+      if (!state.catalogOverrides) state.catalogOverrides = {};
+      state.catalogOverrides[mangaId] = ov;
+      saveState();
+      ownerEditingWorkId = null;
+      renderOwnerModal(); renderCurrentView();
+      showToast(state.lang === 'ar' ? 'تم حفظ تعديلات العمل بنجاح' : 'Work changes saved');
+    }
+
+    function ownerToggleHeroVisible() {
+      if (!state.heroConfig) state.heroConfig = structuredClone(defaultState.heroConfig);
+      state.heroConfig.visible = state.heroConfig.visible === false ? true : false;
+      saveState(); renderOwnerModal(); renderCurrentView();
+    }
+    function ownerAddHeroWork() {
+      const id = document.getElementById('owner-hero-add-sel')?.value;
+      if (!id) return;
+      if (!state.heroConfig) state.heroConfig = structuredClone(defaultState.heroConfig);
+      if (!state.heroConfig.workIds.includes(id)) state.heroConfig.workIds.push(id);
+      saveState(); renderOwnerModal(); renderCurrentView();
+    }
+    function ownerRemoveHeroWork(id) {
+      if (!state.heroConfig) return;
+      state.heroConfig.workIds = (state.heroConfig.workIds || []).filter(x => x !== id);
+      saveState(); renderOwnerModal(); renderCurrentView();
+    }
+    function ownerToggleSmartBecause() {
+      state.showSmartBecauseShelf = state.showSmartBecauseShelf === false ? true : false;
+      saveState(); renderOwnerModal(); renderCurrentView();
+    }
+    function ownerToggleShelfVisible(shelfId) {
+      const sh = (state.homeShelves || []).find(s => s.id === shelfId);
+      if (!sh) return;
+      sh.visible = sh.visible === false ? true : false;
+      saveState(); renderOwnerModal(); renderCurrentView();
+    }
+    function ownerMoveShelf(shelfId, dir) {
+      const arr = state.homeShelves || [];
+      const i = arr.findIndex(s => s.id === shelfId);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= arr.length) return;
+      const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+      saveState(); renderOwnerModal(); renderCurrentView();
+    }
+    function ownerSelectShelfToEdit(shelfId) {
+      ownerEditingShelfId = (ownerEditingShelfId === shelfId ? null : shelfId);
+      renderOwnerModal();
+    }
+    function ownerRenameShelf(shelfId) {
+      const sh = (state.homeShelves || []).find(s => s.id === shelfId);
+      if (!sh) return;
+      const ar = document.getElementById('os-title-ar-' + shelfId)?.value.trim();
+      const en = document.getElementById('os-title-en-' + shelfId)?.value.trim();
+      if (ar) sh.title.ar = ar;
+      if (en) sh.title.en = en;
+      saveState(); renderOwnerModal(); renderCurrentView();
+      showToast(state.lang === 'ar' ? 'تم تحديث اسم الصف' : 'Shelf renamed');
+    }
+    function ownerAddWorkToShelf(shelfId) {
+      const sh = (state.homeShelves || []).find(s => s.id === shelfId);
+      const workId = document.getElementById('os-add-work-' + shelfId)?.value;
+      if (!sh || !workId) return;
+      sh.excludedIds = (sh.excludedIds || []).filter(x => x !== workId);
+      sh.pinnedIds = sh.pinnedIds || [];
+      if (!sh.pinnedIds.includes(workId)) sh.pinnedIds.unshift(workId);
+      saveState(); renderOwnerModal(); renderCurrentView();
+    }
+    function ownerRemoveWorkFromShelf(shelfId, workId) {
+      const sh = (state.homeShelves || []).find(s => s.id === shelfId);
+      if (!sh) return;
+      sh.pinnedIds = (sh.pinnedIds || []).filter(x => x !== workId);
+      sh.excludedIds = sh.excludedIds || [];
+      if (sh.type !== 'custom' && !sh.excludedIds.includes(workId)) sh.excludedIds.push(workId);
+      saveState(); renderOwnerModal(); renderCurrentView();
+    }
+    function ownerDeleteShelf(shelfId) {
+      state.homeShelves = (state.homeShelves || []).filter(s => s.id !== shelfId);
+      if (ownerEditingShelfId === shelfId) ownerEditingShelfId = null;
+      saveState(); renderOwnerModal(); renderCurrentView();
+    }
+    function ownerCreateCustomShelf() {
+      const ar = (document.getElementById('os-new-ar')?.value || '').trim();
+      const en = (document.getElementById('os-new-en')?.value || '').trim();
+      if (!ar && !en) return;
+      const id = 'shelf-custom-' + Date.now();
+      state.homeShelves.unshift({ id, type: 'custom', title: { ar: ar || en, en: en || ar }, visible: true, pinnedIds: [], excludedIds: [] });
+      ownerEditingShelfId = id;
+      saveState(); renderOwnerModal(); renderCurrentView();
+      showToast(state.lang === 'ar' ? 'تم إنشاء القائمة الأفقية — أضف الأعمال داخلها الآن' : 'Custom shelf created');
+    }
+
+    function ownerToggleRecsSection() {
+      state.showCommunityRecs = state.showCommunityRecs === false ? true : false;
+      saveState(); renderOwnerModal(); renderCurrentView();
+    }
+    function ownerToggleRecHidden(recId) {
+      const r = (state.recommendations || []).find(x => x.id === recId);
+      if (!r) return;
+      r.hidden = !r.hidden;
+      saveState(); renderOwnerModal(); renderCurrentView();
+    }
+    function ownerToggleRecPinned(recId) {
+      const r = (state.recommendations || []).find(x => x.id === recId);
+      if (!r) return;
+      r.pinned = !r.pinned;
+      saveState(); renderOwnerModal(); renderCurrentView();
+    }
+    function ownerDeleteRec(recId) {
+      state.recommendations = (state.recommendations || []).filter(x => x.id !== recId);
+      saveState(); renderOwnerModal(); renderCurrentView();
+    }
+    function ownerAddOfficialRec() {
+      const srcId = document.getElementById('orec-src')?.value;
+      const tgtId = document.getElementById('orec-tgt')?.value;
+      const reason = (document.getElementById('orec-reason')?.value || '').trim();
+      if (!srcId || !tgtId || srcId === tgtId || !reason) {
+        showToast(state.lang === 'ar' ? 'اختر عملين مختلفين واكتب سبب الترشيح' : 'Choose two different works and a reason', 'danger');
+        return;
+      }
+      state.recommendations.unshift({
+        id: 'rec-owner-' + Date.now(), sourceId: srcId, targetId: tgtId,
+        author: state.lang === 'ar' ? 'ترشيح المالك 👑' : 'Owner Pick 👑',
+        reason, votes: 99, pinned: true, hidden: false, ts: Date.now()
+      });
+      saveState(); renderOwnerModal(); renderCurrentView();
+      showToast(state.lang === 'ar' ? 'تمت إضافة الترشيح وتثبيته' : 'Recommendation added & pinned');
+    }
+
+    function saveOwnerGeminiSettings() {
+      const k = (document.getElementById('owner-gemini-key')?.value || '').trim();
+      const m = document.getElementById('owner-gemini-model')?.value || 'gemini-2.5-flash';
+      state.geminiApiKey = k;
+      state.geminiModel = m;
+      saveState();
+      showToast(k ? (state.lang === 'ar' ? 'تم حفظ مفتاح وإعدادات الترجمة' : 'Gemini API settings saved') : (state.lang === 'ar' ? 'تم مسح المفتاح' : 'API key cleared'));
+    }
+
+    async function testOwnerGeminiKey() {
+      saveOwnerGeminiSettings();
+      const apiKey = (state.geminiApiKey || '').trim();
+      const model = state.geminiModel || 'gemini-2.5-flash';
+      const out = document.getElementById('owner-gemini-test-out');
+      if (!apiKey) {
+        if (out) out.textContent = state.lang === 'ar' ? '❌ أدخل المفتاح أولاً' : '❌ Enter API key first';
+        return;
+      }
+      if (out) out.textContent = state.lang === 'ar' ? '⏳ جاري اختبار الاتصال...' : '⏳ Testing connection...';
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply with OK' }] }] })
+        });
+        if (res.ok) {
+          if (out) out.textContent = state.lang === 'ar' ? '✅ المفتاح شغّال بنجاح والترجمة جاهزة!' : '✅ Key works! AI Translation is ready.';
+        } else {
+          if (out) out.textContent = `❌ HTTP ${res.status} — ${state.lang === 'ar' ? 'تأكد من صحة المفتاح أو جرب موديل آخر' : 'Check key or try another model'}`;
+        }
+      } catch {
+        if (out) out.textContent = state.lang === 'ar' ? '❌ تعذر الاتصال بخادم Google' : '❌ Network error';
       }
     }
 
@@ -3149,16 +4042,16 @@
             const r = await fetch(`https://api.jikan.moe/v4/${mal[1].toLowerCase()}/${mal[2]}`, { signal: ctrl.signal });
             if (r.ok) {
               const d = (await r.json()).data;
-              if (d) resObj = { title: d.title_english || d.title, cover: d.images?.jpg?.large_image_url || '', author: d.authors?.[0]?.name || d.studios?.[0]?.name || 'Author', score: d.score || 8.5, syn: d.synopsis || '' };
+              if (d) resObj = { title: d.title_english || d.title, cover: d.images?.jpg?.large_image_url || '', author: d.authors?.[0]?.name || d.studios?.[0]?.name || 'Author', score: d.score || 8.5, syn: d.synopsis || '', status: (d.status || '').toLowerCase().includes('finish') ? 'completed' : 'ongoing' };
             }
           } catch {}
         }
         if (!resObj) {
-          const q = 'query ($s: String) { Media(search: $s, type: MANGA) { title { english romaji } coverImage { extraLarge large } averageScore description(asHtml: false) } }';
+          const q = 'query ($s: String) { Media(search: $s, type: MANGA) { title { english romaji } coverImage { extraLarge large } averageScore status description(asHtml: false) } }';
           const r2 = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: q, variables: { s: raw } }), signal: ctrl.signal });
           if (r2.ok) {
             const d2 = (await r2.json())?.data?.Media;
-            if (d2) resObj = { title: d2.title?.english || d2.title?.romaji || raw, cover: d2.coverImage?.extraLarge || d2.coverImage?.large || '', author: 'AniList', score: d2.averageScore ? (d2.averageScore / 10).toFixed(2) : 8.5, syn: (d2.description || '').replace(/<[^>]*>/g, '') };
+            if (d2) resObj = { title: d2.title?.english || d2.title?.romaji || raw, cover: d2.coverImage?.extraLarge || d2.coverImage?.large || '', author: 'AniList', score: d2.averageScore ? (d2.averageScore / 10).toFixed(2) : 8.5, syn: (d2.description || '').replace(/<[^>]*>/g, ''), status: d2.status === 'FINISHED' ? 'completed' : (d2.status === 'HIATUS' ? 'hiatus' : 'ongoing') };
           }
         }
         if (!resObj) throw new Error('NF');
@@ -3167,6 +4060,8 @@
         document.getElementById('om-cover').value = sanitizeURL(resObj.cover);
         document.getElementById('om-author').value = resObj.author;
         document.getElementById('om-score').value = resObj.score;
+        const stEl = document.getElementById('om-status');
+        if (stEl && resObj.status) stEl.value = resObj.status;
         document.getElementById('om-syn-ar').value = resObj.syn.slice(0, 320);
         document.getElementById('om-syn-en').value = resObj.syn.slice(0, 320);
         showToast(t('fetchSuccess'));
@@ -3177,8 +4072,11 @@
     async function saveOwnerWork(e) {
       e.preventDefault();
       const w = {
-        id: 'custom-' + Date.now(), format: document.getElementById('om-format').value, status: 'ongoing',
-        year: new Date().getFullYear(), malScore: Number(document.getElementById('om-score').value) || 8.5, pop: 90,
+        id: 'custom-' + Date.now(),
+        format: document.getElementById('om-format').value,
+        status: document.getElementById('om-status')?.value || 'ongoing',
+        year: Number(document.getElementById('om-year')?.value) || new Date().getFullYear(),
+        malScore: Number(document.getElementById('om-score').value) || 8.5, pop: 90,
         title: { ar: document.getElementById('om-title-ar').value.trim(), en: document.getElementById('om-title-en').value.trim() },
         author: { ar: document.getElementById('om-author').value.trim() || 'Unknown', en: document.getElementById('om-author').value.trim() || 'Unknown' },
         aliases: [], genres: ['action', 'fantasy'], coverUrl: sanitizeURL(document.getElementById('om-cover').value),
@@ -3259,6 +4157,24 @@
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'sayro-backup.json'; a.click();
     }
 
+    async function importBackupJSON(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        if (parsed.state) { Object.assign(state, parsed.state); saveState(); }
+        if (Array.isArray(parsed.customWorks)) {
+          for (const w of parsed.customWorks) await idbPut('customWorks', w);
+          customWorks = await idbGetAll('customWorks');
+        }
+        applyLanguage();
+        renderOwnerModal();
+        showToast(state.lang === 'ar' ? 'تم استيراد النسخة الاحتياطية بنجاح' : 'Backup imported successfully');
+      } catch {
+        showToast(state.lang === 'ar' ? 'ملف النسخة الاحتياطية غير صالح' : 'Invalid backup file', 'danger');
+      }
+    }
+
     async function renderOwnerModal() {
       const body = document.getElementById('owner-modal-body');
       if (!ownerUnlocked) {
@@ -3278,8 +4194,222 @@
       }
 
       const allCh = await idbGetAll('chapters');
+      const allVisible = getAllManga();
+      const allIncludingHidden = getAllManga({ includeHidden: true });
+      const allIncludingDeleted = getAllManga({ includeHidden: true, includeDeleted: true });
       let tabHTML = '';
-      if (ownerTab === 'add') {
+
+      if (ownerTab === 'works') {
+        let list = allIncludingDeleted.filter(w => {
+          if (ownerWorksFilter === 'visible') return !w.hidden && !w.isDeleted;
+          if (ownerWorksFilter === 'hidden') return w.hidden && !w.isDeleted;
+          if (ownerWorksFilter === 'deleted') return w.isDeleted;
+          return !w.isDeleted;
+        });
+        if (ownerWorksQuery.trim()) list = list.filter(w => smartMatches(w, ownerWorksQuery));
+        const editTarget = ownerEditingWorkId ? allIncludingHidden.find(w => w.id === ownerEditingWorkId) : null;
+
+        tabHTML = `
+          <div class="space-y-3">
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input type="text" value="${escapeHTML(ownerWorksQuery)}" oninput="ownerSetWorksQuery(this.value)" placeholder="${state.lang === 'ar' ? 'ابحث لتعديل أو إخفاء أو حذف أي عمل...' : 'Search any work to edit, hide, or delete...'}" class="flex-1 bg-[#0a0b0f] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white" />
+              <div class="flex gap-1.5 flex-wrap">
+                ${[['all', state.lang === 'ar' ? 'الكل' : 'All'], ['visible', state.lang === 'ar' ? 'الظاهرة' : 'Visible'], ['hidden', state.lang === 'ar' ? 'المخفية' : 'Hidden'], ['deleted', `${state.lang === 'ar' ? 'المحذوفة' : 'Deleted'} (${(state.deletedWorkIds || []).length})`]].map(([k, lbl]) =>
+                  `<button type="button" onclick="ownerSetWorksFilter('${k}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border ${ownerWorksFilter === k ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-400'}">${lbl}</button>`
+                ).join('')}
+              </div>
+            </div>
+
+            ${editTarget ? `
+              <form onsubmit="ownerSaveWorkEdit(event, '${escapeHTML(editTarget.id)}')" class="p-4 rounded-2xl bg-[#0a0b0f] border border-amber-500/35 space-y-3">
+                <div class="flex items-center justify-between">
+                  <h4 class="text-xs sm:text-sm font-extrabold text-amber-300">✏️ ${state.lang === 'ar' ? 'تعديل:' : 'Editing:'} ${escapeHTML(loc(editTarget.title))}</h4>
+                  <button type="button" onclick="ownerStartEditWork('${escapeHTML(editTarget.id)}')" class="text-xs text-zinc-400 hover:text-white">✕</button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input id="oe-title-ar" type="text" value="${escapeHTML(loc(editTarget.title, 'ar'))}" placeholder="العنوان بالعربي" required class="bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+                  <input id="oe-title-en" type="text" value="${escapeHTML(loc(editTarget.title, 'en'))}" placeholder="English Title" required class="bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+                  <input id="oe-author-ar" type="text" value="${escapeHTML(loc(editTarget.author, 'ar'))}" placeholder="المؤلف (عربي)" class="bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+                  <input id="oe-author-en" type="text" value="${escapeHTML(loc(editTarget.author, 'en'))}" placeholder="Author (EN)" class="bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+                  <div class="grid grid-cols-2 gap-2">
+                    <select id="oe-status" class="bg-[#12141c] border border-white/10 rounded-xl px-2.5 py-2 text-xs font-bold text-white">
+                      <option value="ongoing"${editTarget.status === 'ongoing' ? ' selected' : ''}>${t('ongoing')}</option>
+                      <option value="completed"${editTarget.status === 'completed' ? ' selected' : ''}>${t('completedStatus')}</option>
+                      <option value="hiatus"${editTarget.status === 'hiatus' ? ' selected' : ''}>${t('hiatus')}</option>
+                    </select>
+                    <select id="oe-format" class="bg-[#12141c] border border-white/10 rounded-xl px-2.5 py-2 text-xs font-bold text-white">
+                      <option value="manga"${editTarget.format === 'manga' ? ' selected' : ''}>Manga</option>
+                      <option value="manhwa"${editTarget.format === 'manhwa' ? ' selected' : ''}>Manhwa</option>
+                    </select>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2">
+                    <input id="oe-year" type="number" value="${escapeHTML(editTarget.year || 2024)}" placeholder="Year" class="bg-[#12141c] border border-white/10 rounded-xl px-2.5 py-2 text-xs text-white font-latin" />
+                    <input id="oe-score" type="number" step="0.01" value="${escapeHTML(editTarget.malScore || 8.5)}" placeholder="MAL Score" class="bg-[#12141c] border border-white/10 rounded-xl px-2.5 py-2 text-xs text-white font-latin" />
+                  </div>
+                  <input id="oe-cover" type="url" value="${escapeHTML(editTarget.coverUrl || '')}" placeholder="Cover URL" class="bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-latin" />
+                  <input id="oe-banner" type="url" value="${escapeHTML(editTarget.bannerUrl || '')}" placeholder="Banner URL (optional)" class="bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-latin" />
+                  <textarea id="oe-syn-ar" rows="2" placeholder="القصة بالعربي" class="bg-[#12141c] border border-white/10 rounded-xl p-2.5 text-xs text-white">${escapeHTML(loc(editTarget.synopsis, 'ar'))}</textarea>
+                  <textarea id="oe-syn-en" rows="2" placeholder="English Synopsis" class="bg-[#12141c] border border-white/10 rounded-xl p-2.5 text-xs text-white">${escapeHTML(loc(editTarget.synopsis, 'en'))}</textarea>
+                </div>
+                <div id="owner-edit-genres" class="flex flex-wrap gap-1.5 pt-1">
+                  ${GENRES.map(g => `<label class="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#12141c] border border-white/10 text-[11px] text-zinc-300 cursor-pointer"><input type="checkbox" value="${g.key}" ${(editTarget.genres || []).includes(g.key) ? 'checked' : ''} class="accent-rose-600" /><span>${escapeHTML(g[state.lang])}</span></label>`).join('')}
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl accent-bg text-white text-xs font-bold">${state.lang === 'ar' ? 'حفظ كافة التعديلات' : 'Save All Changes'}</button>
+              </form>` : ''}
+
+            <div class="space-y-2 max-h-[46vh] overflow-y-auto pe-1">
+              ${list.map(w => `
+                <div class="p-2.5 rounded-xl bg-[#0a0b0f] border ${w.hidden ? 'border-amber-500/30 opacity-75' : 'border-white/[0.07]'} flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div class="w-9 h-12 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(w)}</div>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <h4 class="text-xs font-bold text-white truncate">${escapeHTML(loc(w.title))}</h4>
+                        ${w.hidden ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">${t('hiddenBadge')}</span>` : ''}
+                      </div>
+                      <p class="text-[10px] text-zinc-500 truncate font-latin">${escapeHTML(loc(w.title, 'en'))} • ${w.year}</p>
+                    </div>
+                  </div>
+                  ${w.isDeleted ? `
+                    <button type="button" onclick="ownerRestoreWork('${escapeHTML(w.id)}')" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold">${t('restoreDeleted')}</button>
+                  ` : `
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <select onchange="ownerQuickChangeStatus('${escapeHTML(w.id)}', this.value)" class="bg-[#12141c] border border-white/10 rounded-lg px-2 py-1 text-[11px] font-bold ${statusColorClass(w.status)}">
+                        <option value="ongoing"${w.status === 'ongoing' ? ' selected' : ''}>${t('ongoing')}</option>
+                        <option value="completed"${w.status === 'completed' ? ' selected' : ''}>${t('completedStatus')}</option>
+                        <option value="hiatus"${w.status === 'hiatus' ? ' selected' : ''}>${t('hiatus')}</option>
+                      </select>
+                      <button type="button" onclick="ownerStartEditWork('${escapeHTML(w.id)}')" class="px-2.5 py-1 rounded-lg bg-[#181b25] hover:bg-white/15 text-xs font-bold text-zinc-200">${t('editWork')}</button>
+                      <button type="button" onclick="ownerToggleHideWork('${escapeHTML(w.id)}')" class="px-2.5 py-1 rounded-lg bg-[#181b25] hover:bg-white/15 text-xs font-bold ${w.hidden ? 'text-emerald-300' : 'text-amber-300'}">${w.hidden ? t('showWork') : t('hideWork')}</button>
+                      <button type="button" onclick="ownerDeleteWork('${escapeHTML(w.id)}')" class="px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-xs font-bold text-rose-300">🗑</button>
+                    </div>`}
+                </div>`).join('')}
+            </div>
+          </div>`;
+      } else if (ownerTab === 'shelves') {
+        const heroIds = (state.heroConfig && state.heroConfig.workIds) || [];
+        tabHTML = `
+          <div class="space-y-4 max-h-[58vh] overflow-y-auto pe-1">
+            <div class="p-4 rounded-xl bg-[#0a0b0f] border border-white/[0.08] space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h4 class="text-xs sm:text-sm font-extrabold text-amber-300">🎬 ${state.lang === 'ar' ? 'البطاقة الترويجية الرئيسية (Hero)' : 'Hero Featured Carousel'}</h4>
+                <div class="flex items-center gap-2">
+                  <button type="button" onclick="ownerToggleHeroVisible()" class="px-3 py-1 rounded-lg text-xs font-bold ${(state.heroConfig?.visible !== false) ? 'bg-emerald-500/20 text-emerald-300' : 'bg-zinc-800 text-zinc-400'}">${(state.heroConfig?.visible !== false) ? (state.lang === 'ar' ? 'ظاهرة ✓' : 'Visible ✓') : (state.lang === 'ar' ? 'مخفية' : 'Hidden')}</button>
+                  <button type="button" onclick="ownerToggleSmartBecause()" class="px-3 py-1 rounded-lg text-xs font-bold ${(state.showSmartBecauseShelf !== false) ? 'bg-emerald-500/20 text-emerald-300' : 'bg-zinc-800 text-zinc-400'}">${state.lang === 'ar' ? 'صف إذا أعجبك:' : 'Because You Liked:'} ${(state.showSmartBecauseShelf !== false) ? '✓' : '✕'}</button>
+                </div>
+              </div>
+              <div class="flex gap-2">
+                <select id="owner-hero-add-sel" class="flex-1 bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-white">
+                  ${allVisible.map(m => `<option value="${escapeHTML(m.id)}">${escapeHTML(loc(m.title))}</option>`).join('')}
+                </select>
+                <button type="button" onclick="ownerAddHeroWork()" class="px-3.5 py-2 rounded-xl accent-bg text-white text-xs font-bold">+ ${state.lang === 'ar' ? 'إضافة للبطاقة' : 'Add to Hero'}</button>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${heroIds.map(id => {
+                  const m = allVisible.find(x => x.id === id);
+                  if (!m) return '';
+                  return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#181b25] border border-white/10 text-xs font-bold text-white">${escapeHTML(loc(m.title))}<button type="button" onclick="ownerRemoveHeroWork('${escapeHTML(id)}')" class="text-rose-400 hover:text-rose-300">✕</button></span>`;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#0a0b0f] border border-white/[0.08] space-y-2.5">
+              <h4 class="text-xs font-extrabold text-white">+ ${t('addShelf')}</h4>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input id="os-new-ar" type="text" placeholder="${state.lang === 'ar' ? 'اسم الصف بالعربي (مثال: اختياراتي)' : 'Shelf Title (AR)'}" class="bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+                <input id="os-new-en" type="text" placeholder="Shelf Title (EN)" class="bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+                <button type="button" onclick="ownerCreateCustomShelf()" class="py-2 rounded-xl accent-bg text-white text-xs font-bold">${t('create')}</button>
+              </div>
+            </div>
+
+            <div class="space-y-2.5">
+              ${(state.homeShelves || []).map((sh, idx) => {
+                const resolved = resolveShelfWorks(sh, allVisible);
+                const isEditing = ownerEditingShelfId === sh.id;
+                return `
+                  <div class="p-3.5 rounded-xl bg-[#0a0b0f] border ${sh.visible === false ? 'border-white/5 opacity-60' : 'border-white/[0.09]'} space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <h4 class="text-xs sm:text-sm font-extrabold text-white">${escapeHTML(loc(sh.title))} <span class="text-[10px] text-zinc-500 font-latin">(${resolved.length})</span></h4>
+                      </div>
+                      <div class="flex items-center gap-1">
+                        <button type="button" onclick="ownerMoveShelf('${escapeHTML(sh.id)}', -1)" ${idx === 0 ? 'disabled' : ''} class="px-2 py-1 rounded bg-[#181b25] text-xs text-zinc-300 disabled:opacity-30">↑</button>
+                        <button type="button" onclick="ownerMoveShelf('${escapeHTML(sh.id)}', 1)" ${idx === state.homeShelves.length - 1 ? 'disabled' : ''} class="px-2 py-1 rounded bg-[#181b25] text-xs text-zinc-300 disabled:opacity-30">↓</button>
+                        <button type="button" onclick="ownerToggleShelfVisible('${escapeHTML(sh.id)}')" class="px-2.5 py-1 rounded text-[11px] font-bold ${sh.visible === false ? 'bg-zinc-800 text-zinc-400' : 'bg-emerald-500/20 text-emerald-300'}">${sh.visible === false ? t('showWork') : t('hideWork')}</button>
+                        <button type="button" onclick="ownerSelectShelfToEdit('${escapeHTML(sh.id)}')" class="px-2.5 py-1 rounded bg-[#181b25] text-[11px] font-bold text-amber-300">${state.lang === 'ar' ? 'الأعمال / الاسم' : 'Edit Items'}</button>
+                        ${sh.type === 'custom' ? `<button type="button" onclick="ownerDeleteShelf('${escapeHTML(sh.id)}')" class="px-2 py-1 rounded bg-rose-500/15 text-xs text-rose-300">🗑</button>` : ''}
+                      </div>
+                    </div>
+                    ${isEditing ? `
+                      <div class="pt-2 border-t border-white/[0.08] space-y-3">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <input id="os-title-ar-${escapeHTML(sh.id)}" type="text" value="${escapeHTML(sh.title?.ar || '')}" class="bg-[#12141c] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+                          <input id="os-title-en-${escapeHTML(sh.id)}" type="text" value="${escapeHTML(sh.title?.en || '')}" class="bg-[#12141c] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white" />
+                          <button type="button" onclick="ownerRenameShelf('${escapeHTML(sh.id)}')" class="py-1.5 rounded-lg bg-[#181b25] hover:bg-white/15 text-xs font-bold text-white">${state.lang === 'ar' ? 'حفظ الاسم' : 'Save Name'}</button>
+                        </div>
+                        <div class="flex gap-2">
+                          <select id="os-add-work-${escapeHTML(sh.id)}" class="flex-1 bg-[#12141c] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white">
+                            ${allVisible.map(m => `<option value="${escapeHTML(m.id)}">${escapeHTML(loc(m.title))}</option>`).join('')}
+                          </select>
+                          <button type="button" onclick="ownerAddWorkToShelf('${escapeHTML(sh.id)}')" class="px-3 py-1.5 rounded-lg accent-bg text-white text-xs font-bold">+ ${state.lang === 'ar' ? 'إضافة للصف' : 'Add Work'}</button>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                          ${resolved.map(m => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#181b25] border border-white/10 text-[11px] font-semibold text-zinc-200">${escapeHTML(loc(m.title))}<button type="button" onclick="ownerRemoveWorkFromShelf('${escapeHTML(sh.id)}', '${escapeHTML(m.id)}')" class="text-rose-400 font-bold">✕</button></span>`).join('') || `<span class="text-xs text-zinc-500">—</span>`}
+                        </div>
+                      </div>` : ''}
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>`;
+      } else if (ownerTab === 'recs') {
+        tabHTML = `
+          <div class="space-y-4 max-h-[58vh] overflow-y-auto pe-1">
+            <div class="p-3.5 rounded-xl bg-[#0a0b0f] border border-white/[0.08] flex items-center justify-between">
+              <div>
+                <h4 class="text-xs sm:text-sm font-extrabold text-white">${state.lang === 'ar' ? 'إظهار قسم الترشيحات في الموقع' : 'Show Recommendations Section'}</h4>
+                <p class="text-[11px] text-zinc-400">${state.lang === 'ar' ? 'يتحكم بظهور شريط الترشيحات في الصفحة الرئيسية وصفحات الأعمال' : 'Controls visibility on Home & Work Detail pages'}</p>
+              </div>
+              <button type="button" onclick="ownerToggleRecsSection()" class="px-4 py-2 rounded-xl text-xs font-bold ${state.showCommunityRecs !== false ? 'bg-emerald-500/20 text-emerald-300' : 'bg-zinc-800 text-zinc-400'}">${state.showCommunityRecs !== false ? (state.lang === 'ar' ? 'ظاهر ✓' : 'Visible ✓') : (state.lang === 'ar' ? 'مخفي' : 'Hidden')}</button>
+            </div>
+
+            <div class="p-4 rounded-xl bg-[#0a0b0f] border border-white/[0.08] space-y-2.5">
+              <h4 class="text-xs font-extrabold text-amber-300">👑 ${state.lang === 'ar' ? 'إضافة ترشيح رسمي مثبّت من المالك' : 'Add Pinned Owner Recommendation'}</h4>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <select id="orec-src" class="bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white">
+                  <option value="">${state.lang === 'ar' ? 'إذا أعجبك...' : 'If you liked...'}</option>
+                  ${allVisible.map(m => `<option value="${escapeHTML(m.id)}">${escapeHTML(loc(m.title))}</option>`).join('')}
+                </select>
+                <select id="orec-tgt" class="bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white">
+                  <option value="">${state.lang === 'ar' ? 'رشّح لهم...' : 'Recommend...'}</option>
+                  ${allVisible.map(m => `<option value="${escapeHTML(m.id)}">${escapeHTML(loc(m.title))}</option>`).join('')}
+                </select>
+              </div>
+              <div class="flex gap-2">
+                <input id="orec-reason" type="text" placeholder="${escapeHTML(t('recReasonPh'))}" class="flex-1 bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+                <button type="button" onclick="ownerAddOfficialRec()" class="px-4 py-2 rounded-xl accent-bg text-white text-xs font-bold shrink-0">${t('submitRec')}</button>
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              ${(state.recommendations || []).map(r => {
+                const sM = allIncludingHidden.find(x => x.id === r.sourceId);
+                const tM = allIncludingHidden.find(x => x.id === r.targetId);
+                return `
+                  <div class="p-3 rounded-xl bg-[#0a0b0f] border ${r.hidden ? 'border-amber-500/30 opacity-60' : 'border-white/[0.07]'} flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0 flex-1">
+                      <p class="text-xs font-bold text-white truncate">${sM ? escapeHTML(loc(sM.title)) : r.sourceId} → ${tM ? escapeHTML(loc(tM.title)) : r.targetId}</p>
+                      <p class="text-[11px] text-zinc-400 truncate">"${escapeHTML(r.reason)}" — ${escapeHTML(r.author)} (▲ ${r.votes || 0})</p>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" onclick="ownerToggleRecPinned('${escapeHTML(r.id)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${r.pinned ? 'bg-amber-500/20 text-amber-300' : 'bg-[#181b25] text-zinc-400'}">★</button>
+                      <button type="button" onclick="ownerToggleRecHidden('${escapeHTML(r.id)}')" class="px-2.5 py-1 rounded-lg bg-[#181b25] text-[11px] font-bold ${r.hidden ? 'text-emerald-300' : 'text-amber-300'}">${r.hidden ? t('showWork') : t('hideWork')}</button>
+                      <button type="button" onclick="ownerDeleteRec('${escapeHTML(r.id)}')" class="px-2 py-1 rounded-lg bg-rose-500/15 text-xs text-rose-300">🗑</button>
+                    </div>
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>`;
+      } else if (ownerTab === 'add') {
         tabHTML = `
           <div class="p-4 rounded-xl bg-[#0a0b0f] border border-white/[0.08] space-y-2.5">
             <label class="text-xs font-bold text-amber-400 block">${t('fetchLabel')}</label>
@@ -3292,10 +4422,18 @@
             <input id="om-title-ar" type="text" placeholder="العنوان بالعربي *" required class="bg-[#0a0b0f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
             <input id="om-title-en" type="text" placeholder="English Title *" required class="bg-[#0a0b0f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
             <input id="om-cover" type="url" placeholder="Cover URL (https://...)" class="bg-[#0a0b0f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
-            <div class="grid grid-cols-3 gap-2">
+            <div class="grid grid-cols-2 gap-2">
               <select id="om-format" class="bg-[#0a0b0f] border border-white/10 rounded-xl px-2 py-2 text-xs text-white"><option value="manga">Manga</option><option value="manhwa">Manhwa</option></select>
+              <select id="om-status" class="bg-[#0a0b0f] border border-white/10 rounded-xl px-2 py-2 text-xs text-white">
+                <option value="ongoing">${t('ongoing')}</option>
+                <option value="completed">${t('completedStatus')}</option>
+                <option value="hiatus">${t('hiatus')}</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2 grid grid-cols-3 gap-2">
               <input id="om-author" type="text" placeholder="Author" class="bg-[#0a0b0f] border border-white/10 rounded-xl px-2 py-2 text-xs text-white" />
-              <input id="om-score" type="number" step="0.01" value="8.6" class="bg-[#0a0b0f] border border-white/10 rounded-xl px-2 py-2 text-xs text-white" />
+              <input id="om-year" type="number" value="${new Date().getFullYear()}" placeholder="Year" class="bg-[#0a0b0f] border border-white/10 rounded-xl px-2 py-2 text-xs text-white font-latin" />
+              <input id="om-score" type="number" step="0.01" value="8.6" class="bg-[#0a0b0f] border border-white/10 rounded-xl px-2 py-2 text-xs text-white font-latin" />
             </div>
             <textarea id="om-syn-ar" rows="2" placeholder="الوصف بالعربي..." class="bg-[#0a0b0f] border border-white/10 rounded-xl p-2.5 text-xs text-white"></textarea>
             <textarea id="om-syn-en" rows="2" placeholder="English Synopsis..." class="bg-[#0a0b0f] border border-white/10 rounded-xl p-2.5 text-xs text-white"></textarea>
@@ -3305,7 +4443,7 @@
         tabHTML = `
           <div class="p-4 rounded-xl bg-[#0a0b0f] border border-white/[0.08] space-y-3">
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <select id="och-manga" class="bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-white">${getAllManga().map(m => `<option value="${escapeHTML(m.id)}">${escapeHTML(loc(m.title))}</option>`).join('')}</select>
+              <select id="och-manga" class="bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-white">${allIncludingHidden.map(m => `<option value="${escapeHTML(m.id)}">${escapeHTML(loc(m.title))}</option>`).join('')}</select>
               <input id="och-num" type="number" step="0.5" value="1" placeholder="Ch #" class="bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-latin" />
               <select id="och-lang" class="bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-white">
                 <option value="ar">${t('langArOpt')}</option>
@@ -3328,24 +4466,57 @@
       } else {
         tabHTML = `
           <div class="space-y-4">
-            <div class="flex gap-2">
-              <input id="owner-new-pin" type="password" inputmode="numeric" placeholder="New PIN (4+ digits)" class="flex-1 bg-[#0a0b0f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
-              <button type="button" onclick="changeOwnerPin()" class="px-4 py-2 rounded-xl accent-bg text-white text-xs font-bold">${t('updatePin')}</button>
+            <div class="p-4 rounded-xl bg-[#0a0b0f] border border-amber-500/25 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <h4 class="text-xs sm:text-sm font-extrabold text-amber-300">🔑 ${state.lang === 'ar' ? 'مفتاح الترجمة الذكية (Gemini API)' : 'AI Translation Key (Gemini API)'}</h4>
+                <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-[11px] accent-text hover:underline font-bold">${state.lang === 'ar' ? 'احصل على مفتاح مجاني ↗' : 'Get Free Key ↗'}</a>
+              </div>
+              <p class="text-[11px] text-zinc-400 leading-relaxed">${state.lang === 'ar' ? 'لكي تعمل الترجمة الذكية على GitHub Pages، أنشئ مفتاحاً مجانياً من Google AI Studio والصقه هنا ثم اضغط «حفظ واختبار».' : 'Create a free key from Google AI Studio, paste it here, and tap Save & Test.'}</p>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input id="owner-gemini-key" type="password" value="${escapeHTML(state.geminiApiKey || '')}" placeholder="AIzaSy..." class="sm:col-span-2 bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-latin" />
+                <select id="owner-gemini-model" class="bg-[#12141c] border border-white/10 rounded-xl px-2.5 py-2 text-xs font-bold text-white font-latin">
+                  <option value="gemini-2.5-flash"${(state.geminiModel || 'gemini-2.5-flash') === 'gemini-2.5-flash' ? ' selected' : ''}>gemini-2.5-flash</option>
+                  <option value="gemini-2.0-flash"${state.geminiModel === 'gemini-2.0-flash' ? ' selected' : ''}>gemini-2.0-flash</option>
+                  <option value="gemini-3-flash-preview"${state.geminiModel === 'gemini-3-flash-preview' ? ' selected' : ''}>gemini-3-flash-preview</option>
+                </select>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="saveOwnerGeminiSettings()" class="px-4 py-2 rounded-xl accent-bg text-white text-xs font-bold">${state.lang === 'ar' ? 'حفظ المفتاح' : 'Save Key'}</button>
+                <button type="button" onclick="testOwnerGeminiKey()" class="px-4 py-2 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-xs font-bold text-white">${state.lang === 'ar' ? 'حفظ واختبار الاتصال' : 'Save & Test Key'}</button>
+                <span id="owner-gemini-test-out" class="text-[11px] font-bold text-zinc-300"></span>
+              </div>
             </div>
-            <button type="button" onclick="exportBackupJSON()" class="px-4 py-2 rounded-xl bg-[#181b25] border border-white/10 text-xs font-bold text-white">${t('exportJson')}</button>
+
+            <div class="p-4 rounded-xl bg-[#0a0b0f] border border-white/[0.08] space-y-3">
+              <div class="flex gap-2">
+                <input id="owner-new-pin" type="password" inputmode="numeric" placeholder="New PIN (4+ digits)" class="flex-1 bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+                <button type="button" onclick="changeOwnerPin()" class="px-4 py-2 rounded-xl accent-bg text-white text-xs font-bold">${t('updatePin')}</button>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="exportBackupJSON()" class="px-4 py-2 rounded-xl bg-[#181b25] border border-white/10 text-xs font-bold text-white">${t('exportJson')}</button>
+                <label class="px-4 py-2 rounded-xl bg-[#181b25] border border-white/10 text-xs font-bold text-white cursor-pointer">
+                  ${t('importJson')}
+                  <input type="file" accept="application/json,.json" onchange="importBackupJSON(event)" class="hidden" />
+                </label>
+                ${(state.deletedWorkIds || []).length ? `<button type="button" onclick="ownerRestoreAllDeleted()" class="px-4 py-2 rounded-xl bg-emerald-500/20 text-emerald-300 text-xs font-bold">${t('restoreDeleted')} (${state.deletedWorkIds.length})</button>` : ''}
+              </div>
+            </div>
           </div>`;
       }
 
       body.innerHTML = `
-        <div class="p-5 sm:p-7 space-y-5">
+        <div class="p-4 sm:p-6 space-y-4">
           <div class="flex items-center justify-between border-b border-white/[0.08] pb-3">
-            <h2 class="text-base sm:text-lg font-extrabold text-white">${t('ownerTitle')}</h2>
+            <h2 class="text-base sm:text-lg font-extrabold text-white">👑 ${t('ownerTitle')}</h2>
             <button type="button" onclick="closeOwnerModal()" class="px-3 py-1.5 rounded-lg bg-[#181b25] text-xs font-bold text-white">✕</button>
           </div>
           <div class="flex flex-wrap gap-1.5">
-            <button type="button" onclick="setOwnerTab('add')" class="px-3.5 py-2 rounded-xl text-xs font-bold ${ownerTab === 'add' ? 'accent-bg text-white' : 'bg-[#0a0b0f] text-zinc-400'}">${t('ownerTabAdd')}</button>
-            <button type="button" onclick="setOwnerTab('chapters')" class="px-3.5 py-2 rounded-xl text-xs font-bold ${ownerTab === 'chapters' ? 'accent-bg text-white' : 'bg-[#0a0b0f] text-zinc-400'}">${t('ownerTabCh')} (${allCh.length})</button>
-            <button type="button" onclick="setOwnerTab('security')" class="px-3.5 py-2 rounded-xl text-xs font-bold ${ownerTab === 'security' ? 'accent-bg text-white' : 'bg-[#0a0b0f] text-zinc-400'}">${t('ownerTabSec')}</button>
+            <button type="button" onclick="setOwnerTab('works')" class="px-3 py-2 rounded-xl text-xs font-bold ${ownerTab === 'works' ? 'accent-bg text-white' : 'bg-[#0a0b0f] text-zinc-400'}">${t('ownerTabWorks')} (${allIncludingHidden.length})</button>
+            <button type="button" onclick="setOwnerTab('shelves')" class="px-3 py-2 rounded-xl text-xs font-bold ${ownerTab === 'shelves' ? 'accent-bg text-white' : 'bg-[#0a0b0f] text-zinc-400'}">${t('ownerTabShelves')}</button>
+            <button type="button" onclick="setOwnerTab('recs')" class="px-3 py-2 rounded-xl text-xs font-bold ${ownerTab === 'recs' ? 'accent-bg text-white' : 'bg-[#0a0b0f] text-zinc-400'}">${t('ownerTabRecs')} (${(state.recommendations || []).length})</button>
+            <button type="button" onclick="setOwnerTab('add')" class="px-3 py-2 rounded-xl text-xs font-bold ${ownerTab === 'add' ? 'accent-bg text-white' : 'bg-[#0a0b0f] text-zinc-400'}">${t('ownerTabAdd')}</button>
+            <button type="button" onclick="setOwnerTab('chapters')" class="px-3 py-2 rounded-xl text-xs font-bold ${ownerTab === 'chapters' ? 'accent-bg text-white' : 'bg-[#0a0b0f] text-zinc-400'}">${t('ownerTabCh')} (${allCh.length})</button>
+            <button type="button" onclick="setOwnerTab('security')" class="px-3 py-2 rounded-xl text-xs font-bold ${ownerTab === 'security' ? 'accent-bg text-white' : 'bg-[#0a0b0f] text-zinc-400'}">${t('ownerTabSecAI')}</button>
           </div>
           ${tabHTML}
         </div>`;
@@ -3362,9 +4533,11 @@
     // 18. EXPOSE TO WINDOW & IMMEDIATE SYNCHRONOUS BOOT
     // -----------------------------------------------------------------------
     Object.assign(window, {
+      state, saveState,
       handleBrandTap, switchView, cycleTheme, toggleSiteLang, openSearchModal, closeSearchModal, renderInstantSearch,
       openRandomManga, openQuickUploadModal, closeQuickUploadModal, handleQuickFileChange, launchQuickUpload,
       openAccountModal, closeAccountModal, handleAuthSubmit, handleSignOut,
+      setProfileTab, toggleFavGenre, setProfileAvatar, saveProfileDetails, renderProfileView,
       scrollShelf, setSmartShelfSeed, nextHero, prevHero, goHero, toggleLibraryQuick,
       onBrowseQuery, onBrowseFilter, cycleGenre, resetFilters, setLibraryFilter, clearHistory, createCustomList, deleteCustomList,
       openDetailModal, closeDetailModal, toggleDetailDescLang, setDetailChTab, setLibraryStatus, rateWorkSayro,
@@ -3373,11 +4546,19 @@
       openRealChapter, closeReader, toggleTranslatorMode, toggleReaderMode, toggleReaderSettings,
       updateReaderWidth, updateReaderBrightness, updateBubbleFontScale, stepBubbleFontScale, updateBubbleFontFamily,
       updateWhiteningPad, toggleTranslateSfx, toggleAutoTranslate, toggleOriginalView, handleReaderScroll,
-      translateActivePage, translatePageByNumber, drawOverlayCanvas,
+      translateActivePage, translatePageByNumber, drawOverlayCanvas, promptGeminiApiKey,
       onPagePointerDown, onPagePointerUp, onPagePointerCancel, nextPage, prevPage, jumpToChapterById, nextChapter, prevChapter,
       toggleChapterCommentsDrawer, postChapterComment, likeChapterComment,
-      openOwnerModal, closeOwnerModal, setOwnerTab, verifyOwnerPin, autoFetchManga, saveOwnerWork,
-      handleOwnerChFiles, saveOwnerChapter, deleteOwnerChapter, changeOwnerPin, exportBackupJSON
+      openOwnerModal, closeOwnerModal, setOwnerTab, verifyOwnerPin, ownerQuickEditWork,
+      ownerSetWorksQuery, ownerSetWorksFilter, ownerStartEditWork, ownerQuickChangeStatus, ownerToggleHideWork,
+      ownerDeleteWork, ownerRestoreWork, ownerRestoreAllDeleted, ownerSaveWorkEdit,
+      ownerToggleHeroVisible, ownerAddHeroWork, ownerRemoveHeroWork, ownerToggleSmartBecause,
+      ownerToggleShelfVisible, ownerMoveShelf, ownerSelectShelfToEdit, ownerRenameShelf,
+      ownerAddWorkToShelf, ownerRemoveWorkFromShelf, ownerDeleteShelf, ownerCreateCustomShelf,
+      ownerToggleRecsSection, ownerToggleRecHidden, ownerToggleRecPinned, ownerDeleteRec, ownerAddOfficialRec,
+      saveOwnerGeminiSettings, testOwnerGeminiKey,
+      autoFetchManga, saveOwnerWork, handleOwnerChFiles, saveOwnerChapter, deleteOwnerChapter,
+      changeOwnerPin, exportBackupJSON, importBackupJSON
     });
 
     document.addEventListener('keydown', e => {
