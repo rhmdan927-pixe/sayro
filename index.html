@@ -1335,141 +1335,11 @@
     // -----------------------------------------------------------------------
     // 8. FIREBASE v11 OPTIONAL CLOUD SYNC (Strict Rules + Local Fallback)
     // -----------------------------------------------------------------------
-    const OWNER_EMAIL = 'rhmdan927@gmail.com';
-    const SAYRO_FIREBASE_CONFIG = {
-      apiKey: "AIzaSyBjNG7X1GXWNoN76Bd2gBGBTj8kS93L_uU",
-      authDomain: "sayro-3b2ec.firebaseapp.com",
-      projectId: "sayro-3b2ec",
-      storageBucket: "sayro-3b2ec.firebasestorage.app",
-      messagingSenderId: "73714254117",
-      appId: "1:73714254117:web:c7813a0d2549c641275acc"
-    };
-
-    let cloudUnsubscribe = null;
-    let isApplyingCloudSnapshot = false;
-    let ownerCloudSyncTimer = null;
-
-    function isCloudOwner() {
-      const em = (fb.user && fb.user.email ? fb.user.email : '').toLowerCase();
-      return Boolean(em && em === OWNER_EMAIL.toLowerCase());
-    }
-
-    function applyCloudCatalogDoc(data) {
-      if (!data || typeof data !== 'object') return;
-      isApplyingCloudSnapshot = true;
-      try {
-        if (data.catalogOverrides && typeof data.catalogOverrides === 'object') {
-          state.catalogOverrides = Object.assign({}, data.catalogOverrides);
-        }
-        if (Array.isArray(data.deletedWorkIds)) {
-          state.deletedWorkIds = data.deletedWorkIds.slice();
-        }
-        if (data.heroConfig && typeof data.heroConfig === 'object') {
-          state.heroConfig = Object.assign({}, state.heroConfig, data.heroConfig);
-        }
-        if (Array.isArray(data.homeShelves) && data.homeShelves.length) {
-          state.homeShelves = data.homeShelves.slice();
-        }
-        if (typeof data.showCommunityRecs === 'boolean') {
-          state.showCommunityRecs = data.showCommunityRecs;
-        }
-        if (typeof data.showSmartBecauseShelf === 'boolean') {
-          state.showSmartBecauseShelf = data.showSmartBecauseShelf;
-        }
-        saveState();
-        renderCurrentView();
-        if (ownerUnlocked && !document.getElementById('owner-modal')?.classList.contains('hidden')) {
-          renderOwnerModal();
-        }
-      } finally {
-        isApplyingCloudSnapshot = false;
-      }
-    }
-
-    async function syncOwnerCatalogCloud() {
-      if (isApplyingCloudSnapshot || !fb.ready || !fb.db || !fb.fsMod || !isCloudOwner()) return;
-      try {
-        await fb.fsMod.setDoc(
-          fb.fsMod.doc(fb.db, 'catalog', 'main'),
-          {
-            catalogOverrides: state.catalogOverrides || {},
-            deletedWorkIds: state.deletedWorkIds || [],
-            heroConfig: state.heroConfig || { visible: true, workIds: [] },
-            homeShelves: state.homeShelves || [],
-            showCommunityRecs: state.showCommunityRecs !== false,
-            showSmartBecauseShelf: state.showSmartBecauseShelf !== false,
-            updatedAt: Date.now()
-          },
-          { merge: true }
-        );
-      } catch {}
-    }
-
-    function scheduleOwnerCatalogSync() {
-      if (isApplyingCloudSnapshot) return;
-      clearTimeout(ownerCloudSyncTimer);
-      ownerCloudSyncTimer = setTimeout(() => { syncOwnerCatalogCloud(); }, 350);
-    }
-
-    async function syncRecommendationCloud(rec) {
-      if (isApplyingCloudSnapshot || !fb.ready || !fb.db || !fb.fsMod || !rec || !rec.id) return;
-      if (!fb.user || fb.user.isAnonymous) return;
-      try {
-        await fb.fsMod.setDoc(
-          fb.fsMod.doc(fb.db, 'recommendations', String(rec.id)),
-          Object.assign({}, rec, { updatedAt: Date.now() }),
-          { merge: true }
-        );
-      } catch {}
-    }
-
-    async function deleteRecommendationCloud(recId) {
-      if (!fb.ready || !fb.db || !fb.fsMod || !isCloudOwner()) return;
-      try {
-        await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'recommendations', String(recId)));
-      } catch {}
-    }
-
-    function subscribePublicCloud() {
-      if (!fb.ready || !fb.db || !fb.fsMod || cloudUnsubscribe) return;
-      const unsubs = [];
-      try {
-        unsubs.push(fb.fsMod.onSnapshot(fb.fsMod.doc(fb.db, 'catalog', 'main'), (snap) => {
-          if (snap.exists()) applyCloudCatalogDoc(snap.data());
-        }));
-      } catch {}
-      try {
-        unsubs.push(fb.fsMod.onSnapshot(fb.fsMod.collection(fb.db, 'recommendations'), (snap) => {
-          const cloudRecs = [];
-          snap.forEach(d => cloudRecs.push(Object.assign({ id: d.id }, d.data())));
-          if (cloudRecs.length) {
-            isApplyingCloudSnapshot = true;
-            try {
-              const byId = new Map((state.recommendations || []).map(r => [r.id, r]));
-              cloudRecs.forEach(r => byId.set(r.id, r));
-              state.recommendations = Array.from(byId.values())
-                .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.votes || 0) - (a.votes || 0) || (b.ts || 0) - (a.ts || 0));
-              saveState();
-              if (currentView === 'home') renderCurrentView();
-            } finally {
-              isApplyingCloudSnapshot = false;
-            }
-          }
-        }));
-      } catch {}
-      cloudUnsubscribe = () => unsubs.forEach(fn => { try { fn(); } catch {} });
-    }
-
     async function initFirebase() {
       try {
-        let cfg = SAYRO_FIREBASE_CONFIG;
-        let appId = 'sayro-3b2ec';
-        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-          cfg = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
-        }
-        if (typeof __app_id !== 'undefined' && __app_id) appId = __app_id;
-        if (!cfg || !cfg.apiKey || !cfg.projectId) return;
-
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) return;
+        const cfg = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'sayro-default';
         const [{ initializeApp }, authMod, fsMod] = await Promise.all([
           import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
           import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
@@ -1483,8 +1353,6 @@
         fb.appId = appId;
         fb.ready = true;
 
-        subscribePublicCloud();
-
         if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
           try { await authMod.signInWithCustomToken(fb.auth, __initial_auth_token); } catch {}
         }
@@ -1493,17 +1361,8 @@
           fb.user = user;
           updateAccountHeaderUI();
           if (user && !user.isAnonymous) {
-            if (isCloudOwner()) {
-              ownerUnlocked = true;
-              updateOwnerQuickBadge();
-              try {
-                const catSnap = await fb.fsMod.getDoc(fb.fsMod.doc(fb.db, 'catalog', 'main'));
-                if (catSnap.exists()) applyCloudCatalogDoc(catSnap.data());
-                else await syncOwnerCatalogCloud();
-              } catch {}
-            }
             try {
-              const snap = await fsMod.getDoc(fsMod.doc(fb.db, 'users', user.uid, 'profile', 'data'));
+              const snap = await fsMod.getDoc(fsMod.doc(fb.db, 'artifacts', fb.appId, 'users', user.uid, 'profile', 'data'));
               if (snap.exists()) {
                 const d = snap.data();
                 if (d.library) state.library = Object.assign({}, state.library, d.library);
@@ -1521,14 +1380,12 @@
       if (!fb.ready || !fb.user || fb.user.isAnonymous) return;
       try {
         await fb.fsMod.setDoc(
-          fb.fsMod.doc(fb.db, 'users', fb.user.uid, 'profile', 'data'),
+          fb.fsMod.doc(fb.db, 'artifacts', fb.appId, 'users', fb.user.uid, 'profile', 'data'),
           { library: state.library, customLists: state.customLists, updatedAt: Date.now() },
           { merge: true }
         );
       } catch {}
     }
-
-
 
     // -----------------------------------------------------------------------
     // 9. TOASTS, THEME, LANGUAGE & NAVIGATION
@@ -2354,7 +2211,6 @@
         reason, votes: 1, ts: Date.now()
       });
       saveState();
-      syncRecommendationCloud(state.recommendations[0]);
       updateDetailRecsBox(mangaId);
       showToast(t('submitRec'));
     }
@@ -3114,30 +2970,17 @@
       };
     }
 
-    function buildGeminiCandidateUrls(apiKey, modelName) {
-      const m = encodeURIComponent(modelName);
-      const k = encodeURIComponent(apiKey);
-      const aiStudio = { mode: 'aistudio', label: 'AI Studio', url: `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${k}` };
-      const vertexV1 = { mode: 'vertex', label: 'Vertex AI Express', url: `https://aiplatform.googleapis.com/v1/publishers/google/models/${m}:generateContent?key=${k}` };
-      const vertexBeta = { mode: 'vertex_beta', label: 'Vertex AI Beta', url: `https://aiplatform.googleapis.com/v1beta1/publishers/google/models/${m}:generateContent?key=${k}` };
-      if (/^AQ\./i.test(apiKey) || state.geminiEndpointMode === 'vertex') {
-        return [vertexV1, vertexBeta, aiStudio];
-      }
-      return [aiStudio, vertexV1, vertexBeta];
-    }
-
     function promptGeminiApiKey() {
       const msg = state.lang === 'ar'
-        ? 'أدخل مفتاح Gemini API (يدعم مفاتيح AIzaSy ومفاتيح AQ. تلقائياً):'
-        : 'Enter your Gemini API key (supports both AIzaSy and AQ. keys):';
+        ? 'أدخل مفتاح Gemini API المجاني (تحصل عليه من aistudio.google.com/apikey):'
+        : 'Enter your free Gemini API key (from aistudio.google.com/apikey):';
       const val = window.prompt(msg, state.geminiApiKey || '');
       if (val === null) return;
       state.geminiApiKey = val.trim();
-      state.geminiEndpointMode = /^AQ\./i.test(state.geminiApiKey) ? 'vertex' : 'aistudio';
       saveState();
       showToast(state.geminiApiKey
-        ? (state.lang === 'ar' ? 'تم حفظ المفتاح — اضغط ترجمة الصفحة الآن' : 'API key saved — tap Translate Page')
-        : (state.lang === 'ar' ? 'تم مسح المفتاح' : 'API key cleared'));
+        ? (state.lang === 'ar' ? 'تم حفظ مفتاح Gemini — اضغط ترجمة الصفحة الآن' : 'Gemini API key saved — tap Translate Page')
+        : (state.lang === 'ar' ? 'تم مسح مفتاح Gemini' : 'Gemini API key cleared'));
     }
 
     async function callGeminiTranslate(base64Jpeg) {
@@ -3145,7 +2988,7 @@
       if (!apiKey) throw new Error('MISSING_API_KEY');
 
       const preferred = (state.geminiModel || 'gemini-2.5-flash').trim();
-      const models = Array.from(new Set([preferred, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-3-flash-preview']));
+      const models = Array.from(new Set([preferred, 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3-flash-preview']));
 
       const sfxRule = state.translateSfx
         ? 'Include speech bubbles, narration boxes, free text over art, sound effects (sfx), and vertical/side titles.'
@@ -3184,44 +3027,30 @@
 
       let lastErr = new Error('TRANSLATE_FAILED');
       for (const modelName of models) {
-        const endpoints = buildGeminiCandidateUrls(apiKey, modelName);
-        for (const ep of endpoints) {
-          for (let attempt = 0; attempt < 2; attempt++) {
-            try {
-              const res = await fetch(ep.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-              if (res.ok) {
-                if (state.geminiModel !== modelName || state.geminiEndpointMode !== ep.mode) {
-                  state.geminiModel = modelName;
-                  state.geminiEndpointMode = ep.mode;
-                  saveState();
-                }
-                const json = await res.json();
-                const txt = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-                if (!txt) return [];
-                const parsed = JSON.parse(txt.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim());
-                return Array.isArray(parsed) ? parsed : [];
-              }
-              if (res.status === 404 || res.status === 400) {
-                lastErr = new Error('HTTP_' + res.status);
-                break; // try next endpoint / model
-              }
-              if (res.status === 401 || res.status === 403) {
-                lastErr = new Error('INVALID_API_KEY');
-                break; // try next endpoint (e.g., AQ. rejected on AI Studio but accepted on Vertex)
-              }
-              if (res.status === 429) {
-                lastErr = new Error('QUOTA_EXCEEDED');
-                if (attempt === 0) { await new Promise(r => setTimeout(r, 1200)); continue; }
-                throw lastErr;
-              }
-              if (res.status >= 500 && attempt === 0) { await new Promise(r => setTimeout(r, 900)); continue; }
-              lastErr = new Error('HTTP_' + res.status);
-              break;
-            } catch (err) {
-              if (err && err.message === 'QUOTA_EXCEEDED') throw err;
-              lastErr = err;
-              if (attempt === 0) { await new Promise(r => setTimeout(r, 700)); continue; }
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const res = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            if (res.ok) {
+              const json = await res.json();
+              const txt = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+              if (!txt) return [];
+              const parsed = JSON.parse(txt.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim());
+              return Array.isArray(parsed) ? parsed : [];
             }
+            if (res.status === 400 || res.status === 401 || res.status === 403) throw new Error('INVALID_API_KEY');
+            if (res.status === 404) { lastErr = new Error('MODEL_404'); break; }
+            if (res.status === 429) {
+              lastErr = new Error('QUOTA_EXCEEDED');
+              if (attempt === 0) { await new Promise(r => setTimeout(r, 1200)); continue; }
+              throw lastErr;
+            }
+            if (res.status >= 500 && attempt === 0) { await new Promise(r => setTimeout(r, 1000)); continue; }
+            lastErr = new Error('HTTP_' + res.status);
+          } catch (err) {
+            if (err && (err.message === 'INVALID_API_KEY' || err.message === 'QUOTA_EXCEEDED')) throw err;
+            lastErr = err;
+            if (attempt === 0) { await new Promise(r => setTimeout(r, 900)); continue; }
           }
         }
       }
@@ -3971,7 +3800,7 @@
     function ownerQuickChangeStatus(mangaId, newStatus) {
       if (!state.catalogOverrides) state.catalogOverrides = {};
       state.catalogOverrides[mangaId] = Object.assign({}, state.catalogOverrides[mangaId] || {}, { status: newStatus });
-      saveState(); scheduleOwnerCatalogSync();
+      saveState();
       renderCurrentView();
       if (currentDetailId === mangaId && !document.getElementById('detail-modal').classList.contains('hidden')) {
         const m = getAllManga().find(x => x.id === mangaId);
@@ -3985,7 +3814,7 @@
       const cur = state.catalogOverrides[mangaId] || {};
       const nextHidden = !cur.hidden;
       state.catalogOverrides[mangaId] = Object.assign({}, cur, { hidden: nextHidden });
-      saveState(); scheduleOwnerCatalogSync();
+      saveState();
       renderOwnerModal();
       renderCurrentView();
       showToast(nextHidden ? (state.lang === 'ar' ? 'تم إخفاء العمل من الموقع' : 'Work hidden') : (state.lang === 'ar' ? 'تم إظهار العمل مجدداً' : 'Work visible'));
@@ -4003,7 +3832,7 @@
       if (state.heroConfig && Array.isArray(state.heroConfig.workIds)) {
         state.heroConfig.workIds = state.heroConfig.workIds.filter(x => x !== mangaId);
       }
-      saveState(); scheduleOwnerCatalogSync();
+      saveState();
       if (ownerEditingWorkId === mangaId) ownerEditingWorkId = null;
       renderOwnerModal();
       renderCurrentView();
@@ -4012,13 +3841,13 @@
 
     function ownerRestoreWork(mangaId) {
       state.deletedWorkIds = (state.deletedWorkIds || []).filter(id => id !== mangaId);
-      saveState(); scheduleOwnerCatalogSync(); renderOwnerModal(); renderCurrentView();
+      saveState(); renderOwnerModal(); renderCurrentView();
       showToast(state.lang === 'ar' ? 'تم استعادة العمل' : 'Work restored');
     }
 
     function ownerRestoreAllDeleted() {
       state.deletedWorkIds = [];
-      saveState(); scheduleOwnerCatalogSync(); renderOwnerModal(); renderCurrentView();
+      saveState(); renderOwnerModal(); renderCurrentView();
       showToast(state.lang === 'ar' ? 'تمت استعادة جميع الأعمال المحذوفة' : 'All deleted works restored');
     }
 
@@ -4039,7 +3868,7 @@
       });
       if (!state.catalogOverrides) state.catalogOverrides = {};
       state.catalogOverrides[mangaId] = ov;
-      saveState(); scheduleOwnerCatalogSync();
+      saveState();
       ownerEditingWorkId = null;
       renderOwnerModal(); renderCurrentView();
       showToast(state.lang === 'ar' ? 'تم حفظ تعديلات العمل بنجاح' : 'Work changes saved');
@@ -4048,29 +3877,29 @@
     function ownerToggleHeroVisible() {
       if (!state.heroConfig) state.heroConfig = structuredClone(defaultState.heroConfig);
       state.heroConfig.visible = state.heroConfig.visible === false ? true : false;
-      saveState(); scheduleOwnerCatalogSync(); renderOwnerModal(); renderCurrentView();
+      saveState(); renderOwnerModal(); renderCurrentView();
     }
     function ownerAddHeroWork() {
       const id = document.getElementById('owner-hero-add-sel')?.value;
       if (!id) return;
       if (!state.heroConfig) state.heroConfig = structuredClone(defaultState.heroConfig);
       if (!state.heroConfig.workIds.includes(id)) state.heroConfig.workIds.push(id);
-      saveState(); scheduleOwnerCatalogSync(); renderOwnerModal(); renderCurrentView();
+      saveState(); renderOwnerModal(); renderCurrentView();
     }
     function ownerRemoveHeroWork(id) {
       if (!state.heroConfig) return;
       state.heroConfig.workIds = (state.heroConfig.workIds || []).filter(x => x !== id);
-      saveState(); scheduleOwnerCatalogSync(); renderOwnerModal(); renderCurrentView();
+      saveState(); renderOwnerModal(); renderCurrentView();
     }
     function ownerToggleSmartBecause() {
       state.showSmartBecauseShelf = state.showSmartBecauseShelf === false ? true : false;
-      saveState(); scheduleOwnerCatalogSync(); renderOwnerModal(); renderCurrentView();
+      saveState(); renderOwnerModal(); renderCurrentView();
     }
     function ownerToggleShelfVisible(shelfId) {
       const sh = (state.homeShelves || []).find(s => s.id === shelfId);
       if (!sh) return;
       sh.visible = sh.visible === false ? true : false;
-      saveState(); scheduleOwnerCatalogSync(); renderOwnerModal(); renderCurrentView();
+      saveState(); renderOwnerModal(); renderCurrentView();
     }
     function ownerMoveShelf(shelfId, dir) {
       const arr = state.homeShelves || [];
@@ -4091,7 +3920,7 @@
       const en = document.getElementById('os-title-en-' + shelfId)?.value.trim();
       if (ar) sh.title.ar = ar;
       if (en) sh.title.en = en;
-      saveState(); scheduleOwnerCatalogSync(); renderOwnerModal(); renderCurrentView();
+      saveState(); renderOwnerModal(); renderCurrentView();
       showToast(state.lang === 'ar' ? 'تم تحديث اسم الصف' : 'Shelf renamed');
     }
     function ownerAddWorkToShelf(shelfId) {
@@ -4101,7 +3930,7 @@
       sh.excludedIds = (sh.excludedIds || []).filter(x => x !== workId);
       sh.pinnedIds = sh.pinnedIds || [];
       if (!sh.pinnedIds.includes(workId)) sh.pinnedIds.unshift(workId);
-      saveState(); scheduleOwnerCatalogSync(); renderOwnerModal(); renderCurrentView();
+      saveState(); renderOwnerModal(); renderCurrentView();
     }
     function ownerRemoveWorkFromShelf(shelfId, workId) {
       const sh = (state.homeShelves || []).find(s => s.id === shelfId);
@@ -4109,12 +3938,12 @@
       sh.pinnedIds = (sh.pinnedIds || []).filter(x => x !== workId);
       sh.excludedIds = sh.excludedIds || [];
       if (sh.type !== 'custom' && !sh.excludedIds.includes(workId)) sh.excludedIds.push(workId);
-      saveState(); scheduleOwnerCatalogSync(); renderOwnerModal(); renderCurrentView();
+      saveState(); renderOwnerModal(); renderCurrentView();
     }
     function ownerDeleteShelf(shelfId) {
       state.homeShelves = (state.homeShelves || []).filter(s => s.id !== shelfId);
       if (ownerEditingShelfId === shelfId) ownerEditingShelfId = null;
-      saveState(); scheduleOwnerCatalogSync(); renderOwnerModal(); renderCurrentView();
+      saveState(); renderOwnerModal(); renderCurrentView();
     }
     function ownerCreateCustomShelf() {
       const ar = (document.getElementById('os-new-ar')?.value || '').trim();
@@ -4123,29 +3952,29 @@
       const id = 'shelf-custom-' + Date.now();
       state.homeShelves.unshift({ id, type: 'custom', title: { ar: ar || en, en: en || ar }, visible: true, pinnedIds: [], excludedIds: [] });
       ownerEditingShelfId = id;
-      saveState(); scheduleOwnerCatalogSync(); renderOwnerModal(); renderCurrentView();
-      showToast(state.lang === 'ar' ? 'تم إنشاء القائمة الأفقية' — أضف الأعمال داخلها الآن' : 'Custom shelf created');
+      saveState(); renderOwnerModal(); renderCurrentView();
+      showToast(state.lang === 'ar' ? 'تم إنشاء القائمة الأفقية — أضف الأعمال داخلها الآن' : 'Custom shelf created');
     }
 
     function ownerToggleRecsSection() {
       state.showCommunityRecs = state.showCommunityRecs === false ? true : false;
-      saveState(); scheduleOwnerCatalogSync(); renderOwnerModal(); renderCurrentView();
+      saveState(); renderOwnerModal(); renderCurrentView();
     }
     function ownerToggleRecHidden(recId) {
       const r = (state.recommendations || []).find(x => x.id === recId);
       if (!r) return;
       r.hidden = !r.hidden;
-      saveState(); syncRecommendationCloud(r); renderOwnerModal(); renderCurrentView();
+      saveState(); renderOwnerModal(); renderCurrentView();
     }
     function ownerToggleRecPinned(recId) {
       const r = (state.recommendations || []).find(x => x.id === recId);
       if (!r) return;
       r.pinned = !r.pinned;
-      saveState(); syncRecommendationCloud(r); renderOwnerModal(); renderCurrentView();
+      saveState(); renderOwnerModal(); renderCurrentView();
     }
     function ownerDeleteRec(recId) {
       state.recommendations = (state.recommendations || []).filter(x => x.id !== recId);
-      saveState(); deleteRecommendationCloud(recId); renderOwnerModal(); renderCurrentView();
+      saveState(); renderOwnerModal(); renderCurrentView();
     }
     function ownerAddOfficialRec() {
       const srcId = document.getElementById('orec-src')?.value;
@@ -4160,7 +3989,7 @@
         author: state.lang === 'ar' ? 'ترشيح المالك 👑' : 'Owner Pick 👑',
         reason, votes: 99, pinned: true, hidden: false, ts: Date.now()
       });
-      saveState(); syncRecommendationCloud(state.recommendations[0]); renderOwnerModal(); renderCurrentView();
+      saveState(); renderOwnerModal(); renderCurrentView();
       showToast(state.lang === 'ar' ? 'تمت إضافة الترشيح وتثبيته' : 'Recommendation added & pinned');
     }
 
@@ -4169,7 +3998,6 @@
       const m = document.getElementById('owner-gemini-model')?.value || 'gemini-2.5-flash';
       state.geminiApiKey = k;
       state.geminiModel = m;
-      state.geminiEndpointMode = /^AQ\./i.test(k) ? 'vertex' : 'aistudio';
       saveState();
       showToast(k ? (state.lang === 'ar' ? 'تم حفظ مفتاح وإعدادات الترجمة' : 'Gemini API settings saved') : (state.lang === 'ar' ? 'تم مسح المفتاح' : 'API key cleared'));
     }
@@ -4177,48 +4005,27 @@
     async function testOwnerGeminiKey() {
       saveOwnerGeminiSettings();
       const apiKey = (state.geminiApiKey || '').trim();
-      const preferred = state.geminiModel || 'gemini-2.5-flash';
+      const model = state.geminiModel || 'gemini-2.5-flash';
       const out = document.getElementById('owner-gemini-test-out');
       if (!apiKey) {
         if (out) out.textContent = state.lang === 'ar' ? '❌ أدخل المفتاح أولاً' : '❌ Enter API key first';
         return;
       }
-      if (out) out.textContent = state.lang === 'ar' ? '⏳ جاري اختبار المفتاح تلقائياً (AI Studio + Vertex)...' : '⏳ Auto-testing key (AI Studio + Vertex)...';
-
-      const models = Array.from(new Set([preferred, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-3-flash-preview']));
-      let lastDetail = '';
-      for (const modelName of models) {
-        const endpoints = buildGeminiCandidateUrls(apiKey, modelName);
-        for (const ep of endpoints) {
-          try {
-            const res = await fetch(ep.url, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply with OK' }] }] })
-            });
-            if (res.ok) {
-              state.geminiModel = modelName;
-              state.geminiEndpointMode = ep.mode;
-              saveState();
-              const sel = document.getElementById('owner-gemini-model');
-              if (sel && Array.from(sel.options).some(o => o.value === modelName)) sel.value = modelName;
-              if (out) out.textContent = state.lang === 'ar'
-                ? `✅ المفتاح شغّال بنجاح! (${modelName} — ${ep.label})`
-                : `✅ Key works! (${modelName} — ${ep.label})`;
-              return;
-            }
-            let errMsg = '';
-            try {
-              const ej = await res.json();
-              errMsg = ej?.error?.message || '';
-            } catch {}
-            lastDetail = `HTTP ${res.status}${errMsg ? ' (' + errMsg.slice(0, 110) + ')' : ''}`;
-          } catch (e) {
-            lastDetail = e?.message || 'Network/CORS';
-          }
+      if (out) out.textContent = state.lang === 'ar' ? '⏳ جاري اختبار الاتصال...' : '⏳ Testing connection...';
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply with OK' }] }] })
+        });
+        if (res.ok) {
+          if (out) out.textContent = state.lang === 'ar' ? '✅ المفتاح شغّال بنجاح والترجمة جاهزة!' : '✅ Key works! AI Translation is ready.';
+        } else {
+          if (out) out.textContent = `❌ HTTP ${res.status} — ${state.lang === 'ar' ? 'تأكد من صحة المفتاح أو جرب موديل آخر' : 'Check key or try another model'}`;
         }
+      } catch {
+        if (out) out.textContent = state.lang === 'ar' ? '❌ تعذر الاتصال بخادم Google' : '❌ Network error';
       }
-      if (out) out.textContent = `❌ ${lastDetail || (state.lang === 'ar' ? 'تعذر الاتصال بخادم Google' : 'Connection failed')}`;
     }
 
     async function autoFetchManga() {
@@ -4666,10 +4473,9 @@
               </div>
               <p class="text-[11px] text-zinc-400 leading-relaxed">${state.lang === 'ar' ? 'لكي تعمل الترجمة الذكية على GitHub Pages، أنشئ مفتاحاً مجانياً من Google AI Studio والصقه هنا ثم اضغط «حفظ واختبار».' : 'Create a free key from Google AI Studio, paste it here, and tap Save & Test.'}</p>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <input id="owner-gemini-key" type="password" value="${escapeHTML(state.geminiApiKey || '')}" placeholder="AIzaSy... / AQ...." class="sm:col-span-2 bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-latin" />
+                <input id="owner-gemini-key" type="password" value="${escapeHTML(state.geminiApiKey || '')}" placeholder="AIzaSy..." class="sm:col-span-2 bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-latin" />
                 <select id="owner-gemini-model" class="bg-[#12141c] border border-white/10 rounded-xl px-2.5 py-2 text-xs font-bold text-white font-latin">
                   <option value="gemini-2.5-flash"${(state.geminiModel || 'gemini-2.5-flash') === 'gemini-2.5-flash' ? ' selected' : ''}>gemini-2.5-flash</option>
-                  <option value="gemini-2.5-flash-lite"${state.geminiModel === 'gemini-2.5-flash-lite' ? ' selected' : ''}>gemini-2.5-flash-lite</option>
                   <option value="gemini-2.0-flash"${state.geminiModel === 'gemini-2.0-flash' ? ' selected' : ''}>gemini-2.0-flash</option>
                   <option value="gemini-3-flash-preview"${state.geminiModel === 'gemini-3-flash-preview' ? ' selected' : ''}>gemini-3-flash-preview</option>
                 </select>
