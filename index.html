@@ -2970,17 +2970,30 @@
       };
     }
 
+    function buildGeminiCandidateUrls(apiKey, modelName) {
+      const m = encodeURIComponent(modelName);
+      const k = encodeURIComponent(apiKey);
+      const aiStudio = { mode: 'aistudio', label: 'AI Studio', url: `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${k}` };
+      const vertexV1 = { mode: 'vertex', label: 'Vertex AI Express', url: `https://aiplatform.googleapis.com/v1/publishers/google/models/${m}:generateContent?key=${k}` };
+      const vertexBeta = { mode: 'vertex_beta', label: 'Vertex AI Beta', url: `https://aiplatform.googleapis.com/v1beta1/publishers/google/models/${m}:generateContent?key=${k}` };
+      if (/^AQ\./i.test(apiKey) || state.geminiEndpointMode === 'vertex') {
+        return [vertexV1, vertexBeta, aiStudio];
+      }
+      return [aiStudio, vertexV1, vertexBeta];
+    }
+
     function promptGeminiApiKey() {
       const msg = state.lang === 'ar'
-        ? 'أدخل مفتاح Gemini API المجاني (تحصل عليه من aistudio.google.com/apikey):'
-        : 'Enter your free Gemini API key (from aistudio.google.com/apikey):';
+        ? 'أدخل مفتاح Gemini API (يدعم مفاتيح AIzaSy ومفاتيح AQ. تلقائياً):'
+        : 'Enter your Gemini API key (supports both AIzaSy and AQ. keys):';
       const val = window.prompt(msg, state.geminiApiKey || '');
       if (val === null) return;
       state.geminiApiKey = val.trim();
+      state.geminiEndpointMode = /^AQ\./i.test(state.geminiApiKey) ? 'vertex' : 'aistudio';
       saveState();
       showToast(state.geminiApiKey
-        ? (state.lang === 'ar' ? 'تم حفظ مفتاح Gemini — اضغط ترجمة الصفحة الآن' : 'Gemini API key saved — tap Translate Page')
-        : (state.lang === 'ar' ? 'تم مسح مفتاح Gemini' : 'Gemini API key cleared'));
+        ? (state.lang === 'ar' ? 'تم حفظ المفتاح — اضغط ترجمة الصفحة الآن' : 'API key saved — tap Translate Page')
+        : (state.lang === 'ar' ? 'تم مسح المفتاح' : 'API key cleared'));
     }
 
     async function callGeminiTranslate(base64Jpeg) {
@@ -2988,7 +3001,7 @@
       if (!apiKey) throw new Error('MISSING_API_KEY');
 
       const preferred = (state.geminiModel || 'gemini-2.5-flash').trim();
-      const models = Array.from(new Set([preferred, 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3-flash-preview']));
+      const models = Array.from(new Set([preferred, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-3-flash-preview']));
 
       const sfxRule = state.translateSfx
         ? 'Include speech bubbles, narration boxes, free text over art, sound effects (sfx), and vertical/side titles.'
@@ -3027,30 +3040,44 @@
 
       let lastErr = new Error('TRANSLATE_FAILED');
       for (const modelName of models) {
-        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        for (let attempt = 0; attempt < 2; attempt++) {
-          try {
-            const res = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-            if (res.ok) {
-              const json = await res.json();
-              const txt = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-              if (!txt) return [];
-              const parsed = JSON.parse(txt.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim());
-              return Array.isArray(parsed) ? parsed : [];
+        const endpoints = buildGeminiCandidateUrls(apiKey, modelName);
+        for (const ep of endpoints) {
+          for (let attempt = 0; attempt < 2; attempt++) {
+            try {
+              const res = await fetch(ep.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+              if (res.ok) {
+                if (state.geminiModel !== modelName || state.geminiEndpointMode !== ep.mode) {
+                  state.geminiModel = modelName;
+                  state.geminiEndpointMode = ep.mode;
+                  saveState();
+                }
+                const json = await res.json();
+                const txt = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!txt) return [];
+                const parsed = JSON.parse(txt.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim());
+                return Array.isArray(parsed) ? parsed : [];
+              }
+              if (res.status === 404 || res.status === 400) {
+                lastErr = new Error('HTTP_' + res.status);
+                break; // try next endpoint / model
+              }
+              if (res.status === 401 || res.status === 403) {
+                lastErr = new Error('INVALID_API_KEY');
+                break; // try next endpoint (e.g., AQ. rejected on AI Studio but accepted on Vertex)
+              }
+              if (res.status === 429) {
+                lastErr = new Error('QUOTA_EXCEEDED');
+                if (attempt === 0) { await new Promise(r => setTimeout(r, 1200)); continue; }
+                throw lastErr;
+              }
+              if (res.status >= 500 && attempt === 0) { await new Promise(r => setTimeout(r, 900)); continue; }
+              lastErr = new Error('HTTP_' + res.status);
+              break;
+            } catch (err) {
+              if (err && err.message === 'QUOTA_EXCEEDED') throw err;
+              lastErr = err;
+              if (attempt === 0) { await new Promise(r => setTimeout(r, 700)); continue; }
             }
-            if (res.status === 400 || res.status === 401 || res.status === 403) throw new Error('INVALID_API_KEY');
-            if (res.status === 404) { lastErr = new Error('MODEL_404'); break; }
-            if (res.status === 429) {
-              lastErr = new Error('QUOTA_EXCEEDED');
-              if (attempt === 0) { await new Promise(r => setTimeout(r, 1200)); continue; }
-              throw lastErr;
-            }
-            if (res.status >= 500 && attempt === 0) { await new Promise(r => setTimeout(r, 1000)); continue; }
-            lastErr = new Error('HTTP_' + res.status);
-          } catch (err) {
-            if (err && (err.message === 'INVALID_API_KEY' || err.message === 'QUOTA_EXCEEDED')) throw err;
-            lastErr = err;
-            if (attempt === 0) { await new Promise(r => setTimeout(r, 900)); continue; }
           }
         }
       }
@@ -3998,6 +4025,7 @@
       const m = document.getElementById('owner-gemini-model')?.value || 'gemini-2.5-flash';
       state.geminiApiKey = k;
       state.geminiModel = m;
+      state.geminiEndpointMode = /^AQ\./i.test(k) ? 'vertex' : 'aistudio';
       saveState();
       showToast(k ? (state.lang === 'ar' ? 'تم حفظ مفتاح وإعدادات الترجمة' : 'Gemini API settings saved') : (state.lang === 'ar' ? 'تم مسح المفتاح' : 'API key cleared'));
     }
@@ -4005,27 +4033,48 @@
     async function testOwnerGeminiKey() {
       saveOwnerGeminiSettings();
       const apiKey = (state.geminiApiKey || '').trim();
-      const model = state.geminiModel || 'gemini-2.5-flash';
+      const preferred = state.geminiModel || 'gemini-2.5-flash';
       const out = document.getElementById('owner-gemini-test-out');
       if (!apiKey) {
         if (out) out.textContent = state.lang === 'ar' ? '❌ أدخل المفتاح أولاً' : '❌ Enter API key first';
         return;
       }
-      if (out) out.textContent = state.lang === 'ar' ? '⏳ جاري اختبار الاتصال...' : '⏳ Testing connection...';
-      try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply with OK' }] }] })
-        });
-        if (res.ok) {
-          if (out) out.textContent = state.lang === 'ar' ? '✅ المفتاح شغّال بنجاح والترجمة جاهزة!' : '✅ Key works! AI Translation is ready.';
-        } else {
-          if (out) out.textContent = `❌ HTTP ${res.status} — ${state.lang === 'ar' ? 'تأكد من صحة المفتاح أو جرب موديل آخر' : 'Check key or try another model'}`;
+      if (out) out.textContent = state.lang === 'ar' ? '⏳ جاري اختبار المفتاح تلقائياً (AI Studio + Vertex)...' : '⏳ Auto-testing key (AI Studio + Vertex)...';
+
+      const models = Array.from(new Set([preferred, 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-3-flash-preview']));
+      let lastDetail = '';
+      for (const modelName of models) {
+        const endpoints = buildGeminiCandidateUrls(apiKey, modelName);
+        for (const ep of endpoints) {
+          try {
+            const res = await fetch(ep.url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'Reply with OK' }] }] })
+            });
+            if (res.ok) {
+              state.geminiModel = modelName;
+              state.geminiEndpointMode = ep.mode;
+              saveState();
+              const sel = document.getElementById('owner-gemini-model');
+              if (sel && Array.from(sel.options).some(o => o.value === modelName)) sel.value = modelName;
+              if (out) out.textContent = state.lang === 'ar'
+                ? `✅ المفتاح شغّال بنجاح! (${modelName} — ${ep.label})`
+                : `✅ Key works! (${modelName} — ${ep.label})`;
+              return;
+            }
+            let errMsg = '';
+            try {
+              const ej = await res.json();
+              errMsg = ej?.error?.message || '';
+            } catch {}
+            lastDetail = `HTTP ${res.status}${errMsg ? ' (' + errMsg.slice(0, 110) + ')' : ''}`;
+          } catch (e) {
+            lastDetail = e?.message || 'Network/CORS';
+          }
         }
-      } catch {
-        if (out) out.textContent = state.lang === 'ar' ? '❌ تعذر الاتصال بخادم Google' : '❌ Network error';
       }
+      if (out) out.textContent = `❌ ${lastDetail || (state.lang === 'ar' ? 'تعذر الاتصال بخادم Google' : 'Connection failed')}`;
     }
 
     async function autoFetchManga() {
@@ -4473,9 +4522,10 @@
               </div>
               <p class="text-[11px] text-zinc-400 leading-relaxed">${state.lang === 'ar' ? 'لكي تعمل الترجمة الذكية على GitHub Pages، أنشئ مفتاحاً مجانياً من Google AI Studio والصقه هنا ثم اضغط «حفظ واختبار».' : 'Create a free key from Google AI Studio, paste it here, and tap Save & Test.'}</p>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <input id="owner-gemini-key" type="password" value="${escapeHTML(state.geminiApiKey || '')}" placeholder="AIzaSy..." class="sm:col-span-2 bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-latin" />
+                <input id="owner-gemini-key" type="password" value="${escapeHTML(state.geminiApiKey || '')}" placeholder="AIzaSy... / AQ...." class="sm:col-span-2 bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-latin" />
                 <select id="owner-gemini-model" class="bg-[#12141c] border border-white/10 rounded-xl px-2.5 py-2 text-xs font-bold text-white font-latin">
                   <option value="gemini-2.5-flash"${(state.geminiModel || 'gemini-2.5-flash') === 'gemini-2.5-flash' ? ' selected' : ''}>gemini-2.5-flash</option>
+                  <option value="gemini-2.5-flash-lite"${state.geminiModel === 'gemini-2.5-flash-lite' ? ' selected' : ''}>gemini-2.5-flash-lite</option>
                   <option value="gemini-2.0-flash"${state.geminiModel === 'gemini-2.0-flash' ? ' selected' : ''}>gemini-2.0-flash</option>
                   <option value="gemini-3-flash-preview"${state.geminiModel === 'gemini-3-flash-preview' ? ' selected' : ''}>gemini-3-flash-preview</option>
                 </select>
