@@ -2910,7 +2910,7 @@
               <h1 class="text-xl sm:text-2xl font-extrabold text-white flex items-center gap-2.5"><span class="w-1.5 h-6 rounded-full accent-bg"></span>🎬 ${t('anime')} — SAYRØ</h1>
               <p class="text-xs text-zinc-400 mt-0.5">${state.lang === 'ar' ? 'مشغل داخلي متطور، تعدد السيرفرات والجودات، وربط تلقائي بين المواسم والأجزاء.' : 'Pro internal player, multi-server & quality support, and linked seasons.'}</p>
             </div>
-            ${ownerUnlocked ? `<button type="button" onclick="ownerTab='anime_eps';openOwnerModal();" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 text-amber-300 text-xs font-extrabold">👑 + ${t('ownerTabAnimeEps')}</button>` : ''}
+            ${ownerUnlocked ? `<button type="button" onclick="openOwnerAnimeEpisodes();" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 text-amber-300 text-xs font-extrabold">👑 + ${t('ownerTabAnimeEps')}</button>` : ''}
           </div>
           ${heroHTML}
           ${continueWatchHTML}
@@ -3658,7 +3658,7 @@
         box.innerHTML = `
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
             <h3 class="text-sm sm:text-base font-extrabold text-white">🎬 ${t('episodes')} (${eps.length})</h3>
-            ${ownerUnlocked ? `<button type="button" onclick="closeDetailModal();ownerSelectedAnimeId='${escapeHTML(mangaId)}';ownerTab='anime_eps';openOwnerModal();" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 text-amber-300 text-xs font-extrabold">👑 + ${state.lang === 'ar' ? 'إضافة حلقة' : 'Add Episode'}</button>` : ''}
+            ${ownerUnlocked ? `<button type="button" onclick="closeDetailModal();openOwnerAnimeEpisodes('${escapeHTML(mangaId)}');" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 text-amber-300 text-xs font-extrabold">👑 + ${state.lang === 'ar' ? 'إضافة حلقة' : 'Add Episode'}</button>` : ''}
           </div>
           ${eps.length ? `
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto pe-1">
@@ -3758,16 +3758,14 @@
       if (!work) return;
       fullCommentsWorkId = mangaId;
       document.getElementById('full-comments-overlay')?.classList.remove('hidden');
-      document.body.style.overflow = 'hidden';
+      lockBodyScroll();
       renderFullCommentsPage(mangaId);
     }
 
     function closeFullCommentsPage() {
       fullCommentsWorkId = null;
       document.getElementById('full-comments-overlay')?.classList.add('hidden');
-      if (document.getElementById('detail-modal')?.classList.contains('hidden')) {
-        document.body.style.overflow = '';
-      }
+      unlockBodyScrollIfNoneOpen();
     }
 
     function renderFullCommentsPage(mangaId) {
@@ -3916,7 +3914,7 @@
       const modal = document.getElementById('quick-upload-modal');
       const body = document.getElementById('quick-upload-body');
       modal.classList.remove('hidden');
-      document.body.style.overflow = 'hidden';
+      lockBodyScroll();
       body.innerHTML = `
         <div class="flex items-center justify-between mb-4">
           <h3 class="text-sm sm:text-base font-extrabold text-white">${t('quickUploadTitle')}</h3>
@@ -3951,9 +3949,7 @@
 
     function closeQuickUploadModal() {
       document.getElementById('quick-upload-modal').classList.add('hidden');
-      if (document.getElementById('reader-overlay').classList.contains('hidden')) {
-        document.body.style.overflow = '';
-      }
+      unlockBodyScrollIfNoneOpen();
     }
 
     async function handleQuickFileChange(e) {
@@ -4490,7 +4486,7 @@
 
     function closeAccountModal() {
       document.getElementById('account-modal')?.classList.add('hidden');
-      document.body.style.overflow = '';
+      unlockBodyScrollIfNoneOpen();
     }
 
     async function handleAuthSubmit(e, mode) {
@@ -5109,7 +5105,7 @@
 
       updateReaderLabels();
       document.getElementById('reader-overlay').classList.remove('hidden');
-      document.body.style.overflow = 'hidden';
+      lockBodyScroll();
       renderReaderPages();
       renderChapterComments();
     }
@@ -5626,7 +5622,7 @@
       closeDetailModal();
       document.getElementById('ios-floating-dock')?.classList.add('dock-hidden');
       document.getElementById('anime-player-overlay')?.classList.remove('hidden');
-      document.body.style.overflow = 'hidden';
+      lockBodyScroll();
 
       animePlayer.animeId = animeId;
       animePlayer.episodeId = ep.id;
@@ -6447,6 +6443,17 @@
       ownerTab = 'works';
       ownerEditingWorkId = mangaId;
       openOwnerModal();
+    }
+    function openOwnerAnimeEpisodes(animeId) {
+      if (!isCloudOwner()) return;
+      if (animeId) ownerSelectedAnimeId = animeId;
+      ownerTab = 'anime_eps';
+      ownerAnimeEditEp = null;
+      openOwnerModal();
+    }
+    function ownerCancelAnimeEpEdit() {
+      ownerAnimeEditEp = null;
+      renderOwnerModal();
     }
 
     async function verifyOwnerPin(e) {
@@ -7372,7 +7379,7 @@
             <div class="p-4 rounded-xl bg-[#0a0b0f] border border-white/[0.08] space-y-3">
               <div class="flex items-center justify-between">
                 <h4 class="text-xs sm:text-sm font-extrabold text-amber-300">🎬 ${ownerAnimeEditEp ? (state.lang === 'ar' ? 'تعديل الحلقة' : 'Edit Episode') : (state.lang === 'ar' ? 'إضافة حلقة أنمي جديدة (متعدد السيرفرات والجودات)' : 'Add Anime Episode (Multi-Server & Quality)')}</h4>
-                ${ownerAnimeEditEp ? `<button type="button" onclick="ownerAnimeEditEp=null;renderOwnerModal();" class="text-xs text-zinc-400 hover:text-white">✕</button>` : ''}
+                ${ownerAnimeEditEp ? `<button type="button" onclick="ownerCancelAnimeEpEdit();" class="text-xs text-zinc-400 hover:text-white">✕</button>` : ''}
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <select id="oa-anime-sel" onchange="ownerSelectAnimeForEps(this.value)" class="sm:col-span-2 bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-white">
@@ -8126,7 +8133,12 @@
         g.members.push(me.uid);
         saveState();
         if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
-          try { await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groups', grpId), { members: g.members }, { merge: true }); } catch {}
+          try {
+            await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'groups', grpId), {
+              members: fb.fsMod.arrayUnion(me.uid),
+              updatedAt: Date.now()
+            });
+          } catch {}
         }
       }
       openChatRoom('group', grpId);
@@ -8609,7 +8621,8 @@
       openSocialHub, closeSocialHub, setSocialHubTab, exitSocialChatRoom, renderSocialHubBody,
       startPrivateChatWith, startDmByUsername, createSocialGroup, joinGroupById, joinPrivateGroupByCode,
       openChatRoom, sendSocialMessage, saveOwnerAlertWebhook, clearOwnerErrorLogs, emailOwnerErrorReport,
-      dismissHomeGreeting, openProfileSettingsMenu, closeProfileSettingsMenu, renderProfileSettingsMenu
+      dismissHomeGreeting, openProfileSettingsMenu, closeProfileSettingsMenu, renderProfileSettingsMenu,
+      openOwnerAnimeEpisodes, ownerCancelAnimeEpEdit
     });
 
     document.addEventListener('keydown', e => {
