@@ -283,25 +283,26 @@
     }
     .manga-page-stage canvas.overlay-canvas.peeking { opacity: 0; }
 
-    /* iOS-Style Elevated Floating Pill Dock */
+    /* Pro Refined Floating Glass Dock */
     #ios-floating-dock {
       position: fixed;
       left: 50%;
       transform: translateX(-50%);
-      bottom: max(16px, calc(env(safe-area-inset-bottom, 0px) + 12px));
+      bottom: max(14px, calc(env(safe-area-inset-bottom, 0px) + 10px));
       z-index: 45;
-      background: rgba(16, 18, 26, 0.84);
-      backdrop-filter: blur(24px) saturate(180%);
-      -webkit-backdrop-filter: blur(24px) saturate(180%);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-      border-radius: 9999px;
-      padding: 6px 8px;
+      background: linear-gradient(180deg, rgba(22, 25, 36, 0.88) 0%, rgba(13, 15, 22, 0.94) 100%);
+      backdrop-filter: blur(28px) saturate(190%);
+      -webkit-backdrop-filter: blur(28px) saturate(190%);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      border-radius: 26px;
+      padding: 5px 6px;
       display: flex;
       align-items: center;
-      gap: 4px;
-      max-width: calc(100vw - 24px);
-      transition: transform 0.28s var(--ease), opacity 0.22s ease;
+      justify-content: space-between;
+      gap: 2px;
+      width: min(440px, calc(100vw - 20px));
+      transition: transform 0.3s var(--ease), opacity 0.22s ease;
     }
     #ios-floating-dock.dock-hidden {
       transform: translate(-50%, 140%);
@@ -310,30 +311,68 @@
     }
     .dock-item {
       position: relative;
+      flex: 1 1 0;
+      min-width: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 2px;
-      min-width: 58px;
-      padding: 7px 11px;
-      border-radius: 9999px;
-      color: #9ca3af;
-      font-size: 10px;
+      gap: 3px;
+      padding: 7px 4px;
+      border-radius: 20px;
+      color: #8e96a8;
+      font-size: 9.5px;
       font-weight: 700;
-      transition: all 0.2s var(--ease);
+      transition: color 0.2s ease, background-color 0.22s var(--ease), transform 0.18s var(--ease);
       white-space: nowrap;
     }
     @media (min-width: 640px) {
-      .dock-item { min-width: 72px; padding: 8px 14px; font-size: 11px; }
+      .dock-item { padding: 8px 10px; font-size: 11px; }
     }
-    .dock-item:hover { color: #ffffff; background: rgba(255, 255, 255, 0.06); }
+    .dock-item:hover { color: #f4f4f5; background: rgba(255, 255, 255, 0.05); }
+    .dock-item:active { transform: scale(0.92); }
     .dock-item.active {
       color: #ffffff;
-      background: var(--accent-soft);
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+      background: linear-gradient(180deg, var(--accent-soft) 0%, rgba(255, 255, 255, 0.04) 100%);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
     }
-    .dock-item.active svg { color: var(--accent-hover); }
+    .dock-item.active svg { color: var(--accent-hover); filter: drop-shadow(0 0 8px var(--accent-soft)); }
+    .dock-item.active::after {
+      content: '';
+      position: absolute;
+      bottom: 2px;
+      width: 14px;
+      height: 2.5px;
+      border-radius: 999px;
+      background: var(--accent-hover);
+    }
+
+    /* Smooth Collapsible Welcome Banner -> Search Bar Glides Up Seamlessly */
+    .greeting-collapse-wrap {
+      display: grid;
+      grid-template-rows: 1fr;
+      opacity: 1;
+      transform: translateY(0);
+      margin-bottom: 12px;
+      transition: grid-template-rows 0.56s var(--ease), opacity 0.4s var(--ease), transform 0.5s var(--ease), margin-bottom 0.56s var(--ease);
+    }
+    .greeting-collapse-wrap.is-collapsed {
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transform: translateY(-10px);
+      margin-bottom: 0 !important;
+      pointer-events: none;
+    }
+    .greeting-collapse-inner { overflow: hidden; }
+    .home-search-pill {
+      background: rgba(18, 20, 30, 0.82);
+      backdrop-filter: blur(18px) saturate(160%);
+      -webkit-backdrop-filter: blur(18px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s var(--ease);
+    }
+    .home-search-pill:hover { border-color: rgba(255, 255, 255, 0.22); background: rgba(24, 27, 39, 0.9); }
 
     /* Reader Always-Accessible Floating Back Arrow & Edge Swipe Pill */
     #reader-floating-back {
@@ -516,25 +555,9 @@
         </button>
       </div>
 
-      <!-- Header Utility Controls -->
-      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <button type="button" id="hdr-search-btn" onclick="openSearchModal()" class="p-2 rounded-xl bg-[#12141c]/80 hover:bg-[#181b25] border border-white/[0.08] text-zinc-200 active:scale-95" title="Search (Ctrl+K)">
-          <svg class="w-4 h-4 text-zinc-300" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path stroke-linecap="round" d="M20 20l-3.5-3.5" /></svg>
-        </button>
-        <button type="button" id="hdr-chat-btn" onclick="openSocialHub('dms')" class="relative p-2 rounded-xl bg-[#12141c]/80 hover:bg-[#181b25] border border-white/[0.08] text-zinc-200 active:scale-95" title="Messages & Groups">
-          <svg class="w-4 h-4 text-zinc-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
-        </button>
-        <button type="button" onclick="openQuickUploadModal()" class="px-2.5 py-2 rounded-xl bg-[#12141c] hover:bg-[#181b25] border border-white/[0.08] text-zinc-200 active:scale-95 flex items-center gap-1.5 text-xs font-semibold">
-          <svg class="w-4 h-4 accent-text" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 12V4m0 0l-4 4m4-4l4 4" /></svg>
-          <span id="hdr-upload-lbl" class="hidden sm:inline">رفع / PDF</span>
-        </button>
-        <button type="button" id="lang-toggle-btn" onclick="toggleSiteLang()" class="px-2.5 py-2 rounded-xl bg-[#12141c] hover:bg-[#181b25] border border-white/[0.08] text-xs font-bold text-zinc-200 font-latin active:scale-95">EN</button>
-        <button type="button" id="hdr-random-btn" onclick="openRandomManga()" class="p-2 rounded-xl bg-[#12141c] hover:bg-[#181b25] border border-white/[0.08] text-zinc-300 active:scale-95">
-          <svg class="w-4 h-4 text-zinc-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" /></svg>
-        </button>
-        <button type="button" onclick="cycleTheme()" id="theme-cycle-btn" class="p-2 rounded-xl bg-[#12141c] hover:bg-[#181b25] border border-white/[0.08] active:scale-95" title="Theme">
-          <span class="block w-4 h-4 rounded-full accent-bg ring-2 ring-white/15"></span>
-        </button>
+      <!-- Minimalist Clean Header Right Slot -->
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.07] text-[10px] font-bold text-zinc-400 font-latin tracking-wider">ANIME • MANGA • MANHWA</span>
       </div>
     </div>
   </header>
@@ -985,6 +1008,18 @@
       </div>
     </div>
     <div id="social-hub-body" class="flex-1 overflow-y-auto overscroll-contain max-w-5xl w-full mx-auto px-3 sm:px-6 py-4"></div>
+  </div>
+
+  <!-- ============================ ACCOUNT SETTINGS & TOOLS MENU (☰) ============================ -->
+  <div id="profile-settings-overlay" class="hidden fixed inset-0 z-[82] bg-[#0a0b0f] overflow-y-auto overscroll-contain animate-modal-in">
+    <div class="sticky top-0 z-20 surface-header">
+      <div class="max-w-2xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-3">
+        <button type="button" id="ps-back-btn" onclick="closeProfileSettingsMenu()" class="px-3 py-1.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-white text-xs font-bold active:scale-95 flex items-center gap-1.5"></button>
+        <h2 id="ps-title" class="text-sm sm:text-base font-extrabold text-white"></h2>
+        <span class="w-12"></span>
+      </div>
+    </div>
+    <div id="profile-settings-body" class="max-w-2xl mx-auto px-3 sm:px-6 py-5 pb-20 space-y-2.5"></div>
   </div>
 
   <!-- ============================ TOP CENTER SMOOTH GLASS TOAST CONTAINER ============================ -->
@@ -1677,7 +1712,15 @@
     }
 
     function saveState() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {
+        try {
+          Object.values(state.chats || {}).forEach(c => { if (Array.isArray(c.messages) && c.messages.length > 40) c.messages = c.messages.slice(-40); });
+          Object.values(state.groups || {}).forEach(g => { if (Array.isArray(g.messages) && g.messages.length > 40) g.messages = g.messages.slice(-40); });
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch {}
+      }
     }
 
     const state = loadState();
@@ -1699,6 +1742,9 @@
     let activeChatUnsub = null;
     let lockedScrollY = 0;
     let isBodyScrollLocked = false;
+    let homeGreetingDismissed = false;
+    let homeGreetingTimer = null;
+    let authCloudUnsubs = [];
     let workCommentSort = 'likes';
     let chapterCommentSort = 'likes';
     let episodeCommentSort = 'likes';
@@ -2132,6 +2178,9 @@
                 if (catSnap.exists()) applyCloudCatalogDoc(catSnap.data());
                 else await syncOwnerCatalogCloud();
               } catch {}
+            } else {
+              ownerUnlocked = false;
+              updateOwnerQuickBadge();
             }
             try {
               const snap = await fsMod.getDoc(fsMod.doc(fb.db, 'users', user.uid, 'profile', 'data'));
@@ -2149,6 +2198,11 @@
               }
             } catch {}
             syncPublicUserRecord();
+            subscribeAuthenticatedCloud(user);
+          } else {
+            ownerUnlocked = false;
+            clearAuthenticatedCloudSubs();
+            updateOwnerQuickBadge();
           }
         });
       } catch {}
@@ -2194,7 +2248,7 @@
       const btn = document.getElementById('hdr-owner-quick-btn');
       const lbl = document.getElementById('hdr-owner-quick-lbl');
       if (!btn) return;
-      if (ownerUnlocked) {
+      if (ownerUnlocked && isCloudOwner()) {
         btn.classList.remove('hidden');
         btn.classList.add('flex');
       } else {
@@ -2214,13 +2268,15 @@
       const isAr = state.lang === 'ar';
       document.documentElement.lang = isAr ? 'ar' : 'en';
       document.documentElement.dir = isAr ? 'rtl' : 'ltr';
-      document.getElementById('lang-toggle-btn').textContent = isAr ? 'EN' : 'عربي';
+      const langBtn = document.getElementById('lang-toggle-btn');
+      if (langBtn) langBtn.textContent = isAr ? 'EN' : 'عربي';
       const uploadLbl = document.getElementById('hdr-upload-lbl');
       if (uploadLbl) uploadLbl.textContent = t('uploadPdf');
       const rndBtn = document.getElementById('hdr-random-btn');
       if (rndBtn) rndBtn.title = t('randomTitle');
       const searchInp = document.getElementById('instant-search-input');
       if (searchInp) searchInp.placeholder = t('searchPlaceholder');
+      if (!document.getElementById('profile-settings-overlay')?.classList.contains('hidden')) renderProfileSettingsMenu();
 
       updateOwnerQuickBadge();
       renderNavMenus();
@@ -2259,35 +2315,44 @@
       const dock = document.getElementById('ios-floating-dock');
       if (!dock) return;
       const libCount = Object.keys(state.library || {}).length;
+      const dmCount = Object.keys(state.chats || {}).length;
       const u = getActiveUser();
       const prof = state.userProfile || {};
       const avBg = prof.avatarBg || '#e11d48';
       const avText = prof.avatarEmoji || (u ? (u.name || 'U').charAt(0).toUpperCase() : '✨');
       const isProfileActive = currentView === 'profile' || currentView === 'history' || currentView === 'lists';
+      const isChatOpen = !document.getElementById('social-hub-overlay')?.classList.contains('hidden');
 
       dock.innerHTML = `
-        <button type="button" onclick="switchView('home')" class="dock-item ${currentView === 'home' ? 'active' : ''}" aria-label="${escapeHTML(t('home'))}">
-          <svg class="w-5 h-5" fill="${currentView === 'home' ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6.5h-5V21H4a1 1 0 01-1-1v-9.5z"/></svg>
+        <button type="button" onclick="switchView('home')" class="dock-item ${!isChatOpen && currentView === 'home' ? 'active' : ''}" aria-label="${escapeHTML(t('home'))}">
+          <svg class="w-[19px] h-[19px]" fill="${!isChatOpen && currentView === 'home' ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6.5h-5V21H4a1 1 0 01-1-1v-9.5z"/></svg>
           <span>${t('home')}</span>
         </button>
-        <button type="button" onclick="switchView('anime')" class="dock-item ${currentView === 'anime' ? 'active' : ''}" aria-label="${escapeHTML(t('anime'))}">
-          <svg class="w-5 h-5" fill="${currentView === 'anime' ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="14" rx="2.5"/><path stroke-linecap="round" stroke-linejoin="round" d="M10 9l5 2.5-5 2.5V9zM8 21h8"/></svg>
+        <button type="button" onclick="switchView('anime')" class="dock-item ${!isChatOpen && currentView === 'anime' ? 'active' : ''}" aria-label="${escapeHTML(t('anime'))}">
+          <svg class="w-[19px] h-[19px]" fill="${!isChatOpen && currentView === 'anime' ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><rect x="2.5" y="4.5" width="19" height="14" rx="2.5"/><path stroke-linecap="round" stroke-linejoin="round" d="M10 9l5 2.5-5 2.5V9zM8 21h8"/></svg>
           <span>${t('anime')}</span>
         </button>
-        <button type="button" onclick="switchView('browse')" class="dock-item ${currentView === 'browse' ? 'active' : ''}" aria-label="${escapeHTML(t('browse'))}">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <button type="button" onclick="switchView('browse')" class="dock-item ${!isChatOpen && currentView === 'browse' ? 'active' : ''}" aria-label="${escapeHTML(t('browse'))}">
+          <svg class="w-[19px] h-[19px]" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.8"/><rect x="14" y="3" width="7" height="7" rx="1.8"/><rect x="3" y="14" width="7" height="7" rx="1.8"/><rect x="14" y="14" width="7" height="7" rx="1.8"/></svg>
           <span>${state.lang === 'ar' ? 'القائمة' : 'Browse'}</span>
         </button>
-        <button type="button" onclick="switchView('library')" class="dock-item ${currentView === 'library' ? 'active' : ''}" aria-label="${escapeHTML(t('library'))}">
+        <button type="button" onclick="openSocialHub('dms')" class="dock-item ${isChatOpen ? 'active' : ''}" aria-label="${state.lang === 'ar' ? 'الشات' : 'Chat'}">
           <span class="relative">
-            <svg class="w-5 h-5" fill="${currentView === 'library' ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>
-            ${libCount > 0 ? `<span class="absolute -top-1.5 -end-2.5 min-w-[16px] h-4 px-1 rounded-full accent-bg text-white text-[9px] font-extrabold font-latin flex items-center justify-center">${libCount}</span>` : ''}
+            <svg class="w-[19px] h-[19px]" fill="${isChatOpen ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+            ${dmCount > 0 ? `<span class="absolute -top-1 -end-1.5 w-2 h-2 rounded-full accent-bg ring-2 ring-[#0e1017]"></span>` : ''}
+          </span>
+          <span>${state.lang === 'ar' ? 'الشات' : 'Chat'}</span>
+        </button>
+        <button type="button" onclick="switchView('library')" class="dock-item ${!isChatOpen && currentView === 'library' ? 'active' : ''}" aria-label="${escapeHTML(t('library'))}">
+          <span class="relative">
+            <svg class="w-[19px] h-[19px]" fill="${!isChatOpen && currentView === 'library' ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>
+            ${libCount > 0 ? `<span class="absolute -top-1.5 -end-2.5 min-w-[15px] h-[15px] px-1 rounded-full accent-bg text-white text-[9px] font-extrabold font-latin flex items-center justify-center">${libCount}</span>` : ''}
           </span>
           <span>${t('library')}</span>
         </button>
-        <button type="button" onclick="switchView('profile')" class="dock-item ${isProfileActive ? 'active' : ''}" aria-label="${escapeHTML(t('profile'))}">
-          ${(u || prof.avatarUrl) ? renderAvatarBadge('w-5 h-5', 'text-[11px]', prof.avatarUrl, avText, avBg, 'U') : `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`}
-          <span class="max-w-[54px] truncate">${u ? escapeHTML(u.name.split(' ')[0]) : t('profile')}</span>
+        <button type="button" onclick="switchView('profile')" class="dock-item ${!isChatOpen && isProfileActive ? 'active' : ''}" aria-label="${escapeHTML(t('profile'))}">
+          ${(u || prof.avatarUrl) ? renderAvatarBadge('w-[19px] h-[19px]', 'text-[10px]', prof.avatarUrl, avText, avBg, 'U') : `<svg class="w-[19px] h-[19px]" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`}
+          <span class="max-w-[48px] truncate">${u ? escapeHTML(u.name.split(' ')[0]) : t('profile')}</span>
         </button>`;
     }
 
@@ -2552,28 +2617,47 @@
 
       const lastHist = histItems[0];
       const greetingHTML = `
-        <section class="surface-panel rounded-2xl px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            <button type="button" onclick="switchView('profile')" class="w-11 h-11 rounded-2xl shrink-0 overflow-hidden flex items-center justify-center text-lg font-extrabold text-white ring-2 ring-white/15 shadow-lg active:scale-95" style="background:${escapeHTML(prof.avatarBg || '#e11d48')}">
-              ${sanitizeURL(prof.avatarUrl) ? `<img src="${sanitizeURL(prof.avatarUrl)}" alt="" class="w-full h-full object-cover" />` : escapeHTML(u ? (prof.avatarEmoji || (u.name || 'U').charAt(0).toUpperCase()) : '✨')}
-            </button>
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <h2 class="text-sm sm:text-base font-extrabold text-white truncate">${u ? `${t('welcomeBack')}، ${escapeHTML(u.name)}` : t('guestWelcome')}</h2>
-                <span class="px-2 py-0.5 rounded-md accent-soft-bg accent-text text-[10px] font-bold">${stats.rank.icon} ${stats.rank[state.lang]}</span>
-              </div>
-              <p class="text-[11px] text-zinc-400 truncate mt-0.5">
-                ${(prof.favoriteGenres || []).length
-                  ? `${state.lang === 'ar' ? 'ذوقك:' : 'Your taste:'} ${prof.favoriteGenres.slice(0, 4).map(genreLabel).join(' • ')}`
-                  : t('favGenresHint')}
-              </p>
+        <div id="home-top-stack">
+          <div id="home-greeting-wrap" class="greeting-collapse-wrap ${homeGreetingDismissed ? 'is-collapsed' : ''}">
+            <div class="greeting-collapse-inner">
+              <section class="surface-panel relative rounded-2xl px-4 py-3.5 pe-11 flex flex-wrap items-center justify-between gap-3">
+                <button type="button" onclick="dismissHomeGreeting()" aria-label="Close" class="absolute top-2.5 end-2.5 w-7 h-7 rounded-full bg-white/[0.06] hover:bg-white/[0.15] border border-white/10 text-zinc-400 hover:text-white flex items-center justify-center text-xs active:scale-90 transition">✕</button>
+                <div class="flex items-center gap-3 min-w-0">
+                  <button type="button" onclick="switchView('profile')" class="w-11 h-11 rounded-2xl shrink-0 overflow-hidden flex items-center justify-center text-lg font-extrabold text-white ring-2 ring-white/15 shadow-lg active:scale-95 ${isOwnerUser() ? 'owner-avatar-ring' : ''}" style="background:${escapeHTML(prof.avatarBg || '#e11d48')}">
+                    ${sanitizeURL(prof.avatarUrl) ? `<img src="${sanitizeURL(prof.avatarUrl)}" alt="" class="w-full h-full object-cover" />` : escapeHTML(u ? (prof.avatarEmoji || (u.name || 'U').charAt(0).toUpperCase()) : '✨')}
+                  </button>
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <h2 class="text-sm sm:text-base font-extrabold text-white truncate">${u ? `${t('welcomeBack')}، ${escapeHTML(u.name)}` : t('guestWelcome')}</h2>
+                      ${isOwnerUser() ? ownerBadgeHTML() : ''}
+                      <span class="px-2 py-0.5 rounded-md accent-soft-bg accent-text text-[10px] font-bold">${stats.rank.icon} ${stats.rank[state.lang]}</span>
+                    </div>
+                    <p class="text-[11px] text-zinc-400 truncate mt-0.5">
+                      ${(prof.favoriteGenres || []).length
+                        ? `${state.lang === 'ar' ? 'ذوقك:' : 'Your taste:'} ${prof.favoriteGenres.slice(0, 4).map(genreLabel).join(' • ')}`
+                        : t('favGenresHint')}
+                    </p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  ${lastHist ? `<button type="button" onclick="openRealChapter('${escapeHTML(lastHist.m.id)}', '${escapeHTML(lastHist.h.chapterId)}')" class="px-3 py-1.5 rounded-xl accent-bg text-white text-xs font-bold active:scale-95 truncate max-w-[175px]">▶ ${escapeHTML(loc(lastHist.m.title))} (${lastHist.h.chapterNumber})</button>` : ''}
+                </div>
+              </section>
             </div>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
-            ${lastHist ? `<button type="button" onclick="openRealChapter('${escapeHTML(lastHist.m.id)}', '${escapeHTML(lastHist.h.chapterId)}')" class="px-3 py-2 rounded-xl accent-bg text-white text-xs font-bold active:scale-95 truncate max-w-[180px]">▶ ${escapeHTML(loc(lastHist.m.title))} (${lastHist.h.chapterNumber})</button>` : ''}
-            <button type="button" onclick="switchView('profile')" class="px-3 py-2 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-zinc-200 text-xs font-bold active:scale-95">${t('customizeTaste')}</button>
+
+          <!-- Clean Sleek Search Bar (Glides up smoothly when Welcome Banner collapses) -->
+          <div class="home-search-pill rounded-2xl p-1.5 flex items-center gap-2">
+            <button type="button" onclick="openSearchModal('works')" class="flex-1 flex items-center gap-2.5 px-3 py-2 text-start min-w-0 group">
+              <svg class="w-4 h-4 text-zinc-400 group-hover:text-white shrink-0 transition" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path stroke-linecap="round" d="M20 20l-3.5-3.5" /></svg>
+              <span class="text-xs sm:text-sm text-zinc-400 group-hover:text-zinc-200 truncate transition">${state.lang === 'ar' ? 'ابحث عن مانجا، مانهوا، أنمي، أو حساب @...' : 'Search manga, manhwa, anime, or @users...'}</span>
+            </button>
+            <button type="button" onclick="openSearchModal('people')" class="px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-[11px] font-extrabold text-zinc-200 active:scale-95 shrink-0 flex items-center gap-1 transition">
+              <span class="accent-text font-latin">@</span>
+              <span>${state.lang === 'ar' ? 'الأشخاص' : 'People'}</span>
+            </button>
           </div>
-        </section>`;
+        </div>`;
 
       const seedCandidates = savedWorks.length ? savedWorks.slice(0, 4) : all.slice(0, 4);
       const activeSeed = all.find(m => m.id === smartShelfSeedId) || seedCandidates[0] || all[0];
@@ -2725,6 +2809,24 @@
       bindHeroSwipe();
       bindDragShelves();
       startHeroTimer();
+      scheduleHomeGreetingAutoHide();
+    }
+
+    function dismissHomeGreeting() {
+      homeGreetingDismissed = true;
+      clearTimeout(homeGreetingTimer);
+      const wrap = document.getElementById('home-greeting-wrap');
+      if (wrap) wrap.classList.add('is-collapsed');
+    }
+
+    function scheduleHomeGreetingAutoHide() {
+      clearTimeout(homeGreetingTimer);
+      if (homeGreetingDismissed) return;
+      homeGreetingTimer = setTimeout(() => {
+        if (currentView === 'home' && !homeGreetingDismissed) {
+          dismissHomeGreeting();
+        }
+      }, 6500);
     }
 
     function renderAnimeView() {
@@ -3074,7 +3176,7 @@
       }
       renderInstantSearch();
     }
-    function openSearchModal() {
+    function openSearchModal(initialTab = 'works') {
       document.getElementById('search-modal').classList.remove('hidden');
       const inp = document.getElementById('instant-search-input');
       inp.value = '';
@@ -3082,7 +3184,7 @@
       const tp = document.getElementById('search-tab-people');
       if (tw) tw.textContent = state.lang === 'ar' ? 'الأعمال' : 'Works';
       if (tp) tp.textContent = state.lang === 'ar' ? 'الأشخاص (@)' : 'People (@)';
-      setSearchTab('works');
+      setSearchTab(initialTab === 'people' ? 'people' : 'works');
       setTimeout(() => inp.focus(), 40);
     }
     function closeSearchModal() { document.getElementById('search-modal').classList.add('hidden'); }
@@ -3147,7 +3249,7 @@
     }
 
     function unlockBodyScrollIfNoneOpen() {
-      const ids = ['detail-modal', 'reader-overlay', 'anime-player-overlay', 'full-comments-overlay', 'creator-works-overlay', 'public-profile-overlay', 'social-hub-overlay', 'owner-modal', 'quick-upload-modal'];
+      const ids = ['detail-modal', 'reader-overlay', 'anime-player-overlay', 'full-comments-overlay', 'creator-works-overlay', 'public-profile-overlay', 'social-hub-overlay', 'profile-settings-overlay', 'owner-modal', 'quick-upload-modal'];
       const anyOpen = ids.some(id => {
         const el = document.getElementById(id);
         return el && !el.classList.contains('hidden');
@@ -3219,6 +3321,7 @@
       const u = getActiveUser();
       const newRec = {
         id: 'rec-' + Date.now(), sourceId: mangaId, targetId,
+        uid: u ? u.uid : 'guest',
         author: u ? u.name : (state.lang === 'ar' ? 'قارئ سايرو' : 'SAYRØ Reader'),
         reason, votes: 1, ts: Date.now()
       };
@@ -4291,10 +4394,15 @@
           <section class="surface-panel rounded-2xl overflow-hidden shadow-2xl">
             <div class="h-32 sm:h-40 relative" style="${getBannerStyleCSS(prof)}">
               <div class="absolute inset-0 bg-gradient-to-t from-[#12141c] via-[#12141c]/35 to-transparent"></div>
-              <label class="absolute top-3 end-3 px-3 py-1.5 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/15 text-[11px] font-bold text-white cursor-pointer flex items-center gap-1.5 active:scale-95">
-                <span>🖼️</span><span class="hidden sm:inline">${state.lang === 'ar' ? 'تغيير الخلفية' : 'Change Cover'}</span>
-                <input type="file" accept="image/*" onchange="handleProfilePhotoUpload(event, 'banner')" class="hidden" />
-              </label>
+              <div class="absolute top-3 end-3 flex items-center gap-2 z-10">
+                <label class="px-3 py-1.5 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/15 text-[11px] font-bold text-white cursor-pointer flex items-center gap-1.5 active:scale-95">
+                  <span>🖼️</span><span class="hidden sm:inline">${state.lang === 'ar' ? 'تغيير الخلفية' : 'Change Cover'}</span>
+                  <input type="file" accept="image/*" onchange="handleProfilePhotoUpload(event, 'banner')" class="hidden" />
+                </label>
+                <button type="button" onclick="openProfileSettingsMenu()" aria-label="${state.lang === 'ar' ? 'الإعدادات والأدوات' : 'Settings & Tools'}" class="w-9 h-9 rounded-full bg-black/65 hover:bg-black/85 backdrop-blur-md border border-white/20 text-white flex items-center justify-center shadow-lg active:scale-90 transition">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg>
+                </button>
+              </div>
             </div>
             <div class="px-5 sm:px-7 pb-6 -mt-14 relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div class="flex items-end gap-4 min-w-0">
@@ -4420,6 +4528,8 @@
     }
 
     async function handleSignOut() {
+      clearAuthenticatedCloudSubs();
+      ownerUnlocked = false;
       if (fb.ready && fb.auth && fb.authMod) {
         try { await fb.authMod.signOut(fb.auth); } catch {}
       }
@@ -6283,17 +6393,56 @@
     // -----------------------------------------------------------------------
     // 17. FULL NO-CODE OWNER CMS (Works, Status, Hide/Delete, Shelves, Hero, Recs, Chapters, Gemini API)
     // -----------------------------------------------------------------------
+    const OWNER_LOCK_KEY = 'sayro_owner_lock_v2';
+    function loadOwnerLock() {
+      try {
+        const d = JSON.parse(localStorage.getItem(OWNER_LOCK_KEY) || '{}');
+        ownerFailed = Number(d.failed) || 0;
+        ownerLockUntil = Number(d.until) || 0;
+      } catch {}
+    }
+    function saveOwnerLock() {
+      try { localStorage.setItem(OWNER_LOCK_KEY, JSON.stringify({ failed: ownerFailed, until: ownerLockUntil })); } catch {}
+    }
+    loadOwnerLock();
+
     function handleBrandTap() {
       brandTapCount++; clearTimeout(brandTapTimer);
-      if (brandTapCount >= 5) { brandTapCount = 0; openOwnerModal(); return; }
+      if (brandTapCount >= 5) {
+        brandTapCount = 0;
+        if (!isCloudOwner()) {
+          showToast(state.lang === 'ar' ? 'لوحة المالك تتطلب تسجيل الدخول بحساب المالك الموثّق أولاً' : 'Owner Panel requires verified owner sign-in first', 'danger');
+          switchView('profile');
+          setProfileTab('account');
+          return;
+        }
+        openOwnerModal();
+        return;
+      }
       brandTapTimer = setTimeout(() => { brandTapCount = 0; }, 2000);
       if (currentView !== 'home') switchView('home');
     }
-    function openOwnerModal() { document.getElementById('owner-modal').classList.remove('hidden'); document.body.style.overflow = 'hidden'; renderOwnerModal(); }
-    function closeOwnerModal() { document.getElementById('owner-modal').classList.add('hidden'); document.body.style.overflow = ''; }
+    function openOwnerModal() {
+      if (!isCloudOwner()) {
+        ownerUnlocked = false;
+        updateOwnerQuickBadge();
+        showToast(state.lang === 'ar' ? 'سجّل الدخول بحساب المالك الموثّق أولاً' : 'Sign in with verified owner account first', 'danger');
+        switchView('profile');
+        setProfileTab('account');
+        return;
+      }
+      document.getElementById('owner-modal').classList.remove('hidden');
+      lockBodyScroll();
+      renderOwnerModal();
+    }
+    function closeOwnerModal() {
+      document.getElementById('owner-modal').classList.add('hidden');
+      unlockBodyScrollIfNoneOpen();
+    }
     function setOwnerTab(tab) { ownerTab = tab; ownerEditingWorkId = null; renderOwnerModal(); }
 
     function ownerQuickEditWork(mangaId) {
+      if (!isCloudOwner()) return;
       closeDetailModal();
       ownerTab = 'works';
       ownerEditingWorkId = mangaId;
@@ -6302,17 +6451,36 @@
 
     async function verifyOwnerPin(e) {
       e.preventDefault();
-      if (Date.now() < ownerLockUntil) return;
-      const val = document.getElementById('owner-pin-input').value.trim();
+      if (!isCloudOwner()) {
+        ownerUnlocked = false;
+        showToast(state.lang === 'ar' ? 'وصول غير مصرح — سجّل بحساب المالك أولاً' : 'Unauthorized — sign in as owner first', 'danger');
+        closeOwnerModal();
+        return;
+      }
+      loadOwnerLock();
+      if (Date.now() < ownerLockUntil) { renderOwnerModal(); return; }
+      const val = (document.getElementById('owner-pin-input')?.value || '').trim();
+      const hasSubtle = Boolean(window.crypto && window.crypto.subtle && window.TextEncoder);
       const h = await hashPin(val);
-      if (h === state.ownerPinHash || h === state.ownerPinFallback || h === DEFAULT_PIN_SHA256) {
-        ownerUnlocked = true; ownerFailed = 0;
+      const valid = hasSubtle
+        ? (h === state.ownerPinHash)
+        : (h === state.ownerPinFallback);
+      if (valid) {
+        ownerUnlocked = true;
+        ownerFailed = 0;
+        ownerLockUntil = 0;
+        saveOwnerLock();
         updateOwnerQuickBadge();
         renderOwnerModal();
       } else {
         ownerFailed++;
-        if (ownerFailed >= 5) { ownerLockUntil = Date.now() + 30000; ownerFailed = 0; }
-        showToast(t('pinWrong'), 'danger'); renderOwnerModal();
+        if (ownerFailed >= 5) {
+          const lockMs = ownerFailed >= 10 ? 300000 : 60000;
+          ownerLockUntil = Date.now() + lockMs;
+        }
+        saveOwnerLock();
+        showToast(t('pinWrong'), 'danger');
+        renderOwnerModal();
       }
     }
 
@@ -6909,12 +7077,24 @@
 
     async function renderOwnerModal() {
       const body = document.getElementById('owner-modal-body');
+      if (!isCloudOwner()) {
+        ownerUnlocked = false;
+        body.innerHTML = `
+          <div class="p-6 sm:p-8 max-w-md mx-auto text-center space-y-4">
+            <div class="text-3xl">🔒</div>
+            <h2 class="text-lg font-extrabold text-white">${t('ownerTitle')}</h2>
+            <p class="text-xs text-zinc-400 leading-relaxed">${state.lang === 'ar' ? 'الوصول للوحة التحكم محصور بحساب المالك الموثّق عبر Firebase فقط.' : 'Owner CMS is restricted to the verified Firebase owner account only.'}</p>
+            <button type="button" onclick="closeOwnerModal();openAccountModal();" class="w-full py-2.5 rounded-xl accent-bg text-white text-xs font-bold">${state.lang === 'ar' ? 'الذهاب لتسجيل الدخول' : 'Go to Sign In'}</button>
+          </div>`;
+        return;
+      }
       if (!ownerUnlocked) {
+        loadOwnerLock();
         const lockSec = ownerLockUntil > Date.now() ? Math.ceil((ownerLockUntil - Date.now()) / 1000) : 0;
         body.innerHTML = `
           <div class="p-6 sm:p-8 max-w-md mx-auto text-center space-y-5">
             <h2 class="text-lg font-extrabold text-white">${t('ownerTitle')}</h2>
-            <p class="text-xs text-zinc-400">${t('pinHint')}</p>
+            <p class="text-xs text-zinc-400">${state.lang === 'ar' ? 'أدخل رمز PIN الخاص بك للمتابعة' : 'Enter your personal Owner PIN'}</p>
             ${lockSec > 0 ? `<div class="p-3 rounded-xl bg-rose-500/15 text-rose-300 text-xs font-bold">Locked (${lockSec}s)</div>` : `
               <form onsubmit="verifyOwnerPin(event)" class="space-y-3">
                 <input id="owner-pin-input" type="password" inputmode="numeric" placeholder="PIN..." class="w-full text-center tracking-[0.4em] font-latin text-lg bg-[#0a0b0f] border border-white/15 rounded-xl px-4 py-3 text-white" required />
@@ -7374,7 +7554,7 @@
     //      UNIQUE USERNAMES (30-DAY COOLDOWN), SOCIAL DMs & GROUPS, ERROR MONITOR
     // -----------------------------------------------------------------------
     function isOwnerUser() {
-      return Boolean(isCloudOwner() || ownerUnlocked);
+      return Boolean(isCloudOwner());
     }
 
     function ownerBadgeHTML() {
@@ -7428,16 +7608,24 @@
       try { await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'chapters', chId)); } catch {}
     }
 
+    function clearAuthenticatedCloudSubs() {
+      authCloudUnsubs.forEach(fn => { try { fn(); } catch {} });
+      authCloudUnsubs = [];
+    }
+
     function subscribeExtendedCloud() {
       if (!fb.ready || !fb.db || !fb.fsMod) return;
       try {
         fb.fsMod.onSnapshot(fb.fsMod.collection(fb.db, 'chapters'), async (snap) => {
           let changed = false;
-          for (const d of snap.docs) {
-            const c = d.data();
-            if (!c || !c.id) continue;
-            await idbPut('chapters', c);
-            changed = true;
+          for (const chg of snap.docChanges()) {
+            if (chg.type === 'removed') {
+              await idbDelete('chapters', chg.doc.id);
+              changed = true;
+            } else {
+              const c = chg.doc.data();
+              if (c && c.id) { await idbPut('chapters', c); changed = true; }
+            }
           }
           if (changed) {
             await refreshChapterCounts();
@@ -7458,27 +7646,65 @@
         });
       } catch {}
       try {
-        fb.fsMod.onSnapshot(fb.fsMod.collection(fb.db, 'groups'), (snap) => {
+        const qOpen = fb.fsMod.query(fb.fsMod.collection(fb.db, 'groups'), fb.fsMod.where('privacy', '==', 'open'));
+        fb.fsMod.onSnapshot(qOpen, (snap) => {
           snap.forEach(d => {
             const g = d.data();
-            if (g && g.id) state.groups[g.id] = g;
+            if (g && g.id) {
+              const prevMsgs = state.groups[g.id]?.messages || [];
+              state.groups[g.id] = Object.assign({}, g, { messages: prevMsgs.length ? prevMsgs : (g.messages || []) });
+            }
           });
           saveState();
           if (!document.getElementById('social-hub-overlay')?.classList.contains('hidden')) renderSocialHubBody();
         });
       } catch {}
-      if (isCloudOwner()) {
-        try {
-          fb.fsMod.onSnapshot(fb.fsMod.collection(fb.db, 'errorLogs'), (snap) => {
-            const arr = [];
-            snap.forEach(d => arr.push(d.data()));
-            if (arr.length) {
-              arr.sort((a, b) => (b.ts || 0) - (a.ts || 0));
-              state.errorLogs = arr.slice(0, 60);
-              saveState();
-              updateOwnerErrorBadge();
+    }
+
+    function subscribeAuthenticatedCloud(user) {
+      clearAuthenticatedCloudSubs();
+      if (!fb.ready || !fb.db || !fb.fsMod || !user || user.isAnonymous) return;
+      try {
+        const qDms = fb.fsMod.query(fb.fsMod.collection(fb.db, 'chats'), fb.fsMod.where('participants', 'array-contains', user.uid));
+        authCloudUnsubs.push(fb.fsMod.onSnapshot(qDms, (snap) => {
+          snap.forEach(d => {
+            const c = d.data();
+            if (!c || !c.id) return;
+            const peerUid = (c.participants || []).find(uid => uid !== user.uid) || '';
+            const peerRec = (state.publicUsers || {})[peerUid];
+            const peerName = (c.participantNames && c.participantNames[peerUid]) || (peerRec && peerRec.name) || c.peerName || 'DM';
+            const prevMsgs = state.chats[c.id]?.messages || [];
+            state.chats[c.id] = Object.assign({}, c, { peerUid, peerName, messages: prevMsgs });
+          });
+          saveState();
+          renderNavMenus();
+          if (!document.getElementById('social-hub-overlay')?.classList.contains('hidden')) renderSocialHubBody();
+        }));
+      } catch {}
+      try {
+        const qMyGroups = fb.fsMod.query(fb.fsMod.collection(fb.db, 'groups'), fb.fsMod.where('members', 'array-contains', user.uid));
+        authCloudUnsubs.push(fb.fsMod.onSnapshot(qMyGroups, (snap) => {
+          snap.forEach(d => {
+            const g = d.data();
+            if (g && g.id) {
+              const prevMsgs = state.groups[g.id]?.messages || [];
+              state.groups[g.id] = Object.assign({}, g, { messages: prevMsgs.length ? prevMsgs : (g.messages || []) });
             }
           });
+          saveState();
+          if (!document.getElementById('social-hub-overlay')?.classList.contains('hidden')) renderSocialHubBody();
+        }));
+      } catch {}
+      if (isCloudOwner()) {
+        try {
+          authCloudUnsubs.push(fb.fsMod.onSnapshot(fb.fsMod.collection(fb.db, 'errorLogs'), (snap) => {
+            const arr = [];
+            snap.forEach(d => arr.push(d.data()));
+            arr.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+            state.errorLogs = arr.slice(0, 60);
+            saveState();
+            updateOwnerErrorBadge();
+          }));
         } catch {}
       }
     }
@@ -7673,7 +7899,8 @@
         avatarBg: prof.avatarBg || '#e11d48',
         bannerUrl: sanitizeURL(prof.bannerUrl || ''),
         bannerPreset: prof.bannerPreset || 'crimson-moon',
-        isOwner: isOwnerUser(),
+        isOwner: isCloudOwner(),
+        usernameChangedAt: Number(prof.usernameChangedAt || 0),
         xp: stats.xp,
         rank: stats.rank,
         following: state.following || [],
@@ -7824,14 +8051,23 @@
       return 'dm_' + [uidA, uidB].sort().join('__');
     }
 
-    function startPrivateChatWith(targetUid) {
+    async function startPrivateChatWith(targetUid) {
       const me = getActiveUser();
       if (!me) { showToast(state.lang === 'ar' ? 'سجّل الدخول أولاً للمراسلة الخاصة' : 'Sign in first to message', 'danger'); switchView('profile'); setProfileTab('account'); return; }
       const chatId = makeDmChatId(me.uid, targetUid);
       const peer = (state.publicUsers || {})[targetUid] || { uid: targetUid, name: 'User' };
+      const participants = [me.uid, targetUid].sort();
+      const participantNames = { [me.uid]: me.name, [targetUid]: peer.name };
       if (!state.chats[chatId]) {
-        state.chats[chatId] = { id: chatId, type: 'dm', participants: [me.uid, targetUid], peerName: peer.name, peerUid: targetUid, messages: [], updatedAt: Date.now() };
+        state.chats[chatId] = { id: chatId, type: 'dm', participants, participantNames, peerName: peer.name, peerUid: targetUid, messages: [], updatedAt: Date.now() };
         saveState();
+      }
+      if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
+        try {
+          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chats', chatId), {
+            id: chatId, type: 'dm', participants, participantNames, updatedAt: Date.now()
+          }, { merge: true });
+        } catch {}
       }
       openSocialHub('dms');
       openChatRoom('dm', chatId);
@@ -7866,7 +8102,13 @@
       state.groups[id] = grp;
       saveState();
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
-        try { await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groups', id), grp); } catch {}
+        try {
+          const { messages: _skip, ...cloudGrp } = grp;
+          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groups', id), cloudGrp);
+          if (privacy === 'private') {
+            await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groupInvites', inviteCode), { groupId: id, name, ownerUid: me.uid, createdAt: Date.now() });
+          }
+        } catch {}
       }
       showToast(privacy === 'private'
         ? (state.lang === 'ar' ? `تم إنشاء المجموعة الخاصة! كود الدعوة: ${inviteCode}` : `Private group created! Code: ${inviteCode}`)
@@ -7890,10 +8132,30 @@
       openChatRoom('group', grpId);
     }
 
-    function joinPrivateGroupByCode() {
+    async function joinPrivateGroupByCode() {
+      const me = getActiveUser();
+      if (!me) { showToast(state.lang === 'ar' ? 'سجّل الدخول أولاً للانضمام' : 'Sign in first to join', 'danger'); return; }
       const code = (document.getElementById('sh-join-code-inp')?.value || '').trim().toUpperCase();
       if (!code) return;
-      const g = Object.values(state.groups || {}).find(x => x && x.inviteCode === code);
+      let g = Object.values(state.groups || {}).find(x => x && x.inviteCode === code);
+      if (!g && fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
+        try {
+          const invSnap = await fb.fsMod.getDoc(fb.fsMod.doc(fb.db, 'groupInvites', code));
+          if (invSnap.exists()) {
+            const { groupId, name } = invSnap.data();
+            await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'groups', groupId), {
+              members: fb.fsMod.arrayUnion(me.uid),
+              updatedAt: Date.now()
+            });
+            const grpSnap = await fb.fsMod.getDoc(fb.fsMod.doc(fb.db, 'groups', groupId));
+            g = grpSnap.exists() ? grpSnap.data() : { id: groupId, name: name || 'Private Group', privacy: 'private', inviteCode: code, members: [me.uid], messages: [] };
+            state.groups[groupId] = Object.assign({ messages: [] }, g);
+            saveState();
+            openChatRoom('group', groupId);
+            return;
+          }
+        } catch {}
+      }
       if (!g) { showToast(state.lang === 'ar' ? 'كود الدعوة غير صحيح' : 'Invalid invite code', 'danger'); return; }
       joinGroupById(g.id);
     }
@@ -7946,7 +8208,18 @@
       renderSocialHubBody();
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
         try {
-          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, activeChatType === 'group' ? 'groups' : 'chats', activeChatId, 'messages', msg.id), msg);
+          const colName = activeChatType === 'group' ? 'groups' : 'chats';
+          if (activeChatType === 'dm' && state.chats[activeChatId]) {
+            const ch = state.chats[activeChatId];
+            await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chats', activeChatId), {
+              id: activeChatId, type: 'dm',
+              participants: ch.participants || [me.uid, ch.peerUid].filter(Boolean).sort(),
+              participantNames: ch.participantNames || { [me.uid]: me.name, [ch.peerUid]: ch.peerName || 'User' },
+              lastMessage: text.slice(0, 140),
+              updatedAt: Date.now()
+            }, { merge: true });
+          }
+          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, colName, activeChatId, 'messages', msg.id), msg);
         } catch {}
       }
     }
@@ -8017,7 +8290,7 @@
                   <button type="button" onclick="openChatRoom('dm', '${escapeHTML(c.id)}')" class="w-full surface-panel hover:border-white/25 rounded-2xl p-3.5 flex items-center justify-between gap-3 text-start transition">
                     <div class="min-w-0">
                       <h4 class="text-sm font-extrabold text-white truncate">${escapeHTML(c.peerName || 'DM')}</h4>
-                      <p class="text-xs text-zinc-400 truncate mt-0.5">${last ? escapeHTML(last.text) : (state.lang === 'ar' ? 'لا توجد رسائل بعد' : 'No messages yet')}</p>
+                      <p class="text-xs text-zinc-400 truncate mt-0.5">${last ? escapeHTML(last.text) : (c.lastMessage ? escapeHTML(c.lastMessage) : (state.lang === 'ar' ? 'لا توجد رسائل بعد' : 'No messages yet'))}</p>
                     </div>
                     <span class="text-[10px] text-zinc-500 shrink-0">${timeAgo(c.updatedAt)}</span>
                   </button>`;
@@ -8151,6 +8424,142 @@
       if (msg && !msg.includes('AbortError')) logSiteError('Promise Rejection', msg);
     });
 
+
+    // --- 8. ACCOUNT HAMBURGER SETTINGS & TOOLS MENU (☰) ---
+    function openProfileSettingsMenu() {
+      document.getElementById('ios-floating-dock')?.classList.add('dock-hidden');
+      document.getElementById('profile-settings-overlay')?.classList.remove('hidden');
+      lockBodyScroll();
+      renderProfileSettingsMenu();
+    }
+
+    function closeProfileSettingsMenu() {
+      document.getElementById('profile-settings-overlay')?.classList.add('hidden');
+      document.getElementById('ios-floating-dock')?.classList.remove('dock-hidden');
+      unlockBodyScrollIfNoneOpen();
+    }
+
+    function renderProfileSettingsMenu() {
+      const isAr = state.lang === 'ar';
+      const isRtlDir = document.documentElement.dir === 'rtl';
+      const arrow = isRtlDir ? 'M9 5l7 7-7 7' : 'M15 19l-7-7 7-7';
+      const backBtn = document.getElementById('ps-back-btn');
+      if (backBtn) backBtn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${arrow}"/></svg><span>${t('back')}</span>`;
+      const titleEl = document.getElementById('ps-title');
+      if (titleEl) titleEl.textContent = isAr ? 'الإعدادات والأدوات' : 'Settings & Tools';
+
+      const themeMeta = [
+        { k: 'crimson', hex: '#e11d48', ar: 'قرمزي', en: 'Crimson' },
+        { k: 'violet', hex: '#8b5cf6', ar: 'بنفسجي', en: 'Violet' },
+        { k: 'amber', hex: '#f59e0b', ar: 'ذهبي', en: 'Amber' },
+        { k: 'emerald', hex: '#10b981', ar: 'زمردي', en: 'Emerald' },
+        { k: 'cyan', hex: '#06b6d4', ar: 'سماوي', en: 'Cyan' }
+      ];
+      const chev = isRtlDir ? '‹' : '›';
+
+      const body = document.getElementById('profile-settings-body');
+      if (!body) return;
+      body.innerHTML = `
+        <p class="text-[11px] font-bold text-zinc-400 px-1 pb-1">${isAr ? 'تخصيص المنصة وأدوات القراءة السريعة' : 'Platform Preferences & Quick Tools'}</p>
+
+        <button type="button" onclick="toggleSiteLang()" class="w-full surface-panel hover:border-white/25 rounded-2xl p-4 flex items-center justify-between gap-3 text-start active:scale-[0.99] transition">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <span class="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/25 text-sky-300 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"/></svg>
+            </span>
+            <div class="min-w-0">
+              <h3 class="text-sm font-extrabold text-white">${isAr ? 'لغة المنصة' : 'Platform Language'}</h3>
+              <p class="text-[11px] text-zinc-400 mt-0.5">${isAr ? 'التبديل الفوري بين العربية والإنجليزية' : 'Switch instantly between Arabic & English'}</p>
+            </div>
+          </div>
+          <span class="px-3 py-1 rounded-xl accent-soft-bg accent-text text-xs font-extrabold font-latin shrink-0">${isAr ? 'العربية → EN' : 'EN → عربي'}</span>
+        </button>
+
+        <div class="w-full surface-panel rounded-2xl p-4 space-y-3">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <span class="w-10 h-10 rounded-xl accent-soft-bg border border-white/10 flex items-center justify-center shrink-0">
+              <span class="w-4 h-4 rounded-full accent-bg ring-2 ring-white/25"></span>
+            </span>
+            <div class="min-w-0">
+              <h3 class="text-sm font-extrabold text-white">${isAr ? 'لون وثيم المنصة' : 'Accent Theme'}</h3>
+              <p class="text-[11px] text-zinc-400 mt-0.5">${isAr ? 'اختر اللون المميز للواجهات والأزرار' : 'Pick your signature accent color'}</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-5 gap-2">
+            ${themeMeta.map(tm => `
+              <button type="button" onclick="state.theme='${tm.k}';document.body.setAttribute('data-theme','${tm.k}');saveState();renderProfileSettingsMenu();" class="py-2 rounded-xl border flex flex-col items-center gap-1.5 transition active:scale-95 ${state.theme === tm.k ? 'border-white bg-white/10 text-white' : 'border-white/10 bg-[#0a0b0f] text-zinc-400 hover:text-white'}">
+                <span class="w-4 h-4 rounded-full" style="background:${tm.hex}"></span>
+                <span class="text-[10px] font-bold">${isAr ? tm.ar : tm.en}</span>
+              </button>`).join('')}
+          </div>
+        </div>
+
+        <button type="button" onclick="closeProfileSettingsMenu();openQuickUploadModal();" class="w-full surface-panel hover:border-white/25 rounded-2xl p-4 flex items-center justify-between gap-3 text-start active:scale-[0.99] transition">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <span class="w-10 h-10 rounded-xl accent-soft-bg border border-white/10 accent-text flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 12V4m0 0l-4 4m4-4l4 4"/></svg>
+            </span>
+            <div class="min-w-0">
+              <h3 class="text-sm font-extrabold text-white">${isAr ? 'رفع فصل محلي / PDF للترجمة' : 'Upload Local Chapter / PDF'}</h3>
+              <p class="text-[11px] text-zinc-400 mt-0.5">${isAr ? 'افتح ملف PDF أو صور فصل مباشرة في القارئ مع المترجم الذكي' : 'Open PDF or chapter images directly in the AI reader'}</p>
+            </div>
+          </div>
+          <span class="text-lg text-zinc-400 font-bold shrink-0">${chev}</span>
+        </button>
+
+        <button type="button" onclick="closeProfileSettingsMenu();openRandomManga();" class="w-full surface-panel hover:border-white/25 rounded-2xl p-4 flex items-center justify-between gap-3 text-start active:scale-[0.99] transition">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <span class="w-10 h-10 rounded-xl bg-violet-500/15 border border-violet-500/25 text-violet-300 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+            </span>
+            <div class="min-w-0">
+              <h3 class="text-sm font-extrabold text-white">${isAr ? 'الاختيار العشوائي (اقترح لي)' : 'Random Title Picker'}</h3>
+              <p class="text-[11px] text-zinc-400 mt-0.5">${isAr ? 'محتار وش تتابع؟ نختار لك عملاً مميزاً بضغطة زر' : 'Let SAYRØ pick a great title for you instantly'}</p>
+            </div>
+          </div>
+          <span class="text-lg text-zinc-400 font-bold shrink-0">${chev}</span>
+        </button>
+
+        <button type="button" onclick="closeProfileSettingsMenu();openSearchModal('works');" class="w-full surface-panel hover:border-white/25 rounded-2xl p-4 flex items-center justify-between gap-3 text-start active:scale-[0.99] transition">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <span class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-300 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+            </span>
+            <div class="min-w-0">
+              <h3 class="text-sm font-extrabold text-white">${isAr ? 'البحث الشامل (أعمال وأشخاص)' : 'Universal Search (Works & @People)'}</h3>
+              <p class="text-[11px] text-zinc-400 mt-0.5">${isAr ? 'ابحث في الكتالوج أو عن الأعضاء باليوزر نيم' : 'Search works or find members by @username'}</p>
+            </div>
+          </div>
+          <span class="text-lg text-zinc-400 font-bold shrink-0">${chev}</span>
+        </button>
+
+        <button type="button" onclick="closeProfileSettingsMenu();openSocialHub('dms');" class="w-full surface-panel hover:border-white/25 rounded-2xl p-4 flex items-center justify-between gap-3 text-start active:scale-[0.99] transition">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <span class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/25 text-amber-300 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+            </span>
+            <div class="min-w-0">
+              <h3 class="text-sm font-extrabold text-white">${isAr ? 'المحادثات الخاصة والمجموعات' : 'Direct Messages & Groups'}</h3>
+              <p class="text-[11px] text-zinc-400 mt-0.5">${isAr ? 'تواصل مع أصدقائك أو أنشئ مجموعة نقاش مفتوحة أو خاصة' : 'Chat privately or join open & private discussion groups'}</p>
+            </div>
+          </div>
+          <span class="text-lg text-zinc-400 font-bold shrink-0">${chev}</span>
+        </button>
+
+        ${isCloudOwner() ? `
+        <button type="button" onclick="closeProfileSettingsMenu();openOwnerModal();" class="w-full surface-panel border-amber-500/35 hover:border-amber-400/60 rounded-2xl p-4 flex items-center justify-between gap-3 text-start active:scale-[0.99] transition">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <span class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 flex items-center justify-center text-lg shrink-0">👑</span>
+            <div class="min-w-0">
+              <h3 class="text-sm font-extrabold text-amber-300">${isAr ? 'لوحة تحكم المالك — SAYRØ CMS' : 'Owner CMS Panel'}</h3>
+              <p class="text-[11px] text-zinc-400 mt-0.5">${isAr ? 'إدارة الأعمال، الفصول، الحلقات، وتنبيهات الأخطاء' : 'Manage works, chapters, episodes, and error logs'}</p>
+            </div>
+          </div>
+          <span class="text-lg text-amber-300 font-bold shrink-0">${chev}</span>
+        </button>` : ''}
+      `;
+    }
+
     // -----------------------------------------------------------------------
     // 18. EXPOSE TO WINDOW & IMMEDIATE SYNCHRONOUS BOOT
     // -----------------------------------------------------------------------
@@ -8199,7 +8608,8 @@
       openPublicProfile, closePublicProfile, toggleFollowUser,
       openSocialHub, closeSocialHub, setSocialHubTab, exitSocialChatRoom, renderSocialHubBody,
       startPrivateChatWith, startDmByUsername, createSocialGroup, joinGroupById, joinPrivateGroupByCode,
-      openChatRoom, sendSocialMessage, saveOwnerAlertWebhook, clearOwnerErrorLogs, emailOwnerErrorReport
+      openChatRoom, sendSocialMessage, saveOwnerAlertWebhook, clearOwnerErrorLogs, emailOwnerErrorReport,
+      dismissHomeGreeting, openProfileSettingsMenu, closeProfileSettingsMenu, renderProfileSettingsMenu
     });
 
     document.addEventListener('keydown', e => {
@@ -8214,6 +8624,7 @@
       else if (e.key === 'Escape') {
         closeSearchModal(); closeListPicker(); closeDetailModal(); closeOwnerModal(); closeQuickUploadModal(); closeAccountModal();
         if (readerOpen) closeReader();
+        if (!document.getElementById('profile-settings-overlay')?.classList.contains('hidden')) { closeProfileSettingsMenu(); return; }
         if (!document.getElementById('social-hub-overlay')?.classList.contains('hidden')) { closeSocialHub(); return; }
         if (!document.getElementById('public-profile-overlay')?.classList.contains('hidden')) { closePublicProfile(); return; }
         if (!document.getElementById('creator-works-overlay')?.classList.contains('hidden')) { closeCreatorWorks(); return; }
