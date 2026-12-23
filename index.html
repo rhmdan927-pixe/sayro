@@ -2148,6 +2148,7 @@
                 renderCurrentView();
               }
             } catch {}
+            syncPublicUserRecord();
           }
         });
       } catch {}
@@ -4034,7 +4035,7 @@
         if (!state.localUser) state.localUser = { uid: 'local-guest-' + Date.now(), name: nameVal, email: '' };
         else state.localUser.name = nameVal;
       }
-      saveState(); syncUserCloudProfile();
+      saveState(); syncUserCloudProfile(); syncPublicUserRecord();
       renderNavMenus();
       renderProfileView();
       showToast(state.lang === 'ar' ? 'تم حفظ إعدادات حسابك بنجاح' : 'Profile & preferences saved');
@@ -5412,7 +5413,7 @@
       document.getElementById('reader-translator-bar')?.classList.add('hidden');
       document.getElementById('reader-overlay')?.classList.add('hidden');
       document.getElementById('ios-floating-dock')?.classList.remove('dock-hidden');
-      document.body.style.overflow = '';
+      unlockBodyScrollIfNoneOpen();
     }
     function toggleReaderMode() {
       readerState.mode = readerState.mode === 'vertical' ? 'page' : 'vertical';
@@ -5559,7 +5560,7 @@
       document.getElementById('episode-comments-drawer')?.classList.add('hidden');
       document.getElementById('anime-player-overlay')?.classList.add('hidden');
       document.getElementById('ios-floating-dock')?.classList.remove('dock-hidden');
-      document.body.style.overflow = '';
+      unlockBodyScrollIfNoneOpen();
     }
 
     function getCurrentAnimeAndEp() {
@@ -7266,7 +7267,33 @@
             <button type="button" id="och-save-btn" onclick="saveOwnerChapter()" class="w-full py-2.5 rounded-xl accent-bg text-white text-xs font-bold">${t('saveChapterBtn')}</button>
           </div>
           <div class="space-y-1.5 max-h-48 overflow-y-auto">
-            ${allCh.map(c => `<div class="flex items-center justify-between px-3 py-2 rounded-xl bg-[#0a0b0f] border border-white/[0.06] text-xs"><span class="truncate">${escapeHTML(c.mangaId)} — Ch.${c.number} (${c.lang.toUpperCase()}, ${c.pages.length}p)</span><button type="button" onclick="deleteOwnerChapter('${escapeHTML(c.id)}')" class="text-rose-400 font-bold px-2">✕</button></div>`).join('')}
+            ${allCh.map(c => `<div class="flex items-center justify-between px-3 py-2 rounded-xl bg-[#0a0b0f] border border-white/[0.06] text-xs"><span class="truncate">${escapeHTML(c.mangaId)} — Ch.${c.number} (${(c.lang || 'ar').toUpperCase()}, ${c.pageCount || (c.pages && c.pages.length) || 0}p)</span><button type="button" onclick="deleteOwnerChapter('${escapeHTML(c.id)}')" class="text-rose-400 font-bold px-2">✕</button></div>`).join('')}
+          </div>`;
+      } else if (ownerTab === 'errors') {
+        const logs = (state.errorLogs || []).slice(0, 40);
+        tabHTML = `
+          <div class="space-y-4 text-xs">
+            <div class="p-4 rounded-xl bg-[#0a0b0f] border border-white/10 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-sm font-extrabold text-white">🚨 ${state.lang === 'ar' ? 'نظام مراقبة الأخطاء وإشعارات البريد للمالك' : 'Owner Error Monitoring & Email Alerts'}</h3>
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" onclick="emailOwnerErrorReport()" class="px-3 py-1.5 rounded-lg accent-bg text-white font-bold">✉️ ${state.lang === 'ar' ? 'إرسال تقرير لبريد المالك' : 'Email Owner Report'}</button>
+                  <button type="button" onclick="clearOwnerErrorLogs()" class="px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 font-bold">${state.lang === 'ar' ? 'مسح السجل' : 'Clear Logs'}</button>
+                </div>
+              </div>
+              <div class="flex flex-col sm:flex-row gap-2 pt-1">
+                <input id="owner-webhook-inp" type="url" value="${escapeHTML(state.ownerAlertWebhook || '')}" placeholder="${state.lang === 'ar' ? 'رابط Webhook/Formspree اختياري لإرسال البريد تلقائياً عند حدوث خطأ...' : 'Optional Formspree/Webhook URL for automatic email alerts...'}" class="flex-1 bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-latin" />
+                <button type="button" onclick="saveOwnerAlertWebhook()" class="px-4 py-2 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-white font-bold shrink-0">${state.lang === 'ar' ? 'حفظ الرابط' : 'Save URL'}</button>
+              </div>
+            </div>
+            ${logs.length ? `<div class="space-y-2 max-h-96 overflow-y-auto">${logs.map(err => `
+              <div class="p-3 rounded-xl bg-rose-500/[0.06] border border-rose-500/25 space-y-1">
+                <div class="flex items-center justify-between gap-2">
+                  <strong class="text-rose-300 font-latin truncate">${escapeHTML(err.type || 'Error')}: ${escapeHTML(err.message || '')}</strong>
+                  <span class="text-[10px] text-zinc-400 shrink-0">${timeAgo(err.ts)}</span>
+                </div>
+                <p class="text-[10px] text-zinc-400 font-latin break-all">${escapeHTML(err.source || '')} ${err.line ? '(line ' + err.line + ')' : ''} • view: ${escapeHTML(err.view || 'home')}</p>
+              </div>`).join('')}</div>` : `<div class="p-8 rounded-xl bg-[#0a0b0f] border border-emerald-500/20 text-center text-emerald-400 font-bold">✅ ${state.lang === 'ar' ? 'لا توجد أي أخطاء مسجلة في الموقع حالياً!' : 'Zero runtime errors logged!'}</div>`}
           </div>`;
       } else {
         tabHTML = `
@@ -7311,34 +7338,6 @@
                 ${(state.deletedWorkIds || []).length ? `<button type="button" onclick="ownerRestoreAllDeleted()" class="px-4 py-2 rounded-xl bg-emerald-500/20 text-emerald-300 text-xs font-bold">${t('restoreDeleted')} (${state.deletedWorkIds.length})</button>` : ''}
               </div>
             </div>
-          </div>`;
-      }
-
-      else if (ownerTab === 'errors') {
-        const logs = (state.errorLogs || []).slice(0, 40);
-        tabHTML = `
-          <div class="space-y-4 text-xs">
-            <div class="p-4 rounded-xl bg-[#0a0b0f] border border-white/10 space-y-2.5">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <h3 class="text-sm font-extrabold text-white">🚨 ${state.lang === 'ar' ? 'نظام مراقبة الأخطاء وإشعارات البريد للمالك' : 'Owner Error Monitoring & Email Alerts'}</h3>
-                <div class="flex flex-wrap gap-1.5">
-                  <button type="button" onclick="emailOwnerErrorReport()" class="px-3 py-1.5 rounded-lg accent-bg text-white font-bold">✉️ ${state.lang === 'ar' ? 'إرسال تقرير لبريد المالك' : 'Email Owner Report'}</button>
-                  <button type="button" onclick="clearOwnerErrorLogs()" class="px-3 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 font-bold">${state.lang === 'ar' ? 'مسح السجل' : 'Clear Logs'}</button>
-                </div>
-              </div>
-              <div class="flex flex-col sm:flex-row gap-2 pt-1">
-                <input id="owner-webhook-inp" type="url" value="${escapeHTML(state.ownerAlertWebhook || '')}" placeholder="${state.lang === 'ar' ? 'رابط Webhook/Formspree اختياري لإرسال البريد تلقائياً عند حدوث خطأ...' : 'Optional Formspree/Webhook URL for automatic email alerts...'}" class="flex-1 bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-latin" />
-                <button type="button" onclick="saveOwnerAlertWebhook()" class="px-4 py-2 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-white font-bold shrink-0">${state.lang === 'ar' ? 'حفظ الرابط' : 'Save URL'}</button>
-              </div>
-            </div>
-            ${logs.length ? `<div class="space-y-2 max-h-96 overflow-y-auto">${logs.map(err => `
-              <div class="p-3 rounded-xl bg-rose-500/[0.06] border border-rose-500/25 space-y-1">
-                <div class="flex items-center justify-between gap-2">
-                  <strong class="text-rose-300 font-latin truncate">${escapeHTML(err.type || 'Error')}: ${escapeHTML(err.message || '')}</strong>
-                  <span class="text-[10px] text-zinc-400 shrink-0">${timeAgo(err.ts)}</span>
-                </div>
-                <p class="text-[10px] text-zinc-400 font-latin break-all">${escapeHTML(err.source || '')} ${err.line ? '(line ' + err.line + ')' : ''} • view: ${escapeHTML(err.view || 'home')}</p>
-              </div>`).join('')}</div>` : `<div class="p-8 rounded-xl bg-[#0a0b0f] border border-emerald-500/20 text-center text-emerald-400 font-bold">✅ ${state.lang === 'ar' ? 'لا توجد أي أخطاء مسجلة في الموقع حالياً!' : 'Zero runtime errors logged!'}</div>`}
           </div>`;
       }
 
