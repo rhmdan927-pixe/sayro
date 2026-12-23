@@ -523,6 +523,78 @@
     .ap-icon-btn:hover { background: rgba(255,255,255,0.2); }
     .ap-icon-btn:active { transform: scale(0.92); }
 
+    /* Pro Social Hub & iOS Safari VisualViewport Keyboard Fix */
+    #social-hub-overlay {
+      position: fixed;
+      left: 0;
+      right: 0;
+      top: var(--sh-vvt, 0px);
+      height: 100vh;
+      height: 100dvh;
+      height: var(--sh-vvh, 100dvh);
+      overscroll-behavior: contain;
+    }
+    #sh-msg-inp {
+      font-size: 16px;
+      line-height: 1.35;
+    }
+    .sh-composer-bar {
+      padding: 10px 12px max(12px, env(safe-area-inset-bottom, 10px));
+      background: linear-gradient(180deg, rgba(14, 16, 24, 0.94) 0%, rgba(10, 11, 16, 0.99) 100%);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    .sh-bubble-mine {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+      color: #ffffff;
+      border-radius: 20px 20px 6px 20px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+    }
+    html[dir="rtl"] .sh-bubble-mine {
+      border-radius: 20px 20px 20px 6px;
+    }
+    .sh-bubble-other {
+      background: rgba(24, 27, 39, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      color: #f4f4f5;
+      border-radius: 20px 20px 20px 6px;
+    }
+    html[dir="rtl"] .sh-bubble-other {
+      border-radius: 20px 20px 6px 20px;
+    }
+    .sayro-switch {
+      position: relative;
+      display: inline-flex;
+      width: 44px;
+      height: 24px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .sayro-switch::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: #ffffff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+      transition: transform 0.22s var(--ease);
+    }
+    .sayro-switch.is-on {
+      background: var(--accent);
+      border-color: transparent;
+    }
+    .sayro-switch.is-on::after {
+      transform: translateX(20px);
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
     }
@@ -983,31 +1055,51 @@
   </div>
 
   <!-- ============================ PUBLIC USER PROFILE OVERLAY ============================ -->
-  <div id="public-profile-overlay" class="hidden fixed inset-0 z-[79] bg-[#0a0b0f] overflow-y-auto overscroll-contain animate-modal-in">
+  <div id="public-profile-overlay" class="hidden fixed inset-0 z-[85] bg-[#0a0b0f] overflow-y-auto overscroll-contain animate-modal-in">
     <div class="sticky top-0 z-20 surface-header">
       <div class="max-w-3xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-3">
         <button type="button" id="pp-back-btn" onclick="closePublicProfile()" class="px-3 py-1.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-white text-xs font-bold active:scale-95 flex items-center gap-1.5"></button>
-        <span id="pp-header-handle" class="text-xs font-extrabold font-latin text-zinc-300"></span>
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="pp-header-handle" class="text-xs font-extrabold font-latin text-zinc-300 truncate"></span>
+          <div id="pp-header-actions" class="flex items-center gap-1.5 shrink-0"></div>
+        </div>
       </div>
     </div>
     <div id="public-profile-body" class="max-w-3xl mx-auto px-3 sm:px-6 py-5 pb-20"></div>
   </div>
 
-  <!-- ============================ SOCIAL HUB: PRIVATE DMs & GROUPS ============================ -->
-  <div id="social-hub-overlay" class="hidden fixed inset-0 z-[80] bg-[#0a0b0f] flex flex-col overflow-hidden animate-modal-in">
-    <div class="surface-header shrink-0">
-      <div class="max-w-5xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <button type="button" id="sh-back-btn" onclick="closeSocialHub()" class="px-3 py-1.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-white text-xs font-bold active:scale-95 flex items-center gap-1.5 shrink-0"></button>
-          <h2 id="sh-title" class="text-sm sm:text-base font-extrabold text-white truncate"></h2>
+  <!-- ============================ FOLLOWERS / FOLLOWING LIST MODAL ============================ -->
+  <div id="follow-list-modal" class="hidden fixed inset-0 z-[88] flex items-end sm:items-center justify-center sm:p-4 bg-black/80 backdrop-blur-sm">
+    <div onclick="closeFollowListModal()" class="absolute inset-0"></div>
+    <div class="relative w-full sm:max-w-md max-h-[82vh] surface-panel rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl flex flex-col animate-modal-in z-10">
+      <div class="px-4 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0 bg-[#0e1017]">
+        <div class="min-w-0">
+          <h3 id="fl-modal-title" class="text-sm font-extrabold text-white truncate"></h3>
+          <p id="fl-modal-sub" class="text-[11px] text-zinc-400 truncate"></p>
         </div>
-        <div class="flex items-center gap-1.5">
-          <button type="button" id="sh-tab-dms" onclick="setSocialHubTab('dms')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold accent-bg text-white"></button>
-          <button type="button" id="sh-tab-groups" onclick="setSocialHubTab('groups')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#181b25] text-zinc-300"></button>
+        <button type="button" onclick="closeFollowListModal()" class="w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/15 text-zinc-300 hover:text-white flex items-center justify-center text-xs shrink-0">✕</button>
+      </div>
+      <div id="fl-modal-body" class="flex-1 overflow-y-auto overscroll-contain p-3.5 space-y-2"></div>
+    </div>
+  </div>
+
+  <!-- ============================ SOCIAL HUB: PRIVATE DMs & GROUPS ============================ -->
+  <div id="social-hub-overlay" class="hidden z-[80] bg-[#0a0b0f] flex flex-col overflow-hidden animate-modal-in">
+    <div id="sh-main-topbar" class="surface-header shrink-0">
+      <div class="max-w-4xl mx-auto px-3 sm:px-5 py-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button type="button" id="sh-back-btn" onclick="closeSocialHub()" class="px-3 py-1.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-white text-xs font-bold active:scale-95 flex items-center gap-1.5 shrink-0"></button>
+            <h2 id="sh-title" class="text-base sm:text-lg font-extrabold text-white truncate"></h2>
+          </div>
+          <div class="inline-flex items-center p-1 rounded-2xl bg-[#12141c] border border-white/[0.09] gap-1 shrink-0">
+            <button type="button" id="sh-tab-dms" onclick="setSocialHubTab('dms')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold accent-bg text-white flex items-center gap-1.5"></button>
+            <button type="button" id="sh-tab-groups" onclick="setSocialHubTab('groups')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold text-zinc-300 flex items-center gap-1.5"></button>
+          </div>
         </div>
       </div>
     </div>
-    <div id="social-hub-body" class="flex-1 overflow-y-auto overscroll-contain max-w-5xl w-full mx-auto px-3 sm:px-6 py-4"></div>
+    <div id="social-hub-body" class="flex-1 min-h-0 flex flex-col max-w-4xl w-full mx-auto overflow-hidden"></div>
   </div>
 
   <!-- ============================ ACCOUNT SETTINGS & TOOLS MENU (☰) ============================ -->
@@ -1629,6 +1721,7 @@
       bubbleWhiteningPad: 6,
       localUser: null,
       userProfile: {
+        displayName: '',
         bio: '',
         avatarEmoji: '⚡',
         avatarBg: '#e11d48',
@@ -1641,12 +1734,16 @@
         playerDefaultSpeed: 1,
         playerAutoNext: true,
         username: '',
-        usernameChangedAt: 0
+        usernameChangedAt: 0,
+        isPrivate: false,
+        dmPrivacy: 'everyone',
+        blockedUsers: []
       },
       publicUsers: {},
       following: [],
       chats: {},
       groups: {},
+      chatLastRead: {},
       errorLogs: [],
       ownerAlertWebhook: '',
       catalogOverrides: {},
@@ -1703,6 +1800,10 @@
         if (!Array.isArray(merged.following)) merged.following = [];
         if (!merged.chats || typeof merged.chats !== 'object') merged.chats = {};
         if (!merged.groups || typeof merged.groups !== 'object') merged.groups = {};
+        if (!merged.chatLastRead || typeof merged.chatLastRead !== 'object') merged.chatLastRead = {};
+        if (!Array.isArray(merged.userProfile.blockedUsers)) merged.userProfile.blockedUsers = [];
+        if (!merged.userProfile.dmPrivacy) merged.userProfile.dmPrivacy = 'everyone';
+        merged.userProfile.isPrivate = Boolean(merged.userProfile.isPrivate);
         if (!Array.isArray(merged.errorLogs)) merged.errorLogs = [];
         if (!merged.homeShelves.some(s => s.id === 'anime-top')) {
           merged.homeShelves.splice(Math.min(5, merged.homeShelves.length), 0, { id: 'anime-top', type: 'anime', title: { ar: 'أبرز الأنميات للمشاهدة', en: 'Featured Anime' }, visible: true, pinnedIds: [], excludedIds: [] });
@@ -1819,10 +1920,14 @@
       return g ? g[state.lang] : key;
     }
     function getActiveUser() {
+      const customNick = (state.userProfile && state.userProfile.displayName || '').trim();
       if (fb.user && !fb.user.isAnonymous) {
-        return { uid: fb.user.uid, name: fb.user.displayName || fb.user.email?.split('@')[0] || 'User', email: fb.user.email || '' };
+        return { uid: fb.user.uid, name: customNick || fb.user.displayName || fb.user.email?.split('@')[0] || 'User', email: fb.user.email || '' };
       }
-      return state.localUser;
+      if (state.localUser) {
+        return Object.assign({}, state.localUser, { name: customNick || state.localUser.name || 'SAYRØ User' });
+      }
+      return null;
     }
     function statusLabel(st, forceLang) {
       const l = forceLang || state.lang;
@@ -2193,6 +2298,12 @@
                 if (Array.isArray(d.animeHistory) && d.animeHistory.length) state.animeHistory = d.animeHistory;
                 if (d.likedRecs && typeof d.likedRecs === 'object') state.likedRecs = Object.assign({}, state.likedRecs, d.likedRecs);
                 if (d.likedComments && typeof d.likedComments === 'object') state.likedComments = Object.assign({}, state.likedComments, d.likedComments);
+                if (Array.isArray(d.following)) state.following = Array.from(new Set((state.following || []).concat(d.following)));
+                if (d.chatLastRead && typeof d.chatLastRead === 'object') {
+                  Object.entries(d.chatLastRead).forEach(([rid, ts]) => {
+                    state.chatLastRead[rid] = Math.max(Number(state.chatLastRead[rid] || 0), Number(ts || 0));
+                  });
+                }
                 saveState();
                 renderCurrentView();
               }
@@ -2213,7 +2324,7 @@
       try {
         await fb.fsMod.setDoc(
           fb.fsMod.doc(fb.db, 'users', fb.user.uid, 'profile', 'data'),
-          { library: state.library, customLists: state.customLists, userProfile: state.userProfile || {}, history: (state.history || []).slice(0, 25), animeHistory: (state.animeHistory || []).slice(0, 25), likedRecs: state.likedRecs || {}, likedComments: state.likedComments || {}, updatedAt: Date.now() },
+          { library: state.library, customLists: state.customLists, userProfile: state.userProfile || {}, following: state.following || [], chatLastRead: state.chatLastRead || {}, history: (state.history || []).slice(0, 25), animeHistory: (state.animeHistory || []).slice(0, 25), likedRecs: state.likedRecs || {}, likedComments: state.likedComments || {}, updatedAt: Date.now() },
           { merge: true }
         );
       } catch {}
@@ -2315,7 +2426,7 @@
       const dock = document.getElementById('ios-floating-dock');
       if (!dock) return;
       const libCount = Object.keys(state.library || {}).length;
-      const dmCount = Object.keys(state.chats || {}).length;
+      const unreadChatCount = getTotalUnreadMessagesCount();
       const u = getActiveUser();
       const prof = state.userProfile || {};
       const avBg = prof.avatarBg || '#e11d48';
@@ -2339,7 +2450,7 @@
         <button type="button" onclick="openSocialHub('dms')" class="dock-item ${isChatOpen ? 'active' : ''}" aria-label="${state.lang === 'ar' ? 'الشات' : 'Chat'}">
           <span class="relative">
             <svg class="w-[19px] h-[19px]" fill="${isChatOpen ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
-            ${dmCount > 0 ? `<span class="absolute -top-1 -end-1.5 w-2 h-2 rounded-full accent-bg ring-2 ring-[#0e1017]"></span>` : ''}
+            ${unreadChatCount > 0 ? `<span class="absolute -top-1.5 -end-2.5 min-w-[16px] h-[16px] px-1 rounded-full accent-bg text-white text-[9px] font-extrabold font-latin flex items-center justify-center shadow-lg ring-2 ring-[#0e1017]">${unreadChatCount > 99 ? '99+' : unreadChatCount}</span>` : ''}
           </span>
           <span>${state.lang === 'ar' ? 'الشات' : 'Chat'}</span>
         </button>
@@ -3249,7 +3360,7 @@
     }
 
     function unlockBodyScrollIfNoneOpen() {
-      const ids = ['detail-modal', 'reader-overlay', 'anime-player-overlay', 'full-comments-overlay', 'creator-works-overlay', 'public-profile-overlay', 'social-hub-overlay', 'profile-settings-overlay', 'owner-modal', 'quick-upload-modal'];
+      const ids = ['detail-modal', 'reader-overlay', 'anime-player-overlay', 'full-comments-overlay', 'creator-works-overlay', 'public-profile-overlay', 'follow-list-modal', 'social-hub-overlay', 'profile-settings-overlay', 'owner-modal', 'quick-upload-modal'];
       const anyOpen = ids.some(id => {
         const el = document.getElementById(id);
         return el && !el.classList.contains('hidden');
@@ -4116,10 +4227,58 @@
       renderProfileView();
     }
 
-    function saveProfileDetails(e) {
+    async function saveDisplayNameQuick() {
+      const inp = document.getElementById('prof-name-inp');
+      const nameVal = (inp ? inp.value : '').trim();
+      if (!nameVal || nameVal.length < 2 || nameVal.length > 32) {
+        showToast(state.lang === 'ar' ? 'الاسم المستعار يجب أن يكون بين حرفين و32 حرفاً' : 'Display name must be 2-32 characters', 'danger');
+        return;
+      }
+      if (!state.userProfile) state.userProfile = structuredClone(defaultState.userProfile);
+      state.userProfile.displayName = nameVal;
+      if (fb.ready && fb.user && !fb.user.isAnonymous && fb.authMod && fb.authMod.updateProfile) {
+        try { await fb.authMod.updateProfile(fb.user, { displayName: nameVal }); } catch {}
+      }
+      if (state.localUser) state.localUser.name = nameVal;
+      else if (!fb.user || fb.user.isAnonymous) state.localUser = { uid: 'local-guest-' + Date.now(), name: nameVal, email: '' };
+      saveState();
+      await syncPublicUserRecord();
+      await syncUserCloudProfile();
+      renderNavMenus();
+      renderProfileView();
+      showToast(state.lang === 'ar' ? `تم تأكيد الاسم المستعار «${nameVal}» بنجاح ✨` : `Display name updated to "${nameVal}" ✨`);
+    }
+
+    async function togglePrivateAccount(forceVal) {
+      if (!state.userProfile) state.userProfile = structuredClone(defaultState.userProfile);
+      const next = typeof forceVal === 'boolean' ? forceVal : !state.userProfile.isPrivate;
+      state.userProfile.isPrivate = next;
+      saveState();
+      await syncPublicUserRecord();
+      await syncUserCloudProfile();
+      if (currentView === 'profile') renderProfileView();
+      if (!document.getElementById('profile-settings-overlay')?.classList.contains('hidden')) renderProfileSettingsMenu();
+      showToast(next
+        ? (state.lang === 'ar' ? '🔒 تم تفعيل الحساب الخاص — قوائمك ومتابعوك مخفيون عن الجميع' : '🔒 Private Account enabled')
+        : (state.lang === 'ar' ? '🌐 أصبح حسابك عاماً الآن' : '🌐 Account is now Public'));
+    }
+
+    async function setDmPrivacy(mode) {
+      if (!['everyone', 'following', 'mutual'].includes(mode)) return;
+      if (!state.userProfile) state.userProfile = structuredClone(defaultState.userProfile);
+      state.userProfile.dmPrivacy = mode;
+      saveState();
+      await syncPublicUserRecord();
+      await syncUserCloudProfile();
+      if (currentView === 'profile') renderProfileView();
+      if (!document.getElementById('profile-settings-overlay')?.classList.contains('hidden')) renderProfileSettingsMenu();
+      showToast(state.lang === 'ar' ? 'تم تحديث خصوصية الرسائل الخاصة ✨' : 'DM privacy updated ✨');
+    }
+
+    async function saveProfileDetails(e) {
       if (e && e.preventDefault) e.preventDefault();
       const nameVal = (document.getElementById('prof-name-inp')?.value || '').trim();
-      const bioVal = (document.getElementById('prof-bio-inp')?.value || '').trim();
+      const bioVal = (document.getElementById('prof-bio-inp')?.value || '').trim().slice(0, 200);
       const modeVal = document.getElementById('prof-reader-mode')?.value || 'vertical';
       const seekSec = Number(document.getElementById('prof-seek-sec')?.value) || 10;
       const defSpeed = Number(document.getElementById('prof-def-speed')?.value) || 1;
@@ -4130,11 +4289,17 @@
       state.userProfile.playerSeekSec = seekSec;
       state.userProfile.playerDefaultSpeed = defSpeed;
       state.userProfile.playerAutoNext = autoNext;
-      if (nameVal) {
-        if (!state.localUser) state.localUser = { uid: 'local-guest-' + Date.now(), name: nameVal, email: '' };
-        else state.localUser.name = nameVal;
+      if (nameVal && nameVal.length >= 2 && nameVal.length <= 32) {
+        state.userProfile.displayName = nameVal;
+        if (fb.ready && fb.user && !fb.user.isAnonymous && fb.authMod && fb.authMod.updateProfile) {
+          try { await fb.authMod.updateProfile(fb.user, { displayName: nameVal }); } catch {}
+        }
+        if (state.localUser) state.localUser.name = nameVal;
+        else if (!fb.user || fb.user.isAnonymous) state.localUser = { uid: 'local-guest-' + Date.now(), name: nameVal, email: '' };
       }
-      saveState(); syncUserCloudProfile(); syncPublicUserRecord();
+      saveState();
+      await syncUserCloudProfile();
+      await syncPublicUserRecord();
       renderNavMenus();
       renderProfileView();
       showToast(state.lang === 'ar' ? 'تم حفظ إعدادات حسابك بنجاح' : 'Profile & preferences saved');
@@ -4306,7 +4471,16 @@
               </div>
 
               <div class="space-y-2.5 pt-2 border-t border-white/[0.08]">
-                <input id="prof-name-inp" type="text" value="${escapeHTML(u ? u.name : '')}" placeholder="${escapeHTML(t('displayNamePh'))}" class="w-full bg-[#0a0b0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white" />
+                <div class="p-3 rounded-xl bg-[#0a0b0f] border border-white/10 space-y-2">
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span class="font-bold text-zinc-300">✏️ ${state.lang === 'ar' ? 'الاسم المستعار (يظهر في ملفك والشات والتعليقات)' : 'Display Name'}</span>
+                    <span class="text-[10px] text-zinc-500">${state.lang === 'ar' ? '2 - 32 حرف' : '2 - 32 chars'}</span>
+                  </div>
+                  <div class="flex gap-2">
+                    <input id="prof-name-inp" type="text" maxlength="32" value="${escapeHTML(u ? u.name : '')}" placeholder="${escapeHTML(t('displayNamePh'))}" class="flex-1 bg-[#12141c] border border-white/15 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-white/35" />
+                    <button type="button" onclick="saveDisplayNameQuick()" class="px-3.5 py-2 rounded-xl accent-bg text-white text-xs font-extrabold shrink-0 active:scale-95">${state.lang === 'ar' ? 'تأكيد الاسم' : 'Save Name'}</button>
+                  </div>
+                </div>
                 <div class="p-3 rounded-xl bg-[#0a0b0f] border border-white/10 space-y-2">
                   <div class="flex items-center justify-between text-[11px]">
                     <span class="font-bold text-zinc-300">@ ${state.lang === 'ar' ? 'اسم المستخدم الفريد (Username)' : 'Unique @Username'}</span>
@@ -4339,6 +4513,28 @@
                     <input id="prof-auto-next" type="checkbox" ${prof.playerAutoNext !== false ? 'checked' : ''} class="accent-rose-600" />
                     <span>${state.lang === 'ar' ? 'تشغيل الحلقة التالية تلقائياً' : 'Auto-next episode'}</span>
                   </label>
+                </div>
+              </div>
+              <!-- Privacy & Reciprocal Lock Controls -->
+              <div class="p-3.5 rounded-xl bg-[#0a0b0f] border border-white/10 space-y-3">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="space-y-1 min-w-0">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-xs font-extrabold text-white">🔒 ${state.lang === 'ar' ? 'جعل الحساب خاصاً (Private Account)' : 'Private Account'}</span>
+                    </div>
+                    <p class="text-[11px] text-zinc-400 leading-relaxed">${state.lang === 'ar'
+                      ? 'يخفي قائمة متابعيك، ومن تتابعهم، والأعمال التي تشاهدها وتقرأها عن الآخرين. بالمقابل لن تتمكن أنت أيضاً من رؤية متابِعي ومتابَعي الآخرين طوال فترة التفعيل.'
+                      : 'Hides your followers, following, and watched/read works from others. Reciprocally, you also cannot view other users’ followers or following lists while enabled.'}</p>
+                  </div>
+                  <button type="button" role="switch" aria-checked="${prof.isPrivate ? 'true' : 'false'}" onclick="togglePrivateAccount()" class="sayro-switch shrink-0 mt-0.5 ${prof.isPrivate ? 'is-on' : ''}"></button>
+                </div>
+                <div class="pt-2.5 border-t border-white/[0.07] space-y-1.5">
+                  <label class="text-[11px] font-bold text-zinc-300 block">💬 ${state.lang === 'ar' ? 'من يستطيع بدء محادثة خاصة معك؟' : 'Who can start a private DM with you?'}</label>
+                  <select onchange="setDmPrivacy(this.value)" class="w-full bg-[#12141c] border border-white/15 rounded-xl px-3 py-2 text-xs font-bold text-white">
+                    <option value="everyone"${(prof.dmPrivacy || 'everyone') === 'everyone' ? ' selected' : ''}>🌐 ${state.lang === 'ar' ? 'الجميع' : 'Everyone'}</option>
+                    <option value="following"${prof.dmPrivacy === 'following' ? ' selected' : ''}>👤 ${state.lang === 'ar' ? 'الأشخاص الذين أتابعهم فقط' : 'People I follow only'}</option>
+                    <option value="mutual"${prof.dmPrivacy === 'mutual' ? ' selected' : ''}>🤝 ${state.lang === 'ar' ? 'المتابعة المتبادلة فقط (أتابعه ويتابعني)' : 'Mutual followers only'}</option>
+                  </select>
                 </div>
               </div>
               <button type="submit" class="w-full py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold">${state.lang === 'ar' ? 'حفظ التعديلات' : 'Save Profile'}</button>
@@ -4417,10 +4613,11 @@
                     ${isOwnerUser() ? ownerBadgeHTML() : ''}
                     <span class="px-2.5 py-0.5 rounded-lg accent-soft-bg accent-text text-xs font-extrabold">${stats.rank.icon} ${stats.rank[state.lang]}</span>
                   </div>
-                  <div class="flex flex-wrap items-center gap-3 mt-1 text-xs">
+                  <div class="flex flex-wrap items-center gap-2 mt-1.5 text-xs">
                     ${prof.username ? `<span class="font-latin font-bold accent-text">@${escapeHTML(prof.username)}</span>` : ''}
-                    <span class="text-zinc-300 font-bold"><strong class="text-white font-latin">${getMyFollowersCount()}</strong> ${state.lang === 'ar' ? 'متابِع' : 'Followers'}</span>
-                    <span class="text-zinc-300 font-bold"><strong class="text-white font-latin">${(state.following || []).length}</strong> ${state.lang === 'ar' ? 'يتابع' : 'Following'}</span>
+                    ${prof.isPrivate ? `<span class="px-2 py-0.5 rounded-full bg-zinc-800 border border-white/10 text-[10px] font-bold text-zinc-300">🔒 ${state.lang === 'ar' ? 'خاص' : 'Private'}</span>` : ''}
+                    <button type="button" onclick="openFollowListModal('${escapeHTML(u ? u.uid : '')}', 'followers')" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-zinc-200 font-bold active:scale-95 transition"><strong class="text-white font-latin">${getMyFollowersCount()}</strong> ${state.lang === 'ar' ? 'متابِع' : 'Followers'}</button>
+                    <button type="button" onclick="openFollowListModal('${escapeHTML(u ? u.uid : '')}', 'following')" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-zinc-200 font-bold active:scale-95 transition"><strong class="text-white font-latin">${(state.following || []).length}</strong> ${state.lang === 'ar' ? 'يتابع' : 'Following'}</button>
                   </div>
                   <p class="text-xs text-zinc-400 mt-1">${escapeHTML(prof.bio || (state.lang === 'ar' ? 'خصّص صورتك وخلفيتك واهتماماتك من تبويب الحساب' : 'Customize your avatar, cover, and preferences'))}</p>
                 </div>
@@ -7650,6 +7847,8 @@
             if (u && u.uid) state.publicUsers[u.uid] = u;
           });
           saveState();
+          if (currentView === 'profile') renderProfileView();
+          if (!document.getElementById('social-hub-overlay')?.classList.contains('hidden') && !activeChatId) renderSocialHubBody();
         });
       } catch {}
       try {
@@ -7663,7 +7862,11 @@
             }
           });
           saveState();
-          if (!document.getElementById('social-hub-overlay')?.classList.contains('hidden')) renderSocialHubBody();
+          renderNavMenus();
+          if (!document.getElementById('social-hub-overlay')?.classList.contains('hidden')) {
+            updateSocialHubHeader();
+            renderSocialHubBody();
+          }
         });
       } catch {}
     }
@@ -7679,13 +7882,19 @@
             if (!c || !c.id) return;
             const peerUid = (c.participants || []).find(uid => uid !== user.uid) || '';
             const peerRec = (state.publicUsers || {})[peerUid];
-            const peerName = (c.participantNames && c.participantNames[peerUid]) || (peerRec && peerRec.name) || c.peerName || 'DM';
+            const peerName = (peerRec && peerRec.name) || (c.participantNames && c.participantNames[peerUid]) || c.peerName || 'DM';
             const prevMsgs = state.chats[c.id]?.messages || [];
             state.chats[c.id] = Object.assign({}, c, { peerUid, peerName, messages: prevMsgs });
+            if (c.lastReadAt && c.lastReadAt[user.uid]) {
+              state.chatLastRead[c.id] = Math.max(Number(state.chatLastRead[c.id] || 0), Number(c.lastReadAt[user.uid] || 0));
+            }
           });
           saveState();
           renderNavMenus();
-          if (!document.getElementById('social-hub-overlay')?.classList.contains('hidden')) renderSocialHubBody();
+          if (!document.getElementById('social-hub-overlay')?.classList.contains('hidden')) {
+            updateSocialHubHeader();
+            renderSocialHubBody();
+          }
         }));
       } catch {}
       try {
@@ -7699,7 +7908,11 @@
             }
           });
           saveState();
-          if (!document.getElementById('social-hub-overlay')?.classList.contains('hidden')) renderSocialHubBody();
+          renderNavMenus();
+          if (!document.getElementById('social-hub-overlay')?.classList.contains('hidden')) {
+            updateSocialHubHeader();
+            renderSocialHubBody();
+          }
         }));
       } catch {}
       if (isCloudOwner()) {
@@ -7891,11 +8104,53 @@
       showToast(state.lang === 'ar' ? `تم تثبيت يوزرك @${handle} بنجاح ✨` : `Username @${handle} claimed ✨`);
     }
 
+    let shCreateGroupOpen = false;
+    let shJoinCodeOpen = false;
+    let shGroupSearchQuery = '';
+    let shDmSearchQuery = '';
+    let lastMsgSentAt = 0;
+    let lastGroupCreatedAt = 0;
+    let currentPublicProfileUid = null;
+
+    function isUserBlocked(uid) {
+      return Boolean(uid && Array.isArray(state.userProfile?.blockedUsers) && state.userProfile.blockedUsers.includes(uid));
+    }
+
+    async function toggleBlockUser(targetUid) {
+      const me = getActiveUser();
+      if (!me || !targetUid || targetUid === me.uid) return;
+      if (!Array.isArray(state.userProfile.blockedUsers)) state.userProfile.blockedUsers = [];
+      const blocked = state.userProfile.blockedUsers.includes(targetUid);
+      if (blocked) {
+        state.userProfile.blockedUsers = state.userProfile.blockedUsers.filter(x => x !== targetUid);
+        showToast(state.lang === 'ar' ? 'تم إلغاء حظر هذا الحساب' : 'User unblocked');
+      } else {
+        state.userProfile.blockedUsers.push(targetUid);
+        state.following = (state.following || []).filter(x => x !== targetUid);
+        showToast(state.lang === 'ar' ? 'تم حظر هذا الحساب — لن تصلك رسائله' : 'User blocked');
+      }
+      saveState();
+      await syncPublicUserRecord();
+      await syncUserCloudProfile();
+      renderNavMenus();
+      if (currentPublicProfileUid === targetUid && !document.getElementById('public-profile-overlay')?.classList.contains('hidden')) {
+        openPublicProfile(targetUid);
+      }
+      if (!document.getElementById('social-hub-overlay')?.classList.contains('hidden')) renderSocialHubBody();
+    }
+
     async function syncPublicUserRecord() {
       const u = getActiveUser();
       if (!u || !u.uid) return;
       const prof = state.userProfile || {};
       const stats = getUserStats();
+      const isPriv = Boolean(prof.isPrivate);
+      // Real data-level privacy: wipe publicLibrary when Private Account is ON
+      const publicLib = isPriv ? [] : Object.entries(state.library || {})
+        .sort((a, b) => (b[1]?.addedAt || 0) - (a[1]?.addedAt || 0))
+        .slice(0, 12)
+        .map(([id, v]) => ({ id, status: v?.status || 'reading' }));
+
       const rec = {
         uid: u.uid,
         name: u.name || 'SAYRØ Reader',
@@ -7907,6 +8162,9 @@
         bannerUrl: sanitizeURL(prof.bannerUrl || ''),
         bannerPreset: prof.bannerPreset || 'crimson-moon',
         isOwner: isCloudOwner(),
+        isPrivate: isPriv,
+        dmPrivacy: prof.dmPrivacy || 'everyone',
+        publicLibrary: publicLib,
         usernameChangedAt: Number(prof.usernameChangedAt || 0),
         xp: stats.xp,
         rank: stats.rank,
@@ -7920,10 +8178,157 @@
       }
     }
 
+    function getFollowersList(uid) {
+      if (!uid) return [];
+      return Object.values(state.publicUsers || {})
+        .filter(p => p && p.uid && p.uid !== uid && Array.isArray(p.following) && p.following.includes(uid))
+        .sort((a, b) => (b.isOwner ? 1 : 0) - (a.isOwner ? 1 : 0) || (b.xp || 0) - (a.xp || 0));
+    }
+
+    function getFollowingList(uid) {
+      if (!uid) return [];
+      const me = getActiveUser();
+      const ids = (me && me.uid === uid)
+        ? (state.following || [])
+        : ((state.publicUsers || {})[uid]?.following || []);
+      return ids
+        .filter(id => id && id !== uid)
+        .map(id => (state.publicUsers || {})[id] || { uid: id, name: 'SAYRØ User', username: '' });
+    }
+
     function getMyFollowersCount() {
       const u = getActiveUser();
       if (!u) return 0;
-      return Object.values(state.publicUsers || {}).filter(p => p && Array.isArray(p.following) && p.following.includes(u.uid)).length;
+      return getFollowersList(u.uid).length;
+    }
+
+    function canViewFollowListsOf(targetUid) {
+      const me = getActiveUser();
+      if (me && me.uid === targetUid) return { allowed: true, reason: 'self' };
+      // RECIPROCAL PRIVACY RULE: if MY account is private, I cannot view anyone else's followers/following!
+      if (state.userProfile && state.userProfile.isPrivate) {
+        return { allowed: false, reason: 'self_private' };
+      }
+      const target = (state.publicUsers || {})[targetUid];
+      if (target && target.isPrivate) {
+        return { allowed: false, reason: 'target_private' };
+      }
+      return { allowed: true, reason: 'public' };
+    }
+
+    function canStartDmWith(targetUid) {
+      const me = getActiveUser();
+      if (!me) return { allowed: false, reason: 'not_signed_in' };
+      if (targetUid === me.uid) return { allowed: false, reason: 'self' };
+      if (isUserBlocked(targetUid)) return { allowed: false, reason: 'blocked_by_me' };
+      const existingChatId = makeDmChatId(me.uid, targetUid);
+      if (state.chats && state.chats[existingChatId]) return { allowed: true };
+      if (isCloudOwner()) return { allowed: true };
+      const target = (state.publicUsers || {})[targetUid];
+      if (!target) return { allowed: true };
+      const mode = target.dmPrivacy || 'everyone';
+      if (mode === 'everyone') return { allowed: true };
+      const targetFollowsMe = Array.isArray(target.following) && target.following.includes(me.uid);
+      const iFollowTarget = (state.following || []).includes(targetUid);
+      if (mode === 'following' && !targetFollowsMe) return { allowed: false, reason: 'dm_following_only' };
+      if (mode === 'mutual' && !(targetFollowsMe && iFollowTarget)) return { allowed: false, reason: 'dm_mutual_only' };
+      return { allowed: true };
+    }
+
+    function openFollowListModal(targetUid, listType = 'followers') {
+      const me = getActiveUser();
+      if (!targetUid) {
+        showToast(state.lang === 'ar' ? 'سجّل الدخول أولاً لعرض المتابِعين' : 'Sign in first to view lists', 'danger');
+        return;
+      }
+      const isAr = state.lang === 'ar';
+      const target = (me && me.uid === targetUid)
+        ? { uid: me.uid, name: me.name, username: state.userProfile?.username || '' }
+        : ((state.publicUsers || {})[targetUid] || { uid: targetUid, name: 'SAYRØ User', username: '' });
+
+      const modal = document.getElementById('follow-list-modal');
+      const titleEl = document.getElementById('fl-modal-title');
+      const subEl = document.getElementById('fl-modal-sub');
+      const bodyEl = document.getElementById('fl-modal-body');
+      if (!modal || !bodyEl) return;
+
+      titleEl.textContent = listType === 'followers'
+        ? (isAr ? 'المتابِعون' : 'Followers')
+        : (isAr ? 'يتابع' : 'Following');
+      subEl.textContent = target.username ? `${target.name} (@${target.username})` : target.name;
+
+      const access = canViewFollowListsOf(targetUid);
+      if (!access.allowed) {
+        if (access.reason === 'self_private') {
+          bodyEl.innerHTML = `
+            <div class="p-6 text-center space-y-3.5">
+              <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-2xl">🔒</div>
+              <h4 class="text-sm font-extrabold text-white">${isAr ? 'حسابك خاص حالياً' : 'Your Account Is Private'}</h4>
+              <p class="text-xs text-zinc-400 leading-relaxed">${isAr
+                ? 'بسبب تفعيل خاصية «الحساب الخاص» في حسابك، لا يمكنك عرض قائمة المتابِعين أو من يتابعهم الآخرون (حتى لو كانت حساباتهم عامة). ألغِ تفعيل الحساب الخاص للمشاهدة.'
+                : 'Because Private Account is enabled on your profile, you cannot view other users’ followers or following lists (even on public accounts). Disable Private Account to view them.'}</p>
+              <button type="button" onclick="closeFollowListModal();closePublicProfile();switchView('profile');setProfileTab('account');" class="px-4 py-2.5 rounded-xl accent-bg text-white text-xs font-extrabold active:scale-95">${isAr ? 'الانتقال لإعدادات الخصوصية' : 'Open Privacy Settings'}</button>
+            </div>`;
+        } else {
+          bodyEl.innerHTML = `
+            <div class="p-6 text-center space-y-3">
+              <div class="w-14 h-14 mx-auto rounded-2xl bg-white/[0.06] border border-white/10 flex items-center justify-center text-2xl">🔒</div>
+              <h4 class="text-sm font-extrabold text-white">${isAr ? 'هذا الحساب خاص' : 'This Account Is Private'}</h4>
+              <p class="text-xs text-zinc-400 leading-relaxed">${isAr
+                ? 'قام صاحب هذا الحساب بإخفاء قائمة متابعيه ومن يتابعهم حفاظاً على خصوصيته.'
+                : 'This user has hidden their followers and following lists.'}</p>
+            </div>`;
+        }
+        modal.classList.remove('hidden');
+        lockBodyScroll();
+        return;
+      }
+
+      const list = listType === 'followers' ? getFollowersList(targetUid) : getFollowingList(targetUid);
+      if (!list.length) {
+        bodyEl.innerHTML = `
+          <div class="py-10 text-center space-y-2">
+            <div class="text-2xl opacity-70">👥</div>
+            <p class="text-xs text-zinc-400 font-semibold">${listType === 'followers'
+              ? (isAr ? 'لا يوجد متابِعون بعد.' : 'No followers yet.')
+              : (isAr ? 'لا يتابع أحداً بعد.' : 'Not following anyone yet.')}</p>
+          </div>`;
+      } else {
+        bodyEl.innerHTML = list.map(person => {
+          const isMe = me && person.uid === me.uid;
+          const iFollow = (state.following || []).includes(person.uid);
+          return `
+            <div class="p-2.5 rounded-2xl bg-[#0e1017] hover:bg-[#181b25] border border-white/[0.07] flex items-center justify-between gap-2.5 transition">
+              <button type="button" onclick="closeFollowListModal();openPublicProfile('${escapeHTML(person.uid)}')" class="flex items-center gap-3 min-w-0 flex-1 text-start">
+                <div class="${person.isOwner ? 'owner-avatar-ring rounded-full' : ''}">
+                  ${renderAvatarBadge('w-10 h-10', 'text-sm', person.avatarUrl, person.avatarEmoji, person.avatarBg, (person.name || 'U').charAt(0))}
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHTML(person.name || 'SAYRØ User')}</span>
+                    ${person.isOwner ? ownerBadgeHTML() : ''}
+                  </div>
+                  ${person.username ? `<p class="text-[11px] font-latin font-bold accent-text truncate">@${escapeHTML(person.username)}</p>` : ''}
+                </div>
+              </button>
+              ${!isMe ? `
+                <button type="button" onclick="toggleFollowFromList('${escapeHTML(person.uid)}', '${escapeHTML(targetUid)}', '${listType}')" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold shrink-0 active:scale-95 ${iFollow ? 'bg-[#181b25] border border-white/15 text-zinc-300' : 'accent-bg text-white'}">${iFollow ? (isAr ? '✓ تتابعه' : '✓ Following') : (isAr ? '+ متابعة' : '+ Follow')}</button>
+              ` : `<span class="text-[10px] px-2 py-1 rounded-lg bg-white/[0.06] text-zinc-400 font-bold shrink-0">${isAr ? 'أنت' : 'You'}</span>`}
+            </div>`;
+        }).join('');
+      }
+      modal.classList.remove('hidden');
+      lockBodyScroll();
+    }
+
+    function closeFollowListModal() {
+      document.getElementById('follow-list-modal')?.classList.add('hidden');
+      unlockBodyScrollIfNoneOpen();
+    }
+
+    async function toggleFollowFromList(personUid, ownerListUid, listType) {
+      await toggleFollowUser(personUid, true);
+      openFollowListModal(ownerListUid, listType);
     }
 
     function openPublicProfile(uid) {
@@ -7934,6 +8339,7 @@
       const me = getActiveUser();
       if (me && me.uid === uid) {
         closePublicProfile();
+        closeSocialHub();
         switchView('profile');
         return;
       }
@@ -7942,60 +8348,117 @@
         showToast(state.lang === 'ar' ? 'لم يتم العثور على بيانات هذا الحساب بعد' : 'User profile not found');
         return;
       }
+      currentPublicProfileUid = uid;
+      const isAr = state.lang === 'ar';
       const isRtlDir = document.documentElement.dir === 'rtl';
       const arrow = isRtlDir ? 'M9 5l7 7-7 7' : 'M15 19l-7-7 7-7';
       const backBtn = document.getElementById('pp-back-btn');
       if (backBtn) backBtn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${arrow}"/></svg><span>${t('back')}</span>`;
       document.getElementById('pp-header-handle').textContent = target.username ? '@' + target.username : target.name;
 
+      const blocked = isUserBlocked(uid);
+      const actionsSlot = document.getElementById('pp-header-actions');
+      if (actionsSlot) {
+        actionsSlot.innerHTML = `<button type="button" onclick="toggleBlockUser('${escapeHTML(uid)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border active:scale-95 ${blocked ? 'bg-rose-500/20 border-rose-500/40 text-rose-300' : 'bg-[#181b25] hover:bg-rose-500/15 border-white/10 text-zinc-400 hover:text-rose-300'}">${blocked ? (isAr ? 'إلغاء الحظر' : 'Unblock') : (isAr ? '🚫 حظر' : '🚫 Block')}</button>`;
+      }
+
       const isFollowing = (state.following || []).includes(uid);
-      const followersCnt = Object.values(state.publicUsers || {}).filter(p => p && Array.isArray(p.following) && p.following.includes(uid)).length;
+      const followsMe = Array.isArray(target.following) && me && target.following.includes(me.uid);
+      const followersCnt = getFollowersList(uid).length;
       const followingCnt = Array.isArray(target.following) ? target.following.length : 0;
+      const followAccess = canViewFollowListsOf(uid);
+      const dmCheck = canStartDmWith(uid);
+      const allWorks = getAllManga();
+      const targetPubWorks = (!target.isPrivate && Array.isArray(target.publicLibrary))
+        ? target.publicLibrary.map(entry => ({ entry, m: allWorks.find(w => w.id === entry.id) })).filter(x => x.m)
+        : [];
+
+      const countDisplay = (cnt) => followAccess.allowed ? String(cnt) : '🔒';
 
       document.getElementById('public-profile-body').innerHTML = `
-        <div class="surface-panel rounded-2xl overflow-hidden shadow-2xl">
-          <div class="h-32 sm:h-40 relative" style="${getBannerStyleCSS(target)}">
-            <div class="absolute inset-0 bg-gradient-to-t from-[#12141c] via-[#12141c]/35 to-transparent"></div>
-          </div>
-          <div class="px-5 sm:px-7 pb-6 -mt-14 relative z-10 space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-              <div class="flex items-end gap-4">
-                <div class="w-22 h-22 rounded-2xl overflow-hidden flex items-center justify-center text-3xl font-extrabold text-white border-4 border-[#12141c] shadow-2xl ${target.isOwner ? 'owner-avatar-ring' : ''}" style="width:86px;height:86px;background:${escapeHTML(target.avatarBg || '#e11d48')}">
-                  ${sanitizeURL(target.avatarUrl) ? `<img src="${sanitizeURL(target.avatarUrl)}" alt="" class="w-full h-full object-cover" />` : escapeHTML(target.avatarEmoji || (target.name || 'U').charAt(0).toUpperCase())}
-                </div>
-                <div class="pb-1">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <h2 class="text-xl font-extrabold text-white">${escapeHTML(target.name)}</h2>
-                    ${target.isOwner ? ownerBadgeHTML() : ''}
+        <div class="space-y-4">
+          <div class="surface-panel rounded-2xl overflow-hidden shadow-2xl">
+            <div class="h-32 sm:h-40 relative" style="${getBannerStyleCSS(target)}">
+              <div class="absolute inset-0 bg-gradient-to-t from-[#12141c] via-[#12141c]/35 to-transparent"></div>
+              ${target.isPrivate ? `<span class="absolute top-3 end-3 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-[11px] font-bold text-zinc-200">🔒 ${isAr ? 'حساب خاص' : 'Private Account'}</span>` : ''}
+            </div>
+            <div class="px-5 sm:px-7 pb-6 -mt-14 relative z-10 space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div class="flex items-end gap-4">
+                  <div class="w-22 h-22 rounded-2xl overflow-hidden flex items-center justify-center text-3xl font-extrabold text-white border-4 border-[#12141c] shadow-2xl ${target.isOwner ? 'owner-avatar-ring' : ''}" style="width:86px;height:86px;background:${escapeHTML(target.avatarBg || '#e11d48')}">
+                    ${sanitizeURL(target.avatarUrl) ? `<img src="${sanitizeURL(target.avatarUrl)}" alt="" class="w-full h-full object-cover" />` : escapeHTML(target.avatarEmoji || (target.name || 'U').charAt(0).toUpperCase())}
                   </div>
-                  ${target.username ? `<p class="text-xs font-latin font-bold accent-text">@${escapeHTML(target.username)}</p>` : ''}
+                  <div class="pb-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <h2 class="text-xl font-extrabold text-white">${escapeHTML(target.name)}</h2>
+                      ${target.isOwner ? ownerBadgeHTML() : ''}
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 mt-0.5">
+                      ${target.username ? `<p class="text-xs font-latin font-bold accent-text">@${escapeHTML(target.username)}</p>` : ''}
+                      ${followsMe ? `<span class="px-2 py-0.5 rounded-md bg-white/[0.07] text-[10px] font-bold text-zinc-300">${isAr ? 'يتابعك' : 'Follows you'}</span>` : ''}
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  ${!blocked ? `<button type="button" onclick="toggleFollowUser('${escapeHTML(uid)}')" class="px-4 py-2 rounded-xl text-xs font-extrabold active:scale-95 ${isFollowing ? 'bg-[#181b25] border border-white/15 text-zinc-200' : 'accent-bg text-white shadow'}">${isFollowing ? (isAr ? '✓ تتابعه' : '✓ Following') : (isAr ? '+ متابعة' : '+ Follow')}</button>` : ''}
+                  <button type="button" onclick="closePublicProfile();startPrivateChatWith('${escapeHTML(uid)}')" class="px-4 py-2 rounded-xl border text-xs font-extrabold active:scale-95 ${dmCheck.allowed ? 'bg-[#181b25] hover:bg-white/15 border-white/10 text-white' : 'bg-zinc-900 border-white/5 text-zinc-500'}">💬 ${isAr ? 'مراسلة' : 'Message'}</button>
                 </div>
               </div>
-              <div class="flex items-center gap-2">
-                <button type="button" onclick="toggleFollowUser('${escapeHTML(uid)}')" class="px-4 py-2 rounded-xl text-xs font-extrabold active:scale-95 ${isFollowing ? 'bg-[#181b25] border border-white/15 text-zinc-200' : 'accent-bg text-white shadow'}">${isFollowing ? (state.lang === 'ar' ? '✓ تتابعه' : '✓ Following') : (state.lang === 'ar' ? '+ متابعة' : '+ Follow')}</button>
-                <button type="button" onclick="closePublicProfile();startPrivateChatWith('${escapeHTML(uid)}')" class="px-4 py-2 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-white text-xs font-extrabold active:scale-95">💬 ${state.lang === 'ar' ? 'مراسلة' : 'Message'}</button>
+              ${target.bio ? `<p class="text-xs sm:text-sm text-zinc-300 leading-relaxed">${escapeHTML(target.bio)}</p>` : ''}
+              <div class="grid grid-cols-3 gap-2 pt-2">
+                <button type="button" onclick="openFollowListModal('${escapeHTML(uid)}', 'followers')" class="p-3 rounded-xl bg-[#0a0b0f] hover:bg-[#181b25] border border-white/[0.07] hover:border-white/20 text-center transition active:scale-95">
+                  <div class="text-base font-extrabold text-white font-latin">${countDisplay(followersCnt)}</div>
+                  <div class="text-[11px] text-zinc-400">${isAr ? 'المتابِعون' : 'Followers'}</div>
+                </button>
+                <button type="button" onclick="openFollowListModal('${escapeHTML(uid)}', 'following')" class="p-3 rounded-xl bg-[#0a0b0f] hover:bg-[#181b25] border border-white/[0.07] hover:border-white/20 text-center transition active:scale-95">
+                  <div class="text-base font-extrabold text-white font-latin">${countDisplay(followingCnt)}</div>
+                  <div class="text-[11px] text-zinc-400">${isAr ? 'يتابع' : 'Following'}</div>
+                </button>
+                <div class="p-3 rounded-xl bg-[#0a0b0f] border border-white/[0.07] text-center">
+                  <div class="text-base font-extrabold accent-text font-latin">${target.xp || 0}</div>
+                  <div class="text-[11px] text-zinc-400">XP</div>
+                </div>
               </div>
             </div>
-            ${target.bio ? `<p class="text-xs sm:text-sm text-zinc-300 leading-relaxed">${escapeHTML(target.bio)}</p>` : ''}
-            <div class="grid grid-cols-3 gap-2 pt-2">
-              <div class="p-3 rounded-xl bg-[#0a0b0f] border border-white/[0.07] text-center"><div class="text-base font-extrabold text-white font-latin">${followersCnt}</div><div class="text-[11px] text-zinc-400">${state.lang === 'ar' ? 'المتابِعون' : 'Followers'}</div></div>
-              <div class="p-3 rounded-xl bg-[#0a0b0f] border border-white/[0.07] text-center"><div class="text-base font-extrabold text-white font-latin">${followingCnt}</div><div class="text-[11px] text-zinc-400">${state.lang === 'ar' ? 'يتابع' : 'Following'}</div></div>
-              <div class="p-3 rounded-xl bg-[#0a0b0f] border border-white/[0.07] text-center"><div class="text-base font-extrabold accent-text font-latin">${target.xp || 0}</div><div class="text-[11px] text-zinc-400">XP</div></div>
-            </div>
           </div>
+
+          ${target.isPrivate ? `
+            <div class="surface-panel rounded-2xl p-8 text-center space-y-2.5">
+              <div class="w-12 h-12 mx-auto rounded-2xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-2xl">🔒</div>
+              <h3 class="text-sm font-extrabold text-white">${isAr ? 'هذا الحساب خاص' : 'This Account Is Private'}</h3>
+              <p class="text-xs text-zinc-400 max-w-sm mx-auto leading-relaxed">${isAr
+                ? 'أعماله ومكتبته وقوائم المتابِعين والمتابَعين مخفية حسب إعدادات خصوصية صاحب الحساب.'
+                : 'Works, library, and follow lists are hidden by the account owner.'}</p>
+            </div>` : `
+            <div class="surface-panel rounded-2xl p-4 sm:p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-extrabold text-white flex items-center gap-2"><span class="w-1 h-4 rounded-full accent-bg"></span>${isAr ? 'الأعمال التي يتابعها ويقرأها' : 'Works Watching & Reading'}</h3>
+                <span class="text-[11px] text-zinc-400 font-latin">${targetPubWorks.length}</span>
+              </div>
+              ${targetPubWorks.length ? `
+                <div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
+                  ${targetPubWorks.map(({ m }) => `
+                    <div onclick="closePublicProfile();openDetailModal('${escapeHTML(m.id)}')" class="cursor-pointer group">
+                      <div class="aspect-[5/7] rounded-xl overflow-hidden border border-white/10 bg-[#151722] group-hover:border-white/30 transition">${renderCoverMedia(m)}</div>
+                      <p class="text-[11px] font-bold text-zinc-200 truncate mt-1.5 text-center">${escapeHTML(loc(m.title))}</p>
+                    </div>`).join('')}
+                </div>` : `<p class="text-xs text-zinc-500 text-center py-5">${isAr ? 'لم يضف هذا المستخدم أعمالاً إلى مكتبته العامة بعد.' : 'No public library items yet.'}</p>`}
+            </div>`}
         </div>`;
       document.getElementById('public-profile-overlay').classList.remove('hidden');
       lockBodyScroll();
     }
 
     function closePublicProfile() {
+      currentPublicProfileUid = null;
       document.getElementById('public-profile-overlay')?.classList.add('hidden');
       unlockBodyScrollIfNoneOpen();
     }
 
-    async function toggleFollowUser(targetUid) {
+    async function toggleFollowUser(targetUid, silent = false) {
       const me = getActiveUser();
       if (!me) { showToast(state.lang === 'ar' ? 'سجّل الدخول أولاً لمتابعة الأشخاص' : 'Sign in first to follow users', 'danger'); return; }
+      if (!targetUid || targetUid === me.uid) return;
       if (!Array.isArray(state.following)) state.following = [];
       if (state.following.includes(targetUid)) {
         state.following = state.following.filter(x => x !== targetUid);
@@ -8005,8 +8468,131 @@
       saveState();
       await syncPublicUserRecord();
       await syncUserCloudProfile();
-      openPublicProfile(targetUid);
+      if (!silent) {
+        if (currentPublicProfileUid === targetUid && !document.getElementById('public-profile-overlay')?.classList.contains('hidden')) {
+          openPublicProfile(targetUid);
+        }
+        if (!document.getElementById('social-hub-overlay')?.classList.contains('hidden')) renderSocialHubBody();
+        if (currentView === 'profile') renderProfileView();
+      }
     }
+
+    // ---- ACCURATE UNREAD MESSAGE COUNTS & READ RECEIPTS ENGINE ----
+    function isSocialHubOpen() {
+      const el = document.getElementById('social-hub-overlay');
+      return Boolean(el && !el.classList.contains('hidden'));
+    }
+
+    function getChatUnreadCount(chatId) {
+      const me = getActiveUser();
+      if (!me || !chatId) return 0;
+      const c = (state.chats || {})[chatId];
+      if (!c) return 0;
+      const peerUid = c.peerUid || (c.participants || []).find(id => id !== me.uid) || '';
+      if (isUserBlocked(peerUid)) return 0;
+      if (isSocialHubOpen() && activeChatType === 'dm' && activeChatId === chatId) return 0;
+
+      const myLastRead = Math.max(
+        Number((state.chatLastRead && state.chatLastRead[chatId]) || 0),
+        Number((c.lastReadAt && c.lastReadAt[me.uid]) || 0)
+      );
+      const msgs = Array.isArray(c.messages) ? c.messages : [];
+      if (msgs.length) {
+        const unreadFromMsgs = msgs.filter(m => m && m.uid && m.uid !== me.uid && Number(m.ts || 0) > myLastRead).length;
+        const metaTs = Number(c.lastMessageTs || c.updatedAt || 0);
+        if (c.lastSenderUid && c.lastSenderUid !== me.uid && metaTs > myLastRead) {
+          return Math.max(unreadFromMsgs, Number((c.unreadCounts && c.unreadCounts[me.uid]) || 1));
+        }
+        return unreadFromMsgs;
+      }
+      const metaTs = Number(c.lastMessageTs || c.updatedAt || 0);
+      if (c.lastSenderUid && c.lastSenderUid !== me.uid && metaTs > myLastRead) {
+        return Math.max(1, Number((c.unreadCounts && c.unreadCounts[me.uid]) || 1));
+      }
+      if (c.unreadCounts && Number(c.unreadCounts[me.uid] || 0) > 0 && metaTs > myLastRead) {
+        return Number(c.unreadCounts[me.uid]);
+      }
+      return 0;
+    }
+
+    function getGroupUnreadCount(grpId) {
+      const me = getActiveUser();
+      if (!me || !grpId) return 0;
+      const g = (state.groups || {})[grpId];
+      if (!g || !Array.isArray(g.members) || !g.members.includes(me.uid)) return 0;
+      if (isSocialHubOpen() && activeChatType === 'group' && activeChatId === grpId) return 0;
+      const myLastRead = Number((state.chatLastRead && state.chatLastRead[grpId]) || 0);
+      const msgs = Array.isArray(g.messages) ? g.messages : [];
+      if (msgs.length) {
+        return msgs.filter(m => m && m.uid && m.uid !== me.uid && Number(m.ts || 0) > myLastRead).length;
+      }
+      const metaTs = Number(g.lastMessageTs || 0);
+      if (g.lastSenderUid && g.lastSenderUid !== me.uid && metaTs > myLastRead) return 1;
+      return 0;
+    }
+
+    function getTotalDmUnreadCount() {
+      return Object.keys(state.chats || {}).reduce((acc, id) => acc + getChatUnreadCount(id), 0);
+    }
+
+    function getTotalGroupUnreadCount() {
+      return Object.keys(state.groups || {}).reduce((acc, id) => acc + getGroupUnreadCount(id), 0);
+    }
+
+    function getTotalUnreadMessagesCount() {
+      return getTotalDmUnreadCount() + getTotalGroupUnreadCount();
+    }
+
+    async function markRoomAsRead(type, roomId) {
+      const me = getActiveUser();
+      if (!me || !roomId) return;
+      const now = Date.now();
+      if (!state.chatLastRead) state.chatLastRead = {};
+      state.chatLastRead[roomId] = now;
+      if (type === 'dm' && state.chats[roomId]) {
+        const c = state.chats[roomId];
+        c.lastReadAt = Object.assign({}, c.lastReadAt, { [me.uid]: now });
+        c.unreadCounts = Object.assign({}, c.unreadCounts, { [me.uid]: 0 });
+      }
+      saveState();
+      renderNavMenus();
+      updateSocialHubHeader();
+      if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
+        if (type === 'dm') {
+          try {
+            await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chats', roomId), {
+              lastReadAt: { [me.uid]: now },
+              unreadCounts: { [me.uid]: 0 }
+            }, { merge: true });
+          } catch {}
+        }
+        syncUserCloudProfile();
+      }
+    }
+
+    // ---- iOS SAFARI VISUAL VIEWPORT KEYBOARD ENGINE ----
+    function syncSocialHubViewport() {
+      const overlay = document.getElementById('social-hub-overlay');
+      if (!overlay || overlay.classList.contains('hidden')) return;
+      const vv = window.visualViewport;
+      if (vv) {
+        overlay.style.setProperty('--sh-vvh', Math.round(vv.height) + 'px');
+        overlay.style.setProperty('--sh-vvt', Math.round(vv.offsetTop) + 'px');
+      } else {
+        overlay.style.setProperty('--sh-vvh', window.innerHeight + 'px');
+        overlay.style.setProperty('--sh-vvt', '0px');
+      }
+      const sc = document.getElementById('sh-msgs-scroll');
+      if (sc) requestAnimationFrame(() => { sc.scrollTop = sc.scrollHeight; });
+    }
+
+    (() => {
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', syncSocialHubViewport);
+        window.visualViewport.addEventListener('scroll', syncSocialHubViewport);
+      }
+      window.addEventListener('resize', syncSocialHubViewport);
+    })();
 
     function openSocialHub(tab = 'dms') {
       socialHubTab = tab;
@@ -8016,16 +8602,24 @@
       document.getElementById('ios-floating-dock')?.classList.add('dock-hidden');
       document.getElementById('social-hub-overlay')?.classList.remove('hidden');
       lockBodyScroll();
+      syncSocialHubViewport();
       updateSocialHubHeader();
       renderSocialHubBody();
+      renderNavMenus();
     }
 
     function closeSocialHub() {
       if (activeChatUnsub) { try { activeChatUnsub(); } catch {} activeChatUnsub = null; }
       activeChatId = null; activeChatType = null;
-      document.getElementById('social-hub-overlay')?.classList.add('hidden');
+      const overlay = document.getElementById('social-hub-overlay');
+      if (overlay) {
+        overlay.classList.add('hidden');
+        overlay.style.removeProperty('--sh-vvh');
+        overlay.style.removeProperty('--sh-vvt');
+      }
       document.getElementById('ios-floating-dock')?.classList.remove('dock-hidden');
       unlockBodyScrollIfNoneOpen();
+      renderNavMenus();
     }
 
     function setSocialHubTab(tab) {
@@ -8039,19 +8633,33 @@
     function exitSocialChatRoom() {
       if (activeChatUnsub) { try { activeChatUnsub(); } catch {} activeChatUnsub = null; }
       activeChatId = null; activeChatType = null;
+      updateSocialHubHeader();
       renderSocialHubBody();
+      renderNavMenus();
     }
 
     function updateSocialHubHeader() {
+      const topbar = document.getElementById('sh-main-topbar');
+      if (topbar) topbar.classList.toggle('hidden', Boolean(activeChatId));
+      const isAr = state.lang === 'ar';
       const isRtlDir = document.documentElement.dir === 'rtl';
       const arrow = isRtlDir ? 'M9 5l7 7-7 7' : 'M15 19l-7-7 7-7';
       const backBtn = document.getElementById('sh-back-btn');
       if (backBtn) backBtn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${arrow}"/></svg><span>${t('back')}</span>`;
-      document.getElementById('sh-title').textContent = state.lang === 'ar' ? 'المحادثات والمجموعات' : 'Messages & Groups';
+      const titleEl = document.getElementById('sh-title');
+      if (titleEl) titleEl.textContent = isAr ? 'الرسائل' : 'Messages';
+      const dmUnread = getTotalDmUnreadCount();
+      const grpUnread = getTotalGroupUnreadCount();
       const td = document.getElementById('sh-tab-dms');
       const tg = document.getElementById('sh-tab-groups');
-      if (td) { td.textContent = state.lang === 'ar' ? '💬 الخاص' : '💬 DMs'; td.className = `px-3 py-1.5 rounded-xl text-xs font-extrabold ${socialHubTab === 'dms' ? 'accent-bg text-white' : 'bg-[#181b25] text-zinc-300'}`; }
-      if (tg) { tg.textContent = state.lang === 'ar' ? '👥 المجموعات' : '👥 Groups'; tg.className = `px-3 py-1.5 rounded-xl text-xs font-extrabold ${socialHubTab === 'groups' ? 'accent-bg text-white' : 'bg-[#181b25] text-zinc-300'}`; }
+      if (td) {
+        td.innerHTML = `<span>${isAr ? 'الخاص' : 'DMs'}</span>${dmUnread > 0 ? `<span class="min-w-[16px] h-[16px] px-1 rounded-full ${socialHubTab === 'dms' ? 'bg-white text-black' : 'accent-bg text-white'} text-[9px] font-black font-latin flex items-center justify-center">${dmUnread > 99 ? '99+' : dmUnread}</span>` : ''}`;
+        td.className = `px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition ${socialHubTab === 'dms' ? 'accent-bg text-white shadow' : 'text-zinc-400 hover:text-white'}`;
+      }
+      if (tg) {
+        tg.innerHTML = `<span>${isAr ? 'المجموعات' : 'Groups'}</span>${grpUnread > 0 ? `<span class="min-w-[16px] h-[16px] px-1 rounded-full ${socialHubTab === 'groups' ? 'bg-white text-black' : 'accent-bg text-white'} text-[9px] font-black font-latin flex items-center justify-center">${grpUnread > 99 ? '99+' : grpUnread}</span>` : ''}`;
+        tg.className = `px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition ${socialHubTab === 'groups' ? 'accent-bg text-white shadow' : 'text-zinc-400 hover:text-white'}`;
+      }
     }
 
     function makeDmChatId(uidA, uidB) {
@@ -8061,12 +8669,23 @@
     async function startPrivateChatWith(targetUid) {
       const me = getActiveUser();
       if (!me) { showToast(state.lang === 'ar' ? 'سجّل الدخول أولاً للمراسلة الخاصة' : 'Sign in first to message', 'danger'); switchView('profile'); setProfileTab('account'); return; }
+      const perm = canStartDmWith(targetUid);
+      if (!perm.allowed) {
+        const msgs = {
+          self: state.lang === 'ar' ? 'لا يمكنك مراسلة نفسك' : 'Cannot message yourself',
+          blocked_by_me: state.lang === 'ar' ? 'قمت بحظر هذا المستخدم — ألغِ الحظر أولاً' : 'You blocked this user',
+          dm_following_only: state.lang === 'ar' ? '🔒 هذا المستخدم يسمح بالمراسلة فقط للأشخاص الذين يتابعهم' : '🔒 This user only accepts DMs from people they follow',
+          dm_mutual_only: state.lang === 'ar' ? '🔒 هذا المستخدم يسمح بالمراسلة بالمتابعة المتبادلة فقط' : '🔒 This user only accepts DMs from mutual followers'
+        };
+        showToast(msgs[perm.reason] || 'DM restricted', 'danger');
+        return;
+      }
       const chatId = makeDmChatId(me.uid, targetUid);
       const peer = (state.publicUsers || {})[targetUid] || { uid: targetUid, name: 'User' };
       const participants = [me.uid, targetUid].sort();
       const participantNames = { [me.uid]: me.name, [targetUid]: peer.name };
       if (!state.chats[chatId]) {
-        state.chats[chatId] = { id: chatId, type: 'dm', participants, participantNames, peerName: peer.name, peerUid: targetUid, messages: [], updatedAt: Date.now() };
+        state.chats[chatId] = { id: chatId, type: 'dm', participants, participantNames, peerName: peer.name, peerUid: targetUid, messages: [], lastReadAt: { [me.uid]: Date.now() }, unreadCounts: { [me.uid]: 0 }, updatedAt: Date.now() };
         saveState();
       }
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
@@ -8081,7 +8700,7 @@
     }
 
     function startDmByUsername() {
-      const raw = document.getElementById('sh-dm-username-inp')?.value || '';
+      const raw = document.getElementById('sh-dm-username-inp')?.value || shDmSearchQuery || '';
       const handle = normalizeUsername(raw);
       if (!handle) return;
       const found = Object.values(state.publicUsers || {}).find(u => u && (u.username || '').toLowerCase() === handle);
@@ -8089,16 +8708,51 @@
         showToast(state.lang === 'ar' ? `لم يُعثر على حساب باليوزر @${handle}` : `User @${handle} not found`, 'danger');
         return;
       }
+      shDmSearchQuery = '';
       startPrivateChatWith(found.uid);
     }
+
+    function onShDmSearchInput(val) {
+      shDmSearchQuery = val;
+      const box = document.getElementById('sh-dm-suggestions');
+      if (!box) return;
+      const q = normalizeUsername(val);
+      const me = getActiveUser();
+      if (!q) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+      const matches = Object.values(state.publicUsers || {})
+        .filter(u => u && u.uid && (!me || u.uid !== me.uid) && !isUserBlocked(u.uid) && ((u.username || '').toLowerCase().includes(q) || (u.name || '').toLowerCase().includes(val.trim().toLowerCase())))
+        .slice(0, 5);
+      if (!matches.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+      box.classList.remove('hidden');
+      box.innerHTML = matches.map(u => `
+        <button type="button" onclick="startPrivateChatWith('${escapeHTML(u.uid)}')" class="w-full px-3 py-2 rounded-xl hover:bg-white/[0.08] flex items-center justify-between gap-2.5 text-start transition">
+          <div class="flex items-center gap-2.5 min-w-0">
+            ${renderAvatarBadge('w-8 h-8', 'text-xs', u.avatarUrl, u.avatarEmoji, u.avatarBg, (u.name || 'U').charAt(0))}
+            <div class="min-w-0">
+              <div class="flex items-center gap-1"><span class="text-xs font-extrabold text-white truncate">${escapeHTML(u.name)}</span>${u.isOwner ? ownerBadgeHTML() : ''}</div>
+              ${u.username ? `<span class="text-[10px] accent-text font-latin font-bold">@${escapeHTML(u.username)}</span>` : ''}
+            </div>
+          </div>
+          <span class="text-[11px] font-bold accent-text shrink-0">${state.lang === 'ar' ? 'مراسلة' : 'Chat'}</span>
+        </button>`).join('');
+    }
+
+    function toggleShCreateGroup() { shCreateGroupOpen = !shCreateGroupOpen; if (shCreateGroupOpen) shJoinCodeOpen = false; renderSocialHubBody(); }
+    function toggleShJoinCode() { shJoinCodeOpen = !shJoinCodeOpen; if (shJoinCodeOpen) shCreateGroupOpen = false; renderSocialHubBody(); }
+    function onShGroupSearch(v) { shGroupSearchQuery = v; renderSocialHubBody(); }
 
     async function createSocialGroup() {
       const me = getActiveUser();
       if (!me) { showToast(state.lang === 'ar' ? 'سجّل الدخول أولاً لإنشاء مجموعة' : 'Sign in first to create a group', 'danger'); return; }
-      const name = (document.getElementById('sh-grp-name')?.value || '').trim();
-      const desc = (document.getElementById('sh-grp-desc')?.value || '').trim();
+      if (Date.now() - lastGroupCreatedAt < 5000) {
+        showToast(state.lang === 'ar' ? 'انتظر لحظة قبل إنشاء مجموعة أخرى' : 'Please wait a moment before creating another group', 'danger');
+        return;
+      }
+      const name = (document.getElementById('sh-grp-name')?.value || '').trim().slice(0, 60);
+      const desc = (document.getElementById('sh-grp-desc')?.value || '').trim().slice(0, 160);
       const privacy = document.getElementById('sh-grp-privacy')?.value || 'open';
       if (!name) { showToast(state.lang === 'ar' ? 'أدخل اسم المجموعة' : 'Enter a group name', 'danger'); return; }
+      lastGroupCreatedAt = Date.now();
       const id = 'grp_' + Date.now();
       const inviteCode = Math.random().toString(36).slice(2, 8).toUpperCase();
       const grp = {
@@ -8107,6 +8761,8 @@
         members: [me.uid], messages: [], createdAt: Date.now(), updatedAt: Date.now()
       };
       state.groups[id] = grp;
+      state.chatLastRead[id] = Date.now();
+      shCreateGroupOpen = false;
       saveState();
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
         try {
@@ -8162,6 +8818,7 @@
             const grpSnap = await fb.fsMod.getDoc(fb.fsMod.doc(fb.db, 'groups', groupId));
             g = grpSnap.exists() ? grpSnap.data() : { id: groupId, name: name || 'Private Group', privacy: 'private', inviteCode: code, members: [me.uid], messages: [] };
             state.groups[groupId] = Object.assign({ messages: [] }, g);
+            shJoinCodeOpen = false;
             saveState();
             openChatRoom('group', groupId);
             return;
@@ -8169,6 +8826,7 @@
         } catch {}
       }
       if (!g) { showToast(state.lang === 'ar' ? 'كود الدعوة غير صحيح' : 'Invalid invite code', 'danger'); return; }
+      shJoinCodeOpen = false;
       joinGroupById(g.id);
     }
 
@@ -8176,6 +8834,8 @@
       activeChatType = type;
       activeChatId = roomId;
       if (activeChatUnsub) { try { activeChatUnsub(); } catch {} activeChatUnsub = null; }
+      updateSocialHubHeader();
+      markRoomAsRead(type, roomId);
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
         try {
           const colRef = fb.fsMod.collection(fb.db, type === 'group' ? 'groups' : 'chats', roomId, 'messages');
@@ -8186,49 +8846,85 @@
             if (type === 'group' && state.groups[roomId]) state.groups[roomId].messages = msgs;
             else if (type === 'dm' && state.chats[roomId]) state.chats[roomId].messages = msgs;
             saveState();
+            if (isSocialHubOpen() && activeChatId === roomId) {
+              const me = getActiveUser();
+              const lastMsg = msgs[msgs.length - 1];
+              if (lastMsg && me && lastMsg.uid !== me.uid) markRoomAsRead(type, roomId);
+            }
             renderSocialHubBody();
           });
         } catch {}
       }
       renderSocialHubBody();
+      syncSocialHubViewport();
     }
 
     async function sendSocialMessage(e) {
       if (e && e.preventDefault) e.preventDefault();
       const inp = document.getElementById('sh-msg-inp');
-      const text = (inp ? inp.value : '').trim();
+      const text = (inp ? inp.value : '').trim().slice(0, 1500);
       if (!text || !activeChatId) return;
+      if (Date.now() - lastMsgSentAt < 350) return;
       const me = getActiveUser();
       if (!me) { showToast(state.lang === 'ar' ? 'سجّل الدخول أولاً لإرسال رسالة' : 'Sign in to send messages', 'danger'); return; }
+      lastMsgSentAt = Date.now();
       const prof = state.userProfile || {};
+      const now = Date.now();
       const msg = {
-        id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        id: 'm_' + now + '_' + Math.random().toString(36).slice(2, 6),
         uid: me.uid, author: me.name, username: prof.username || '',
         isOwner: isOwnerUser(), avatarUrl: sanitizeURL(prof.avatarUrl || ''),
         avatarEmoji: prof.avatarEmoji || '⚡', avatarBg: prof.avatarBg || '#e11d48',
-        text, ts: Date.now()
+        text, ts: now
       };
+      state.chatLastRead[activeChatId] = now;
       if (activeChatType === 'group' && state.groups[activeChatId]) {
-        state.groups[activeChatId].messages = (state.groups[activeChatId].messages || []).concat([msg]);
-        state.groups[activeChatId].updatedAt = Date.now();
+        const g = state.groups[activeChatId];
+        g.messages = (g.messages || []).concat([msg]);
+        g.lastMessage = text.slice(0, 140);
+        g.lastSenderUid = me.uid;
+        g.lastMessageTs = now;
+        g.updatedAt = now;
       } else if (state.chats[activeChatId]) {
-        state.chats[activeChatId].messages = (state.chats[activeChatId].messages || []).concat([msg]);
-        state.chats[activeChatId].updatedAt = Date.now();
+        const ch = state.chats[activeChatId];
+        const peerUid = ch.peerUid || (ch.participants || []).find(id => id !== me.uid) || '';
+        const prevPeerUnread = Number((ch.unreadCounts && ch.unreadCounts[peerUid]) || 0);
+        ch.messages = (ch.messages || []).concat([msg]);
+        ch.lastMessage = text.slice(0, 140);
+        ch.lastSenderUid = me.uid;
+        ch.lastMessageTs = now;
+        ch.updatedAt = now;
+        ch.lastReadAt = Object.assign({}, ch.lastReadAt, { [me.uid]: now });
+        ch.unreadCounts = Object.assign({}, ch.unreadCounts, { [me.uid]: 0, ...(peerUid ? { [peerUid]: prevPeerUnread + 1 } : {}) });
       }
       if (inp) inp.value = '';
       saveState();
       renderSocialHubBody();
+      renderNavMenus();
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
         try {
           const colName = activeChatType === 'group' ? 'groups' : 'chats';
           if (activeChatType === 'dm' && state.chats[activeChatId]) {
             const ch = state.chats[activeChatId];
+            const peerUid = ch.peerUid || (ch.participants || []).find(id => id !== me.uid) || '';
+            const peerRec = (state.publicUsers || {})[peerUid];
             await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chats', activeChatId), {
               id: activeChatId, type: 'dm',
-              participants: ch.participants || [me.uid, ch.peerUid].filter(Boolean).sort(),
-              participantNames: ch.participantNames || { [me.uid]: me.name, [ch.peerUid]: ch.peerName || 'User' },
+              participants: ch.participants || [me.uid, peerUid].filter(Boolean).sort(),
+              participantNames: { [me.uid]: me.name, ...(peerUid ? { [peerUid]: (peerRec && peerRec.name) || ch.peerName || 'User' } : {}) },
               lastMessage: text.slice(0, 140),
-              updatedAt: Date.now()
+              lastSenderUid: me.uid,
+              lastMessageTs: now,
+              lastReadAt: { [me.uid]: now },
+              unreadCounts: { [me.uid]: 0, ...(peerUid ? { [peerUid]: Number((ch.unreadCounts && ch.unreadCounts[peerUid]) || 1) } : {}) },
+              updatedAt: now
+            }, { merge: true });
+          } else if (activeChatType === 'group' && state.groups[activeChatId]) {
+            await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groups', activeChatId), {
+              lastMessage: text.slice(0, 140),
+              lastSenderUid: me.uid,
+              lastMessageTs: now,
+              updatedAt: now
             }, { merge: true });
           }
           await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, colName, activeChatId, 'messages', msg.id), msg);
@@ -8240,121 +8936,336 @@
       const body = document.getElementById('social-hub-body');
       if (!body) return;
       const me = getActiveUser();
+      const isAr = state.lang === 'ar';
+      const isRtlDir = document.documentElement.dir === 'rtl';
+      const backArrow = isRtlDir ? 'M9 5l7 7-7 7' : 'M15 19l-7-7 7-7';
 
+      // ===================== ACTIVE CHAT ROOM (FULL HEIGHT, ZERO GAP, iOS KEYBOARD READY) =====================
       if (activeChatId) {
         const room = activeChatType === 'group' ? state.groups[activeChatId] : state.chats[activeChatId];
-        if (!room) { activeChatId = null; renderSocialHubBody(); return; }
-        const msgs = Array.isArray(room.messages) ? room.messages : [];
-        const roomTitle = activeChatType === 'group' ? room.name : (room.peerName || 'DM');
+        if (!room) { activeChatId = null; updateSocialHubHeader(); renderSocialHubBody(); return; }
+        const msgs = (Array.isArray(room.messages) ? room.messages : []).filter(m => !isUserBlocked(m.uid));
+        const peerUid = activeChatType === 'dm' ? (room.peerUid || (room.participants || []).find(uid => !me || uid !== me.uid) || '') : '';
+        const peerRec = peerUid ? (state.publicUsers || {})[peerUid] : null;
+        const roomTitle = activeChatType === 'group' ? room.name : ((peerRec && peerRec.name) || room.peerName || 'DM');
+        const peerHandle = peerRec && peerRec.username ? '@' + peerRec.username : '';
+        const peerReadTs = (activeChatType === 'dm' && peerUid && room.lastReadAt) ? Number(room.lastReadAt[peerUid] || 0) : 0;
+        const lastMyMsgId = [...msgs].reverse().find(m => me && m.uid === me.uid)?.id || '';
+        const notFollowingPeer = Boolean(activeChatType === 'dm' && peerUid && me && peerUid !== me.uid && !(state.following || []).includes(peerUid));
+
+        // Preserve input value & focus if user is currently typing during a live snapshot update
+        const prevInp = document.getElementById('sh-msg-inp');
+        const prevVal = prevInp ? prevInp.value : '';
+        const wasFocused = Boolean(prevInp && document.activeElement === prevInp);
+
         body.innerHTML = `
-          <div class="surface-panel rounded-2xl overflow-hidden flex flex-col h-[76vh]">
-            <div class="px-4 py-3 border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-2 bg-[#0e1017]">
-              <div class="flex items-center gap-2 min-w-0">
-                <button type="button" onclick="exitSocialChatRoom()" class="px-2.5 py-1 rounded-lg bg-[#181b25] text-xs font-bold text-white">←</button>
-                <div class="min-w-0">
-                  <h3 class="text-sm font-extrabold text-white truncate">${escapeHTML(roomTitle)}</h3>
-                  ${activeChatType === 'group' ? `<p class="text-[10px] text-zinc-400">${room.privacy === 'private' ? '🔒 ' + (state.lang === 'ar' ? 'خاصة — كود: ' : 'Private — Code: ') + escapeHTML(room.inviteCode || '') : '🌐 ' + (state.lang === 'ar' ? 'مجموعة مفتوحة' : 'Open Group')} • ${(room.members || []).length} ${state.lang === 'ar' ? 'عضو' : 'members'}</p>` : ''}
-                </div>
-              </div>
-              ${activeChatType === 'group' && room.inviteCode ? `<button type="button" onclick="navigator.clipboard?.writeText('${escapeHTML(room.inviteCode)}');showToast('${state.lang === 'ar' ? 'تم نسخ كود الدعوة' : 'Invite code copied'}')" class="px-2.5 py-1 rounded-lg bg-white/10 text-[11px] font-bold text-amber-300 font-latin">📋 ${escapeHTML(room.inviteCode)}</button>` : ''}
-            </div>
-            <div id="sh-msgs-scroll" class="flex-1 overflow-y-auto p-4 space-y-2.5">
-              ${msgs.length ? msgs.map(m => {
-                const mine = me && m.uid === me.uid;
-                return `
-                  <div class="flex ${mine ? 'justify-end' : 'justify-start'}">
-                    <div class="max-w-[82%] p-3 rounded-2xl space-y-1 ${mine ? 'accent-bg text-white' : 'bg-[#181b25] border border-white/10 text-zinc-100'}">
-                      <div class="flex items-center gap-1.5 text-[10px] ${mine ? 'text-white/80' : 'text-zinc-400'}">
-                        <span class="font-extrabold">${escapeHTML(m.author)}</span>
-                        ${m.isOwner ? ownerBadgeHTML() : ''}
-                        <span>• ${timeAgo(m.ts)}</span>
+          <div class="flex-1 min-h-0 flex flex-col bg-[#0a0b0f] sm:border-x sm:border-white/[0.07]">
+            <!-- Dedicated Rich Chat Header -->
+            <div class="px-3 sm:px-4 py-2.5 border-b border-white/[0.08] bg-[#10121a]/95 backdrop-blur-xl flex items-center justify-between gap-2 shrink-0">
+              <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                <button type="button" onclick="exitSocialChatRoom()" aria-label="${escapeHTML(t('back'))}" class="w-9 h-9 rounded-full bg-white/[0.07] hover:bg-white/15 border border-white/10 text-white flex items-center justify-center shrink-0 active:scale-90">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${backArrow}"/></svg>
+                </button>
+                ${activeChatType === 'dm' && peerUid ? `
+                  <button type="button" onclick="openPublicProfile('${escapeHTML(peerUid)}')" class="flex items-center gap-2.5 min-w-0 flex-1 text-start group active:scale-[0.99] transition">
+                    <div class="${peerRec && peerRec.isOwner ? 'owner-avatar-ring rounded-full' : ''} shrink-0">
+                      ${renderAvatarBadge('w-10 h-10', 'text-sm', peerRec?.avatarUrl, peerRec?.avatarEmoji, peerRec?.avatarBg, (roomTitle || 'U').charAt(0))}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-1.5">
+                        <h3 class="text-sm font-extrabold text-white group-hover:underline truncate">${escapeHTML(roomTitle)}</h3>
+                        ${peerRec && peerRec.isOwner ? ownerBadgeHTML() : ''}
                       </div>
-                      <p class="text-xs leading-relaxed break-words">${escapeHTML(m.text)}</p>
+                      <p class="text-[11px] text-zinc-400 truncate flex items-center gap-1">
+                        ${peerHandle ? `<span class="accent-text font-latin font-bold">${escapeHTML(peerHandle)}</span><span>•</span>` : ''}
+                        <span>${isAr ? 'اضغط لعرض الحساب' : 'Tap to view profile'}</span>
+                      </p>
+                    </div>
+                  </button>` : `
+                  <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div class="w-10 h-10 rounded-2xl accent-soft-bg border border-white/10 flex items-center justify-center text-base shrink-0">${room.privacy === 'private' ? '🔒' : '🌐'}</div>
+                    <div class="min-w-0 flex-1">
+                      <h3 class="text-sm font-extrabold text-white truncate">${escapeHTML(roomTitle)}</h3>
+                      <p class="text-[11px] text-zinc-400 truncate">${(room.members || []).length} ${isAr ? 'عضو' : 'members'}${room.desc ? ' • ' + escapeHTML(room.desc) : ''}</p>
+                    </div>
+                  </div>`}
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${activeChatType === 'dm' && peerUid ? `
+                  <button type="button" onclick="openPublicProfile('${escapeHTML(peerUid)}')" class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-[11px] font-bold text-zinc-200 active:scale-95">${isAr ? 'الحساب' : 'Profile'}</button>` : ''}
+                ${activeChatType === 'group' && room.inviteCode ? `
+                  <button type="button" onclick="navigator.clipboard?.writeText('${escapeHTML(room.inviteCode)}');showToast('${isAr ? 'تم نسخ كود الدعوة' : 'Invite code copied'}')" class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-[11px] font-extrabold text-amber-300 font-latin active:scale-95">🔑 ${escapeHTML(room.inviteCode)}</button>` : ''}
+              </div>
+            </div>
+
+            ${notFollowingPeer ? `
+              <div class="px-3.5 py-2 bg-white/[0.03] border-b border-white/[0.06] flex items-center justify-between gap-2 text-[11px] shrink-0">
+                <span class="text-zinc-400 truncate">${isAr ? 'لا تتابع هذا المستخدم بعد' : 'You don’t follow this user yet'}</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" onclick="openPublicProfile('${escapeHTML(peerUid)}')" class="px-2.5 py-1 rounded-lg bg-white/[0.07] hover:bg-white/15 text-zinc-200 font-bold">${isAr ? 'عرض الحساب' : 'Profile'}</button>
+                  <button type="button" onclick="toggleFollowUser('${escapeHTML(peerUid)}')" class="px-2.5 py-1 rounded-lg accent-bg text-white font-extrabold">+ ${isAr ? 'متابعة' : 'Follow'}</button>
+                </div>
+              </div>` : ''}
+
+            <!-- Messages Scroll Canvas (Fills 100% remaining space cleanly!) -->
+            <div id="sh-msgs-scroll" class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 sm:px-5 py-4 space-y-3" style="background: radial-gradient(circle at 80% 10%, rgba(225,29,72,0.04) 0%, transparent 45%), #0a0b0f;">
+              ${msgs.length ? msgs.map(m => {
+                const mine = Boolean(me && m.uid === me.uid);
+                const senderRec = (state.publicUsers || {})[m.uid];
+                const sName = (senderRec && senderRec.name) || m.author || 'User';
+                const sAvatarUrl = (senderRec && senderRec.avatarUrl) || m.avatarUrl;
+                const sEmoji = (senderRec && senderRec.avatarEmoji) || m.avatarEmoji;
+                const sBg = (senderRec && senderRec.avatarBg) || m.avatarBg;
+                const sOwner = Boolean((senderRec && senderRec.isOwner) || m.isOwner);
+                const isSeen = activeChatType === 'dm' && mine && peerReadTs >= Number(m.ts || 0);
+                const isLastMine = mine && m.id === lastMyMsgId;
+                return `
+                  <div class="flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'}">
+                    ${!mine ? `
+                      <button type="button" onclick="openPublicProfile('${escapeHTML(m.uid)}')" class="shrink-0 mb-0.5 active:scale-90 transition ${sOwner ? 'owner-avatar-ring rounded-full' : ''}">
+                        ${renderAvatarBadge('w-7 h-7', 'text-[10px]', sAvatarUrl, sEmoji, sBg, sName.charAt(0))}
+                      </button>` : ''}
+                    <div class="max-w-[80%] sm:max-w-[70%] space-y-1">
+                      ${!mine ? `
+                        <button type="button" onclick="openPublicProfile('${escapeHTML(m.uid)}')" class="flex items-center gap-1.5 px-1 text-[10px] text-zinc-400 hover:text-white transition">
+                          <span class="font-extrabold">${escapeHTML(sName)}</span>
+                          ${sOwner ? ownerBadgeHTML() : ''}
+                        </button>` : ''}
+                      <div class="px-3.5 py-2.5 ${mine ? 'sh-bubble-mine' : 'sh-bubble-other'}">
+                        <p class="text-[13px] sm:text-sm leading-relaxed break-words whitespace-pre-wrap">${escapeHTML(m.text)}</p>
+                        <div class="flex items-center justify-end gap-1.5 mt-1 text-[10px] ${mine ? 'text-white/75' : 'text-zinc-500'}">
+                          <span>${timeAgo(m.ts)}</span>
+                          ${mine && activeChatType === 'dm' ? `
+                            <span class="font-bold inline-flex items-center gap-0.5 ${isSeen ? 'text-sky-200' : 'text-white/65'}" title="${isSeen ? (isAr ? 'شوهدت' : 'Seen') : (isAr ? 'تم الإرسال' : 'Sent')}">
+                              ${isSeen ? '✓✓' : '✓'}${isLastMine ? `<span class="ms-0.5">${isSeen ? (isAr ? 'شوهدت' : 'Seen') : (isAr ? 'أُرسلت' : 'Sent')}</span>` : ''}
+                            </span>` : ''}
+                        </div>
+                      </div>
                     </div>
                   </div>`;
-              }).join('') : `<p class="text-center text-xs text-zinc-500 py-10">${state.lang === 'ar' ? 'ابدأ المحادثة الآن!' : 'Start the conversation!'}</p>`}
+              }).join('') : `
+                <div class="h-full flex flex-col items-center justify-center text-center py-12 space-y-2.5 opacity-80">
+                  <div class="w-14 h-14 rounded-3xl accent-soft-bg border border-white/10 flex items-center justify-center text-2xl">💬</div>
+                  <p class="text-sm font-extrabold text-white">${isAr ? 'ابدأ المحادثة الآن' : 'Start the conversation'}</p>
+                  <p class="text-xs text-zinc-400 max-w-xs">${isAr ? 'أرسل أول رسالة لتظهر هنا فوراً مع إشعار قراءة لحظي.' : 'Send the first message with live read receipts.'}</p>
+                </div>`}
             </div>
-            <form onsubmit="sendSocialMessage(event)" class="p-3 border-t border-white/[0.08] flex gap-2 bg-[#0e1017]">
-              <input id="sh-msg-inp" type="text" placeholder="${state.lang === 'ar' ? 'اكتب رسالتك...' : 'Type a message...'}" class="flex-1 bg-[#0a0b0f] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none" />
-              <button type="submit" class="px-4 py-2.5 rounded-xl accent-bg text-white text-xs font-extrabold active:scale-95 shrink-0">${state.lang === 'ar' ? 'إرسال' : 'Send'}</button>
+
+            <!-- Pinned Flush Glass Composer Bar -->
+            <form onsubmit="sendSocialMessage(event)" class="sh-composer-bar shrink-0 flex items-center gap-2">
+              <input id="sh-msg-inp" type="text" maxlength="1500" autocomplete="off" onfocus="setTimeout(syncSocialHubViewport, 120)" placeholder="${isAr ? 'اكتب رسالتك...' : 'Message...'}" class="flex-1 bg-[#161924] border border-white/15 focus:border-white/35 rounded-full px-4 py-2.5 text-white placeholder-zinc-500 focus:outline-none transition" />
+              <button type="submit" aria-label="${isAr ? 'إرسال' : 'Send'}" class="w-11 h-11 rounded-full accent-bg text-white flex items-center justify-center shadow-lg active:scale-90 shrink-0 transition">
+                <svg class="w-5 h-5 ${isRtlDir ? '-scale-x-100' : ''}" fill="currentColor" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+              </button>
             </form>
           </div>`;
+
+        const newInp = document.getElementById('sh-msg-inp');
+        if (newInp && prevVal) newInp.value = prevVal;
+        if (newInp && wasFocused) newInp.focus({ preventScroll: true });
         const sc = document.getElementById('sh-msgs-scroll');
         if (sc) sc.scrollTop = sc.scrollHeight;
         return;
       }
 
+      // ===================== DMs INBOX (MODERN PRO REDESIGN) =====================
       if (socialHubTab === 'dms') {
-        const dms = Object.values(state.chats || {}).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-        body.innerHTML = `
-          <div class="space-y-4">
-            <div class="surface-panel rounded-2xl p-4 space-y-2.5">
-              <h3 class="text-xs font-extrabold text-zinc-300">${state.lang === 'ar' ? 'بدء محادثة خاصة عبر اليوزر نيم' : 'Start a Private DM by @username'}</h3>
-              <div class="flex gap-2">
-                <input id="sh-dm-username-inp" type="text" placeholder="@username..." class="flex-1 bg-[#0a0b0f] border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white font-latin" />
-                <button type="button" onclick="startDmByUsername()" class="px-4 py-2 rounded-xl accent-bg text-white text-xs font-extrabold shrink-0">${state.lang === 'ar' ? 'مراسلة' : 'Chat'}</button>
-              </div>
-            </div>
-            <div class="space-y-2">
-              ${dms.length ? dms.map(c => {
-                const last = (c.messages || []).slice(-1)[0];
-                return `
-                  <button type="button" onclick="openChatRoom('dm', '${escapeHTML(c.id)}')" class="w-full surface-panel hover:border-white/25 rounded-2xl p-3.5 flex items-center justify-between gap-3 text-start transition">
-                    <div class="min-w-0">
-                      <h4 class="text-sm font-extrabold text-white truncate">${escapeHTML(c.peerName || 'DM')}</h4>
-                      <p class="text-xs text-zinc-400 truncate mt-0.5">${last ? escapeHTML(last.text) : (c.lastMessage ? escapeHTML(c.lastMessage) : (state.lang === 'ar' ? 'لا توجد رسائل بعد' : 'No messages yet'))}</p>
-                    </div>
-                    <span class="text-[10px] text-zinc-500 shrink-0">${timeAgo(c.updatedAt)}</span>
-                  </button>`;
-              }).join('') : `<div class="surface-panel rounded-2xl p-10 text-center text-xs text-zinc-400">${state.lang === 'ar' ? 'لا توجد محادثات خاصة بعد — ابحث عن صديق باليوزر نيم أو من صفحة حسابه.' : 'No private chats yet — find a friend by @username.'}</div>`}
-            </div>
-          </div>`;
-      } else {
-        const myUid = me ? me.uid : '';
-        const allGroups = Object.values(state.groups || {}).filter(g => g && (g.privacy === 'open' || (g.members || []).includes(myUid) || g.ownerUid === myUid))
+        const dms = Object.values(state.chats || {})
+          .filter(c => {
+            const pUid = c.peerUid || (c.participants || []).find(id => !me || id !== me.uid) || '';
+            return !isUserBlocked(pUid);
+          })
           .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        const followingQuick = (state.following || [])
+          .filter(uid => !isUserBlocked(uid))
+          .map(uid => (state.publicUsers || {})[uid])
+          .filter(Boolean)
+          .slice(0, 12);
+
         body.innerHTML = `
-          <div class="space-y-4">
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div class="surface-panel rounded-2xl p-4 space-y-2.5">
-                <h3 class="text-xs font-extrabold text-white">✨ ${state.lang === 'ar' ? 'إنشاء مجموعة جديدة' : 'Create New Group'}</h3>
-                <input id="sh-grp-name" type="text" placeholder="${state.lang === 'ar' ? 'اسم المجموعة (مثال: نقاش ون بيس)...' : 'Group name...'}" class="w-full bg-[#0a0b0f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
-                <input id="sh-grp-desc" type="text" placeholder="${state.lang === 'ar' ? 'وصف قصير...' : 'Short description...'}" class="w-full bg-[#0a0b0f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
-                <div class="flex gap-2">
-                  <select id="sh-grp-privacy" class="flex-1 bg-[#0a0b0f] border border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-white">
-                    <option value="open">🌐 ${state.lang === 'ar' ? 'مجموعة مفتوحة (للجميع)' : 'Open Group (Public)'}</option>
-                    <option value="private">🔒 ${state.lang === 'ar' ? 'مجموعة خاصة (بكود دعوة)' : 'Private Group (Invite Code)'}</option>
-                  </select>
-                  <button type="button" onclick="createSocialGroup()" class="px-4 py-2 rounded-xl accent-bg text-white text-xs font-extrabold shrink-0">+ ${t('create')}</button>
-                </div>
+          <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 sm:px-5 py-4 pb-10 space-y-4">
+            <!-- Quick Search & Start DM Pill with Live Autocomplete -->
+            <div class="relative">
+              <div class="surface-panel rounded-2xl p-2 flex items-center gap-2 focus-within:border-white/25 transition">
+                <span class="ps-2.5 text-zinc-400">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+                </span>
+                <input id="sh-dm-username-inp" type="text" value="${escapeHTML(shDmSearchQuery)}" oninput="onShDmSearchInput(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();startDmByUsername();}" placeholder="${isAr ? 'ابحث باليوزر نيم @username أو الاسم لبدء محادثة...' : 'Search @username or name to start a chat...'}" class="flex-1 bg-transparent text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none py-1.5" />
+                <button type="button" onclick="startDmByUsername()" class="px-3.5 py-2 rounded-xl accent-bg text-white text-xs font-extrabold active:scale-95 shrink-0">${isAr ? 'مراسلة' : 'Chat'}</button>
               </div>
-              <div class="surface-panel rounded-2xl p-4 space-y-2.5 flex flex-col justify-between">
-                <div class="space-y-2">
-                  <h3 class="text-xs font-extrabold text-white">🔑 ${state.lang === 'ar' ? 'الانضمام لمجموعة خاصة بكود الدعوة' : 'Join Private Group by Invite Code'}</h3>
-                  <p class="text-[11px] text-zinc-400">${state.lang === 'ar' ? 'أدخل الكود الذي أرسله لك منشئ المجموعة للدخول فوراً:' : 'Enter the invite code shared by the group creator:'}</p>
-                </div>
-                <div class="flex gap-2">
-                  <input id="sh-join-code-inp" type="text" placeholder="ABC123" class="flex-1 bg-[#0a0b0f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white uppercase font-latin" />
-                  <button type="button" onclick="joinPrivateGroupByCode()" class="px-4 py-2 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-white text-xs font-extrabold shrink-0">${state.lang === 'ar' ? 'انضمام' : 'Join'}</button>
-                </div>
-              </div>
+              <div id="sh-dm-suggestions" class="hidden absolute top-full inset-x-0 mt-1.5 z-30 glass-sheet rounded-2xl p-1.5 shadow-2xl space-y-0.5"></div>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              ${allGroups.length ? allGroups.map(g => `
-                <div class="surface-panel rounded-2xl p-4 flex items-center justify-between gap-3">
-                  <div class="min-w-0">
-                    <div class="flex items-center gap-1.5">
-                      <span class="text-xs">${g.privacy === 'private' ? '🔒' : '🌐'}</span>
-                      <h4 class="text-sm font-extrabold text-white truncate">${escapeHTML(g.name)}</h4>
+
+            <!-- Quick Horizontal Strip of Followed Friends -->
+            ${followingQuick.length ? `
+              <div class="space-y-2">
+                <p class="text-[11px] font-bold text-zinc-400 px-1">${isAr ? 'تواصل سريع مع من تتابعهم' : 'Quick chat with people you follow'}</p>
+                <div class="flex items-center gap-3 overflow-x-auto no-scrollbar pb-1">
+                  ${followingQuick.map(u => `
+                    <button type="button" onclick="startPrivateChatWith('${escapeHTML(u.uid)}')" class="flex flex-col items-center gap-1.5 shrink-0 w-16 group active:scale-95 transition">
+                      <div class="p-0.5 rounded-full ${u.isOwner ? 'owner-avatar-ring' : 'ring-1 ring-white/15 group-hover:ring-white/40'}">
+                        ${renderAvatarBadge('w-12 h-12', 'text-base', u.avatarUrl, u.avatarEmoji, u.avatarBg, (u.name || 'U').charAt(0))}
+                      </div>
+                      <span class="text-[10px] font-bold text-zinc-300 group-hover:text-white truncate w-full text-center">${escapeHTML((u.name || 'User').split(' ')[0])}</span>
+                    </button>`).join('')}
+                </div>
+              </div>` : ''}
+
+            <!-- Conversations List -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between px-1">
+                <h3 class="text-xs font-extrabold text-zinc-400">${isAr ? 'المحادثات الأخيرة' : 'Recent Conversations'}</h3>
+                <span class="text-[11px] text-zinc-500 font-latin">${dms.length}</span>
+              </div>
+              ${dms.length ? dms.map(c => {
+                const peerUid = c.peerUid || (c.participants || []).find(id => !me || id !== me.uid) || '';
+                const peerRec = (state.publicUsers || {})[peerUid];
+                const peerName = (peerRec && peerRec.name) || c.peerName || 'DM';
+                const peerHandle = peerRec && peerRec.username ? '@' + peerRec.username : '';
+                const lastMsgObj = (c.messages || []).slice(-1)[0];
+                const lastText = lastMsgObj ? lastMsgObj.text : (c.lastMessage || '');
+                const lastSenderIsMe = me && ((lastMsgObj && lastMsgObj.uid === me.uid) || (!lastMsgObj && c.lastSenderUid === me.uid));
+                const peerReadTs = (peerUid && c.lastReadAt) ? Number(c.lastReadAt[peerUid] || 0) : 0;
+                const lastTs = Number((lastMsgObj && lastMsgObj.ts) || c.lastMessageTs || c.updatedAt || 0);
+                const lastSeen = Boolean(lastSenderIsMe && lastTs > 0 && peerReadTs >= lastTs);
+                const unread = getChatUnreadCount(c.id);
+                return `
+                  <div onclick="openChatRoom('dm', '${escapeHTML(c.id)}')" class="w-full surface-panel ${unread > 0 ? 'border-white/25 bg-[#161926]' : 'hover:border-white/20'} rounded-2xl p-3 sm:p-3.5 flex items-center gap-3 cursor-pointer active:scale-[0.99] transition">
+                    <button type="button" onclick="event.stopPropagation();openPublicProfile('${escapeHTML(peerUid)}')" class="shrink-0 relative ${peerRec && peerRec.isOwner ? 'owner-avatar-ring rounded-full' : ''}">
+                      ${renderAvatarBadge('w-12 h-12', 'text-base', peerRec?.avatarUrl, peerRec?.avatarEmoji, peerRec?.avatarBg, peerName.charAt(0))}
+                    </button>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                          <h4 class="text-sm font-extrabold text-white truncate">${escapeHTML(peerName)}</h4>
+                          ${peerRec && peerRec.isOwner ? ownerBadgeHTML() : ''}
+                        </div>
+                        <span class="text-[10px] ${unread > 0 ? 'accent-text font-extrabold' : 'text-zinc-500'} shrink-0">${timeAgo(c.updatedAt)}</span>
+                      </div>
+                      <div class="flex items-center justify-between gap-2 mt-1">
+                        <p class="text-xs ${unread > 0 ? 'text-white font-bold' : 'text-zinc-400'} truncate flex items-center gap-1">
+                          ${lastSenderIsMe ? `<span class="${lastSeen ? 'text-sky-400' : 'text-zinc-500'} font-bold shrink-0">${lastSeen ? '✓✓' : '✓'}</span>` : ''}
+                          <span class="truncate">${lastText ? escapeHTML(lastText) : (peerHandle ? escapeHTML(peerHandle) : (isAr ? 'ابدأ المحادثة...' : 'Start chatting...'))}</span>
+                        </p>
+                        ${unread > 0 ? `<span class="min-w-[20px] h-5 px-1.5 rounded-full accent-bg text-white text-[10px] font-black font-latin flex items-center justify-center shrink-0 shadow">${unread > 99 ? '99+' : unread}</span>` : ''}
+                      </div>
                     </div>
-                    ${g.desc ? `<p class="text-[11px] text-zinc-400 truncate mt-0.5">${escapeHTML(g.desc)}</p>` : ''}
-                    <p class="text-[10px] text-zinc-500 mt-1">${(g.members || []).length} ${state.lang === 'ar' ? 'عضو' : 'members'}</p>
-                  </div>
-                  <button type="button" onclick="joinGroupById('${escapeHTML(g.id)}')" class="px-3.5 py-2 rounded-xl accent-bg text-white text-xs font-extrabold shrink-0">${(g.members || []).includes(myUid) ? (state.lang === 'ar' ? 'فتح' : 'Open') : (state.lang === 'ar' ? 'انضمام' : 'Join')}</button>
-                </div>`).join('') : `<div class="col-span-full surface-panel rounded-2xl p-10 text-center text-xs text-zinc-400">${state.lang === 'ar' ? 'لا توجد مجموعات مفتوحة بعد — كن أول من ينشئ مجموعة نقاش!' : 'No open groups yet — create the first one!'}</div>`}
+                  </div>`;
+              }).join('') : `
+                <div class="surface-panel rounded-3xl p-10 text-center space-y-3">
+                  <div class="w-14 h-14 mx-auto rounded-2xl accent-soft-bg border border-white/10 flex items-center justify-center text-2xl">💬</div>
+                  <h4 class="text-sm font-extrabold text-white">${isAr ? 'صندوق الرسائل فارغ' : 'No Direct Messages Yet'}</h4>
+                  <p class="text-xs text-zinc-400 max-w-xs mx-auto leading-relaxed">${isAr ? 'ابحث عن أي صديق باليوزر نيم @ بالأعلى أو اضغط «مراسلة» من صفحة حسابه.' : 'Search for any member by @username above or tap Message on their profile.'}</p>
+                </div>`}
             </div>
           </div>`;
+        return;
       }
+
+      // ===================== GROUPS HUB (MODERN PRO REDESIGN) =====================
+      const myUid = me ? me.uid : '';
+      const qGrp = normalizeArabic(shGroupSearchQuery);
+      const visibleGroups = Object.values(state.groups || {})
+        .filter(g => g && (g.privacy === 'open' || (g.members || []).includes(myUid) || g.ownerUid === myUid))
+        .filter(g => !qGrp || normalizeArabic(g.name + ' ' + (g.desc || '')).includes(qGrp))
+        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      const myGroups = visibleGroups.filter(g => (g.members || []).includes(myUid) || g.ownerUid === myUid);
+      const discoverGroups = visibleGroups.filter(g => !(g.members || []).includes(myUid) && g.ownerUid !== myUid);
+
+      const groupCard = (g, joined) => {
+        const unread = joined ? getGroupUnreadCount(g.id) : 0;
+        const grad = g.privacy === 'private'
+          ? 'from-amber-500/25 to-rose-500/20 border-amber-500/30 text-amber-300'
+          : 'from-sky-500/25 to-violet-500/20 border-sky-500/25 text-sky-300';
+        return `
+          <div onclick="joinGroupById('${escapeHTML(g.id)}')" class="surface-panel ${unread > 0 ? 'border-white/25 bg-[#161926]' : 'hover:border-white/25'} rounded-2xl p-3.5 flex items-center justify-between gap-3 cursor-pointer active:scale-[0.99] transition">
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <div class="w-12 h-12 rounded-2xl bg-gradient-to-br ${grad} border flex items-center justify-center text-lg font-black shrink-0">${g.privacy === 'private' ? '🔒' : '🌐'}</div>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <h4 class="text-sm font-extrabold text-white truncate">${escapeHTML(g.name)}</h4>
+                  <span class="px-1.5 py-0.5 rounded-md bg-white/[0.06] text-[10px] font-bold text-zinc-400 font-latin shrink-0">${(g.members || []).length} 👤</span>
+                </div>
+                <p class="text-xs text-zinc-400 truncate mt-0.5">${g.lastMessage ? escapeHTML(g.lastMessage) : (g.desc ? escapeHTML(g.desc) : (isAr ? 'مجموعة نقاش في سايرو' : 'SAYRØ discussion group'))}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              ${unread > 0 ? `<span class="min-w-[20px] h-5 px-1.5 rounded-full accent-bg text-white text-[10px] font-black font-latin flex items-center justify-center">${unread > 99 ? '99+' : unread}</span>` : ''}
+              <span class="px-3.5 py-2 rounded-xl text-xs font-extrabold ${joined ? 'bg-white/[0.08] text-white' : 'accent-bg text-white shadow'}">${joined ? (isAr ? 'فتح' : 'Open') : (isAr ? 'انضمام' : 'Join')}</span>
+            </div>
+          </div>`;
+      };
+
+      body.innerHTML = `
+        <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 sm:px-5 py-4 pb-10 space-y-4">
+          <!-- Sleek Top Action Strip -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" onclick="toggleShCreateGroup()" class="p-3.5 rounded-2xl border text-start flex items-center gap-3 active:scale-[0.98] transition ${shCreateGroupOpen ? 'accent-bg border-transparent text-white shadow-lg' : 'surface-panel hover:border-white/25 text-white'}">
+              <span class="w-9 h-9 rounded-xl ${shCreateGroupOpen ? 'bg-white/20' : 'accent-soft-bg accent-text'} flex items-center justify-center text-base font-black shrink-0">+</span>
+              <div class="min-w-0">
+                <span class="text-xs sm:text-sm font-extrabold block truncate">${isAr ? 'إنشاء مجموعة' : 'Create Group'}</span>
+                <span class="text-[10px] ${shCreateGroupOpen ? 'text-white/80' : 'text-zinc-400'} block truncate">${isAr ? 'مفتوحة أو خاصة' : 'Open or Private'}</span>
+              </div>
+            </button>
+            <button type="button" onclick="toggleShJoinCode()" class="p-3.5 rounded-2xl border text-start flex items-center gap-3 active:scale-[0.98] transition ${shJoinCodeOpen ? 'bg-amber-500/20 border-amber-400/50 text-white shadow-lg' : 'surface-panel hover:border-white/25 text-white'}">
+              <span class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/25 text-amber-300 flex items-center justify-center text-base shrink-0">🔑</span>
+              <div class="min-w-0">
+                <span class="text-xs sm:text-sm font-extrabold block truncate">${isAr ? 'انضمام بكود' : 'Join by Code'}</span>
+                <span class="text-[10px] text-zinc-400 block truncate">${isAr ? 'للمجموعات الخاصة' : 'Private invite'}</span>
+              </div>
+            </button>
+          </div>
+
+          ${shCreateGroupOpen ? `
+            <div class="surface-panel rounded-2xl p-4 space-y-3 border-white/15 animate-modal-in">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs sm:text-sm font-extrabold text-white">✨ ${isAr ? 'تفاصيل المجموعة الجديدة' : 'New Group Details'}</h3>
+                <button type="button" onclick="toggleShCreateGroup()" class="text-zinc-400 hover:text-white text-xs px-1.5">✕</button>
+              </div>
+              <input id="sh-grp-name" type="text" maxlength="60" placeholder="${isAr ? 'اسم المجموعة (مثال: نقاش ون بيس)...' : 'Group name...'}" class="w-full bg-[#0a0b0f] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-white/35" />
+              <input id="sh-grp-desc" type="text" maxlength="160" placeholder="${isAr ? 'وصف قصير عن موضوع المجموعة...' : 'Short description...'}" class="w-full bg-[#0a0b0f] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-white/35" />
+              <div class="flex flex-col sm:flex-row gap-2">
+                <select id="sh-grp-privacy" class="flex-1 bg-[#0a0b0f] border border-white/15 rounded-xl px-3 py-2.5 text-xs font-bold text-white">
+                  <option value="open">🌐 ${isAr ? 'مجموعة مفتوحة (يستطيع الجميع الانضمام)' : 'Open Group (Public)'}</option>
+                  <option value="private">🔒 ${isAr ? 'مجموعة خاصة (بكود دعوة سري)' : 'Private Group (Invite Code)'}</option>
+                </select>
+                <button type="button" onclick="createSocialGroup()" class="px-5 py-2.5 rounded-xl accent-bg text-white text-xs font-extrabold active:scale-95 shrink-0">${isAr ? 'إنشاء المجموعة' : 'Create'}</button>
+              </div>
+            </div>` : ''}
+
+          ${shJoinCodeOpen ? `
+            <div class="surface-panel rounded-2xl p-4 space-y-2.5 border-amber-500/25 animate-modal-in">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs sm:text-sm font-extrabold text-white">🔑 ${isAr ? 'أدخل كود الدعوة للمجموعة الخاصة' : 'Enter Private Group Invite Code'}</h3>
+                <button type="button" onclick="toggleShJoinCode()" class="text-zinc-400 hover:text-white text-xs px-1.5">✕</button>
+              </div>
+              <div class="flex gap-2">
+                <input id="sh-join-code-inp" type="text" placeholder="ABC123" class="flex-1 bg-[#0a0b0f] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white uppercase font-latin tracking-widest focus:outline-none" />
+                <button type="button" onclick="joinPrivateGroupByCode()" class="px-5 py-2.5 rounded-xl accent-bg text-white text-xs font-extrabold active:scale-95 shrink-0">${isAr ? 'انضمام' : 'Join'}</button>
+              </div>
+            </div>` : ''}
+
+          <!-- Group Search Filter -->
+          <div class="surface-panel rounded-2xl px-3.5 py-2 flex items-center gap-2">
+            <svg class="w-4 h-4 text-zinc-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+            <input type="text" value="${escapeHTML(shGroupSearchQuery)}" oninput="onShGroupSearch(this.value)" placeholder="${isAr ? 'ابحث في المجموعات...' : 'Filter groups...'}" class="flex-1 bg-transparent text-xs text-white placeholder-zinc-500 focus:outline-none py-1" />
+          </div>
+
+          ${myGroups.length ? `
+            <div class="space-y-2">
+              <h3 class="text-xs font-extrabold text-zinc-400 px-1">${isAr ? 'مجموعاتي' : 'My Groups'} (${myGroups.length})</h3>
+              <div class="space-y-2">${myGroups.map(g => groupCard(g, true)).join('')}</div>
+            </div>` : ''}
+
+          <div class="space-y-2">
+            <h3 class="text-xs font-extrabold text-zinc-400 px-1">${isAr ? 'اكتشف المجموعات المفتوحة' : 'Discover Open Groups'} (${discoverGroups.length})</h3>
+            ${discoverGroups.length ? `<div class="space-y-2">${discoverGroups.map(g => groupCard(g, false)).join('')}</div>` : `
+              <div class="surface-panel rounded-3xl p-8 text-center space-y-2.5">
+                <div class="w-12 h-12 mx-auto rounded-2xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-xl">👥</div>
+                <p class="text-xs text-zinc-400">${myGroups.length ? (isAr ? 'لا توجد مجموعات أخرى مفتوحة حالياً.' : 'No other open groups right now.') : (isAr ? 'لا توجد مجموعات مفتوحة بعد — اضغط «إنشاء مجموعة» لتكون الأول!' : 'No open groups yet — tap Create Group to start one!')}</p>
+              </div>`}
+          </div>
+        </div>`;
     }
 
     function updateOwnerErrorBadge() {
@@ -8473,6 +9384,38 @@
       if (!body) return;
       body.innerHTML = `
         <p class="text-[11px] font-bold text-zinc-400 px-1 pb-1">${isAr ? 'تخصيص المنصة وأدوات القراءة السريعة' : 'Platform Preferences & Quick Tools'}</p>
+
+        <!-- Account Privacy & DM Safety Card -->
+        <div class="w-full surface-panel rounded-2xl p-4 space-y-3">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-start gap-3.5 min-w-0">
+              <span class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/25 text-rose-300 flex items-center justify-center text-base shrink-0">🔒</span>
+              <div class="min-w-0">
+                <h3 class="text-sm font-extrabold text-white">${isAr ? 'الحساب الخاص (الخصوصية المتبادلة)' : 'Private Account'}</h3>
+                <p class="text-[11px] text-zinc-400 mt-0.5 leading-relaxed">${isAr ? 'إخفاء متابعيك ومن تتابعهم وأعمالك عن الآخرين (ومنعك أيضاً من رؤية قوائم الآخرين أثناء التفعيل).' : 'Hide your followers, following & works (reciprocally hides others’ lists from you).'}</p>
+              </div>
+            </div>
+            <button type="button" role="switch" aria-checked="${state.userProfile?.isPrivate ? 'true' : 'false'}" onclick="togglePrivateAccount()" class="sayro-switch mt-1 ${state.userProfile?.isPrivate ? 'is-on' : ''}"></button>
+          </div>
+          <div class="pt-2.5 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-zinc-300">${isAr ? 'من يراسلك في الخاص:' : 'Who can DM you:'}</span>
+            <select onchange="setDmPrivacy(this.value)" class="bg-[#0a0b0f] border border-white/15 rounded-xl px-3 py-1.5 text-xs font-bold text-white">
+              <option value="everyone"${(state.userProfile?.dmPrivacy || 'everyone') === 'everyone' ? ' selected' : ''}>${isAr ? '🌐 الجميع' : '🌐 Everyone'}</option>
+              <option value="following"${state.userProfile?.dmPrivacy === 'following' ? ' selected' : ''}>${isAr ? '👤 من أتابعهم فقط' : '👤 People I follow'}</option>
+              <option value="mutual"${state.userProfile?.dmPrivacy === 'mutual' ? ' selected' : ''}>${isAr ? '🤝 المتابعة المتبادلة' : '🤝 Mutuals only'}</option>
+            </select>
+          </div>
+          ${(state.userProfile?.blockedUsers || []).length ? `
+            <div class="pt-2.5 border-t border-white/[0.07] space-y-1.5">
+              <span class="text-[11px] font-bold text-rose-300 block">${isAr ? 'الحسابات المحظورة' : 'Blocked Users'} (${state.userProfile.blockedUsers.length})</span>
+              <div class="flex flex-wrap gap-1.5">
+                ${state.userProfile.blockedUsers.map(buid => {
+                  const bu = (state.publicUsers || {})[buid];
+                  return `<button type="button" onclick="toggleBlockUser('${escapeHTML(buid)}')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 border border-rose-500/30 text-[11px] font-bold text-rose-200 hover:bg-rose-500/25">✕ ${escapeHTML(bu?.name || buid.slice(0, 8))}</button>`;
+                }).join('')}
+              </div>
+            </div>` : ''}
+        </div>
 
         <button type="button" onclick="toggleSiteLang()" class="w-full surface-panel hover:border-white/25 rounded-2xl p-4 flex items-center justify-between gap-3 text-start active:scale-[0.99] transition">
           <div class="flex items-center gap-3.5 min-w-0">
@@ -8622,7 +9565,10 @@
       startPrivateChatWith, startDmByUsername, createSocialGroup, joinGroupById, joinPrivateGroupByCode,
       openChatRoom, sendSocialMessage, saveOwnerAlertWebhook, clearOwnerErrorLogs, emailOwnerErrorReport,
       dismissHomeGreeting, openProfileSettingsMenu, closeProfileSettingsMenu, renderProfileSettingsMenu,
-      openOwnerAnimeEpisodes, ownerCancelAnimeEpEdit
+      openOwnerAnimeEpisodes, ownerCancelAnimeEpEdit,
+      saveDisplayNameQuick, togglePrivateAccount, setDmPrivacy, toggleBlockUser,
+      openFollowListModal, closeFollowListModal, toggleFollowFromList,
+      syncSocialHubViewport, onShDmSearchInput, toggleShCreateGroup, toggleShJoinCode, onShGroupSearch
     });
 
     document.addEventListener('keydown', e => {
@@ -8637,6 +9583,7 @@
       else if (e.key === 'Escape') {
         closeSearchModal(); closeListPicker(); closeDetailModal(); closeOwnerModal(); closeQuickUploadModal(); closeAccountModal();
         if (readerOpen) closeReader();
+        if (!document.getElementById('follow-list-modal')?.classList.contains('hidden')) { closeFollowListModal(); return; }
         if (!document.getElementById('profile-settings-overlay')?.classList.contains('hidden')) { closeProfileSettingsMenu(); return; }
         if (!document.getElementById('social-hub-overlay')?.classList.contains('hidden')) { closeSocialHub(); return; }
         if (!document.getElementById('public-profile-overlay')?.classList.contains('hidden')) { closePublicProfile(); return; }
