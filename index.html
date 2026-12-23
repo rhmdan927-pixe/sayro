@@ -595,6 +595,76 @@
       transform: translateX(20px);
     }
 
+    /* Universal Edge-Swipe Back Pill */
+    #global-edge-exit-pill {
+      position: fixed;
+      top: 50%;
+      z-index: 105;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(-50%) scale(0.85);
+      background: rgba(16, 18, 28, 0.92);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.7);
+      color: #ffffff;
+      border-radius: 9999px;
+      padding: 10px 15px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      transition: opacity 0.12s ease, transform 0.12s ease, background-color 0.15s ease;
+    }
+    #global-edge-exit-pill.ready {
+      background: var(--accent);
+      border-color: rgba(255, 255, 255, 0.42);
+      box-shadow: 0 10px 28px var(--accent-soft);
+    }
+
+    /* Live Interactive Incoming Message Banner */
+    #live-msg-banner-wrap {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top, 12px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 115;
+      width: min(440px, calc(100vw - 20px));
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .live-msg-banner {
+      pointer-events: auto;
+      background: linear-gradient(135deg, rgba(22, 25, 38, 0.96) 0%, rgba(13, 15, 23, 0.98) 100%);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+      border-radius: 20px;
+      padding: 10px 12px;
+      animation: toastSlideDown 0.3s var(--ease) both;
+    }
+
+    /* Shared Work Card Inside Chat Bubbles */
+    .sh-work-card {
+      background: rgba(10, 11, 16, 0.46);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 16px;
+      overflow: hidden;
+      transition: transform 0.18s var(--ease), border-color 0.18s ease, background-color 0.18s ease;
+    }
+    .sh-work-card:hover {
+      border-color: rgba(255, 255, 255, 0.34);
+      background: rgba(10, 11, 16, 0.62);
+    }
+    .sh-work-card:active {
+      transform: scale(0.98);
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
     }
@@ -1113,6 +1183,30 @@
     </div>
     <div id="profile-settings-body" class="max-w-2xl mx-auto px-3 sm:px-6 py-5 pb-20 space-y-2.5"></div>
   </div>
+
+  <!-- ============================ SHARE WORK IN CHAT PICKER MODAL ============================ -->
+  <div id="share-work-modal" class="hidden fixed inset-0 z-[89] flex items-end sm:items-center justify-center sm:p-4 bg-black/82 backdrop-blur-sm">
+    <div onclick="closeShareWorkPicker()" class="absolute inset-0"></div>
+    <div class="relative w-full sm:max-w-lg max-h-[88vh] surface-panel rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl flex flex-col animate-modal-in z-10 border-white/15">
+      <div class="px-4 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0 bg-[#0e1017]">
+        <div class="min-w-0">
+          <h3 id="sw-modal-title" class="text-sm font-extrabold text-white truncate"></h3>
+          <p id="sw-modal-sub" class="text-[11px] text-zinc-400 truncate"></p>
+        </div>
+        <button type="button" onclick="closeShareWorkPicker()" class="w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/15 text-zinc-300 hover:text-white flex items-center justify-center text-xs shrink-0">✕</button>
+      </div>
+      <div id="sw-modal-body" class="flex-1 min-h-0 flex flex-col overflow-hidden"></div>
+    </div>
+  </div>
+
+  <!-- ============================ UNIVERSAL EDGE-SWIPE EXIT PILL ============================ -->
+  <div id="global-edge-exit-pill">
+    <svg id="global-edge-exit-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+    <span id="global-edge-exit-lbl">رجوع</span>
+  </div>
+
+  <!-- ============================ LIVE INCOMING MESSAGE BANNER ============================ -->
+  <div id="live-msg-banner-wrap"></div>
 
   <!-- ============================ TOP CENTER SMOOTH GLASS TOAST CONTAINER ============================ -->
   <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[110] flex flex-col items-center gap-2 pointer-events-none w-[92vw] max-w-md"></div>
@@ -1744,6 +1838,7 @@
       chats: {},
       groups: {},
       chatLastRead: {},
+      chatLastReadMsgId: {},
       errorLogs: [],
       ownerAlertWebhook: '',
       catalogOverrides: {},
@@ -1801,6 +1896,7 @@
         if (!merged.chats || typeof merged.chats !== 'object') merged.chats = {};
         if (!merged.groups || typeof merged.groups !== 'object') merged.groups = {};
         if (!merged.chatLastRead || typeof merged.chatLastRead !== 'object') merged.chatLastRead = {};
+        if (!merged.chatLastReadMsgId || typeof merged.chatLastReadMsgId !== 'object') merged.chatLastReadMsgId = {};
         if (!Array.isArray(merged.userProfile.blockedUsers)) merged.userProfile.blockedUsers = [];
         if (!merged.userProfile.dmPrivacy) merged.userProfile.dmPrivacy = 'everyone';
         merged.userProfile.isPrivate = Boolean(merged.userProfile.isPrivate);
@@ -2304,6 +2400,9 @@
                     state.chatLastRead[rid] = Math.max(Number(state.chatLastRead[rid] || 0), Number(ts || 0));
                   });
                 }
+                if (d.chatLastReadMsgId && typeof d.chatLastReadMsgId === 'object') {
+                  state.chatLastReadMsgId = Object.assign({}, d.chatLastReadMsgId, state.chatLastReadMsgId || {});
+                }
                 saveState();
                 renderCurrentView();
               }
@@ -2324,7 +2423,7 @@
       try {
         await fb.fsMod.setDoc(
           fb.fsMod.doc(fb.db, 'users', fb.user.uid, 'profile', 'data'),
-          { library: state.library, customLists: state.customLists, userProfile: state.userProfile || {}, following: state.following || [], chatLastRead: state.chatLastRead || {}, history: (state.history || []).slice(0, 25), animeHistory: (state.animeHistory || []).slice(0, 25), likedRecs: state.likedRecs || {}, likedComments: state.likedComments || {}, updatedAt: Date.now() },
+          { library: state.library, customLists: state.customLists, userProfile: state.userProfile || {}, following: state.following || [], chatLastRead: state.chatLastRead || {}, chatLastReadMsgId: state.chatLastReadMsgId || {}, history: (state.history || []).slice(0, 25), animeHistory: (state.animeHistory || []).slice(0, 25), likedRecs: state.likedRecs || {}, likedComments: state.likedComments || {}, updatedAt: Date.now() },
           { merge: true }
         );
       } catch {}
@@ -2348,11 +2447,35 @@
       setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(-10px)'; el.style.transition = 'all 0.24s ease'; setTimeout(() => el.remove(), 250); }, 2800);
     }
 
-    function cycleTheme() {
-      const idx = (THEMES.indexOf(state.theme) + 1) % THEMES.length;
-      state.theme = THEMES[idx];
+    function setSiteTheme(th) {
+      if (!THEMES.includes(th)) return;
+      state.theme = th;
       document.body.setAttribute('data-theme', state.theme);
       saveState();
+      if (currentView === 'profile') renderProfileView();
+      if (!document.getElementById('profile-settings-overlay')?.classList.contains('hidden')) renderProfileSettingsMenu();
+    }
+
+    function clearAnimeHistory() {
+      state.animeHistory = [];
+      saveState(); syncUserCloudProfile();
+      if (currentView === 'profile') renderProfileView();
+    }
+
+    function clearReadingHistory() {
+      state.history = [];
+      saveState(); syncUserCloudProfile();
+      if (currentView === 'profile') renderProfileView();
+    }
+
+    function ownerForceSyncCloud() {
+      if (!isCloudOwner()) return;
+      syncOwnerCatalogCloud().then(() => showToast(state.lang === 'ar' ? 'تمت مزامنة الكتالوج مع السحابة بنجاح' : 'Catalog synced to cloud'));
+    }
+
+    function cycleTheme() {
+      const idx = (THEMES.indexOf(state.theme) + 1) % THEMES.length;
+      setSiteTheme(THEMES[idx]);
     }
 
     function updateOwnerQuickBadge() {
@@ -2417,7 +2540,10 @@
 
     function getBannerStyleCSS(prof) {
       const safeImg = sanitizeURL(prof && prof.bannerUrl);
-      if (safeImg) return `background-image:url('${safeImg}');background-size:cover;background-position:center;`;
+      if (safeImg) {
+        const cssSafe = escapeHTML(safeImg).replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/'/g, '%27');
+        return `background-image:url('${cssSafe}');background-size:cover;background-position:center;`;
+      }
       const preset = PRESET_BANNERS.find(b => b.id === (prof && prof.bannerPreset)) || PRESET_BANNERS[0];
       return `background:${preset.css};`;
     }
@@ -3101,7 +3227,7 @@
     function toggleLibraryQuick(id) {
       if (state.library[id]) delete state.library[id];
       else state.library[id] = { status: 'reading', addedAt: Date.now() };
-      saveState(); syncUserCloudProfile(); renderNavMenus();
+      saveState(); syncUserCloudProfile(); syncPublicUserRecord(); renderNavMenus();
       // Targeted in-place button text update (ZERO full page re-render!)
       document.querySelectorAll(`[data-hero-lib-btn="${id}"]`).forEach(btn => {
         btn.textContent = state.library[id] ? t('inLibrary') : t('addLibrary');
@@ -3360,7 +3486,7 @@
     }
 
     function unlockBodyScrollIfNoneOpen() {
-      const ids = ['detail-modal', 'reader-overlay', 'anime-player-overlay', 'full-comments-overlay', 'creator-works-overlay', 'public-profile-overlay', 'follow-list-modal', 'social-hub-overlay', 'profile-settings-overlay', 'owner-modal', 'quick-upload-modal'];
+      const ids = ['detail-modal', 'reader-overlay', 'anime-player-overlay', 'full-comments-overlay', 'creator-works-overlay', 'public-profile-overlay', 'follow-list-modal', 'share-work-modal', 'social-hub-overlay', 'profile-settings-overlay', 'owner-modal', 'quick-upload-modal'];
       const anyOpen = ids.some(id => {
         const el = document.getElementById(id);
         return el && !el.classList.contains('hidden');
@@ -3393,8 +3519,18 @@
       lockBodyScroll();
       renderDetailModal(m);
     }
+    let detailReturnToChat = null;
     function closeDetailModal() {
       document.getElementById('detail-modal').classList.add('hidden');
+      if (detailReturnToChat) {
+        const ret = detailReturnToChat;
+        detailReturnToChat = null;
+        document.getElementById('social-hub-overlay')?.classList.remove('hidden');
+        document.getElementById('ios-floating-dock')?.classList.add('dock-hidden');
+        syncSocialHubViewport();
+        if (ret.id && activeChatId !== ret.id) openChatRoom(ret.type, ret.id);
+        return;
+      }
       document.getElementById('ios-floating-dock')?.classList.remove('dock-hidden');
       unlockBodyScrollIfNoneOpen();
     }
@@ -3410,7 +3546,7 @@
     function setLibraryStatus(mangaId, status) {
       if (!status) delete state.library[mangaId];
       else state.library[mangaId] = { status, addedAt: Date.now() };
-      saveState(); syncUserCloudProfile(); renderNavMenus();
+      saveState(); syncUserCloudProfile(); syncPublicUserRecord(); renderNavMenus();
       showToast(status ? t('inLibrary') : t('delete'));
     }
     function rateWorkSayro(mangaId, score) {
@@ -3495,10 +3631,15 @@
       return workCommentSort;
     }
 
+    let lastCommentPostedAt = 0;
     function setCommentSort(scope, mode) {
       if (scope === 'chapter') { chapterCommentSort = mode; renderChapterComments(); }
       else if (scope === 'episode') { episodeCommentSort = mode; renderEpisodeComments(); }
-      else { workCommentSort = mode; if (currentDetailId) updateDetailCommentsBox(currentDetailId); }
+      else {
+        workCommentSort = mode;
+        const wid = fullCommentsWorkId || currentDetailId;
+        if (wid) refreshCommentScope('work', wid);
+      }
     }
 
     function sortCommentsList(list, mode) {
@@ -3527,8 +3668,10 @@
     function postScopedComment(scope, targetId, inputId, spoilerId) {
       const inp = document.getElementById(inputId);
       const sp = document.getElementById(spoilerId);
-      const text = inp ? inp.value.trim() : '';
+      const text = (inp ? inp.value.trim() : '').slice(0, 1000);
       if (!text) return;
+      if (Date.now() - lastCommentPostedAt < 400) return;
+      lastCommentPostedAt = Date.now();
       const u = getActiveUser();
       const prof = state.userProfile || {};
       const bucket = getCommentBucket(scope, targetId);
@@ -3968,6 +4111,7 @@
                     <option value="favorite"${libEntry?.status === 'favorite' ? ' selected' : ''}>${t('favorite')}</option>
                   </select>
                   <button type="button" onclick="openListPicker('${escapeHTML(m.id)}')" class="px-4 py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-xs font-bold text-white">${t('addToList')}</button>
+                  <button type="button" onclick="openQuickShareToChat('${escapeHTML(m.id)}')" class="px-3.5 py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-xs font-bold text-white flex items-center gap-1.5 active:scale-95" title="${state.lang === 'ar' ? 'إرسال العمل في الشات' : 'Share in Chat'}"><svg class="w-3.5 h-3.5 accent-text" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg><span>${state.lang === 'ar' ? 'مشاركة' : 'Share'}</span></button>
                 </div>
               </div>
             </div>
@@ -4154,7 +4298,7 @@
       if (!state.userProfile) state.userProfile = structuredClone(defaultState.userProfile);
       if (emoji) { state.userProfile.avatarEmoji = emoji; state.userProfile.avatarUrl = ''; }
       if (color) state.userProfile.avatarBg = color;
-      saveState(); syncUserCloudProfile();
+      saveState(); syncUserCloudProfile(); syncPublicUserRecord();
       renderNavMenus();
       renderProfileView();
     }
@@ -4163,7 +4307,7 @@
       if (!state.userProfile) state.userProfile = structuredClone(defaultState.userProfile);
       state.userProfile.bannerPreset = presetId;
       state.userProfile.bannerUrl = '';
-      saveState(); syncUserCloudProfile();
+      saveState(); syncUserCloudProfile(); syncPublicUserRecord();
       renderProfileView();
       showToast(state.lang === 'ar' ? 'تم تغيير خلفية الحساب بنجاح' : 'Profile wallpaper updated');
     }
@@ -4209,7 +4353,7 @@
         } else {
           state.userProfile.bannerUrl = await compressImageFile(file, 900, 340, false, 0.78);
         }
-        saveState(); syncUserCloudProfile();
+        saveState(); syncUserCloudProfile(); syncPublicUserRecord();
         renderNavMenus();
         renderProfileView();
         showToast(state.lang === 'ar' ? 'تم تحديث الصورة من ألبومك بنجاح ✨' : 'Photo updated from album ✨');
@@ -4222,7 +4366,7 @@
       if (!state.userProfile) return;
       if (kind === 'avatar') state.userProfile.avatarUrl = '';
       else state.userProfile.bannerUrl = '';
-      saveState(); syncUserCloudProfile();
+      saveState(); syncUserCloudProfile(); syncPublicUserRecord();
       renderNavMenus();
       renderProfileView();
     }
@@ -4336,7 +4480,7 @@
               <div class="pt-3 border-t border-white/[0.08] space-y-2.5">
                 <h4 class="text-xs font-extrabold text-zinc-300">${state.lang === 'ar' ? 'لون المنصة المفضل' : 'Platform Accent Theme'}</h4>
                 <div class="flex flex-wrap items-center gap-2">
-                  ${THEMES.map(th => `<button type="button" onclick="state.theme='${th}';document.body.setAttribute('data-theme','${th}');saveState();renderProfileView();" class="px-3 py-1.5 rounded-lg text-xs font-bold border capitalize ${state.theme === th ? 'accent-border accent-soft-bg text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-400'}">${th}</button>`).join('')}
+                  ${THEMES.map(th => `<button type="button" onclick="setSiteTheme('${th}')" class="px-3 py-1.5 rounded-lg text-xs font-bold border capitalize ${state.theme === th ? 'accent-border accent-soft-bg text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-400'}">${th}</button>`).join('')}
                 </div>
               </div>
             </div>
@@ -4367,7 +4511,7 @@
             <div class="surface-panel rounded-2xl p-5 space-y-3.5">
               <div class="flex items-center justify-between">
                 <h3 class="text-sm font-extrabold text-white">🎬 ${t('continueWatching')} (${aHist.length})</h3>
-                ${aHist.length ? `<button type="button" onclick="state.animeHistory=[];saveState();syncUserCloudProfile();renderProfileView();" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 text-[11px] font-bold">${t('clearHistory')}</button>` : ''}
+                ${aHist.length ? `<button type="button" onclick="clearAnimeHistory()" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 text-[11px] font-bold">${t('clearHistory')}</button>` : ''}
               </div>
               ${aHist.length ? `<div class="space-y-2">${aHist.map(h => {
                 const a = all.find(x => x.id === h.animeId);
@@ -4385,7 +4529,7 @@
             <div class="surface-panel rounded-2xl p-5 space-y-3.5">
               <div class="flex items-center justify-between">
                 <h3 class="text-sm font-extrabold text-white">📖 ${t('continueReading')} (${mHist.length})</h3>
-                ${mHist.length ? `<button type="button" onclick="state.history=[];saveState();syncUserCloudProfile();renderProfileView();" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 text-[11px] font-bold">${t('clearHistory')}</button>` : ''}
+                ${mHist.length ? `<button type="button" onclick="clearReadingHistory()" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 text-[11px] font-bold">${t('clearHistory')}</button>` : ''}
               </div>
               ${mHist.length ? `<div class="space-y-2">${mHist.map(h => {
                 const m = all.find(x => x.id === h.mangaId);
@@ -5262,6 +5406,7 @@
       }
       if (!ch.pages || !ch.pages.length) { showToast(t('noArChapters'), 'danger'); return; }
       const m = getAllManga().find(x => x.id === mangaId);
+      detailReturnToChat = null;
       closeDetailModal();
 
       state.history = [{ mangaId, chapterId: ch.id, chapterNumber: ch.number, chapterLang: ch.lang || 'ar', page: 1, totalPages: ch.pages.length, ts: Date.now() }]
@@ -5816,6 +5961,7 @@
         showToast(t('noEpisodesYet'), 'danger');
         return;
       }
+      detailReturnToChat = null;
       closeDetailModal();
       document.getElementById('ios-floating-dock')?.classList.add('dock-hidden');
       document.getElementById('anime-player-overlay')?.classList.remove('hidden');
@@ -7687,7 +7833,7 @@
                 <h4 class="text-xs sm:text-sm font-extrabold ${fb.ready && isCloudOwner() ? 'text-emerald-400' : 'text-amber-300'}">${fb.ready ? (isCloudOwner() ? '🟢 Firebase متصل — المزامنة السحابية للمالك مفعّلة (sayro-3b2ec)' : '🟡 Firebase متصل — سجّل دخولك بحساب المالك في «حسابي» لتفعيل المزامنة السحابية') : '⚪ جاري الاتصال بـ Firebase (sayro-3b2ec)...'}</h4>
                 <p class="text-[11px] text-zinc-400 font-latin">${fb.user && fb.user.email ? escapeHTML(fb.user.email) : OWNER_EMAIL}</p>
               </div>
-              ${fb.ready && isCloudOwner() ? `<button type="button" onclick="syncOwnerCatalogCloud().then(() => showToast(state.lang === 'ar' ? 'تمت مزامنة الكتالوج مع السحابة بنجاح' : 'Catalog synced to cloud'))" class="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/35 text-emerald-300 text-xs font-bold">${state.lang === 'ar' ? 'مزامنة الآن ☁️' : 'Sync Now ☁️'}</button>` : `<button type="button" onclick="closeOwnerModal();openAccountModal();" class="px-3.5 py-2 rounded-xl accent-bg text-white text-xs font-bold">${state.lang === 'ar' ? 'تسجيل دخول المالك' : 'Owner Sign In'}</button>`}
+              ${fb.ready && isCloudOwner() ? `<button type="button" onclick="ownerForceSyncCloud()" class="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/35 text-emerald-300 text-xs font-bold">${state.lang === 'ar' ? 'مزامنة الآن ☁️' : 'Sync Now ☁️'}</button>` : `<button type="button" onclick="closeOwnerModal();openAccountModal();" class="px-3.5 py-2 rounded-xl accent-bg text-white text-xs font-bold">${state.lang === 'ar' ? 'تسجيل دخول المالك' : 'Owner Sign In'}</button>`}
             </div>
             <div class="p-4 rounded-xl bg-[#0a0b0f] border border-amber-500/25 space-y-3">
               <div class="flex items-center justify-between gap-2">
@@ -7871,48 +8017,180 @@
       } catch {}
     }
 
+    const notifiedIncomingMsgIds = new Set();
+    let dmCloudInitialized = false;
+    let grpCloudInitialized = false;
+
+    function playSoftMsgChime() {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        const ctx = new AC();
+        if (ctx.state === 'suspended') return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(740, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(988, ctx.currentTime + 0.09);
+        gain.gain.setValueAtTime(0.001, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.06, ctx.currentTime + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.22);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 0.24);
+        setTimeout(() => { try { ctx.close(); } catch {} }, 350);
+      } catch {}
+    }
+
+    function showIncomingMessageBanner(type, roomId, senderName, senderRec, previewText) {
+      const wrap = document.getElementById('live-msg-banner-wrap');
+      if (!wrap) return;
+      if (wrap.children.length >= 2) wrap.firstElementChild?.remove();
+      const isAr = state.lang === 'ar';
+      const el = document.createElement('div');
+      el.className = 'live-msg-banner flex items-center gap-3 cursor-pointer';
+      const avHTML = renderAvatarBadge('w-10 h-10', 'text-sm', senderRec?.avatarUrl, senderRec?.avatarEmoji, senderRec?.avatarBg, (senderName || 'U').charAt(0));
+      el.innerHTML = `
+        <div class="${senderRec && senderRec.isOwner ? 'owner-avatar-ring rounded-full' : ''} shrink-0">${avHTML}</div>
+        <div class="min-w-0 flex-1 text-start">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-white truncate">${escapeHTML(senderName)}</span>
+            <span class="text-[10px] accent-text font-extrabold shrink-0">${isAr ? 'رسالة جديدة' : 'New message'}</span>
+          </div>
+          <p class="text-xs text-zinc-300 truncate mt-0.5">${escapeHTML(previewText || '')}</p>
+        </div>
+        <span class="px-2.5 py-1.5 rounded-xl accent-bg text-white text-[11px] font-extrabold shrink-0">${isAr ? 'فتح' : 'Open'}</span>`;
+      el.addEventListener('click', () => {
+        el.remove();
+        openSocialHub(type === 'group' ? 'groups' : 'dms');
+        openChatRoom(type, roomId);
+      });
+      wrap.appendChild(el);
+      playSoftMsgChime();
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-14px)';
+        el.style.transition = 'all 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 4500);
+    }
+
+    function applyIncomingDmDoc(c, user, allowBanner) {
+      if (!c || !c.id) return;
+      const peerUid = (c.participants || []).find(uid => uid !== user.uid) || (c.id.startsWith('dm_') ? c.id.slice(3).split('__').find(uid => uid !== user.uid) : '') || '';
+      const peerRec = (state.publicUsers || {})[peerUid];
+      const peerName = (peerRec && peerRec.name) || (c.participantNames && c.participantNames[peerUid]) || c.peerName || 'DM';
+      const prevChat = state.chats[c.id];
+      const prevMsgs = prevChat?.messages || [];
+      const prevLastMsgId = prevChat?.lastMessageId || '';
+      const prevLastTs = Number(prevChat?.lastMessageTs || 0);
+
+      state.chats[c.id] = Object.assign({}, c, { peerUid, peerName, messages: prevMsgs });
+      if (c.lastReadAt && c.lastReadAt[user.uid]) {
+        state.chatLastRead[c.id] = Math.max(Number(state.chatLastRead[c.id] || 0), Number(c.lastReadAt[user.uid] || 0));
+      }
+      if (c.lastReadMsgId && c.lastReadMsgId[user.uid]) {
+        state.chatLastReadMsgId[c.id] = c.lastReadMsgId[user.uid];
+      }
+
+      const incomingId = c.lastMessageId || (c.lastMessageTs ? `${c.id}_${c.lastMessageTs}` : '');
+      const isNewFromOther = Boolean(
+        incomingId &&
+        c.lastSenderUid && c.lastSenderUid !== user.uid &&
+        !isUserBlocked(c.lastSenderUid) &&
+        incomingId !== prevLastMsgId &&
+        incomingId !== (state.chatLastReadMsgId && state.chatLastReadMsgId[c.id]) &&
+        Number(c.lastMessageTs || 0) >= prevLastTs
+      );
+      const isViewingThisRoom = isSocialHubOpen() && activeChatType === 'dm' && activeChatId === c.id;
+      if (allowBanner && isNewFromOther && !isViewingThisRoom && !notifiedIncomingMsgIds.has(incomingId)) {
+        notifiedIncomingMsgIds.add(incomingId);
+        showIncomingMessageBanner('dm', c.id, c.lastSenderName || peerName, peerRec, c.lastMessage || '');
+      } else if (incomingId) {
+        notifiedIncomingMsgIds.add(incomingId);
+      }
+    }
+
+    function applyIncomingGroupDoc(g, user, allowBanner) {
+      if (!g || !g.id) return;
+      const prevGrp = state.groups[g.id];
+      const prevMsgs = prevGrp?.messages || [];
+      const prevLastMsgId = prevGrp?.lastMessageId || '';
+      state.groups[g.id] = Object.assign({}, g, { messages: prevMsgs.length ? prevMsgs : (g.messages || []) });
+
+      const incomingId = g.lastMessageId || (g.lastMessageTs ? `${g.id}_${g.lastMessageTs}` : '');
+      const isMember = Array.isArray(g.members) && g.members.includes(user.uid);
+      const isNewFromOther = Boolean(
+        isMember && incomingId &&
+        g.lastSenderUid && g.lastSenderUid !== user.uid &&
+        !isUserBlocked(g.lastSenderUid) &&
+        incomingId !== prevLastMsgId &&
+        incomingId !== (state.chatLastReadMsgId && state.chatLastReadMsgId[g.id])
+      );
+      const isViewingThisRoom = isSocialHubOpen() && activeChatType === 'group' && activeChatId === g.id;
+      if (allowBanner && isNewFromOther && !isViewingThisRoom && !notifiedIncomingMsgIds.has(incomingId)) {
+        notifiedIncomingMsgIds.add(incomingId);
+        const senderRec = (state.publicUsers || {})[g.lastSenderUid];
+        const title = `${g.name}${g.lastSenderName ? ' • ' + g.lastSenderName : ''}`;
+        showIncomingMessageBanner('group', g.id, title, senderRec, g.lastMessage || '');
+      } else if (incomingId) {
+        notifiedIncomingMsgIds.add(incomingId);
+      }
+    }
+
+    async function refreshSocialInboxFromCloud() {
+      const user = fb.user;
+      if (!fb.ready || !fb.db || !fb.fsMod || !user || user.isAnonymous) return;
+      try {
+        const qDms = fb.fsMod.query(fb.fsMod.collection(fb.db, 'chats'), fb.fsMod.where('participants', 'array-contains', user.uid));
+        const dmSnap = await fb.fsMod.getDocs(qDms);
+        dmSnap.forEach(d => applyIncomingDmDoc(d.data(), user, dmCloudInitialized));
+        const qMyGroups = fb.fsMod.query(fb.fsMod.collection(fb.db, 'groups'), fb.fsMod.where('members', 'array-contains', user.uid));
+        const grpSnap = await fb.fsMod.getDocs(qMyGroups);
+        grpSnap.forEach(d => applyIncomingGroupDoc(d.data(), user, grpCloudInitialized));
+        saveState();
+        renderNavMenus();
+        if (isSocialHubOpen()) {
+          updateSocialHubHeader();
+          if (!activeChatId) renderSocialHubBody();
+        }
+      } catch {}
+    }
+
     function subscribeAuthenticatedCloud(user) {
       clearAuthenticatedCloudSubs();
+      dmCloudInitialized = false;
+      grpCloudInitialized = false;
       if (!fb.ready || !fb.db || !fb.fsMod || !user || user.isAnonymous) return;
       try {
         const qDms = fb.fsMod.query(fb.fsMod.collection(fb.db, 'chats'), fb.fsMod.where('participants', 'array-contains', user.uid));
         authCloudUnsubs.push(fb.fsMod.onSnapshot(qDms, (snap) => {
-          snap.forEach(d => {
-            const c = d.data();
-            if (!c || !c.id) return;
-            const peerUid = (c.participants || []).find(uid => uid !== user.uid) || '';
-            const peerRec = (state.publicUsers || {})[peerUid];
-            const peerName = (peerRec && peerRec.name) || (c.participantNames && c.participantNames[peerUid]) || c.peerName || 'DM';
-            const prevMsgs = state.chats[c.id]?.messages || [];
-            state.chats[c.id] = Object.assign({}, c, { peerUid, peerName, messages: prevMsgs });
-            if (c.lastReadAt && c.lastReadAt[user.uid]) {
-              state.chatLastRead[c.id] = Math.max(Number(state.chatLastRead[c.id] || 0), Number(c.lastReadAt[user.uid] || 0));
-            }
-          });
+          const allowBanner = dmCloudInitialized;
+          snap.forEach(d => applyIncomingDmDoc(d.data(), user, allowBanner));
+          dmCloudInitialized = true;
           saveState();
           renderNavMenus();
-          if (!document.getElementById('social-hub-overlay')?.classList.contains('hidden')) {
+          if (isSocialHubOpen()) {
             updateSocialHubHeader();
             renderSocialHubBody();
           }
+        }, (err) => {
+          logSiteError('DM Sync', err?.message || 'DM snapshot error');
         }));
       } catch {}
       try {
         const qMyGroups = fb.fsMod.query(fb.fsMod.collection(fb.db, 'groups'), fb.fsMod.where('members', 'array-contains', user.uid));
         authCloudUnsubs.push(fb.fsMod.onSnapshot(qMyGroups, (snap) => {
-          snap.forEach(d => {
-            const g = d.data();
-            if (g && g.id) {
-              const prevMsgs = state.groups[g.id]?.messages || [];
-              state.groups[g.id] = Object.assign({}, g, { messages: prevMsgs.length ? prevMsgs : (g.messages || []) });
-            }
-          });
+          const allowBanner = grpCloudInitialized;
+          snap.forEach(d => applyIncomingGroupDoc(d.data(), user, allowBanner));
+          grpCloudInitialized = true;
           saveState();
           renderNavMenus();
-          if (!document.getElementById('social-hub-overlay')?.classList.contains('hidden')) {
+          if (isSocialHubOpen()) {
             updateSocialHubHeader();
             renderSocialHubBody();
           }
+        }, (err) => {
+          logSiteError('Group Sync', err?.message || 'Group snapshot error');
         }));
       } catch {}
       if (isCloudOwner()) {
@@ -8492,25 +8770,27 @@
       if (isUserBlocked(peerUid)) return 0;
       if (isSocialHubOpen() && activeChatType === 'dm' && activeChatId === chatId) return 0;
 
-      const myLastRead = Math.max(
+      const myLastReadTs = Math.max(
         Number((state.chatLastRead && state.chatLastRead[chatId]) || 0),
         Number((c.lastReadAt && c.lastReadAt[me.uid]) || 0)
       );
+      const myLastReadMsgId = (state.chatLastReadMsgId && state.chatLastReadMsgId[chatId]) || (c.lastReadMsgId && c.lastReadMsgId[me.uid]) || '';
+      const serverUnread = Number((c.unreadCounts && c.unreadCounts[me.uid]) || 0);
+
+      if (c.lastSenderUid && c.lastSenderUid !== me.uid) {
+        if (c.lastMessageId && c.lastMessageId !== myLastReadMsgId) {
+          return Math.max(1, serverUnread);
+        }
+        if (serverUnread > 0 && (!c.lastMessageId || c.lastMessageId !== myLastReadMsgId)) {
+          return serverUnread;
+        }
+        const metaTs = Number(c.lastMessageTs || c.updatedAt || 0);
+        if (metaTs > myLastReadTs) return Math.max(1, serverUnread);
+      }
       const msgs = Array.isArray(c.messages) ? c.messages : [];
       if (msgs.length) {
-        const unreadFromMsgs = msgs.filter(m => m && m.uid && m.uid !== me.uid && Number(m.ts || 0) > myLastRead).length;
-        const metaTs = Number(c.lastMessageTs || c.updatedAt || 0);
-        if (c.lastSenderUid && c.lastSenderUid !== me.uid && metaTs > myLastRead) {
-          return Math.max(unreadFromMsgs, Number((c.unreadCounts && c.unreadCounts[me.uid]) || 1));
-        }
-        return unreadFromMsgs;
-      }
-      const metaTs = Number(c.lastMessageTs || c.updatedAt || 0);
-      if (c.lastSenderUid && c.lastSenderUid !== me.uid && metaTs > myLastRead) {
-        return Math.max(1, Number((c.unreadCounts && c.unreadCounts[me.uid]) || 1));
-      }
-      if (c.unreadCounts && Number(c.unreadCounts[me.uid] || 0) > 0 && metaTs > myLastRead) {
-        return Number(c.unreadCounts[me.uid]);
+        const unreadFromMsgs = msgs.filter(m => m && m.uid && m.uid !== me.uid && m.id !== myLastReadMsgId && Number(m.ts || 0) > myLastReadTs).length;
+        if (unreadFromMsgs > 0) return Math.max(unreadFromMsgs, serverUnread);
       }
       return 0;
     }
@@ -8521,13 +8801,16 @@
       const g = (state.groups || {})[grpId];
       if (!g || !Array.isArray(g.members) || !g.members.includes(me.uid)) return 0;
       if (isSocialHubOpen() && activeChatType === 'group' && activeChatId === grpId) return 0;
-      const myLastRead = Number((state.chatLastRead && state.chatLastRead[grpId]) || 0);
+      const myLastReadTs = Number((state.chatLastRead && state.chatLastRead[grpId]) || 0);
+      const myLastReadMsgId = (state.chatLastReadMsgId && state.chatLastReadMsgId[grpId]) || '';
+      if (g.lastSenderUid && g.lastSenderUid !== me.uid) {
+        if (g.lastMessageId && g.lastMessageId !== myLastReadMsgId) return 1;
+        if (Number(g.lastMessageTs || 0) > myLastReadTs) return 1;
+      }
       const msgs = Array.isArray(g.messages) ? g.messages : [];
       if (msgs.length) {
-        return msgs.filter(m => m && m.uid && m.uid !== me.uid && Number(m.ts || 0) > myLastRead).length;
+        return msgs.filter(m => m && m.uid && m.uid !== me.uid && m.id !== myLastReadMsgId && Number(m.ts || 0) > myLastReadTs).length;
       }
-      const metaTs = Number(g.lastMessageTs || 0);
-      if (g.lastSenderUid && g.lastSenderUid !== me.uid && metaTs > myLastRead) return 1;
       return 0;
     }
 
@@ -8548,10 +8831,19 @@
       if (!me || !roomId) return;
       const now = Date.now();
       if (!state.chatLastRead) state.chatLastRead = {};
-      state.chatLastRead[roomId] = now;
+      if (!state.chatLastReadMsgId) state.chatLastReadMsgId = {};
+      const roomObj = type === 'group' ? state.groups[roomId] : state.chats[roomId];
+      const latestMsg = roomObj && Array.isArray(roomObj.messages) && roomObj.messages.length ? roomObj.messages[roomObj.messages.length - 1] : null;
+      const latestId = (latestMsg && latestMsg.id) || (roomObj && roomObj.lastMessageId) || '';
+      const effectiveTs = Math.max(now, Number((latestMsg && latestMsg.ts) || (roomObj && roomObj.lastMessageTs) || 0));
+
+      state.chatLastRead[roomId] = effectiveTs;
+      if (latestId) state.chatLastReadMsgId[roomId] = latestId;
+
       if (type === 'dm' && state.chats[roomId]) {
         const c = state.chats[roomId];
-        c.lastReadAt = Object.assign({}, c.lastReadAt, { [me.uid]: now });
+        c.lastReadAt = Object.assign({}, c.lastReadAt, { [me.uid]: effectiveTs });
+        if (latestId) c.lastReadMsgId = Object.assign({}, c.lastReadMsgId, { [me.uid]: latestId });
         c.unreadCounts = Object.assign({}, c.unreadCounts, { [me.uid]: 0 });
       }
       saveState();
@@ -8560,10 +8852,9 @@
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
         if (type === 'dm') {
           try {
-            await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chats', roomId), {
-              lastReadAt: { [me.uid]: now },
-              unreadCounts: { [me.uid]: 0 }
-            }, { merge: true });
+            const payload = { lastReadAt: { [me.uid]: effectiveTs }, unreadCounts: { [me.uid]: 0 } };
+            if (latestId) payload.lastReadMsgId = { [me.uid]: latestId };
+            await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chats', roomId), payload, { merge: true });
           } catch {}
         }
         syncUserCloudProfile();
@@ -8859,11 +9150,28 @@
       syncSocialHubViewport();
     }
 
-    async function sendSocialMessage(e) {
+    function buildWorkSharePayload(workId) {
+      const w = getAllManga().find(x => x.id === workId);
+      if (!w) return null;
+      return {
+        id: w.id,
+        titleAr: loc(w.title, 'ar'),
+        titleEn: loc(w.title, 'en'),
+        format: w.format || 'manga',
+        year: w.year || '',
+        rating: w.sayroCount ? w.sayroAvg : (w.malScore || ''),
+        coverUrl: sanitizeURL(w.coverUrl || '')
+      };
+    }
+
+    async function sendSocialMessage(e, overridePayload = null) {
       if (e && e.preventDefault) e.preventDefault();
       const inp = document.getElementById('sh-msg-inp');
-      const text = (inp ? inp.value : '').trim().slice(0, 1500);
-      if (!text || !activeChatId) return;
+      const text = (overridePayload ? String(overridePayload.text || '') : (inp ? inp.value : '')).trim().slice(0, 1500);
+      const sharedWork = overridePayload && overridePayload.sharedWork ? overridePayload.sharedWork : null;
+      const targetRoomId = (overridePayload && overridePayload.roomId) || activeChatId;
+      const targetRoomType = (overridePayload && overridePayload.roomType) || activeChatType;
+      if ((!text && !sharedWork) || !targetRoomId) return;
       if (Date.now() - lastMsgSentAt < 350) return;
       const me = getActiveUser();
       if (!me) { showToast(state.lang === 'ar' ? 'سجّل الدخول أولاً لإرسال رسالة' : 'Sign in to send messages', 'danger'); return; }
@@ -8877,59 +9185,340 @@
         avatarEmoji: prof.avatarEmoji || '⚡', avatarBg: prof.avatarBg || '#e11d48',
         text, ts: now
       };
-      state.chatLastRead[activeChatId] = now;
-      if (activeChatType === 'group' && state.groups[activeChatId]) {
-        const g = state.groups[activeChatId];
+      if (sharedWork) msg.sharedWork = sharedWork;
+
+      const workLabel = sharedWork
+        ? `${sharedWork.format === 'anime' ? '🎬' : '📖'} ${state.lang === 'ar' ? (sharedWork.titleAr || sharedWork.titleEn) : (sharedWork.titleEn || sharedWork.titleAr)}`
+        : '';
+      const preview = sharedWork ? (text ? `${workLabel} — ${text}` : workLabel).slice(0, 140) : text.slice(0, 140);
+
+      state.chatLastRead[targetRoomId] = now;
+      state.chatLastReadMsgId[targetRoomId] = msg.id;
+
+      if (targetRoomType === 'group' && state.groups[targetRoomId]) {
+        const g = state.groups[targetRoomId];
         g.messages = (g.messages || []).concat([msg]);
-        g.lastMessage = text.slice(0, 140);
+        g.lastMessage = preview;
+        g.lastMessageId = msg.id;
         g.lastSenderUid = me.uid;
+        g.lastSenderName = me.name;
         g.lastMessageTs = now;
         g.updatedAt = now;
-      } else if (state.chats[activeChatId]) {
-        const ch = state.chats[activeChatId];
-        const peerUid = ch.peerUid || (ch.participants || []).find(id => id !== me.uid) || '';
+      } else if (state.chats[targetRoomId]) {
+        const ch = state.chats[targetRoomId];
+        const peerUid = ch.peerUid || (ch.participants || []).find(id => id !== me.uid) || (targetRoomId.startsWith('dm_') ? targetRoomId.slice(3).split('__').find(id => id !== me.uid) : '') || '';
         const prevPeerUnread = Number((ch.unreadCounts && ch.unreadCounts[peerUid]) || 0);
         ch.messages = (ch.messages || []).concat([msg]);
-        ch.lastMessage = text.slice(0, 140);
+        ch.lastMessage = preview;
+        ch.lastMessageId = msg.id;
         ch.lastSenderUid = me.uid;
+        ch.lastSenderName = me.name;
         ch.lastMessageTs = now;
         ch.updatedAt = now;
         ch.lastReadAt = Object.assign({}, ch.lastReadAt, { [me.uid]: now });
+        ch.lastReadMsgId = Object.assign({}, ch.lastReadMsgId, { [me.uid]: msg.id });
         ch.unreadCounts = Object.assign({}, ch.unreadCounts, { [me.uid]: 0, ...(peerUid ? { [peerUid]: prevPeerUnread + 1 } : {}) });
       }
-      if (inp) inp.value = '';
+      if (inp && !overridePayload) inp.value = '';
       saveState();
-      renderSocialHubBody();
+      if (isSocialHubOpen()) renderSocialHubBody();
       renderNavMenus();
+
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
         try {
-          const colName = activeChatType === 'group' ? 'groups' : 'chats';
-          if (activeChatType === 'dm' && state.chats[activeChatId]) {
-            const ch = state.chats[activeChatId];
-            const peerUid = ch.peerUid || (ch.participants || []).find(id => id !== me.uid) || '';
+          const colName = targetRoomType === 'group' ? 'groups' : 'chats';
+          const writes = [
+            fb.fsMod.setDoc(fb.fsMod.doc(fb.db, colName, targetRoomId, 'messages', msg.id), msg)
+          ];
+          if (targetRoomType === 'dm' && state.chats[targetRoomId]) {
+            const ch = state.chats[targetRoomId];
+            const peerUid = ch.peerUid || (ch.participants || []).find(id => id !== me.uid) || (targetRoomId.startsWith('dm_') ? targetRoomId.slice(3).split('__').find(id => id !== me.uid) : '') || '';
             const peerRec = (state.publicUsers || {})[peerUid];
-            await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chats', activeChatId), {
-              id: activeChatId, type: 'dm',
-              participants: ch.participants || [me.uid, peerUid].filter(Boolean).sort(),
+            const incVal = typeof fb.fsMod.increment === 'function' ? fb.fsMod.increment(1) : Number((ch.unreadCounts && ch.unreadCounts[peerUid]) || 1);
+            writes.push(fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chats', targetRoomId), {
+              id: targetRoomId, type: 'dm',
+              participants: [me.uid, peerUid].filter(Boolean).sort(),
               participantNames: { [me.uid]: me.name, ...(peerUid ? { [peerUid]: (peerRec && peerRec.name) || ch.peerName || 'User' } : {}) },
-              lastMessage: text.slice(0, 140),
+              lastMessage: preview,
+              lastMessageId: msg.id,
               lastSenderUid: me.uid,
+              lastSenderName: me.name,
               lastMessageTs: now,
               lastReadAt: { [me.uid]: now },
-              unreadCounts: { [me.uid]: 0, ...(peerUid ? { [peerUid]: Number((ch.unreadCounts && ch.unreadCounts[peerUid]) || 1) } : {}) },
+              lastReadMsgId: { [me.uid]: msg.id },
+              unreadCounts: { [me.uid]: 0, ...(peerUid ? { [peerUid]: incVal } : {}) },
               updatedAt: now
-            }, { merge: true });
-          } else if (activeChatType === 'group' && state.groups[activeChatId]) {
-            await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groups', activeChatId), {
-              lastMessage: text.slice(0, 140),
+            }, { merge: true }));
+          } else if (targetRoomType === 'group' && state.groups[targetRoomId]) {
+            writes.push(fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groups', targetRoomId), {
+              lastMessage: preview,
+              lastMessageId: msg.id,
               lastSenderUid: me.uid,
+              lastSenderName: me.name,
               lastMessageTs: now,
               updatedAt: now
-            }, { merge: true });
+            }, { merge: true }));
           }
-          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, colName, activeChatId, 'messages', msg.id), msg);
-        } catch {}
+          await Promise.allSettled(writes);
+        } catch (err) {
+          logSiteError('Send Message', err?.message || 'Failed to sync message');
+        }
       }
+    }
+
+    // ---- SHARE WORK IN CHAT PICKER & CARD RENDERER ----
+    let swPickerQuery = '';
+    let swPickerFilter = 'all';
+    let swSelectedWorkId = null;
+    let swQuickShareMode = false;
+
+    function renderSharedWorkCardHTML(sw, mine) {
+      if (!sw || !sw.id) return '';
+      const liveWork = getAllManga().find(x => x.id === sw.id);
+      const title = liveWork
+        ? loc(liveWork.title)
+        : (state.lang === 'ar' ? (sw.titleAr || sw.titleEn || '') : (sw.titleEn || sw.titleAr || ''));
+      const fmt = (liveWork && liveWork.format) || sw.format || 'manga';
+      const year = (liveWork && liveWork.year) || sw.year || '';
+      const rating = liveWork ? (liveWork.sayroCount ? liveWork.sayroAvg : liveWork.malScore) : (sw.rating || '');
+      const fmtLbl = fmt === 'anime'
+        ? (state.lang === 'ar' ? 'أنمي' : 'Anime')
+        : (fmt === 'manhwa' ? (state.lang === 'ar' ? 'مانهوا' : 'Manhwa') : (state.lang === 'ar' ? 'مانجا' : 'Manga'));
+      const coverHTML = liveWork
+        ? renderCoverMedia(liveWork)
+        : (sanitizeURL(sw.coverUrl)
+          ? `<img src="${sanitizeURL(sw.coverUrl)}" alt="${escapeHTML(title)}" class="w-full h-full object-cover" />`
+          : `<div class="w-full h-full bg-[#151722] flex items-center justify-center text-lg">${fmt === 'anime' ? '🎬' : '📖'}</div>`);
+
+      return `
+        <button type="button" onclick="openSharedWorkFromChat('${escapeHTML(sw.id)}')" class="sh-work-card w-full flex items-stretch gap-3 p-2 text-start mb-1.5">
+          <div class="w-16 sm:w-[70px] aspect-[5/7] rounded-xl overflow-hidden shrink-0 border border-white/15 bg-[#151722] shadow-md">
+            ${coverHTML}
+          </div>
+          <div class="min-w-0 flex-1 flex flex-col justify-between py-0.5">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-1">
+                <span class="px-1.5 py-0.5 rounded-md text-[9.5px] font-extrabold ${fmt === 'anime' ? 'bg-violet-500/30 text-violet-200' : 'bg-white/15 text-zinc-100'}">${fmtLbl}</span>
+                ${rating ? `<span class="px-1.5 py-0.5 rounded-md bg-black/35 text-amber-300 text-[9.5px] font-extrabold font-latin">★ ${escapeHTML(rating)}</span>` : ''}
+                ${year ? `<span class="text-[9.5px] ${mine ? 'text-white/75' : 'text-zinc-400'} font-latin">${escapeHTML(year)}</span>` : ''}
+              </div>
+              <h4 class="text-xs sm:text-[13px] font-extrabold text-white leading-snug line-clamp-2">${escapeHTML(title)}</h4>
+            </div>
+            <div class="pt-1 flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg ${mine ? 'bg-white/20 text-white' : 'accent-soft-bg accent-text'} text-[10px] font-extrabold">
+                <span>${state.lang === 'ar' ? 'فتح صفحة العمل' : 'Open Work'}</span>
+                <span>↗</span>
+              </span>
+            </div>
+          </div>
+        </button>`;
+    }
+
+    function openSharedWorkFromChat(workId) {
+      const m = getAllManga().find(x => x.id === workId);
+      if (!m) {
+        showToast(state.lang === 'ar' ? 'هذا العمل غير متوفر حالياً في الكتالوج' : 'Work not available right now', 'danger');
+        return;
+      }
+      if (isSocialHubOpen()) {
+        detailReturnToChat = { type: activeChatType, id: activeChatId };
+        document.getElementById('social-hub-overlay')?.classList.add('hidden');
+      }
+      openDetailModal(workId);
+    }
+
+    function openShareWorkPicker() {
+      swPickerQuery = '';
+      swPickerFilter = 'all';
+      swSelectedWorkId = null;
+      swQuickShareMode = false;
+      document.getElementById('share-work-modal')?.classList.remove('hidden');
+      lockBodyScroll();
+      renderShareWorkPicker();
+    }
+
+    function openQuickShareToChat(workId) {
+      const me = getActiveUser();
+      if (!me) {
+        showToast(state.lang === 'ar' ? 'سجّل الدخول أولاً لمشاركة الأعمال في الشات' : 'Sign in first to share works in chat', 'danger');
+        return;
+      }
+      swPickerQuery = '';
+      swPickerFilter = 'all';
+      swSelectedWorkId = workId;
+      swQuickShareMode = true;
+      document.getElementById('share-work-modal')?.classList.remove('hidden');
+      lockBodyScroll();
+      renderShareWorkPicker();
+    }
+
+    function closeShareWorkPicker() {
+      document.getElementById('share-work-modal')?.classList.add('hidden');
+      swSelectedWorkId = null;
+      swQuickShareMode = false;
+      unlockBodyScrollIfNoneOpen();
+    }
+
+    function setShareWorkFilter(f) { swPickerFilter = f; renderShareWorkPicker(); }
+    function onShareWorkSearch(val) { swPickerQuery = val; renderShareWorkPickerGrid(); }
+    function selectWorkToShare(workId) { swSelectedWorkId = workId; renderShareWorkPicker(); }
+    function clearSelectedShareWork() { swSelectedWorkId = null; renderShareWorkPicker(); }
+
+    async function confirmSendSharedWork(overrideRoomType = null, overrideRoomId = null) {
+      if (!swSelectedWorkId) return;
+      const payloadWork = buildWorkSharePayload(swSelectedWorkId);
+      if (!payloadWork) return;
+      const note = (document.getElementById('sw-note-inp')?.value || '').trim().slice(0, 1000);
+      const rType = overrideRoomType || activeChatType;
+      const rId = overrideRoomId || activeChatId;
+      if (!rId) return;
+      closeShareWorkPicker();
+      await sendSocialMessage(null, { text: note, sharedWork: payloadWork, roomType: rType, roomId: rId });
+      showToast(state.lang === 'ar' ? 'تم إرسال العمل في المحادثة ✨' : 'Work shared in chat ✨');
+    }
+
+    function renderShareWorkPickerGrid() {
+      const grid = document.getElementById('sw-picker-grid');
+      if (!grid) return;
+      const isAr = state.lang === 'ar';
+      let items = getAllManga();
+      if (swPickerFilter === 'library') items = items.filter(m => Boolean(state.library[m.id]));
+      else if (swPickerFilter !== 'all') items = items.filter(m => m.format === swPickerFilter);
+      if (swPickerQuery.trim()) items = items.filter(m => smartMatches(m, swPickerQuery));
+      items = items.slice(0, 40);
+
+      if (!items.length) {
+        grid.innerHTML = `<div class="col-span-full py-10 text-center text-xs text-zinc-400">${t('noResults')}</div>`;
+        return;
+      }
+      grid.innerHTML = items.map(m => {
+        const badge = m.sayroCount ? `★ ${m.sayroAvg}` : `★ ${m.malScore}`;
+        const fmtLbl = m.format === 'anime' ? (isAr ? 'أنمي' : 'Anime') : (m.format === 'manhwa' ? (isAr ? 'مانهوا' : 'Manhwa') : (isAr ? 'مانجا' : 'Manga'));
+        return `
+          <button type="button" onclick="selectWorkToShare('${escapeHTML(m.id)}')" class="group text-start rounded-xl overflow-hidden bg-[#0e1017] hover:bg-[#181b25] border border-white/[0.08] hover:border-white/25 transition active:scale-95 flex flex-col">
+            <div class="relative aspect-[5/7] overflow-hidden bg-[#151722] w-full">
+              ${renderCoverMedia(m)}
+              <span class="absolute top-1.5 start-1.5 px-1.5 py-0.5 rounded bg-black/80 text-[9px] font-extrabold text-amber-400 font-latin">${escapeHTML(badge)}</span>
+              <span class="absolute bottom-1.5 end-1.5 px-1.5 py-0.5 rounded text-[9px] font-bold ${m.format === 'anime' ? 'bg-violet-600/90 text-white' : 'bg-black/80 text-zinc-200'}">${fmtLbl}</span>
+            </div>
+            <div class="p-2">
+              <p class="text-[11px] font-extrabold text-white truncate">${escapeHTML(loc(m.title))}</p>
+              <p class="text-[9.5px] text-zinc-500 font-latin">${escapeHTML(m.year || '')}</p>
+            </div>
+          </button>`;
+      }).join('');
+    }
+
+    function renderShareWorkPicker() {
+      const isAr = state.lang === 'ar';
+      const titleEl = document.getElementById('sw-modal-title');
+      const subEl = document.getElementById('sw-modal-sub');
+      const bodyEl = document.getElementById('sw-modal-body');
+      if (!bodyEl) return;
+
+      if (swSelectedWorkId) {
+        const w = getAllManga().find(x => x.id === swSelectedWorkId);
+        if (!w) { swSelectedWorkId = null; renderShareWorkPicker(); return; }
+        const fmtLbl = w.format === 'anime' ? (isAr ? 'أنمي' : 'Anime') : (w.format === 'manhwa' ? (isAr ? 'مانهوا' : 'Manhwa') : (isAr ? 'مانجا' : 'Manga'));
+
+        if (swQuickShareMode) {
+          const me = getActiveUser();
+          const dms = Object.values(state.chats || {}).filter(c => !isUserBlocked(c.peerUid)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+          const grps = Object.values(state.groups || {}).filter(g => g && me && (g.members || []).includes(me.uid)).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+          if (titleEl) titleEl.textContent = isAr ? 'مشاركة العمل في محادثة' : 'Share Work to Chat';
+          if (subEl) subEl.textContent = loc(w.title);
+          bodyEl.innerHTML = `
+            <div class="flex-1 overflow-y-auto overscroll-contain p-4 space-y-4">
+              <div class="p-3 rounded-2xl bg-[#0e1017] border border-white/10 flex items-center gap-3">
+                <div class="w-14 aspect-[5/7] rounded-xl overflow-hidden shrink-0 border border-white/15">${renderCoverMedia(w)}</div>
+                <div class="min-w-0 flex-1 space-y-1">
+                  <span class="px-2 py-0.5 rounded-md accent-soft-bg accent-text text-[10px] font-extrabold">${fmtLbl} • ★ ${w.sayroCount ? w.sayroAvg : w.malScore}</span>
+                  <h4 class="text-sm font-extrabold text-white truncate">${escapeHTML(loc(w.title))}</h4>
+                  <p class="text-[11px] text-zinc-400 truncate">${escapeHTML(loc(w.author))}</p>
+                </div>
+              </div>
+              <textarea id="sw-note-inp" rows="2" maxlength="1000" placeholder="${isAr ? 'أضف كلامك أو توصيتك عن العمل (اختياري)...' : 'Add a note about this work (optional)...'}" class="w-full bg-[#0a0b0f] border border-white/15 focus:border-white/35 rounded-2xl p-3 text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none"></textarea>
+              <div class="space-y-2">
+                <p class="text-[11px] font-bold text-zinc-400">${isAr ? 'اختر المحادثة أو المجموعة للإرسال الفوري:' : 'Tap a chat or group to send immediately:'}</p>
+                ${dms.map(c => {
+                  const pUid = c.peerUid || (c.participants || []).find(id => !me || id !== me.uid) || '';
+                  const pRec = (state.publicUsers || {})[pUid];
+                  const pName = (pRec && pRec.name) || c.peerName || 'DM';
+                  return `<button type="button" onclick="confirmSendSharedWork('dm', '${escapeHTML(c.id)}')" class="w-full p-2.5 rounded-xl bg-[#0e1017] hover:bg-[#181b25] border border-white/[0.08] flex items-center justify-between gap-2.5 active:scale-[0.98] transition">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      ${renderAvatarBadge('w-9 h-9', 'text-xs', pRec?.avatarUrl, pRec?.avatarEmoji, pRec?.avatarBg, pName.charAt(0))}
+                      <span class="text-xs font-extrabold text-white truncate">${escapeHTML(pName)}</span>
+                    </div>
+                    <span class="px-3 py-1 rounded-lg accent-bg text-white text-[11px] font-extrabold shrink-0">${isAr ? 'إرسال' : 'Send'}</span>
+                  </button>`;
+                }).join('')}
+                ${grps.map(g => `
+                  <button type="button" onclick="confirmSendSharedWork('group', '${escapeHTML(g.id)}')" class="w-full p-2.5 rounded-xl bg-[#0e1017] hover:bg-[#181b25] border border-white/[0.08] flex items-center justify-between gap-2.5 active:scale-[0.98] transition">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="w-9 h-9 rounded-xl accent-soft-bg border border-white/10 flex items-center justify-center text-sm shrink-0">${g.privacy === 'private' ? '🔒' : '🌐'}</span>
+                      <span class="text-xs font-extrabold text-white truncate">${escapeHTML(g.name)}</span>
+                    </div>
+                    <span class="px-3 py-1 rounded-lg accent-bg text-white text-[11px] font-extrabold shrink-0">${isAr ? 'إرسال' : 'Send'}</span>
+                  </button>`).join('')}
+                ${(!dms.length && !grps.length) ? `<p class="text-xs text-zinc-500 text-center py-4">${isAr ? 'لا توجد محادثات أو مجموعات بعد — ابدأ محادثة من تبويب الشات أولاً.' : 'No chats or groups yet — start one in Chat first.'}</p>` : ''}
+              </div>
+            </div>`;
+          return;
+        }
+
+        if (titleEl) titleEl.textContent = isAr ? 'إرسال العمل في المحادثة' : 'Send Work in Chat';
+        if (subEl) subEl.textContent = isAr ? 'أضف تعليقك إن رغبت ثم اضغط إرسال' : 'Add an optional note and hit Send';
+        bodyEl.innerHTML = `
+          <div class="flex-1 overflow-y-auto overscroll-contain p-4 space-y-4">
+            <div class="p-3.5 rounded-2xl bg-[#0e1017] border border-white/15 flex items-center gap-3.5 shadow-lg">
+              <div class="w-16 sm:w-20 aspect-[5/7] rounded-xl overflow-hidden shrink-0 border border-white/15 shadow-md">${renderCoverMedia(w)}</div>
+              <div class="min-w-0 flex-1 space-y-1.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-md ${w.format === 'anime' ? 'bg-violet-500/25 text-violet-200' : 'bg-white/10 text-zinc-200'} text-[10px] font-extrabold">${fmtLbl}</span>
+                  <span class="px-2 py-0.5 rounded-md bg-white/[0.07] text-amber-400 text-[10px] font-extrabold font-latin">★ ${w.sayroCount ? w.sayroAvg : w.malScore}</span>
+                  <span class="text-[10px] text-zinc-400 font-latin">${w.year || ''}</span>
+                </div>
+                <h4 class="text-sm sm:text-base font-extrabold text-white leading-snug">${escapeHTML(loc(w.title))}</h4>
+                <button type="button" onclick="clearSelectedShareWork()" class="text-[11px] font-bold accent-text hover:underline">${isAr ? '↺ اختيار عمل آخر' : '↺ Pick another work'}</button>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="text-[11px] font-bold text-zinc-400 block">${isAr ? 'رسالتك مع العمل (اختياري):' : 'Your note (optional):'}</label>
+              <textarea id="sw-note-inp" rows="3" maxlength="1000" placeholder="${isAr ? 'مثال: شوف هذا العمل رهيب جداً، أنصحك تبدأ فيه اليوم...' : 'e.g. You have to check this one out!'}" class="w-full bg-[#0a0b0f] border border-white/15 focus:border-white/35 rounded-2xl p-3.5 text-sm text-white placeholder-zinc-500 focus:outline-none"></textarea>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+              <button type="button" onclick="clearSelectedShareWork()" class="py-3 rounded-2xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-zinc-200 text-xs sm:text-sm font-bold active:scale-95">${isAr ? 'تغيير العمل' : 'Change'}</button>
+              <button type="button" onclick="confirmSendSharedWork()" class="py-3 rounded-2xl accent-bg text-white text-xs sm:text-sm font-extrabold shadow-lg active:scale-95 flex items-center justify-center gap-1.5"><span>✨</span><span>${isAr ? 'إرسال العمل' : 'Send Work'}</span></button>
+            </div>
+          </div>`;
+        setTimeout(() => document.getElementById('sw-note-inp')?.focus(), 50);
+        return;
+      }
+
+      if (titleEl) titleEl.textContent = isAr ? 'مشاركة عمل من سايرو' : 'Share a SAYRØ Work';
+      if (subEl) subEl.textContent = isAr ? 'اختر أنمي أو مانجا أو مانهوا لإرساله كبطاقة تفاعلية' : 'Pick an anime, manga, or manhwa to share as an interactive card';
+      bodyEl.innerHTML = `
+        <div class="p-3.5 border-b border-white/[0.08] space-y-2.5 shrink-0 bg-[#0b0d14]">
+          <div class="flex items-center gap-2 bg-[#12141c] border border-white/10 focus-within:border-white/30 rounded-xl px-3 py-2">
+            <svg class="w-4 h-4 text-zinc-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+            <input id="sw-search-inp" type="text" value="${escapeHTML(swPickerQuery)}" oninput="onShareWorkSearch(this.value)" placeholder="${isAr ? 'ابحث باسم العمل (عربي أو إنجليزي)...' : 'Search works...'}" class="flex-1 bg-transparent text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none" />
+          </div>
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            ${[
+              ['all', isAr ? 'الكل' : 'All'],
+              ['anime', isAr ? 'أنمي' : 'Anime'],
+              ['manga', isAr ? 'مانجا' : 'Manga'],
+              ['manhwa', isAr ? 'مانهوا' : 'Manhwa'],
+              ['library', isAr ? 'مكتبتي' : 'Library']
+            ].map(([k, lbl]) => `
+              <button type="button" onclick="setShareWorkFilter('${k}')" class="px-3 py-1 rounded-xl text-[11px] font-extrabold shrink-0 transition ${swPickerFilter === k ? 'accent-bg text-white shadow' : 'bg-[#12141c] border border-white/10 text-zinc-400 hover:text-white'}">${lbl}</button>`).join('')}
+          </div>
+        </div>
+        <div id="sw-picker-grid" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 grid grid-cols-3 sm:grid-cols-4 gap-2.5"></div>`;
+      renderShareWorkPickerGrid();
+      setTimeout(() => document.getElementById('sw-search-inp')?.focus(), 50);
     }
 
     function renderSocialHubBody() {
@@ -9017,7 +9606,9 @@
                 const sEmoji = (senderRec && senderRec.avatarEmoji) || m.avatarEmoji;
                 const sBg = (senderRec && senderRec.avatarBg) || m.avatarBg;
                 const sOwner = Boolean((senderRec && senderRec.isOwner) || m.isOwner);
-                const isSeen = activeChatType === 'dm' && mine && peerReadTs >= Number(m.ts || 0);
+                const peerReadMsgId = (activeChatType === 'dm' && peerUid && room.lastReadMsgId) ? room.lastReadMsgId[peerUid] : '';
+                const peerUnreadForPeer = (activeChatType === 'dm' && peerUid && room.unreadCounts) ? Number(room.unreadCounts[peerUid] || 0) : -1;
+                const isSeen = activeChatType === 'dm' && mine && (peerReadTs >= Number(m.ts || 0) || (peerReadMsgId && peerReadMsgId === m.id) || (peerUnreadForPeer === 0 && peerReadTs > 0));
                 const isLastMine = mine && m.id === lastMyMsgId;
                 return `
                   <div class="flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'}">
@@ -9031,8 +9622,9 @@
                           <span class="font-extrabold">${escapeHTML(sName)}</span>
                           ${sOwner ? ownerBadgeHTML() : ''}
                         </button>` : ''}
-                      <div class="px-3.5 py-2.5 ${mine ? 'sh-bubble-mine' : 'sh-bubble-other'}">
-                        <p class="text-[13px] sm:text-sm leading-relaxed break-words whitespace-pre-wrap">${escapeHTML(m.text)}</p>
+                      <div class="px-3 py-2.5 ${mine ? 'sh-bubble-mine' : 'sh-bubble-other'}">
+                        ${m.sharedWork ? renderSharedWorkCardHTML(m.sharedWork, mine) : ''}
+                        ${m.text ? `<p class="text-[13px] sm:text-sm leading-relaxed break-words whitespace-pre-wrap px-0.5">${escapeHTML(m.text)}</p>` : ''}
                         <div class="flex items-center justify-end gap-1.5 mt-1 text-[10px] ${mine ? 'text-white/75' : 'text-zinc-500'}">
                           <span>${timeAgo(m.ts)}</span>
                           ${mine && activeChatType === 'dm' ? `
@@ -9051,9 +9643,12 @@
                 </div>`}
             </div>
 
-            <!-- Pinned Flush Glass Composer Bar -->
+            <!-- Pinned Flush Glass Composer Bar (with Share Work Button) -->
             <form onsubmit="sendSocialMessage(event)" class="sh-composer-bar shrink-0 flex items-center gap-2">
-              <input id="sh-msg-inp" type="text" maxlength="1500" autocomplete="off" onfocus="setTimeout(syncSocialHubViewport, 120)" placeholder="${isAr ? 'اكتب رسالتك...' : 'Message...'}" class="flex-1 bg-[#161924] border border-white/15 focus:border-white/35 rounded-full px-4 py-2.5 text-white placeholder-zinc-500 focus:outline-none transition" />
+              <input id="sh-msg-inp" type="text" maxlength="1500" autocomplete="off" onfocus="setTimeout(syncSocialHubViewport, 120)" placeholder="${isAr ? 'اكتب رسالتك...' : 'Message...'}" class="flex-1 min-w-0 bg-[#161924] border border-white/15 focus:border-white/35 rounded-full px-4 py-2.5 text-white placeholder-zinc-500 focus:outline-none transition" />
+              <button type="button" onclick="openShareWorkPicker()" title="${isAr ? 'مشاركة عمل من الموقع' : 'Share a work'}" aria-label="${isAr ? 'مشاركة عمل' : 'Share work'}" class="w-11 h-11 rounded-full bg-[#181b25] hover:bg-white/15 border border-white/15 hover:border-white/30 text-zinc-200 hover:text-white flex items-center justify-center active:scale-90 shrink-0 transition">
+                <svg class="w-5 h-5 accent-text" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v10a2 2 0 01-2 2H6a2 2 0 01-2-2V6z"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 11v4m-2-2h4"/></svg>
+              </button>
               <button type="submit" aria-label="${isAr ? 'إرسال' : 'Send'}" class="w-11 h-11 rounded-full accent-bg text-white flex items-center justify-center shadow-lg active:scale-90 shrink-0 transition">
                 <svg class="w-5 h-5 ${isRtlDir ? '-scale-x-100' : ''}" fill="currentColor" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
               </button>
@@ -9442,7 +10037,7 @@
           </div>
           <div class="grid grid-cols-5 gap-2">
             ${themeMeta.map(tm => `
-              <button type="button" onclick="state.theme='${tm.k}';document.body.setAttribute('data-theme','${tm.k}');saveState();renderProfileSettingsMenu();" class="py-2 rounded-xl border flex flex-col items-center gap-1.5 transition active:scale-95 ${state.theme === tm.k ? 'border-white bg-white/10 text-white' : 'border-white/10 bg-[#0a0b0f] text-zinc-400 hover:text-white'}">
+              <button type="button" onclick="setSiteTheme('${tm.k}')" class="py-2 rounded-xl border flex flex-col items-center gap-1.5 transition active:scale-95 ${state.theme === tm.k ? 'border-white bg-white/10 text-white' : 'border-white/10 bg-[#0a0b0f] text-zinc-400 hover:text-white'}">
                 <span class="w-4 h-4 rounded-full" style="background:${tm.hex}"></span>
                 <span class="text-[10px] font-bold">${isAr ? tm.ar : tm.en}</span>
               </button>`).join('')}
@@ -9519,7 +10114,6 @@
     // 18. EXPOSE TO WINDOW & IMMEDIATE SYNCHRONOUS BOOT
     // -----------------------------------------------------------------------
     Object.assign(window, {
-      state, saveState, syncOwnerCatalogCloud,
       handleBrandTap, switchView, cycleTheme, toggleSiteLang, openSearchModal, closeSearchModal, renderInstantSearch,
       openRandomManga, openQuickUploadModal, closeQuickUploadModal, handleQuickFileChange, launchQuickUpload,
       openAccountModal, closeAccountModal, handleAuthSubmit, handleSignOut,
@@ -9568,8 +10162,118 @@
       openOwnerAnimeEpisodes, ownerCancelAnimeEpEdit,
       saveDisplayNameQuick, togglePrivateAccount, setDmPrivacy, toggleBlockUser,
       openFollowListModal, closeFollowListModal, toggleFollowFromList,
-      syncSocialHubViewport, onShDmSearchInput, toggleShCreateGroup, toggleShJoinCode, onShGroupSearch
+      syncSocialHubViewport, onShDmSearchInput, toggleShCreateGroup, toggleShJoinCode, onShGroupSearch,
+      setSiteTheme, clearAnimeHistory, clearReadingHistory, ownerForceSyncCloud,
+      openShareWorkPicker, openQuickShareToChat, closeShareWorkPicker, setShareWorkFilter,
+      onShareWorkSearch, selectWorkToShare, clearSelectedShareWork, confirmSendSharedWork, openSharedWorkFromChat
     });
+
+    // --- UNIVERSAL RIGHT-EDGE SWIPE-BACK GESTURE (Chat, Work Detail, Anime Player, Profiles, Settings) ---
+    (() => {
+      let gSwipeActive = false;
+      let gStartX = 0, gStartY = 0, gSide = 'right', gReady = false, gTarget = null;
+      let gHapticFired = false;
+
+      function getTopmostSwipeTarget() {
+        const isOpen = (id) => {
+          const el = document.getElementById(id);
+          return Boolean(el && !el.classList.contains('hidden'));
+        };
+        if (isOpen('reader-overlay')) return null;
+        const isAr = state.lang === 'ar';
+        if (isOpen('share-work-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeShareWorkPicker };
+        if (isOpen('follow-list-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeFollowListModal };
+        if (isOpen('public-profile-overlay')) return { label: isAr ? 'رجوع' : 'Back', fn: closePublicProfile };
+        if (isOpen('profile-settings-overlay')) return { label: isAr ? 'رجوع' : 'Back', fn: closeProfileSettingsMenu };
+        if (isOpen('social-hub-overlay')) {
+          if (activeChatId) return { label: isAr ? 'المحادثات' : 'Chats', fn: exitSocialChatRoom };
+          return { label: isAr ? 'خروج' : 'Exit', fn: closeSocialHub };
+        }
+        if (isOpen('full-comments-overlay')) return { label: isAr ? 'رجوع' : 'Back', fn: closeFullCommentsPage };
+        if (isOpen('creator-works-overlay')) return { label: isAr ? 'رجوع' : 'Back', fn: closeCreatorWorks };
+        if (isOpen('anime-player-overlay') && !animePlayer.locked) return { label: isAr ? 'خروج' : 'Exit', fn: closeAnimePlayer };
+        if (isOpen('detail-modal')) return { label: isAr ? 'رجوع' : 'Back', fn: closeDetailModal };
+        return null;
+      }
+
+      function resetGlobalSwipePill() {
+        const pill = document.getElementById('global-edge-exit-pill');
+        if (pill) {
+          pill.style.opacity = '0';
+          pill.style.transform = 'translateY(-50%) scale(0.85)';
+          pill.classList.remove('ready');
+        }
+        gSwipeActive = false; gReady = false; gTarget = null; gHapticFired = false;
+      }
+
+      document.addEventListener('touchstart', (e) => {
+        if (!e.touches || e.touches.length !== 1) return;
+        const targetInfo = getTopmostSwipeTarget();
+        if (!targetInfo) return;
+        const tNode = e.target;
+        if (tNode && tNode.closest('input[type="range"], #ap-progress-wrap, .shelf-track, .hero-viewport')) return;
+        const pt = e.touches[0];
+        const vw = window.innerWidth || 375;
+        const isRtl = document.documentElement.dir === 'rtl';
+        if (pt.clientX >= vw - 34) {
+          gSwipeActive = true; gSide = 'right'; gStartX = pt.clientX; gStartY = pt.clientY; gReady = false; gTarget = targetInfo; gHapticFired = false;
+        } else if (!isRtl && pt.clientX <= 34) {
+          gSwipeActive = true; gSide = 'left'; gStartX = pt.clientX; gStartY = pt.clientY; gReady = false; gTarget = targetInfo; gHapticFired = false;
+        }
+      }, { passive: true });
+
+      document.addEventListener('touchmove', (e) => {
+        if (!gSwipeActive || !gTarget || !e.touches || !e.touches[0]) return;
+        const pt = e.touches[0];
+        const dx = pt.clientX - gStartX;
+        const dy = Math.abs(pt.clientY - gStartY);
+        const pull = gSide === 'right' ? -dx : dx;
+        if (dy > 75 && pull < 45) { resetGlobalSwipePill(); return; }
+        if (pull > 14) {
+          const pill = document.getElementById('global-edge-exit-pill');
+          const icon = document.getElementById('global-edge-exit-icon');
+          const lbl = document.getElementById('global-edge-exit-lbl');
+          if (pill) {
+            const prog = Math.min(1, pull / 82);
+            pill.style.right = gSide === 'right' ? `${Math.min(26, pull * 0.32)}px` : 'auto';
+            pill.style.left = gSide === 'left' ? `${Math.min(26, pull * 0.32)}px` : 'auto';
+            pill.style.opacity = String(0.32 + prog * 0.68);
+            pill.style.transform = `translateY(-50%) scale(${0.88 + prog * 0.14})`;
+            const nowReady = pull >= 78;
+            pill.classList.toggle('ready', nowReady);
+            if (nowReady && !gHapticFired) {
+              gHapticFired = true;
+              try { if (navigator.vibrate) navigator.vibrate(12); } catch {}
+            }
+            gReady = nowReady;
+          }
+          if (icon) {
+            icon.innerHTML = gSide === 'right'
+              ? '<path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>'
+              : '<path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>';
+          }
+          if (lbl) lbl.textContent = gTarget.label;
+        }
+      }, { passive: true });
+
+      document.addEventListener('touchend', () => {
+        if (gSwipeActive && gReady && gTarget) {
+          const action = gTarget.fn;
+          resetGlobalSwipePill();
+          action();
+          return;
+        }
+        if (gSwipeActive) resetGlobalSwipePill();
+      }, { passive: true });
+
+      document.addEventListener('touchcancel', () => { if (gSwipeActive) resetGlobalSwipePill(); }, { passive: true });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') refreshSocialInboxFromCloud();
+      });
+      window.addEventListener('focus', () => refreshSocialInboxFromCloud());
+      window.addEventListener('online', () => refreshSocialInboxFromCloud());
+    })();
 
     document.addEventListener('keydown', e => {
       const readerOpen = !document.getElementById('reader-overlay').classList.contains('hidden');
@@ -9583,6 +10287,7 @@
       else if (e.key === 'Escape') {
         closeSearchModal(); closeListPicker(); closeDetailModal(); closeOwnerModal(); closeQuickUploadModal(); closeAccountModal();
         if (readerOpen) closeReader();
+        if (!document.getElementById('share-work-modal')?.classList.contains('hidden')) { closeShareWorkPicker(); return; }
         if (!document.getElementById('follow-list-modal')?.classList.contains('hidden')) { closeFollowListModal(); return; }
         if (!document.getElementById('profile-settings-overlay')?.classList.contains('hidden')) { closeProfileSettingsMenu(); return; }
         if (!document.getElementById('social-hub-overlay')?.classList.contains('hidden')) { closeSocialHub(); return; }
