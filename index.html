@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0a0b0f" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.tailwindcss.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: http: data: blob:; media-src 'self' https: http: blob:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://*.workers.dev https://graphql.anilist.co https://api.jikan.moe https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https: wss:; worker-src 'self' blob: https://cdnjs.cloudflare.com; frame-src 'self' https: http:; object-src 'none'; base-uri 'self';" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -837,6 +838,37 @@
       pointer-events: none;
     }
 
+    /* Threaded Comments Hierarchy Lines (RTL & LTR Safe) */
+    .comment-thread-branch {
+      position: relative;
+      padding-inline-start: 14px;
+      margin-inline-start: 8px;
+      border-inline-start: 2px solid rgba(255, 255, 255, 0.11);
+      transition: border-color 0.2s ease;
+    }
+    .comment-thread-branch:hover {
+      border-inline-start-color: rgba(255, 255, 255, 0.24);
+    }
+    .comment-thread-node {
+      position: relative;
+    }
+    .comment-thread-node::before {
+      content: '';
+      position: absolute;
+      top: 16px;
+      inset-inline-start: -16px;
+      width: 14px;
+      height: 12px;
+      border-bottom: 2px solid rgba(255, 255, 255, 0.13);
+      border-inline-start: 2px solid rgba(255, 255, 255, 0.13);
+      border-bottom-left-radius: 8px;
+      pointer-events: none;
+    }
+    html[dir="rtl"] .comment-thread-node::before {
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 8px;
+    }
+
     /* Universal Safeguard: .hidden ALWAYS wins over any custom ID/class display rule */
     .hidden { display: none !important; }
 
@@ -1512,6 +1544,14 @@
         <span id="pwa-update-lbl" class="text-xs font-extrabold text-white truncate">تحديث جديد متوفر لسايرو</span>
       </div>
       <button type="button" id="pwa-update-btn" onclick="applyPwaUpdate()" class="px-3.5 py-1.5 rounded-xl accent-bg text-white text-xs font-extrabold shrink-0 active:scale-95">تحديث الآن</button>
+    </div>
+  </div>
+
+  <!-- ============================ DELETE ACCOUNT CONFIRMATION MODAL ============================ -->
+  <div id="delete-account-modal" class="hidden fixed inset-0 z-[95] flex items-end sm:items-center justify-center sm:p-4 bg-black/86 backdrop-blur-md">
+    <div onclick="closeDeleteAccountModal()" class="absolute inset-0"></div>
+    <div class="relative w-full sm:max-w-md surface-panel rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl border-rose-500/35 animate-modal-in z-10">
+      <div id="delete-account-modal-body" class="p-5 sm:p-6 space-y-4"></div>
     </div>
   </div>
 
@@ -4019,7 +4059,7 @@
     ];
     const ALL_OVERLAY_IDS = STANDALONE_SCREEN_IDS.concat([
       'follow-list-modal', 'share-work-modal', 'taste-card-modal',
-      'pwa-install-modal', 'owner-modal', 'quick-upload-modal', 'watch-party-picker-modal', 'daily-guess-modal', 'read-along-picker-modal', 'group-poll-modal', 'group-taste-modal', 'schedule-modal', 'leaderboard-modal'
+      'pwa-install-modal', 'owner-modal', 'quick-upload-modal', 'watch-party-picker-modal', 'daily-guess-modal', 'read-along-picker-modal', 'group-poll-modal', 'group-taste-modal', 'schedule-modal', 'leaderboard-modal', 'delete-account-modal'
     ]);
 
     function syncBaseShellVisibility() {
@@ -4342,6 +4382,81 @@
       }
     }
 
+    let pendingDeleteCommentKey = null;
+
+    function requestDeleteComment(scope, targetId, cid, replyId) {
+      const key = `${scope}:${targetId}:${cid}:${replyId || ''}`;
+      pendingDeleteCommentKey = (pendingDeleteCommentKey === key) ? null : key;
+      refreshCommentScope(scope, targetId);
+    }
+
+    function cancelDeleteComment(scope, targetId) {
+      pendingDeleteCommentKey = null;
+      refreshCommentScope(scope, targetId);
+    }
+
+    function scrollToCommentNode(nodeDomId) {
+      if (!nodeDomId) return;
+      const el = document.getElementById(nodeDomId);
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.remove('sh-msg-highlight');
+      void el.offsetWidth;
+      el.classList.add('sh-msg-highlight');
+    }
+
+    function buildReplyTree(replies) {
+      const list = Array.isArray(replies) ? replies.filter(r => r && r.id) : [];
+      const byId = new Map();
+      list.forEach(r => byId.set(r.id, { reply: r, children: [] }));
+      const roots = [];
+
+      const hasCycle = (childId, parentId) => {
+        let cur = parentId;
+        const seen = new Set([childId]);
+        while (cur) {
+          if (seen.has(cur)) return true;
+          seen.add(cur);
+          const pNode = byId.get(cur);
+          cur = pNode && pNode.reply ? pNode.reply.parentId : null;
+        }
+        return false;
+      };
+
+      list.forEach(r => {
+        const node = byId.get(r.id);
+        const pid = r.parentId || null;
+        if (pid && byId.has(pid) && !hasCycle(r.id, pid)) {
+          byId.get(pid).children.push(node);
+        } else {
+          roots.push(node);
+        }
+      });
+
+      const sortTree = (arr) => {
+        arr.sort((a, b) => Number(a.reply.ts || 0) - Number(b.reply.ts || 0));
+        arr.forEach(n => sortTree(n.children));
+      };
+      sortTree(roots);
+      return { roots, byId };
+    }
+
+    function pruneDeadDeletedReplies(replies) {
+      const arr = Array.isArray(replies) ? replies.slice() : [];
+      let changed = true;
+      while (changed) {
+        changed = false;
+        const referencedParents = new Set(arr.map(r => r && r.parentId).filter(Boolean));
+        for (let i = arr.length - 1; i >= 0; i--) {
+          if (arr[i] && arr[i].deleted && !referencedParents.has(arr[i].id)) {
+            arr.splice(i, 1);
+            changed = true;
+          }
+        }
+      }
+      return arr;
+    }
+
     async function toggleCommentLike(scope, targetId, cid, replyId) {
       if (!fb.user || fb.user.isAnonymous) {
         showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً للتفاعل مع التعليقات' : 'Sign in first to like comments', 'danger');
@@ -4352,7 +4467,7 @@
       if (!c) return;
       const uid = fb.user.uid;
       const targetObj = replyId ? ((c.replies || []).find(r => r.id === replyId)) : c;
-      if (!targetObj) return;
+      if (!targetObj || targetObj.deleted) return;
       const likeKey = replyId ? `${cid}__${replyId}` : cid;
       if (!state.likedComments) state.likedComments = {};
       if (!Array.isArray(targetObj.likedBy)) targetObj.likedBy = [];
@@ -4373,13 +4488,19 @@
         : { likes: c.likes, likedBy: c.likedBy });
     }
 
-    function toggleReplyForm(scope, targetId, cid) {
-      const key = `${scope}:${targetId}:${cid}`;
+    function toggleReplyForm(scope, targetId, cid, parentReplyId = '') {
+      const pid = parentReplyId ? String(parentReplyId) : '';
+      const key = `${scope}:${targetId}:${cid}:${pid}`;
       activeReplyTarget = (activeReplyTarget === key) ? null : key;
+      pendingDeleteCommentKey = null;
       refreshCommentScope(scope, targetId);
+      if (activeReplyTarget === key) {
+        const inpId = `rep-inp-${scope}-${cid}${pid ? '-' + pid : ''}`;
+        setTimeout(() => document.getElementById(inpId)?.focus(), 40);
+      }
     }
 
-    async function submitCommentReply(scope, targetId, cid, inputId, spoilerId) {
+    async function submitCommentReply(scope, targetId, cid, inputId, spoilerId, parentReplyId = '') {
       const inp = document.getElementById(inputId);
       const sp = document.getElementById(spoilerId);
       const text = (inp ? inp.value.trim() : '').slice(0, 800);
@@ -4394,8 +4515,16 @@
       if (!Array.isArray(c.replies)) c.replies = [];
       const u = getActiveUser();
       const prof = state.userProfile || {};
+      const pid = parentReplyId ? String(parentReplyId) : null;
+      const parentReply = pid ? c.replies.find(x => x && x.id === pid) : null;
+      const replyToUid = parentReply ? (parentReply.uid || '') : (c.uid || '');
+      const replyToAuthor = parentReply ? (parentReply.author || '') : (c.author || '');
+
       const replyObj = {
         id: 'rep-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        parentId: parentReply ? parentReply.id : null,
+        replyToUid,
+        replyToAuthor,
         author: u ? u.name : 'SAYRØ Reader',
         uid: fb.user.uid,
         avatarUrl: sanitizeURL(prof.avatarUrl || ''),
@@ -4405,6 +4534,7 @@
         spoiler: Boolean(sp && sp.checked),
         likes: 0,
         likedBy: [],
+        deleted: false,
         ts: Date.now()
       };
       c.replies.push(replyObj);
@@ -4415,11 +4545,25 @@
     }
 
     async function deleteScopedComment(scope, targetId, cid, replyId) {
+      pendingDeleteCommentKey = null;
       const bucket = getCommentBucket(scope, targetId);
       if (replyId) {
         const c = bucket.find(x => x.id === cid);
         if (c && Array.isArray(c.replies)) {
-          c.replies = c.replies.filter(r => r.id !== replyId);
+          const hasChildren = c.replies.some(r => r && r.parentId === replyId && !r.deleted);
+          if (hasChildren) {
+            const targetRep = c.replies.find(r => r && r.id === replyId);
+            if (targetRep) {
+              targetRep.deleted = true;
+              targetRep.text = '';
+              targetRep.spoiler = false;
+              targetRep.likes = 0;
+              targetRep.likedBy = [];
+            }
+          } else {
+            c.replies = c.replies.filter(r => r && r.id !== replyId);
+            c.replies = pruneDeadDeletedReplies(c.replies);
+          }
           saveState();
           refreshCommentScope(scope, targetId);
           await syncCommentCloudUpdate(c, { replies: c.replies });
@@ -4450,6 +4594,9 @@
       const sortMode = getCommentSortMode(scope);
       const list = sortCommentsList(getCommentBucket(scope, targetId), sortMode);
       const u = getActiveUser();
+      const isAr = state.lang === 'ar';
+      const MAX_VISUAL_DEPTH = 3;
+
       const sortTabsHTML = `
         <div class="flex flex-wrap items-center gap-1.5">
           ${[['likes', '🔥 ' + t('sortMostLiked')], ['replies', '💬 ' + t('sortMostReplied')], ['newest', '🕒 ' + t('sortNewest')]].map(([m, lbl]) =>
@@ -4461,64 +4608,132 @@
         return `${sortTabsHTML}<p class="text-xs text-zinc-500 text-center py-5">${t('noCommentsYet')}</p>`;
       }
 
+      const renderReplyFormBox = (cid, pid, replyingToName) => {
+        const repInpId = `rep-inp-${scope}-${cid}${pid ? '-' + pid : ''}`;
+        const repSpId = `rep-sp-${scope}-${cid}${pid ? '-' + pid : ''}`;
+        return `
+          <div class="mt-2 p-2.5 rounded-xl bg-[#090b10] border border-white/15 space-y-2 animate-modal-in">
+            <div class="flex items-center justify-between gap-2 text-[10px]">
+              <span class="text-zinc-400 font-bold truncate">↩ ${isAr ? 'الرد على' : 'Replying to'} <strong class="text-zinc-200">${escapeHTML(replyingToName || '')}</strong></span>
+              <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(cid)}" data-pid="${escapeHTML(pid || '')}" onclick="toggleReplyForm(this.dataset.scope, this.dataset.targetId, this.dataset.cid, this.dataset.pid)" class="text-zinc-400 hover:text-white px-1">✕</button>
+            </div>
+            <textarea id="${escapeHTML(repInpId)}" rows="2" placeholder="${escapeHTML(t('writeReplyPh'))}" class="w-full bg-[#12141c] border border-white/12 rounded-xl p-2.5 text-xs text-white focus:outline-none focus:border-white/30"></textarea>
+            <div class="flex items-center justify-between gap-2">
+              <label class="flex items-center gap-1.5 text-[11px] text-zinc-400 cursor-pointer"><input id="${escapeHTML(repSpId)}" type="checkbox" class="accent-rose-600" /><span>${t('spoilerLbl')}</span></label>
+              <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(cid)}" data-pid="${escapeHTML(pid || '')}" data-inp-id="${escapeHTML(repInpId)}" data-sp-id="${escapeHTML(repSpId)}" onclick="submitCommentReply(this.dataset.scope, this.dataset.targetId, this.dataset.cid, this.dataset.inpId, this.dataset.spId, this.dataset.pid)" class="px-3.5 py-1.5 rounded-lg accent-bg text-white text-xs font-bold active:scale-95">${t('sendReply')}</button>
+            </div>
+          </div>`;
+      };
+
+      const renderReplyNode = (c, node, depth) => {
+        const r = node.reply;
+        const rDomId = `cmt-${scope}-${c.id}-${r.id}`;
+        const parentDomId = r.parentId ? `cmt-${scope}-${c.id}-${r.parentId}` : `cmt-${scope}-${c.id}`;
+        const replyToLabel = r.replyToAuthor || (r.parentId ? '' : c.author) || '';
+        const rLiked = Boolean((u && Array.isArray(r.likedBy) && r.likedBy.includes(u.uid)) || (state.likedComments && state.likedComments[`${c.id}__${r.id}`]));
+        const canDelR = !r.deleted && (ownerUnlocked || (u && u.uid === r.uid) || r.uid === 'guest');
+        const replyKey = `${scope}:${targetId}:${c.id}:${r.id}`;
+        const isReplyingHere = activeReplyTarget === replyKey;
+        const delKey = `${scope}:${targetId}:${c.id}:${r.id}`;
+        const isConfirmDel = pendingDeleteCommentKey === delKey;
+
+        const childrenHTML = node.children.length
+          ? (depth < MAX_VISUAL_DEPTH
+              ? `<div class="comment-thread-branch mt-2 space-y-2">${node.children.map(ch => renderReplyNode(c, ch, depth + 1)).join('')}</div>`
+              : `<div class="mt-2 space-y-2">${node.children.map(ch => renderReplyNode(c, ch, depth + 1)).join('')}</div>`)
+          : '';
+
+        if (r.deleted) {
+          return `
+            <div id="${escapeHTML(rDomId)}" class="comment-thread-node">
+              <div class="px-3 py-2 rounded-xl bg-[#0a0b0f]/55 border border-white/[0.05] text-[11px] text-zinc-500 italic">
+                ${isAr ? 'تم حذف هذا الرد' : 'This reply was deleted'}
+              </div>
+              ${childrenHTML}
+            </div>`;
+        }
+
+        return `
+          <div id="${escapeHTML(rDomId)}" class="comment-thread-node">
+            <div class="p-2.5 sm:p-3 rounded-xl bg-[#0b0d14]/90 border border-white/[0.07] space-y-1.5 transition">
+              <div class="flex items-center justify-between gap-2 text-[10px]">
+                <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                  ${renderAvatarBadge('w-5 h-5', 'text-[9px]', r.avatarUrl, r.avatarEmoji || (r.author || 'U').charAt(0), r.avatarBg, (r.author || 'U').charAt(0))}
+                  <button type="button" data-arg="${escapeHTML(r.uid || '')}" onclick="openPublicProfile(this.dataset.arg)" class="font-bold text-white hover:underline truncate max-w-[130px]">${escapeHTML(r.author)}</button>
+                  ${isVerifiedFounderUid(r.uid) ? ownerBadgeHTML() : ''}
+                  ${replyToLabel ? `
+                    <button type="button" data-arg="${escapeHTML(parentDomId)}" onclick="scrollToCommentNode(this.dataset.arg)" class="inline-flex items-center gap-0.5 text-[10px] font-semibold text-zinc-500 hover:text-zinc-300 transition truncate max-w-[135px]" title="${isAr ? 'الانتقال للرسالة الأصلية' : 'Jump to parent'}">
+                      <span>↩</span><span class="truncate">${escapeHTML(replyToLabel)}</span>
+                    </button>` : ''}
+                </div>
+                <span class="text-zinc-500 shrink-0">${timeAgo(r.ts)}</span>
+              </div>
+              <p onclick="this.classList.add('revealed')" class="text-[11px] sm:text-xs text-zinc-200 leading-relaxed break-words whitespace-pre-wrap ${r.spoiler ? 'spoiler-blur' : ''}" title="${r.spoiler ? escapeHTML(t('spoilerClick')) : ''}">${escapeHTML(r.text)}</p>
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[10px]">
+                <div class="flex items-center gap-2">
+                  <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" data-rid="${escapeHTML(r.id)}" onclick="toggleCommentLike(this.dataset.scope, this.dataset.targetId, this.dataset.cid, this.dataset.rid)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-bold active:scale-90 transition ${rLiked ? 'accent-bg border-transparent text-white' : 'bg-[#12141c] border-white/10 text-zinc-400 hover:text-white'}">♥ <span class="font-latin">${r.likes || 0}</span></button>
+                  <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" data-pid="${escapeHTML(r.id)}" onclick="toggleReplyForm(this.dataset.scope, this.dataset.targetId, this.dataset.cid, this.dataset.pid)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-bold transition ${isReplyingHere ? 'accent-soft-bg accent-border text-white' : 'bg-[#12141c] border-white/10 text-zinc-400 hover:text-white'}">💬 ${t('replyBtn')}</button>
+                </div>
+                ${canDelR ? (isConfirmDel ? `
+                  <div class="inline-flex items-center gap-1.5 bg-rose-500/10 border border-rose-500/35 rounded-full px-2 py-0.5 animate-modal-in">
+                    <span class="text-rose-200 font-bold">${isAr ? 'حذف الرد؟' : 'Delete?'}</span>
+                    <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" data-rid="${escapeHTML(r.id)}" onclick="deleteScopedComment(this.dataset.scope, this.dataset.targetId, this.dataset.cid, this.dataset.rid)" class="px-2 py-0.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-extrabold">${isAr ? 'نعم' : 'Yes'}</button>
+                    <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" onclick="cancelDeleteComment(this.dataset.scope, this.dataset.targetId)" class="px-1.5 py-0.5 rounded-full bg-white/10 text-zinc-300 font-bold">${isAr ? 'إلغاء' : 'No'}</button>
+                  </div>` : `
+                  <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" data-rid="${escapeHTML(r.id)}" onclick="requestDeleteComment(this.dataset.scope, this.dataset.targetId, this.dataset.cid, this.dataset.rid)" class="px-2 py-0.5 rounded-full bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 font-bold transition">🗑️ ${t('delete')}</button>`) : ''}
+              </div>
+              ${isReplyingHere ? renderReplyFormBox(c.id, r.id, r.author) : ''}
+            </div>
+            ${childrenHTML}
+          </div>`;
+      };
+
       return `
         ${sortTabsHTML}
-        <div class="space-y-2.5">
+        <div class="space-y-3">
           ${list.map(c => {
+            const rootDomId = `cmt-${scope}-${c.id}`;
             const liked = Boolean((u && Array.isArray(c.likedBy) && c.likedBy.includes(u.uid)) || (state.likedComments && state.likedComments[c.id]));
             const replies = Array.isArray(c.replies) ? c.replies : [];
-            const replyKey = `${scope}:${targetId}:${c.id}`;
+            const activeRepliesCount = replies.filter(r => r && !r.deleted).length;
+            const { roots: replyRoots } = buildReplyTree(replies);
+            const replyKey = `${scope}:${targetId}:${c.id}:`;
             const isReplying = activeReplyTarget === replyKey;
             const canDel = ownerUnlocked || (u && u.uid === c.uid) || c.uid === 'guest';
-            const repInpId = `rep-inp-${scope}-${c.id}`;
-            const repSpId = `rep-sp-${scope}-${c.id}`;
+            const delKey = `${scope}:${targetId}:${c.id}:`;
+            const isConfirmDel = pendingDeleteCommentKey === delKey;
             return `
-              <div class="p-3.5 rounded-xl ${compact ? 'bg-[#0a0b0f]' : 'bg-[#181b25]'} border ${c.pinned ? 'border-amber-500/35' : 'border-white/[0.07]'} space-y-2 transition">
+              <div id="${escapeHTML(rootDomId)}" class="p-3.5 rounded-2xl ${compact ? 'bg-[#0a0b0f]' : 'bg-[#181b25]'} border ${c.pinned ? 'border-amber-500/40' : 'border-white/[0.08]'} space-y-2 transition">
                 <div class="flex items-center justify-between gap-2 text-[11px]">
                   <div class="flex items-center gap-2 min-w-0">
                     ${renderAvatarBadge('w-6 h-6', 'text-[10px]', c.avatarUrl, c.avatarEmoji || (c.author || 'U').charAt(0), c.avatarBg, (c.author || 'U').charAt(0))}
                     <button type="button" data-arg="${escapeHTML(c.uid || '')}" onclick="openPublicProfile(this.dataset.arg)" class="font-bold text-white hover:underline truncate">${escapeHTML(c.author)}</button>
                     ${isVerifiedFounderUid(c.uid) ? ownerBadgeHTML() : ''}
-                    ${c.pinned ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-bold">📌 ${state.lang === 'ar' ? 'مثبّت' : 'Pinned'}</span>` : ''}
+                    ${c.pinned ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-bold">📌 ${isAr ? 'مثبّت' : 'Pinned'}</span>` : ''}
                   </div>
                   <span class="text-zinc-500 shrink-0">${timeAgo(c.ts)}</span>
                 </div>
-                <p onclick="this.classList.add('revealed')" class="text-xs text-zinc-200 leading-relaxed ${c.spoiler ? 'spoiler-blur' : ''}" title="${c.spoiler ? escapeHTML(t('spoilerClick')) : ''}">${escapeHTML(c.text)}</p>
-                <div class="flex flex-wrap items-center gap-2.5 pt-1 text-[11px]">
-                  <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" onclick="toggleCommentLike(this.dataset.scope, this.dataset.targetId, this.dataset.cid, null)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border font-bold transition active:scale-90 ${liked ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f]/80 border-white/10 text-zinc-300 hover:text-white'}">♥ <span class="font-latin">${c.likes || 0}</span></button>
-                  <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" onclick="toggleReplyForm(this.dataset.scope, this.dataset.targetId, this.dataset.cid)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0a0b0f]/80 border border-white/10 text-zinc-300 hover:text-white font-bold">💬 ${t('replyBtn')}${replies.length ? ` (${replies.length})` : ''}</button>
-                  ${ownerUnlocked ? `<button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" onclick="togglePinComment(this.dataset.scope, this.dataset.targetId, this.dataset.cid)" class="text-amber-300 hover:underline font-bold">📌</button>` : ''}
-                  ${canDel ? `<button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" onclick="deleteScopedComment(this.dataset.scope, this.dataset.targetId, this.dataset.cid, null)" class="text-rose-400 hover:underline">${t('delete')}</button>` : ''}
+                <p onclick="this.classList.add('revealed')" class="text-xs sm:text-[13px] text-zinc-200 leading-relaxed break-words whitespace-pre-wrap ${c.spoiler ? 'spoiler-blur' : ''}" title="${c.spoiler ? escapeHTML(t('spoilerClick')) : ''}">${escapeHTML(c.text)}</p>
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 text-[11px]">
+                  <div class="flex items-center gap-2">
+                    <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" onclick="toggleCommentLike(this.dataset.scope, this.dataset.targetId, this.dataset.cid, null)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border font-bold transition active:scale-90 ${liked ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f]/80 border-white/10 text-zinc-300 hover:text-white'}">♥ <span class="font-latin">${c.likes || 0}</span></button>
+                    <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" onclick="toggleReplyForm(this.dataset.scope, this.dataset.targetId, this.dataset.cid, '')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border font-bold transition ${isReplying ? 'accent-soft-bg accent-border text-white' : 'bg-[#0a0b0f]/80 border-white/10 text-zinc-300 hover:text-white'}">💬 ${t('replyBtn')}${activeRepliesCount ? ` (${activeRepliesCount})` : ''}</button>
+                  </div>
+                  <div class="flex items-center gap-3 ms-auto">
+                    ${ownerUnlocked ? `<button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" onclick="togglePinComment(this.dataset.scope, this.dataset.targetId, this.dataset.cid)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[10px] font-bold transition ${c.pinned ? 'bg-amber-500/20 border-amber-500/40 text-amber-200' : 'bg-[#0a0b0f]/80 border-white/10 text-amber-300 hover:bg-amber-500/15'}">📌 ${c.pinned ? (isAr ? 'إلغاء التثبيت' : 'Unpin') : (isAr ? 'تثبيت' : 'Pin')}</button>` : ''}
+                    ${canDel ? (isConfirmDel ? `
+                      <div class="inline-flex items-center gap-1.5 bg-rose-500/15 border border-rose-500/40 rounded-full px-2.5 py-0.5 text-[10px] animate-modal-in">
+                        <span class="text-rose-200 font-bold">${isAr ? 'تأكيد الحذف؟' : 'Delete?'}</span>
+                        <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" onclick="deleteScopedComment(this.dataset.scope, this.dataset.targetId, this.dataset.cid, null)" class="px-2 py-0.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-extrabold">${isAr ? 'نعم' : 'Yes'}</button>
+                        <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" onclick="cancelDeleteComment(this.dataset.scope, this.dataset.targetId)" class="px-2 py-0.5 rounded-full bg-white/10 text-zinc-200 font-bold">${isAr ? 'إلغاء' : 'Cancel'}</button>
+                      </div>` : `
+                      <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" onclick="requestDeleteComment(this.dataset.scope, this.dataset.targetId, this.dataset.cid, '')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-rose-300 text-[10px] font-bold transition">🗑️ ${t('delete')}</button>`) : ''}
+                  </div>
                 </div>
-                ${isReplying ? `
-                  <div class="pt-2 ps-3 border-s-2 border-white/15 space-y-2 animate-modal-in">
-                    <textarea id="${escapeHTML(repInpId)}" rows="2" placeholder="${escapeHTML(t('writeReplyPh'))}" class="w-full bg-[#0a0b0f] border border-white/15 rounded-xl p-2.5 text-xs text-white focus:outline-none"></textarea>
-                    <div class="flex items-center justify-between gap-2">
-                      <label class="flex items-center gap-1.5 text-[11px] text-zinc-400 cursor-pointer"><input id="${escapeHTML(repSpId)}" type="checkbox" class="accent-rose-600" /><span>${t('spoilerLbl')}</span></label>
-                      <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" data-inp-id="${escapeHTML(repInpId)}" data-sp-id="${escapeHTML(repSpId)}" onclick="submitCommentReply(this.dataset.scope, this.dataset.targetId, this.dataset.cid, this.dataset.inpId, this.dataset.spId)" class="px-3.5 py-1.5 rounded-lg accent-bg text-white text-xs font-bold">${t('sendReply')}</button>
-                    </div>
-                  </div>` : ''}
-                ${replies.length ? `
-                  <div class="pt-2 ps-3.5 border-s-2 border-white/10 space-y-2">
-                    ${replies.map(r => {
-                      const rLiked = Boolean((u && Array.isArray(r.likedBy) && r.likedBy.includes(u.uid)) || (state.likedComments && state.likedComments[`${c.id}__${r.id}`]));
-                      const canDelR = ownerUnlocked || (u && u.uid === r.uid) || r.uid === 'guest';
-                      return `
-                        <div class="p-2.5 rounded-xl bg-[#0a0b0f]/80 border border-white/[0.06] space-y-1">
-                          <div class="flex items-center justify-between gap-2 text-[10px]">
-                            <div class="flex items-center gap-1.5 min-w-0">
-                              ${renderAvatarBadge('w-5 h-5', 'text-[9px]', r.avatarUrl, r.avatarEmoji || (r.author || 'U').charAt(0), r.avatarBg, (r.author || 'U').charAt(0))}
-                              <span class="font-bold text-white truncate">${escapeHTML(r.author)}</span>
-                            </div>
-                            <span class="text-zinc-500">${timeAgo(r.ts)}</span>
-                          </div>
-                          <p onclick="this.classList.add('revealed')" class="text-[11px] text-zinc-200 leading-relaxed ${r.spoiler ? 'spoiler-blur' : ''}">${escapeHTML(r.text)}</p>
-                          <div class="flex items-center gap-2.5 text-[10px]">
-                            <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" data-rid="${escapeHTML(r.id)}" onclick="toggleCommentLike(this.dataset.scope, this.dataset.targetId, this.dataset.cid, this.dataset.rid)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-bold ${rLiked ? 'accent-bg border-transparent text-white' : 'bg-[#12141c] border-white/10 text-zinc-400 hover:text-white'}">♥ ${r.likes || 0}</button>
-                            ${canDelR ? `<button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" data-rid="${escapeHTML(r.id)}" onclick="deleteScopedComment(this.dataset.scope, this.dataset.targetId, this.dataset.cid, this.dataset.rid)" class="text-rose-400 hover:underline">${t('delete')}</button>` : ''}
-                          </div>
-                        </div>`;
-                    }).join('')}
+                ${isReplying ? renderReplyFormBox(c.id, '', c.author) : ''}
+                ${replyRoots.length ? `
+                  <div class="comment-thread-branch mt-2.5 space-y-2">
+                    ${replyRoots.map(node => renderReplyNode(c, node, 1)).join('')}
                   </div>` : ''}
               </div>`;
           }).join('')}
@@ -5401,6 +5616,10 @@
                 ${fb.user && !fb.user.isAnonymous && fb.user.email ? `
                   <button type="button" onclick="handleForgotPassword(true)" class="w-full py-2 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-zinc-200 text-xs font-bold active:scale-95">🔑 ${state.lang === 'ar' ? 'إرسال رابط تغيير كلمة المرور إلى بريدي' : 'Send password reset link to my email'}</button>` : ''}
                 <button type="button" onclick="handleSignOut()" class="w-full py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs sm:text-sm font-bold">${t('signOut')}</button>
+                ${fb.user && !fb.user.isAnonymous ? `
+                  <div class="pt-3 mt-1 border-t border-white/[0.08]">
+                    <button type="button" onclick="openDeleteAccountModal()" class="w-full py-2 rounded-xl bg-transparent hover:bg-rose-500/10 border border-rose-500/20 text-rose-400/90 hover:text-rose-300 text-[11px] font-bold active:scale-95 transition">🗑️ ${state.lang === 'ar' ? 'حذف الحساب نهائياً' : 'Delete Account Permanently'}</button>
+                  </div>` : ''}
               ` : `
                 <form onsubmit="handleAuthSubmit(event, 'signin')" class="space-y-3">
                   <input id="auth-name-input" type="text" placeholder="${escapeHTML(t('displayNamePh'))}" class="w-full bg-[#0a0b0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white" />
@@ -5714,6 +5933,107 @@
       updateAccountHeaderUI();
       if (currentView === 'profile') renderProfileView();
       showToast(t('signOut'));
+    }
+
+    function openDeleteAccountModal() {
+      if (!fb.ready || !fb.user || fb.user.isAnonymous) {
+        showToast(state.lang === 'ar' ? 'سجّل الدخول بحسابك أولاً' : 'Sign in first', 'danger');
+        return;
+      }
+      const isAr = state.lang === 'ar';
+      const isOwnerAcct = isCloudOwner();
+      const expectedPhrase = isOwnerAcct ? OWNER_EMAIL : (isAr ? 'حذف' : 'DELETE');
+      const modal = document.getElementById('delete-account-modal');
+      const body = document.getElementById('delete-account-modal-body');
+      if (!modal || !body) return;
+      modal.classList.remove('hidden');
+      lockBodyScroll();
+      body.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-sm sm:text-base font-extrabold text-rose-300">⚠️ ${isAr ? 'حذف الحساب نهائياً' : 'Delete Account Permanently'}</h3>
+          <button type="button" onclick="closeDeleteAccountModal()" class="w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/15 text-zinc-300 flex items-center justify-center text-xs">✕</button>
+        </div>
+        <div class="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-100 leading-relaxed space-y-1.5">
+          <p class="font-extrabold">${isAr ? 'هذا الإجراء نهائي ولا يمكن التراجع عنه:' : 'This action is permanent and cannot be undone:'}</p>
+          <p class="text-[11px] text-rose-200/90">${isAr ? 'سيتم مسح ملفك الشخصي ومكتبتك المحفوظة في السحابة وحجز اسم المستخدم (@) وحذف حسابك من Firebase.' : 'Your profile, cloud library, @username reservation, and Firebase login will be permanently deleted.'}</p>
+          ${isOwnerAcct ? `<p class="text-[11px] text-amber-300 font-extrabold pt-1">👑 ${isAr ? 'تنبيه هام: هذا هو حساب مالك المنصة! حذف الحساب سيفقدك صلاحية لوحة المالك.' : 'Warning: This is the site owner account!'}</p>` : ''}
+        </div>
+        <div class="space-y-2">
+          <label class="block text-xs text-zinc-300 font-bold">${isAr ? `اكتب «${escapeHTML(expectedPhrase)}» للتأكيد:` : `Type "${escapeHTML(expectedPhrase)}" to confirm:`}</label>
+          <input id="del-acct-confirm-inp" type="text" autocomplete="off" placeholder="${escapeHTML(expectedPhrase)}" oninput="onDeleteAccountInput(this.value)" class="w-full bg-[#0a0b0f] border border-rose-500/35 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-400" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button type="button" onclick="closeDeleteAccountModal()" class="py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-white text-xs font-bold">${isAr ? 'إلغاء' : 'Cancel'}</button>
+          <button type="button" id="del-acct-confirm-btn" disabled onclick="confirmDeleteAccount()" class="py-2.5 rounded-xl bg-rose-600/40 text-white/50 text-xs font-extrabold cursor-not-allowed transition">${isAr ? 'تأكيد الحذف النهائي' : 'Confirm Delete'}</button>
+        </div>`;
+    }
+
+    function closeDeleteAccountModal() {
+      document.getElementById('delete-account-modal')?.classList.add('hidden');
+      unlockBodyScrollIfNoneOpen();
+    }
+
+    function onDeleteAccountInput(val) {
+      const isAr = state.lang === 'ar';
+      const expected = isCloudOwner() ? OWNER_EMAIL : (isAr ? 'حذف' : 'DELETE');
+      const ok = String(val || '').trim().toLowerCase() === expected.toLowerCase();
+      const btn = document.getElementById('del-acct-confirm-btn');
+      if (!btn) return;
+      btn.disabled = !ok;
+      btn.className = ok
+        ? 'py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold active:scale-95 transition'
+        : 'py-2.5 rounded-xl bg-rose-600/40 text-white/50 text-xs font-extrabold cursor-not-allowed transition';
+    }
+
+    async function confirmDeleteAccount() {
+      const isAr = state.lang === 'ar';
+      if (!fb.ready || !fb.auth || !fb.authMod || !fb.user || fb.user.isAnonymous) return;
+      const btn = document.getElementById('del-acct-confirm-btn');
+      if (btn) { btn.disabled = true; btn.textContent = isAr ? '⏳ جاري الحذف...' : '⏳ Deleting...'; }
+      const user = fb.user;
+      const uid = user.uid;
+      const handle = (state.userProfile && state.userProfile.username || '').trim().toLowerCase();
+      const lastSignInMs = Date.parse((user.metadata && user.metadata.lastSignInTime) || '') || 0;
+      if (lastSignInMs && (Date.now() - lastSignInMs) > 4.5 * 60 * 1000) {
+        showToast(isAr
+          ? 'لأمانك: سجّل الخروج ثم سجّل الدخول مرة أخرى، وبعدها اضغط حذف الحساب فوراً.'
+          : 'For security: please sign out, sign back in, then delete your account immediately.', 'danger', 8500);
+        closeDeleteAccountModal();
+        return;
+      }
+      // 1. Delete user's own cloud records while still authenticated
+      try {
+        if (handle) await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'usernames', handle)).catch(() => {});
+        await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'publicUsers', uid)).catch(() => {});
+        await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'users', uid, 'profile', 'data')).catch(() => {});
+      } catch {}
+      // 2. Delete Firebase Auth account
+      try {
+        await fb.authMod.deleteUser(user);
+      } catch (err) {
+        if (err && err.code === 'auth/requires-recent-login') {
+          showToast(isAr
+            ? 'لأمانك: سجّل الخروج ثم سجّل الدخول مرة أخرى، وبعدها اضغط حذف الحساب فوراً.'
+            : 'For security: please sign out, sign back in, then delete your account immediately.', 'danger', 8500);
+        } else {
+          showToast(formatAuthError(err), 'danger', 7000);
+        }
+        closeDeleteAccountModal();
+        return;
+      }
+      clearAuthenticatedCloudSubs();
+      ownerUnlocked = false;
+      state.localUser = null;
+      state.library = {};
+      state.following = [];
+      state.chats = {};
+      state.notifications = [];
+      state.userProfile = structuredClone(defaultState.userProfile);
+      saveState();
+      closeDeleteAccountModal();
+      updateAccountHeaderUI();
+      if (currentView === 'profile') renderProfileView();
+      showToast(isAr ? 'تم حذف حسابك نهائياً.' : 'Your account has been permanently deleted.', undefined, 6000);
     }
 
     // -----------------------------------------------------------------------
@@ -7714,41 +8034,194 @@
       }
     }
 
+    let ownerChapterSaving = false;
+    const cloudSyncedChapterIds = new Set();
+
+    function encodeCanvasUnderLimit(canvas, maxChars = 340000) {
+      let curCanvas = canvas;
+      const qualities = [0.78, 0.66, 0.54, 0.42];
+      for (const q of qualities) {
+        const out = curCanvas.toDataURL('image/jpeg', q);
+        if (out.length <= maxChars) return out;
+      }
+      const c2 = document.createElement('canvas');
+      c2.width = Math.max(1, Math.round(curCanvas.width * 0.72));
+      c2.height = Math.max(1, Math.round(curCanvas.height * 0.72));
+      c2.getContext('2d').drawImage(curCanvas, 0, 0, c2.width, c2.height);
+      return c2.toDataURL('image/jpeg', 0.58);
+    }
+
+    function compressChapterImageFile(file, maxW = 1080, maxChars = 340000) {
+      return new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const ratio = Math.min(1, maxW / Math.max(1, img.width));
+            const c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(img.width * ratio));
+            c.height = Math.max(1, Math.round(img.height * ratio));
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            resolve(encodeCanvasUnderLimit(c, maxChars));
+          };
+          img.onerror = () => resolve(fr.result);
+          img.src = fr.result;
+        };
+        fr.onerror = () => reject(new Error('READ_ERR'));
+        fr.readAsDataURL(file);
+      });
+    }
+
+    function setOwnerChUploadUI(busy, statusText, pct) {
+      const btn = document.getElementById('och-save-btn');
+      const st = document.getElementById('och-status');
+      const pWrap = document.getElementById('och-progress-wrap');
+      const pFill = document.getElementById('och-progress-fill');
+      if (btn) {
+        btn.disabled = busy;
+        btn.classList.toggle('opacity-65', busy);
+        btn.classList.toggle('cursor-wait', busy);
+        btn.textContent = busy ? (statusText || (state.lang === 'ar' ? '⏳ جاري الحفظ والرفع...' : '⏳ Saving & uploading...')) : (state.lang === 'ar' ? 'حفظ الفصل ورفعه للسحابة ☁️' : 'Save & Publish Chapter ☁️');
+      }
+      if (st && statusText) st.textContent = statusText;
+      if (pWrap && pFill) {
+        if (busy && typeof pct === 'number') {
+          pWrap.classList.remove('hidden');
+          pFill.style.width = `${Math.max(4, Math.min(100, Math.round(pct)))}%`;
+        } else if (!busy) {
+          pWrap.classList.add('hidden');
+          pFill.style.width = '0%';
+        }
+      }
+    }
+
     async function saveOwnerChapter() {
+      if (ownerChapterSaving) return;
+      const isAr = state.lang === 'ar';
       const mangaId = document.getElementById('och-manga').value;
       const number = Number(document.getElementById('och-num').value) || 1;
       const title = document.getElementById('och-title').value.trim();
       const lang = document.getElementById('och-lang').value;
       const urlLines = (document.getElementById('och-urls').value || '').split('\n').map(sanitizeURL).filter(Boolean);
-      const btn = document.getElementById('och-save-btn');
-      btn.disabled = true;
+
+      ownerChapterSaving = true;
+      setOwnerChUploadUI(true, isAr ? '⏳ جاري تجهيز الفصل...' : '⏳ Preparing chapter...', 5);
       try {
         let pages = [];
         if (ownerPdfDoc) {
           const s = Math.max(1, Number(document.getElementById('och-from').value) || 1);
           const e = Math.min(ownerPdfDoc.numPages, Math.max(s, Number(document.getElementById('och-to').value) || s), s + 60);
+          const total = e - s + 1;
           for (let p = s; p <= e; p++) {
+            const done = p - s + 1;
+            setOwnerChUploadUI(true, isAr ? `⏳ جاري تحويل الصفحات (${done} / ${total})...` : `⏳ Converting pages (${done} / ${total})...`, 5 + (done / total) * 45);
             const pg = await ownerPdfDoc.getPage(p);
             const vp0 = pg.getViewport({ scale: 1 });
-            const vp = pg.getViewport({ scale: Math.min(1.7, 1280 / vp0.width) });
+            const vp = pg.getViewport({ scale: Math.min(1.5, 1080 / vp0.width) });
             const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
             await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
-            pages.push(c.toDataURL('image/jpeg', 0.86));
+            pages.push(encodeCanvasUnderLimit(c, 340000));
+            await new Promise(r => setTimeout(r, 0));
           }
         } else if (ownerImgFiles.length) {
-          for (const f of ownerImgFiles) {
-            pages.push(await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(f); }));
+          const total = ownerImgFiles.length;
+          for (let i = 0; i < total; i++) {
+            setOwnerChUploadUI(true, isAr ? `⏳ جاري ضغط الصور (${i + 1} / ${total})...` : `⏳ Compressing images (${i + 1} / ${total})...`, 5 + ((i + 1) / total) * 45);
+            pages.push(await compressChapterImageFile(ownerImgFiles[i], 1080, 340000));
           }
         } else if (urlLines.length) { pages = urlLines; }
-        if (!pages.length) { showToast('Add PDF, images, or URLs', 'danger'); btn.disabled = false; return; }
 
-        const newChObj = { id: `${mangaId}_${lang}_${number}_${Date.now()}`, mangaId, number, title, lang, pages, createdAt: Date.now() };
+        if (!pages.length) {
+          showToast(isAr ? 'اختر ملف PDF أو صوراً أو أضف روابط صفحات أولاً' : 'Add PDF, images, or URLs first', 'danger');
+          return;
+        }
+
+        const newChObj = {
+          id: `${mangaId}_${lang}_${number}_${Date.now()}`,
+          mangaId, number, title, lang, pages, pageCount: pages.length,
+          cloudSynced: false, createdAt: Date.now()
+        };
+        setOwnerChUploadUI(true, isAr ? '💾 جاري الحفظ المحلي...' : '💾 Saving locally...', 55);
         await idbPut('chapters', newChObj);
-        await syncChapterCloud(newChObj);
-        await refreshChapterCounts();
-        showToast(t('chapterSaved'));
+
+        setOwnerChUploadUI(true, isAr ? '☁️ جاري رفع الفصل للسحابة للجميع...' : '☁️ Publishing to cloud...', 60);
+        const cloudRes = await syncChapterCloud(newChObj, (step, total) => {
+          setOwnerChUploadUI(true, isAr ? `☁️ جاري رفع الأجزاء للسحابة (${step} / ${total})...` : `☁️ Uploading chunks (${step} / ${total})...`, 60 + (step / Math.max(1, total)) * 38);
+        });
+
+        if (cloudRes && cloudRes.ok) {
+          newChObj.cloudSynced = true;
+          cloudSyncedChapterIds.add(newChObj.id);
+          await idbPut('chapters', newChObj);
+          ownerPdfDoc = null;
+          ownerImgFiles = [];
+          await refreshChapterCounts();
+          showToast(isAr ? `✅ تم رفع الفصل ${number} بنجاح وسيظهر الآن لجميع المستخدمين!` : `✅ Chapter ${number} published to cloud for all users!`, undefined, 5500);
+        } else {
+          await refreshChapterCounts();
+          const reason = (cloudRes && cloudRes.error) ? ` (${cloudRes.error})` : '';
+          showToast(isAr
+            ? `⚠️ حُفظ الفصل محلياً على جهازك فقط وتعذر رفعه للسحابة${reason} — اضغط زر ☁️ بجانبه لإعادة المحاولة.`
+            : `⚠️ Saved locally only; cloud publish failed${reason} — tap ☁️ next to it to retry.`, 'danger', 8500);
+        }
         renderOwnerModal(); renderCurrentView();
-      } finally { btn.disabled = false; }
+      } catch (err) {
+        logSiteError('SaveChapter', (err && (err.code || err.message)) || 'Failed to save chapter');
+        showToast(isAr ? 'حدث خطأ أثناء حفظ الفصل — حاول مجدداً' : 'Error saving chapter', 'danger');
+      } finally {
+        ownerChapterSaving = false;
+        setOwnerChUploadUI(false, '', 0);
+      }
+    }
+
+    async function resyncOwnerChapter(chId) {
+      if (ownerChapterSaving) return;
+      const isAr = state.lang === 'ar';
+      const all = await idbGetAll('chapters');
+      const ch = all.find(x => x && x.id === chId);
+      if (!ch || !Array.isArray(ch.pages) || !ch.pages.length) {
+        showToast(isAr ? 'لم يتم العثور على صفحات الفصل محلياً' : 'Chapter pages not found locally', 'danger');
+        return;
+      }
+      ownerChapterSaving = true;
+      showToast(isAr ? '☁️ جاري إعادة ضغط ورفع الفصل للسحابة...' : '☁️ Re-uploading chapter to cloud...');
+      try {
+        const cleanPages = [];
+        for (const p of ch.pages) {
+          if (typeof p === 'string' && p.startsWith('data:image/') && p.length > 360000) {
+            const resized = await new Promise(resolve => {
+              const img = new Image();
+              img.onload = () => {
+                const ratio = Math.min(1, 1080 / Math.max(1, img.width));
+                const c = document.createElement('canvas');
+                c.width = Math.max(1, Math.round(img.width * ratio));
+                c.height = Math.max(1, Math.round(img.height * ratio));
+                c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                resolve(encodeCanvasUnderLimit(c, 340000));
+              };
+              img.onerror = () => resolve(p);
+              img.src = p;
+            });
+            cleanPages.push(resized);
+          } else {
+            cleanPages.push(p);
+          }
+        }
+        ch.pages = cleanPages;
+        ch.pageCount = cleanPages.length;
+        const res = await syncChapterCloud(ch);
+        if (res && res.ok) {
+          ch.cloudSynced = true;
+          cloudSyncedChapterIds.add(ch.id);
+          await idbPut('chapters', ch);
+          showToast(isAr ? `✅ تم رفع الفصل ${ch.number} للسحابة وسيظهر الآن للجميع!` : `✅ Chapter ${ch.number} synced to cloud!`);
+          renderOwnerModal();
+        } else {
+          showToast(isAr ? `❌ تعذر الرفع للسحابة: ${(res && res.error) || 'خطأ غير معروف'}` : `❌ Cloud sync failed: ${(res && res.error) || 'Unknown error'}`, 'danger', 7500);
+        }
+      } finally {
+        ownerChapterSaving = false;
+      }
     }
 
     async function deleteOwnerChapter(chId) {
@@ -8318,11 +8791,26 @@
               <input id="och-to" type="number" min="1" value="25" class="bg-[#12141c] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white" />
             </div>
             <textarea id="och-urls" rows="2" placeholder="Or paste image URLs (one per line)..." class="w-full bg-[#12141c] border border-white/10 rounded-xl p-2.5 text-xs text-white font-latin"></textarea>
-            <p id="och-status" class="text-[11px] text-emerald-400"></p>
-            <button type="button" id="och-save-btn" onclick="saveOwnerChapter()" class="w-full py-2.5 rounded-xl accent-bg text-white text-xs font-bold">${t('saveChapterBtn')}</button>
+            <p id="och-status" class="text-[11px] text-emerald-400 font-semibold"></p>
+            <div id="och-progress-wrap" class="hidden w-full h-2 rounded-full bg-white/10 overflow-hidden">
+              <div id="och-progress-fill" class="h-full accent-bg transition-all duration-200" style="width:0%"></div>
+            </div>
+            <button type="button" id="och-save-btn" onclick="saveOwnerChapter()" class="w-full py-2.5 rounded-xl accent-bg text-white text-xs font-extrabold active:scale-[0.98] transition">${state.lang === 'ar' ? 'حفظ الفصل ورفعه للسحابة ☁️' : 'Save & Publish Chapter ☁️'}</button>
           </div>
-          <div class="space-y-1.5 max-h-48 overflow-y-auto">
-            ${allCh.map(c => `<div class="flex items-center justify-between px-3 py-2 rounded-xl bg-[#0a0b0f] border border-white/[0.06] text-xs"><span class="truncate">${escapeHTML(c.mangaId)} — Ch.${c.number} (${(c.lang || 'ar').toUpperCase()}, ${c.pageCount || (c.pages && c.pages.length) || 0}p)</span><button type="button" data-arg="${escapeHTML(c.id)}" onclick="deleteOwnerChapter(this.dataset.arg)" class="text-rose-400 font-bold px-2">✕</button></div>`).join('')}
+          <div class="space-y-1.5 max-h-56 overflow-y-auto">
+            ${allCh.map(c => {
+              const isCloud = Boolean(c.cloudSynced || cloudSyncedChapterIds.has(c.id));
+              return `<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0a0b0f] border ${isCloud ? 'border-emerald-500/20' : 'border-amber-500/35'} text-xs">
+                <div class="min-w-0 flex-1 flex items-center gap-2">
+                  <span class="shrink-0 px-1.5 py-0.5 rounded text-[9px] font-extrabold ${isCloud ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}">${isCloud ? '☁️ ' + (state.lang === 'ar' ? 'متزامن' : 'Cloud') : '📱 ' + (state.lang === 'ar' ? 'محلي فقط' : 'Local')}</span>
+                  <span class="truncate">${escapeHTML(c.mangaId)} — Ch.${c.number} (${(c.lang || 'ar').toUpperCase()}, ${c.pageCount || (c.pages && c.pages.length) || 0}p)</span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${!isCloud ? `<button type="button" data-arg="${escapeHTML(c.id)}" onclick="resyncOwnerChapter(this.dataset.arg)" class="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 text-[10px] font-extrabold active:scale-95">☁️ ${state.lang === 'ar' ? 'رفع' : 'Sync'}</button>` : ''}
+                  <button type="button" data-arg="${escapeHTML(c.id)}" onclick="deleteOwnerChapter(this.dataset.arg)" class="text-rose-400 hover:bg-rose-500/15 rounded-lg font-bold px-2 py-1">✕</button>
+                </div>
+              </div>`;
+            }).join('')}
           </div>`;
       } else if (ownerTab === 'errors') {
         const logs = (state.errorLogs || []).slice(0, 40);
@@ -8448,12 +8936,17 @@
       showToast(state.lang === 'ar' ? 'تم نسخ كود الدعوة' : 'Invite code copied');
     }
 
-    async function syncChapterCloud(ch) {
-      if (!fb.ready || !fb.db || !fb.fsMod || !isCloudOwner() || !ch || !ch.id) return;
+    async function syncChapterCloud(ch, onProgress) {
+      if (!fb.ready || !fb.db || !fb.fsMod) return { ok: false, error: 'Firebase غير متصل' };
+      if (!fb.user || fb.user.isAnonymous) return { ok: false, error: 'غير مسجّل الدخول' };
+      if (!isCloudOwner()) return { ok: false, error: 'بريد المالك غير موثّق — اضغط تحقّق الآن في حسابي' };
+      if (!ch || !ch.id) return { ok: false, error: 'بيانات فصل غير صالحة' };
       try {
+        try { await fb.user.getIdToken(true); } catch {}
         const pages = Array.isArray(ch.pages) ? ch.pages : [];
         const estBytes = pages.reduce((acc, p) => acc + (p ? p.length : 0), 0);
-        if (estBytes < 650000) {
+        if (estBytes < 450000) {
+          if (typeof onProgress === 'function') onProgress(1, 1);
           await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chapters', ch.id), {
             id: ch.id, mangaId: ch.mangaId, number: ch.number, title: ch.title || '',
             lang: ch.lang || 'ar', pages, chunked: false, pageCount: pages.length, createdAt: ch.createdAt || Date.now()
@@ -8462,20 +8955,27 @@
           const chunks = [];
           let cur = [], curSize = 0;
           for (const p of pages) {
-            if (cur.length && curSize + p.length > 480000) { chunks.push(cur); cur = []; curSize = 0; }
-            cur.push(p); curSize += p.length;
+            const pLen = p ? p.length : 0;
+            if (cur.length && curSize + pLen > 420000) { chunks.push(cur); cur = []; curSize = 0; }
+            cur.push(p); curSize += pLen;
           }
           if (cur.length) chunks.push(cur);
+          const totalSteps = chunks.length + 1;
           for (let i = 0; i < chunks.length; i++) {
+            if (typeof onProgress === 'function') onProgress(i + 1, totalSteps);
             await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chapters', ch.id, 'chunks', String(i)), { index: i, pages: chunks[i] });
           }
+          if (typeof onProgress === 'function') onProgress(totalSteps, totalSteps);
           await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chapters', ch.id), {
             id: ch.id, mangaId: ch.mangaId, number: ch.number, title: ch.title || '',
             lang: ch.lang || 'ar', pages: [], chunked: true, chunkCount: chunks.length, pageCount: pages.length, createdAt: ch.createdAt || Date.now()
           });
         }
+        return { ok: true };
       } catch (err) {
-        logSiteError('ChapterCloudSync', err?.message || 'Failed to sync chapter to cloud');
+        const msg = (err && (err.code || err.message)) || 'Failed to sync chapter to cloud';
+        logSiteError('ChapterCloudSync', msg);
+        return { ok: false, error: msg };
       }
     }
 
@@ -8514,11 +9014,13 @@
           let changed = false;
           for (const chg of snap.docChanges()) {
             if (chg.type === 'removed') {
+              cloudSyncedChapterIds.delete(chg.doc.id);
               await idbDelete('chapters', chg.doc.id);
               changed = true;
             } else {
-              const c = Object.assign({}, chg.doc.data(), { id: chg.doc.id });
+              const c = Object.assign({}, chg.doc.data(), { id: chg.doc.id, cloudSynced: true });
               if (c && c.id) {
+                cloudSyncedChapterIds.add(c.id);
                 await idbPut('chapters', c);
                 changed = true;
                 if (chaptersCloudInit && chg.type === 'added' && c.mangaId && state.library && state.library[c.mangaId]) {
@@ -8615,17 +9117,19 @@
             if (!bucketMap[c.targetId]) bucketMap[c.targetId] = [];
             bucketMap[c.targetId].push(c);
 
-            if (commentsCloudInit && meNow && c.uid === meNow.uid && Array.isArray(c.replies)) {
+            if (commentsCloudInit && meNow && Array.isArray(c.replies)) {
               const prevCnt = prevReplyCounts[c.id] || 0;
               if (c.replies.length > prevCnt) {
                 const latestRep = c.replies[c.replies.length - 1];
-                if (latestRep && latestRep.uid !== meNow.uid) {
+                const isForMe = Boolean(latestRep && !latestRep.deleted && latestRep.uid !== meNow.uid && (latestRep.replyToUid === meNow.uid || (!latestRep.replyToUid && c.uid === meNow.uid) || c.uid === meNow.uid));
+                if (isForMe) {
+                  const isReplyToMyReply = Boolean(latestRep.replyToUid === meNow.uid && c.uid !== meNow.uid);
                   pushNotification({
                     id: 'notif_rep_' + (latestRep.id || Date.now()),
                     kind: 'reply',
                     icon: '💬',
-                    titleAr: `رد جديد على تعليقك`,
-                    titleEn: `New reply on your comment`,
+                    titleAr: isReplyToMyReply ? 'رد جديد على ردّك' : 'رد جديد على تعليقك',
+                    titleEn: isReplyToMyReply ? 'New reply to your reply' : 'New reply on your comment',
                     bodyAr: `${latestRep.author || 'عضو سايرو'}: ${String(latestRep.text || '').slice(0, 70)}`,
                     bodyEn: `${latestRep.author || 'SAYRØ Member'}: ${String(latestRep.text || '').slice(0, 70)}`,
                     workId: c.scope === 'work' ? c.targetId : ''
@@ -11091,7 +11595,7 @@
       openGroupPollModal, closeGroupPollModal, togglePollCandidate, launchGroupPoll, voteGroupPoll, closeGroupPoll, toggleGroupPollCollapse, launchWinningPollAnime,
       setSleepTimer, cycleQuickSleepTimer,
       openScheduleModal, closeScheduleModal, setScheduleDayTab, toggleAiringReminder, ownerAddScheduleItem, ownerRemoveScheduleItem,
-      openLeaderboardModal, closeLeaderboardModal, setLeaderboardTab, openGroupTasteModal, closeGroupTasteModal, testOwnerProxyUrl, copyGroupInviteCode, handleForgotPassword, sendAccountVerificationEmail, refreshEmailVerificationStatus
+      openLeaderboardModal, closeLeaderboardModal, setLeaderboardTab, openGroupTasteModal, closeGroupTasteModal, testOwnerProxyUrl, copyGroupInviteCode, handleForgotPassword, sendAccountVerificationEmail, refreshEmailVerificationStatus, requestDeleteComment, cancelDeleteComment, scrollToCommentNode, resyncOwnerChapter, openDeleteAccountModal, closeDeleteAccountModal, onDeleteAccountInput, confirmDeleteAccount
     });
 
     // --- UNIVERSAL RIGHT-EDGE SWIPE-BACK GESTURE (Chat, Work Detail, Anime Player, Profiles, Settings) ---
