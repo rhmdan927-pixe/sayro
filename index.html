@@ -488,30 +488,38 @@
       margin: 0 !important;
       background: #000 !important;
     }
-    #anime-stage.ap-cinema-full #ap-cinema-exit-btn {
+    #anime-stage.ap-cinema-full.ap-cinema-cover video {
+      object-fit: cover !important;
+    }
+    #anime-stage.ap-cinema-full #ap-cinema-bar {
       display: flex !important;
     }
-    #ap-cinema-exit-btn {
+    #ap-cinema-bar {
       display: none;
       position: absolute;
-      top: max(12px, env(safe-area-inset-top, 12px));
-      inset-inline-end: max(14px, env(safe-area-inset-right, 14px));
+      top: max(10px, env(safe-area-inset-top, 10px));
+      inset-inline-end: max(12px, env(safe-area-inset-right, 12px));
       z-index: 35;
-      padding: 7px 13px;
+      align-items: center;
+      gap: 6px;
+      transition: opacity 0.28s ease;
+    }
+    #ap-cinema-bar.is-dim {
+      opacity: 0.16;
+    }
+    .ap-cinema-pill {
+      padding: 6px 12px;
       border-radius: 9999px;
-      background: rgba(10, 11, 16, 0.72);
+      background: rgba(10, 11, 16, 0.74);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border: 1px solid rgba(255, 255, 255, 0.2);
       color: #fff;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 800;
+      display: inline-flex;
       align-items: center;
-      gap: 6px;
-      transition: opacity 0.28s ease, transform 0.2s ease;
-    }
-    #ap-cinema-exit-btn.is-dim {
-      opacity: 0.22;
+      gap: 5px;
     }
     #ap-cinema-enter-btn {
       position: absolute;
@@ -538,192 +546,32 @@
       display: none !important;
     }
 
-    /* Cinematic Animated SAYRØ Launch Splash Screen (Paints at 0ms before JS hydrates) */
+    /* Marvel-Style Cinema Intro Splash Screen (5.5s, Silent, Pure Editorial Craft) */
     #sayro-splash {
       position: fixed;
       inset: 0;
       z-index: 9999;
-      background: #06070c;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
+      background: #040508;
       overflow: hidden;
       user-select: none;
       -webkit-user-select: none;
       opacity: 1;
-      transition: opacity 0.58s cubic-bezier(0.22, 1, 0.36, 1), transform 0.58s cubic-bezier(0.22, 1, 0.36, 1), filter 0.58s ease;
+      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
     }
     #sayro-splash.is-leaving {
       opacity: 0;
-      transform: scale(1.035);
-      filter: blur(6px);
+      transform: scale(1.025);
       pointer-events: none;
     }
     #sayro-splash.is-gone {
       display: none !important;
     }
-    .sp-aura {
+    #sayro-intro-canvas {
       position: absolute;
-      width: 340px;
-      height: 340px;
-      border-radius: 9999px;
-      background: radial-gradient(circle, rgba(225, 29, 72, 0.24) 0%, rgba(225, 29, 72, 0.06) 44%, transparent 72%);
-      filter: blur(26px);
-      opacity: 0;
-      transform: scale(0.72);
-      animation: spAuraIn 1.8s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
-      pointer-events: none;
-    }
-    .sp-emblem-card {
-      position: relative;
-      width: 112px;
-      height: 112px;
-      border-radius: 30px;
-      background: linear-gradient(155deg, rgba(28, 32, 46, 0.92) 0%, rgba(12, 14, 21, 0.98) 100%);
-      border: 1px solid rgba(255, 255, 255, 0.13);
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.16);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      opacity: 0;
-      transform: scale(0.86) translateY(8px);
-      animation: spCardIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.05s forwards, spCardPulse 0.65s ease-out 1.24s forwards;
-    }
-    .sp-svg {
-      width: 72px;
-      height: 72px;
-      overflow: visible;
-    }
-    .sp-circle {
-      stroke: #f4f4f5;
-      stroke-width: 5.5;
-      stroke-linecap: round;
-      fill: none;
-      stroke-dasharray: 214;
-      stroke-dashoffset: 214;
-      transform: rotate(-90deg);
-      transform-origin: 50% 50%;
-      filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.28));
-      animation: spDrawCircle 0.82s cubic-bezier(0.32, 0.72, 0, 1) 0.18s forwards;
-    }
-    .sp-slash-glow {
-      stroke: var(--accent-hover, #f43f5e);
-      stroke-width: 11;
-      stroke-linecap: round;
-      opacity: 0;
-      filter: blur(6px);
-      stroke-dasharray: 108;
-      stroke-dashoffset: 108;
-      animation: spDrawSlashGlow 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.84s forwards;
-    }
-    .sp-slash {
-      stroke: var(--accent-hover, #f43f5e);
-      stroke-width: 6.2;
-      stroke-linecap: round;
-      stroke-dasharray: 108;
-      stroke-dashoffset: 108;
-      filter: drop-shadow(0 0 10px rgba(244, 63, 94, 0.65));
-      animation: spDrawSlash 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.84s forwards;
-    }
-    .sp-wordmark {
-      margin-top: 24px;
-      direction: ltr;
-      unicode-bidi: isolate;
-      display: inline-flex;
-      align-items: center;
-      gap: 12px;
-      opacity: 0;
-      transform: translateY(14px);
-      animation: spWordIn 0.62s cubic-bezier(0.22, 1, 0.36, 1) 1.05s forwards;
-    }
-    .sp-en {
-      font-family: 'Space Grotesk', system-ui, sans-serif;
-      font-weight: 700;
-      font-size: 24px;
-      letter-spacing: 0.24em;
-      color: #f4f4f5;
-    }
-    .sp-en-o { color: var(--accent-hover, #f43f5e); }
-    .sp-sep {
-      width: 1px;
-      height: 20px;
-      background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.35), transparent);
-    }
-    .sp-ar {
-      font-family: 'Lalezar', 'Cairo', system-ui, sans-serif;
-      font-size: 32px;
-      line-height: 1;
-      color: #ffffff;
-      padding-top: 2px;
-    }
-    .sp-bar-wrap {
-      margin-top: 22px;
-      width: 132px;
-      height: 2.5px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
-      overflow: hidden;
-      opacity: 0;
-      animation: spFadeSimple 0.4s ease 1.15s forwards;
-    }
-    .sp-bar-fill {
+      inset: 0;
       width: 100%;
       height: 100%;
-      border-radius: 999px;
-      background: linear-gradient(90deg, transparent, var(--accent-hover, #f43f5e), #ffffff, var(--accent-hover, #f43f5e), transparent);
-      transform: translateX(-100%);
-      animation: spBarGlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) 1.18s infinite;
-    }
-    .sp-sound-pill {
-      position: absolute;
-      bottom: max(28px, calc(env(safe-area-inset-bottom, 0px) + 20px));
-      padding: 6px 14px;
-      border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: rgba(244, 244, 245, 0.72);
-      font-size: 11px;
-      font-weight: 700;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      opacity: 0;
-      animation: spFadeSimple 0.45s ease 0.45s forwards;
-    }
-    @keyframes spAuraIn {
-      0% { opacity: 0; transform: scale(0.72); }
-      65% { opacity: 1; transform: scale(1.08); }
-      100% { opacity: 0.82; transform: scale(1); }
-    }
-    @keyframes spCardIn {
-      to { opacity: 1; transform: scale(1) translateY(0); }
-    }
-    @keyframes spCardPulse {
-      0% { box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), 0 0 0 0 rgba(244, 63, 94, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16); }
-      50% { box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), 0 0 38px 6px rgba(244, 63, 94, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24); }
-      100% { box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), 0 0 22px 2px rgba(244, 63, 94, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.16); }
-    }
-    @keyframes spDrawCircle {
-      to { stroke-dashoffset: 0; }
-    }
-    @keyframes spDrawSlash {
-      to { stroke-dashoffset: 0; }
-    }
-    @keyframes spDrawSlashGlow {
-      0% { stroke-dashoffset: 108; opacity: 0; }
-      35% { opacity: 0.75; }
-      100% { stroke-dashoffset: 0; opacity: 0.42; }
-    }
-    @keyframes spWordIn {
-      to { opacity: 1; transform: translateY(0); }
-    }
-    @keyframes spFadeSimple {
-      to { opacity: 1; }
-    }
-    @keyframes spBarGlide {
-      0% { transform: translateX(-100%); }
-      100% { transform: translateX(100%); }
+      display: block;
     }
 
     /* Pro Social Hub & iOS Safari VisualViewport Keyboard Fix */
@@ -1155,25 +1003,9 @@
   </style>
 </head>
 <body data-theme="crimson" class="text-zinc-100 antialiased pb-28">
-  <!-- ============================ CINEMATIC ANIMATED SPLASH SCREEN ============================ -->
-  <div id="sayro-splash" onclick="unlockAndPlaySayroSplashSound()" aria-hidden="true">
-    <div class="sp-aura"></div>
-    <div class="sp-emblem-card">
-      <svg class="sp-svg" viewBox="0 0 100 100" fill="none" aria-hidden="true">
-        <circle class="sp-circle" cx="50" cy="50" r="34" />
-        <line class="sp-slash-glow" x1="16" y1="84" x2="84" y2="16" />
-        <line class="sp-slash" x1="16" y1="84" x2="84" y2="16" />
-      </svg>
-    </div>
-    <div class="sp-wordmark">
-      <span class="sp-en">SAYR<span class="sp-en-o">Ø</span></span>
-      <span class="sp-sep"></span>
-      <span class="sp-ar" dir="rtl">سايرو</span>
-    </div>
-    <div class="sp-bar-wrap"><div class="sp-bar-fill"></div></div>
-    <button type="button" id="sp-sound-pill" class="sp-sound-pill" onclick="event.stopPropagation();unlockAndPlaySayroSplashSound()">
-      <span>🔊</span><span id="sp-sound-lbl">صوت الانترو</span>
-    </button>
+  <!-- ============================ CINEMATIC MARVEL-STYLE INTRO SPLASH ============================ -->
+  <div id="sayro-splash" aria-hidden="true">
+    <canvas id="sayro-intro-canvas"></canvas>
   </div>
 
   <a href="#app-content" class="skip-link">تخطّي إلى المحتوى الرئيسي / Skip to content</a>
@@ -1184,10 +1016,22 @@
       <!-- Strictly Isolated Brand Logo (5x rapid tap -> Stealth Owner Panel) -->
       <div class="flex items-center gap-2 shrink-0">
         <button type="button" onclick="handleBrandTap()" class="brand-isolated group active:scale-[0.98] transition-transform shrink-0" aria-label="SAYRØ | سايرو">
-          <div class="w-9 h-9 rounded-xl bg-[#181b25] border border-white/10 flex items-center justify-center shrink-0">
-            <svg viewBox="0 0 36 36" class="w-5 h-5" fill="none">
-              <circle cx="18" cy="18" r="10" stroke="#f4f4f5" stroke-width="2.2" />
-              <line x1="7" y1="29" x2="29" y2="7" stroke="var(--accent-hover)" stroke-width="2.5" stroke-linecap="round" />
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#1b1f2d] to-[#0d0f17] border border-white/12 flex items-center justify-center shrink-0 shadow-inner">
+            <svg viewBox="0 0 40 40" class="w-6 h-6" fill="none">
+              <defs>
+                <linearGradient id="sayroBladeHdr" x1="6" y1="34" x2="34" y2="6" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#be123c" />
+                  <stop offset="50%" stop-color="var(--accent-hover)" />
+                  <stop offset="100%" stop-color="#fda4af" />
+                </linearGradient>
+              </defs>
+              <!-- Split-Eclipse Ring (clean diagonal blade cuts) -->
+              <path d="M 10.6 25.4 A 11.2 11.2 0 0 1 25.4 10.6" stroke="#f4f4f5" stroke-width="2.5" stroke-linecap="butt" />
+              <path d="M 29.4 14.6 A 11.2 11.2 0 0 1 14.6 29.4" stroke="#f4f4f5" stroke-width="2.5" stroke-linecap="butt" />
+              <!-- Inner Hairline Orbital Detail -->
+              <circle cx="20" cy="20" r="7.2" stroke="rgba(255,255,255,0.22)" stroke-width="0.9" stroke-dasharray="22 8" />
+              <!-- Tapered Crimson Katana Blade Slash -->
+              <path d="M 5.5 34.5 L 18.2 18.6 L 34.5 5.5 L 21.8 21.4 Z" fill="url(#sayroBladeHdr)" />
             </svg>
           </div>
           <div class="flex items-center gap-2 leading-none">
@@ -1494,14 +1338,19 @@
           <div id="anime-stage" class="shadow-2xl border border-white/10">
             <div id="ap-video-host" class="w-full h-full"></div>
 
-            <!-- Clean Cinema Fullscreen Enter/Exit Controls (Zero Android Fullscreen API Banner!) -->
+            <!-- Clean Cinema Fullscreen Enter/Exit + Stretch Controls (Zero Android Fullscreen API Banner!) -->
             <button type="button" id="ap-cinema-enter-btn" onclick="enterAnimeCinemaMode()" aria-label="ملء الشاشة السينمائي / Cinema Fullscreen" title="ملء الشاشة">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/></svg>
             </button>
-            <button type="button" id="ap-cinema-exit-btn" onclick="exitAnimeCinemaMode()" aria-label="خروج من ملء الشاشة / Exit Fullscreen">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
-              <span id="ap-cinema-exit-lbl">تصغير</span>
-            </button>
+            <div id="ap-cinema-bar">
+              <button type="button" id="ap-cinema-fit-btn" class="ap-cinema-pill" onclick="toggleAnimeCinemaFit()">
+                <span id="ap-cinema-fit-lbl">تعبئة</span>
+              </button>
+              <button type="button" id="ap-cinema-exit-btn" class="ap-cinema-pill" onclick="exitAnimeCinemaMode()" aria-label="خروج من ملء الشاشة / Exit Fullscreen">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
+                <span id="ap-cinema-exit-lbl">تصغير</span>
+              </button>
+            </div>
 
             <!-- Subtle Live Buffering / Mirror Status Pill -->
             <div id="ap-load-status" class="hidden pointer-events-none absolute top-3 start-3 z-20 px-3 py-1.5 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-[11px] font-bold text-zinc-100 flex items-center gap-2 shadow-lg">
@@ -2501,6 +2350,7 @@
       ownerPinFallback: '',
       trustedOwnerUid: '',
       geminiProxyUrl: 'https://sayro-translator.rhmdan927.workers.dev',
+      cfStreamProxyEnabled: false,
       geminiModel: 'gemini-3.5-flash-lite',
       translateSfx: true,
       bubbleFontFamily: 'Tajawal',
@@ -3028,6 +2878,9 @@
         if (typeof data.geminiProxyUrl === 'string' && data.geminiProxyUrl.trim()) {
           state.geminiProxyUrl = sanitizeURL(data.geminiProxyUrl);
         }
+        if (typeof data.cfStreamProxyEnabled === 'boolean') {
+          state.cfStreamProxyEnabled = data.cfStreamProxyEnabled;
+        }
         if (typeof data.ownerUid === 'string' && data.ownerUid.trim()) {
           state.trustedOwnerUid = data.ownerUid.trim();
         }
@@ -3092,6 +2945,7 @@
             animeEpisodes: state.animeEpisodes || {},
             ownerUid: (fb.user && fb.user.uid) ? fb.user.uid : (state.trustedOwnerUid || ''),
             geminiProxyUrl: sanitizeURL(state.geminiProxyUrl || ''),
+            cfStreamProxyEnabled: Boolean(state.cfStreamProxyEnabled),
             airingSchedule: Array.isArray(state.airingSchedule) ? state.airingSchedule : null,
             updatedAt: Date.now()
           },
@@ -7873,8 +7727,15 @@
       if (!parts || !parts.id) return '';
       const cleanPath = String(parts.filePath || '').split(/[?#]/)[0];
       return cleanPath
-        ? `https://archive.org/embed/${encodeURIComponent(parts.id)}/${cleanPath}`
-        : `https://archive.org/embed/${encodeURIComponent(parts.id)}`;
+        ? `https://archive.org/embed/${encodeURIComponent(parts.id)}/${cleanPath}?autoplay=1`
+        : `https://archive.org/embed/${encodeURIComponent(parts.id)}?autoplay=1`;
+    }
+
+    function buildCloudflareStreamUrl(rawUrl) {
+      if (!state.cfStreamProxyEnabled) return '';
+      const base = sanitizeURL(state.geminiProxyUrl || '').replace(/\/+$/, '');
+      if (!base || !parseArchiveDownloadParts(rawUrl)) return '';
+      return `${base}/stream?url=${encodeURIComponent(rawUrl)}`;
     }
 
     async function resolveArchiveMirrorMeta(id, timeoutMs = 2600) {
@@ -7894,22 +7755,8 @@
           const res = await fetch(`https://archive.org/metadata/${encodeURIComponent(id)}`, { signal: controller.signal });
           if (!res.ok) return null;
           const data = await res.json();
-          const dir = typeof data?.dir === 'string' && data.dir.startsWith('/') ? data.dir.replace(/\/+$/, '') : '';
-          if (!dir) return null;
-          const rawHosts = [];
-          if (Array.isArray(data?.workable_servers)) rawHosts.push(...data.workable_servers);
-          if (data?.d1) rawHosts.push(data.d1);
-          if (data?.server) rawHosts.push(data.server);
-          if (data?.d2) rawHosts.push(data.d2);
-          const hosts = Array.from(new Set(
-            rawHosts
-              .map(h => String(h || '').trim().toLowerCase())
-              .filter(h => /^[a-z0-9.-]+\.archive\.org$/i.test(h))
-          ));
-          if (!hosts.length) return null;
-
-          // Detect Archive.org web-optimized H.264 faststart derivatives (.ia.mp4 / h.264 derived)
           const fastDerivatives = {};
+          const hlsDerivatives = {};
           const files = Array.isArray(data?.files) ? data.files : [];
           files.forEach(f => {
             if (!f || !f.name) return;
@@ -7917,14 +7764,17 @@
             const src = String(f.source || '').toLowerCase();
             const orig = String(f.original || '').trim();
             const fmt = String(f.format || '').toLowerCase();
-            if (src === 'derivative' && /\.mp4$/i.test(name) && (fmt.includes('h.264') || fmt.includes('mpeg4') || /\.ia\.mp4$/i.test(name))) {
+            if (/\.m3u8$/i.test(name)) {
+              if (orig) hlsDerivatives[orig.toLowerCase()] = name;
+              const baseGuess = name.replace(/\.m3u8$/i, '.mp4').toLowerCase();
+              if (!hlsDerivatives[baseGuess]) hlsDerivatives[baseGuess] = name;
+            } else if (src === 'derivative' && /\.mp4$/i.test(name) && (fmt.includes('h.264') || fmt.includes('mpeg4') || /\.ia\.mp4$/i.test(name))) {
               if (orig) fastDerivatives[orig.toLowerCase()] = name;
               const baseGuess = name.replace(/\.ia\.mp4$/i, '.mp4').toLowerCase();
               if (!fastDerivatives[baseGuess]) fastDerivatives[baseGuess] = name;
             }
           });
-
-          const entry = { hosts, dir, fastDerivatives, ts: Date.now() };
+          const entry = { id, fastDerivatives, hlsDerivatives, ts: Date.now() };
           archiveMirrorCache[id] = entry;
           return entry;
         } catch {
@@ -7943,26 +7793,31 @@
 
     function getArchiveFastDerivativeUrl(rawUrl, meta) {
       const parts = parseArchiveDownloadParts(rawUrl);
-      if (!parts || !meta || !meta.dir || !meta.hosts?.length || !meta.fastDerivatives) return '';
+      if (!parts || !meta) return '';
       let decodedFile = parts.filePath.split(/[?#]/)[0];
       try { decodedFile = decodeURIComponent(decodedFile); } catch {}
-      const matchName = meta.fastDerivatives[decodedFile.toLowerCase()];
-      if (!matchName || matchName.toLowerCase() === decodedFile.toLowerCase()) return '';
+      const key = decodedFile.toLowerCase();
+      // Prefer HLS (.m3u8) first on iOS, then web-optimized .ia.mp4 — ALWAYS via archive.org/download so Archive routes to fast dn7xxx CDN!
+      const hlsName = meta.hlsDerivatives && meta.hlsDerivatives[key];
+      if (hlsName) {
+        const enc = hlsName.split('/').map(s => encodeURIComponent(s)).join('/');
+        return `https://archive.org/download/${encodeURIComponent(parts.id)}/${enc}`;
+      }
+      const matchName = meta.fastDerivatives && meta.fastDerivatives[key];
+      if (!matchName || matchName.toLowerCase() === key) return '';
       const encPath = matchName.split('/').map(s => encodeURIComponent(s)).join('/');
-      return `https://${meta.hosts[0]}${meta.dir}/${encPath}`;
+      return `https://archive.org/download/${encodeURIComponent(parts.id)}/${encPath}`;
     }
 
     function buildArchiveCandidateUrlsFromMeta(rawUrl, meta, preferFastDerivative = false) {
-      const parts = parseArchiveDownloadParts(rawUrl);
-      if (!parts || !meta || !meta.dir || !Array.isArray(meta.hosts) || !meta.hosts.length) return [rawUrl];
+      // NEVER substitute slow raw storage nodes (ia80xxxx.us.archive.org)!
+      // Always route via Cloudflare /stream (if enabled) -> fast CDN archive.org/download derivative -> original archive.org/download CDN.
       const list = [];
+      const cfUrl = buildCloudflareStreamUrl(rawUrl);
+      if (cfUrl) list.push(cfUrl);
       const fastUrl = getArchiveFastDerivativeUrl(rawUrl, meta);
-      if (preferFastDerivative && fastUrl) list.push(fastUrl);
-      meta.hosts.forEach(h => {
-        const u = `https://${h}${meta.dir}/${parts.filePath}`;
-        if (!list.includes(u)) list.push(u);
-      });
-      if (!list.includes(rawUrl)) list.push(rawUrl);
+      if (preferFastDerivative && fastUrl && !list.includes(fastUrl)) list.push(fastUrl);
+      if (rawUrl && !list.includes(rawUrl)) list.push(rawUrl);
       if (!preferFastDerivative && fastUrl && !list.includes(fastUrl)) list.push(fastUrl);
       return list;
     }
@@ -8039,25 +7894,44 @@
       stage.classList.add('ap-cinema-full');
       const exitLbl = document.getElementById('ap-cinema-exit-lbl');
       if (exitLbl) exitLbl.textContent = state.lang === 'ar' ? 'تصغير' : 'Exit';
+      updateAnimeCinemaFitLabel();
       pulseCinemaExitButton();
+    }
+
+    function toggleAnimeCinemaFit() {
+      const stage = document.getElementById('anime-stage');
+      if (!stage) return;
+      stage.classList.toggle('ap-cinema-cover');
+      updateAnimeCinemaFitLabel();
+      pulseCinemaExitButton();
+    }
+
+    function updateAnimeCinemaFitLabel() {
+      const stage = document.getElementById('anime-stage');
+      const lbl = document.getElementById('ap-cinema-fit-lbl');
+      if (!stage || !lbl) return;
+      const isCover = stage.classList.contains('ap-cinema-cover');
+      lbl.textContent = isCover
+        ? (state.lang === 'ar' ? 'أصلي' : 'Fit')
+        : (state.lang === 'ar' ? 'تعبئة' : 'Fill');
     }
 
     function exitAnimeCinemaMode() {
       const stage = document.getElementById('anime-stage');
       animePlayer.cinemaFull = false;
       clearTimeout(animePlayer.cinemaDimTimer);
-      if (stage) stage.classList.remove('ap-cinema-full');
-      document.getElementById('ap-cinema-exit-btn')?.classList.remove('is-dim');
+      if (stage) stage.classList.remove('ap-cinema-full', 'ap-cinema-cover');
+      document.getElementById('ap-cinema-bar')?.classList.remove('is-dim');
     }
 
     function pulseCinemaExitButton() {
-      const btn = document.getElementById('ap-cinema-exit-btn');
-      if (!btn) return;
-      btn.classList.remove('is-dim');
+      const bar = document.getElementById('ap-cinema-bar');
+      if (!bar) return;
+      bar.classList.remove('is-dim');
       clearTimeout(animePlayer.cinemaDimTimer);
       animePlayer.cinemaDimTimer = setTimeout(() => {
-        if (animePlayer.cinemaFull) btn.classList.add('is-dim');
-      }, 2600);
+        if (animePlayer.cinemaFull) bar.classList.add('is-dim');
+      }, 2400);
     }
 
     function syncAndroidLandscapeCinema() {
@@ -8296,7 +8170,7 @@
           animePlayer.usingArchiveEmbed = true;
           setAnimeLoadStatus('');
           hideAnimeStallBar();
-          host.innerHTML = `<iframe src="${escapeHTML(embedUrl)}" title="${escapeHTML(anime ? loc(anime.title) : 'Archive Player')}" allowfullscreen allow="autoplay; fullscreen; picture-in-picture" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>`;
+          host.innerHTML = `<iframe src="${escapeHTML(embedUrl)}" title="${escapeHTML(anime ? loc(anime.title) : 'Archive Player')}" allowfullscreen allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-presentation allow-forms"></iframe>`;
           renderAnimePlayerChrome();
           syncAndroidLandscapeCinema();
           return;
@@ -8319,23 +8193,24 @@
 
       if (info.kind === 'iframe') {
         animePlayer.isDirect = false;
-        host.innerHTML = `<iframe src="${escapeHTML(info.src)}" title="${escapeHTML(anime ? loc(anime.title) : 'Episode Player')}" allowfullscreen allow="autoplay; fullscreen; picture-in-picture" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>`;
+        host.innerHTML = `<iframe src="${escapeHTML(info.src)}" title="${escapeHTML(anime ? loc(anime.title) : 'Episode Player')}" allowfullscreen allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-presentation allow-forms"></iframe>`;
         syncAndroidLandscapeCinema();
         return;
       }
 
       animePlayer.isDirect = true;
       const isAr = state.lang === 'ar';
-      const posterUrl = sanitizeURL((anime && (anime.bannerUrl || anime.coverUrl)) || '');
+      const posterUrl = !isIOSBrowser ? sanitizeURL((anime && (anime.bannerUrl || anime.coverUrl)) || '') : '';
       const posterAttr = posterUrl ? ` poster="${escapeHTML(posterUrl)}"` : '';
-      // On Android: use controlsList="nodownload nofullscreen" + our clean Cinema Fullscreen so Chrome's stuck Fullscreen API banner NEVER covers subtitles!
-      // On iOS: omit autoplay attribute and call play() synchronously inside the tap handler to preserve AVPlayer's user gesture!
+      // On Android: disable native Chrome fullscreen button (use our clean Cinema Fullscreen instead).
+      // On iOS: use preload="metadata" so AVPlayer reads the MP4 moov header cleanly without flooding archive.org with throttled range bursts!
       const ctrlList = isAndroidBrowser ? 'nodownload nofullscreen' : 'nodownload';
-      host.innerHTML = `<video id="ap-video-el" controls playsinline webkit-playsinline preload="auto" controlsList="${ctrlList}"${posterAttr}></video>`;
+      const preloadMode = isIOSBrowser ? 'metadata' : 'auto';
+      host.innerHTML = `<video id="ap-video-el" controls playsinline webkit-playsinline preload="${preloadMode}" controlsList="${ctrlList}"${posterAttr}></video>`;
       const vid = document.getElementById('ap-video-el');
       animePlayer.videoEl = vid;
       vid.playbackRate = animePlayer.speed || 1;
-      setAnimeLoadStatus(isAr ? 'جاري تشغيل الحلقة...' : 'Starting episode...');
+      setAnimeLoadStatus(isAr ? 'جاري تحميل الحلقة...' : 'Loading episode...');
 
       if (isAndroidBrowser) {
         vid.addEventListener('click', () => { if (animePlayer.cinemaFull) pulseCinemaExitButton(); });
@@ -8375,11 +8250,11 @@
           vid.playbackRate = animePlayer.speed || 1;
         };
 
-        if (info.kind === 'hls') {
+        const isStreamHls = /\.m3u8(\?|#|$)/i.test(streamUrl) || info.kind === 'hls';
+        if (isStreamHls) {
           if (vid.canPlayType('application/vnd.apple.mpegurl')) {
             vid.src = streamUrl;
-            vid.addEventListener('loadedmetadata', onMeta, { once: true });
-            vid.play().catch(() => {});
+            vid.addEventListener('loadedmetadata', () => { onMeta(); vid.play().catch(() => {}); }, { once: true });
           } else if (window.Hls && window.Hls.isSupported()) {
             const hls = createTunedHlsInstance();
             animePlayer.hls = hls;
@@ -8404,15 +8279,24 @@
             });
           } else {
             vid.src = streamUrl;
+            vid.addEventListener('loadedmetadata', () => { onMeta(); vid.play().catch(() => {}); }, { once: true });
+          }
+        } else {
+          if (isIOSBrowser) {
+            // iOS AVPlayer clean MP4 pipeline: use <source type="video/mp4"> + load() + play only after metadata is ready (prevents --:-- deadlock!)
+            vid.innerHTML = `<source src="${escapeHTML(streamUrl)}" type="video/mp4" />`;
+            vid.addEventListener('loadedmetadata', () => {
+              onMeta();
+              vid.play().catch(() => {});
+            }, { once: true });
+            vid.load();
+          } else {
+            vid.src = streamUrl;
             vid.addEventListener('loadedmetadata', onMeta, { once: true });
             vid.play().catch(() => {});
           }
-        } else {
-          vid.src = streamUrl;
-          vid.addEventListener('loadedmetadata', onMeta, { once: true });
-          vid.play().catch(() => {});
         }
-        startWatchdog(11000);
+        startWatchdog(10000);
       };
 
       let lastSavedSec = 0;
@@ -8465,30 +8349,22 @@
         showAnimeStallBar(isAr ? 'تعذر تشغيل هذا الرابط مباشرة — جرّب المشغّل البديل أو سيرفراً آخر:' : 'Direct playback failed — try alternate player or server:');
       });
 
-      // Synchronous Immediate Start (Preserves iOS User Gesture & Zero Async Delay!)
       const arParts = parseArchiveDownloadParts(info.src);
       if (arParts && arParts.id) {
         const cachedMeta = archiveMirrorCache[arParts.id];
-        if (cachedMeta && (Date.now() - cachedMeta.ts) < 30 * 60 * 1000) {
-          const fastUrl = getArchiveFastDerivativeUrl(info.src, cachedMeta);
-          animePlayer.fastStreamUrl = fastUrl;
-          const useFast = Boolean(fastUrl && (opts.forceFastStream || (isIOSBrowser && !opts.forceOriginalRaw)));
-          animePlayer.usingFastStream = useFast;
-          animePlayer.mirrorUrls = buildArchiveCandidateUrlsFromMeta(info.src, cachedMeta, useFast);
-          animePlayer.mirrorIdx = 0;
-          attachDirectUrl(animePlayer.mirrorUrls[0], resumeTime);
-        } else {
-          // Start immediately with raw URL synchronously (NO await blocking iOS play gesture!),
-          // and resolve mirrors + faststart derivative silently in background for failover / 1-tap switch!
-          animePlayer.mirrorUrls = [info.src];
-          animePlayer.mirrorIdx = 0;
-          attachDirectUrl(info.src, resumeTime);
+        const fastUrl = cachedMeta ? getArchiveFastDerivativeUrl(info.src, cachedMeta) : '';
+        animePlayer.fastStreamUrl = fastUrl;
+        const useFast = Boolean(fastUrl && (opts.forceFastStream || (isIOSBrowser && !opts.forceOriginalRaw)));
+        animePlayer.usingFastStream = useFast;
+        animePlayer.mirrorUrls = buildArchiveCandidateUrlsFromMeta(info.src, cachedMeta, useFast);
+        animePlayer.mirrorIdx = 0;
+        attachDirectUrl(animePlayer.mirrorUrls[0], resumeTime);
+        if (!cachedMeta) {
           resolveArchiveMirrorMeta(arParts.id, 3000).then((meta) => {
             if (!meta || animePlayer.loadGen !== gen) return;
-            const fastUrl = getArchiveFastDerivativeUrl(info.src, meta);
-            animePlayer.fastStreamUrl = fastUrl;
-            const extra = buildArchiveCandidateUrlsFromMeta(info.src, meta, isIOSBrowser);
-            extra.forEach(u => { if (!animePlayer.mirrorUrls.includes(u)) animePlayer.mirrorUrls.push(u); });
+            const fUrl = getArchiveFastDerivativeUrl(info.src, meta);
+            animePlayer.fastStreamUrl = fUrl;
+            if (fUrl && !animePlayer.mirrorUrls.includes(fUrl)) animePlayer.mirrorUrls.push(fUrl);
             renderAnimePlayerChrome();
           });
         }
@@ -8685,6 +8561,7 @@
               <button type="button" onclick="reloadAnimeSource()" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/15 border border-white/10 text-[11px] font-bold text-zinc-200 active:scale-95">🔄 ${state.lang === 'ar' ? 'تحديث' : 'Reload'}</button>
               ${animePlayer.fastStreamUrl ? `<button type="button" onclick="${animePlayer.usingFastStream ? 'reloadAnimeSource()' : 'switchAnimeToFastStream()'}" class="px-2.5 py-1 rounded-lg ${animePlayer.usingFastStream ? 'bg-emerald-500 text-black border-transparent' : 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/35 text-emerald-300'} border text-[11px] font-extrabold active:scale-95">⚡ ${animePlayer.usingFastStream ? (state.lang === 'ar' ? 'الجودة الأصلية' : 'Original Raw') : (state.lang === 'ar' ? 'بث سريع' : 'Fast Stream')}</button>` : ''}
               ${parseArchiveDownloadParts(animePlayer.currentRawUrl) ? `<button type="button" onclick="${animePlayer.usingArchiveEmbed ? 'reloadAnimeSource()' : 'switchAnimeToArchiveEmbed()'}" class="px-2.5 py-1 rounded-lg ${animePlayer.usingArchiveEmbed ? 'accent-bg text-white border-transparent' : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/35 text-amber-200'} border text-[11px] font-extrabold active:scale-95">📺 ${animePlayer.usingArchiveEmbed ? (state.lang === 'ar' ? 'المشغّل المباشر' : 'Direct Player') : (state.lang === 'ar' ? 'مشغّل Archive' : 'Archive Player')}</button>` : ''}
+              ${isIOSBrowser && animePlayer.currentRawUrl ? `<button type="button" onclick="openCurrentAnimeDirect()" class="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-200 text-[11px] font-extrabold active:scale-95">↗ ${state.lang === 'ar' ? 'فتح بسفاري' : 'Open Safari'}</button>` : ''}
               <span class="px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/10 text-[11px] font-bold text-zinc-300 font-latin">${escapeHTML((qualities[animePlayer.qualityIdx] || qualities[0])?.label || 'HD')} • ${animePlayer.speed || 1}x</span>
             </div>
           </div>
@@ -9106,8 +8983,10 @@
     function saveOwnerGeminiSettings() {
       const m = document.getElementById('owner-gemini-model')?.value || 'gemini-3.5-flash-lite';
       const pUrl = sanitizeURL((document.getElementById('owner-gemini-proxy')?.value || '').trim());
+      const cfStreamEl = document.getElementById('owner-cf-stream-toggle');
       state.geminiModel = m;
       state.geminiProxyUrl = pUrl || 'https://sayro-translator.rhmdan927.workers.dev';
+      if (cfStreamEl) state.cfStreamProxyEnabled = Boolean(cfStreamEl.checked);
       saveState();
       scheduleOwnerCatalogSync();
       showToast(state.lang === 'ar' ? '🛡️ تم حفظ إعدادات وسيط Cloudflare Worker ومزامنتها' : '🛡️ Cloudflare Worker settings saved & synced');
@@ -10599,6 +10478,10 @@
                   ${['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-3.0-flash'].map(m => `<option value="${escapeHTML(m)}"${(state.geminiModel || 'gemini-3.5-flash-lite') === m ? ' selected' : ''}>${escapeHTML(m)}</option>`).join('')}
                 </select>
               </div>
+              <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-[#12141c] border border-white/[0.08] cursor-pointer text-[11px]">
+                <input id="owner-cf-stream-toggle" type="checkbox" ${state.cfStreamProxyEnabled ? 'checked' : ''} class="mt-0.5 accent-rose-600" />
+                <span class="text-zinc-200 leading-relaxed"><strong class="text-amber-300">⚡ ${state.lang === 'ar' ? 'تسريع بث Archive.org على الآيفون عبر Cloudflare (/stream):' : 'Accelerate Archive.org iOS Streaming via Cloudflare (/stream):'}</strong> ${state.lang === 'ar' ? 'فعّله فقط بعد إضافة مسار /stream داخل Cloudflare Worker لديك لتمرير حلقات Archive.org عبر خوادم السعودية بسرعة فائقة.' : 'Enable after adding the /stream route to your Cloudflare Worker for fast Saudi edge streaming.'}</span>
+              </label>
               <div class="flex flex-wrap items-center gap-2">
                 <button type="button" onclick="saveOwnerGeminiSettings()" class="px-4 py-2 rounded-xl accent-bg text-white text-xs font-bold">${state.lang === 'ar' ? 'حفظ ومزامنة' : 'Save & Sync'}</button>
                 <button type="button" onclick="testOwnerProxyUrl()" class="px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold">${state.lang === 'ar' ? 'اختبار Worker' : 'Test Worker'}</button>
@@ -13456,17 +13339,6 @@
             </div>` : ''}
         </div>
 
-        <button type="button" onclick="closeProfileSettingsMenu();replaySayroSplashIntro()" class="w-full surface-panel hover:border-white/25 rounded-2xl p-4 flex items-center justify-between gap-3 text-start active:scale-[0.99] transition">
-          <div class="flex items-center gap-3.5 min-w-0">
-            <span class="w-10 h-10 rounded-xl accent-soft-bg border accent-border/35 accent-text flex items-center justify-center text-base shrink-0">✨</span>
-            <div class="min-w-0">
-              <h3 class="text-sm font-extrabold text-white">${isAr ? 'شاشة البداية السينمائية (الانترو بالصوت)' : 'Replay Cinematic Intro (With Sound)'}</h3>
-              <p class="text-[11px] text-zinc-400 mt-0.5">${isAr ? 'شاهد حركة رسم شعار سايرو مع المؤثرات الصوتية' : 'Watch the animated SAYRØ logo pen-draw intro with audio'}</p>
-            </div>
-          </div>
-          <span class="text-lg text-zinc-500 shrink-0">${chev}</span>
-        </button>
-
         <button type="button" onclick="toggleSiteLang()" class="w-full surface-panel hover:border-white/25 rounded-2xl p-4 flex items-center justify-between gap-3 text-start active:scale-[0.99] transition">
           <div class="flex items-center gap-3.5 min-w-0">
             <span class="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/25 text-sky-300 flex items-center justify-center shrink-0">
@@ -13600,7 +13472,7 @@
       openAnimePlayer, closeAnimePlayer, setAnimeSpeed, toggleAnimeAutoNextPref, toggleAnimePlayerSettings,
       switchAnimeServer, switchAnimeQuality, prevAnimeEpisode, nextAnimeEpisode,
       reloadAnimeSource, switchAnimeToFastStream, switchAnimeToArchiveEmbed, tryNextAnimeServerOrQuality, openCurrentAnimeDirect,
-      enterAnimeCinemaMode, exitAnimeCinemaMode, unlockAndPlaySayroSplashSound, replaySayroSplashIntro,
+      enterAnimeCinemaMode, exitAnimeCinemaMode, toggleAnimeCinemaFit,
       toggleEpisodeCommentsDrawer, postEpisodeComment,
       ownerSelectAnimeForEps, ownerAddAnimeServerRow, ownerRemoveAnimeServerRow, ownerAddAnimeQualityRow, ownerRemoveAnimeQualityRow,
       ownerAutoFetchEpisodeTitle, ownerSaveAnimeEpisode, ownerEditAnimeEpisode, ownerDeleteAnimeEpisode,
@@ -17071,165 +16943,594 @@ ${squares}`;
       }
     }
 
-    // ---- CINEMATIC SPLASH SCREEN: WEB AUDIO SOUND DESIGNER & PRELOAD CONTROLLER ----
-    let sayroSplashSoundPlayed = false;
+    // ---- MARVEL-STYLE MANGA & ANIME FLIP-REEL CINEMATIC INTRO (5.5s, SILENT, BESPOKE EMBLEM) ----
     let sayroSplashDismissed = false;
-    let sayroSplashStartedAt = Date.now();
-    let sayroBootAssetsReady = false;
-    let sayroSplashHideTimer = null;
+    let sayroSplashRaf = null;
+    const introArtworkDeck = [];
 
-    function playSayroIntroSound(forceReplay = false) {
-      if (sayroSplashSoundPlayed && !forceReplay) return true;
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return false;
-      try {
-        const ctx = new AudioCtx();
-        if (ctx.state === 'suspended') {
-          ctx.resume().catch(() => {});
+    function buildProceduralMangaPanel(variant) {
+      const c = document.createElement('canvas');
+      c.width = 480;
+      c.height = 680;
+      const g = c.getContext('2d');
+
+      // Deep monochrome manga paper base
+      g.fillStyle = variant % 2 === 0 ? '#11131a' : '#e6e4df';
+      g.fillRect(0, 0, c.width, c.height);
+
+      // Subtle Ben-Day halftone screentone texture
+      g.fillStyle = variant % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(10,12,18,0.09)';
+      for (let y = 6; y < c.height; y += 12) {
+        for (let x = (y % 24 === 0 ? 6 : 12); x < c.width; x += 12) {
+          g.beginPath();
+          g.arc(x, y, 2.2, 0, Math.PI * 2);
+          g.fill();
         }
-        if (ctx.state !== 'running') return false;
-        sayroSplashSoundPlayed = true;
-        const now = ctx.currentTime + 0.02;
-
-        // Master warm gain
-        const master = ctx.createGain();
-        master.gain.setValueAtTime(0.0001, now);
-        master.gain.exponentialRampToValueAtTime(0.32, now + 0.14);
-        master.gain.exponentialRampToValueAtTime(0.0001, now + 2.35);
-        master.connect(ctx.destination);
-
-        // 1) Deep cinematic sub-bass breath while circle draws
-        const sub = ctx.createOscillator();
-        const subFilter = ctx.createBiquadFilter();
-        const subGain = ctx.createGain();
-        sub.type = 'triangle';
-        sub.frequency.setValueAtTime(55, now);
-        sub.frequency.exponentialRampToValueAtTime(82.41, now + 0.85);
-        subFilter.type = 'lowpass';
-        subFilter.frequency.setValueAtTime(140, now);
-        subFilter.frequency.exponentialRampToValueAtTime(340, now + 0.9);
-        subGain.gain.setValueAtTime(0.0001, now);
-        subGain.gain.exponentialRampToValueAtTime(0.45, now + 0.35);
-        subGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.9);
-        sub.connect(subFilter);
-        subFilter.connect(subGain);
-        subGain.connect(master);
-        sub.start(now);
-        sub.stop(now + 2.0);
-
-        // 2) Delicate pen-draw harmonic shimmer as circle closes
-        const shimmer = ctx.createOscillator();
-        const shimGain = ctx.createGain();
-        shimmer.type = 'sine';
-        shimmer.frequency.setValueAtTime(587.33, now + 0.18);
-        shimmer.frequency.exponentialRampToValueAtTime(880, now + 0.78);
-        shimGain.gain.setValueAtTime(0.0001, now + 0.18);
-        shimGain.gain.exponentialRampToValueAtTime(0.075, now + 0.48);
-        shimGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.05);
-        shimmer.connect(shimGain);
-        shimGain.connect(master);
-        shimmer.start(now + 0.18);
-        shimmer.stop(now + 1.1);
-
-        // 3) Crisp crimson slash swoosh (filtered noise sweep) + signature chord at t = 0.78s
-        const slashAt = now + (forceReplay ? 0.76 : 0.12);
-        const bufLen = Math.floor(ctx.sampleRate * 0.36);
-        const noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
-        const data = noiseBuf.getChannelData(0);
-        for (let i = 0; i < bufLen; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufLen);
-        const noise = ctx.createBufferSource();
-        noise.buffer = noiseBuf;
-        const bp = ctx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.Q.setValueAtTime(2.6, slashAt);
-        bp.frequency.setValueAtTime(520, slashAt);
-        bp.frequency.exponentialRampToValueAtTime(3400, slashAt + 0.28);
-        const nGain = ctx.createGain();
-        nGain.gain.setValueAtTime(0.0001, slashAt);
-        nGain.gain.exponentialRampToValueAtTime(0.22, slashAt + 0.08);
-        nGain.gain.exponentialRampToValueAtTime(0.0001, slashAt + 0.35);
-        noise.connect(bp);
-        bp.connect(nGain);
-        nGain.connect(master);
-        noise.start(slashAt);
-
-        // Signature resonant crystalline chord (D4 + A4 + F#5 + A5)
-        const chordFreqs = [293.66, 440.0, 739.99, 880.0];
-        chordFreqs.forEach((freq, idx) => {
-          const osc = ctx.createOscillator();
-          const g = ctx.createGain();
-          osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
-          osc.frequency.setValueAtTime(freq, slashAt + 0.06);
-          g.gain.setValueAtTime(0.0001, slashAt + 0.06);
-          g.gain.exponentialRampToValueAtTime(0.14 / (idx + 1), slashAt + 0.14);
-          g.gain.exponentialRampToValueAtTime(0.0001, slashAt + 1.55);
-          osc.connect(g);
-          g.connect(master);
-          osc.start(slashAt + 0.06);
-          osc.stop(slashAt + 1.6);
-        });
-
-        setTimeout(() => { try { ctx.close(); } catch {} }, 2600);
-        return true;
-      } catch {
-        return false;
       }
+
+      // Authentic asymmetrical Japanese manga page panel layout with bold gutters
+      const gutter = 12;
+      const splitY1 = 190 + (variant * 37) % 110;
+      const splitY2 = 430 + (variant * 29) % 90;
+      const slant = (variant % 2 === 0 ? 1 : -1) * 34;
+
+      const panels = [
+        [[14, 14], [466, 14], [466, splitY1 - slant], [14, splitY1 + slant]],
+        [[14, splitY1 + slant + gutter], [230, splitY1 + gutter], [208, splitY2], [14, splitY2 - 18]],
+        [[244, splitY1 + gutter], [466, splitY1 - slant + gutter], [466, splitY2 + 18], [222, splitY2]],
+        [[14, splitY2 - 18 + gutter], [466, splitY2 + 18 + gutter], [466, 666], [14, 666]]
+      ];
+
+      panels.forEach((poly, pi) => {
+        g.save();
+        g.beginPath();
+        g.moveTo(poly[0][0], poly[0][1]);
+        for (let k = 1; k < poly.length; k++) g.lineTo(poly[k][0], poly[k][1]);
+        g.closePath();
+        g.clip();
+
+        // Dramatic panel fill (ink-wash / anime twilight / crimson impact)
+        const darkPanel = (variant + pi) % 2 === 0;
+        const grad = g.createLinearGradient(poly[0][0], poly[0][1], poly[2][0], poly[2][1]);
+        if (pi === (variant % 4)) {
+          grad.addColorStop(0, '#2a0712');
+          grad.addColorStop(0.55, '#9f1239');
+          grad.addColorStop(1, '#0c0d13');
+        } else if (darkPanel) {
+          grad.addColorStop(0, '#0a0c12');
+          grad.addColorStop(0.6, '#232836');
+          grad.addColorStop(1, '#090a0f');
+        } else {
+          grad.addColorStop(0, '#f4f4f2');
+          grad.addColorStop(0.65, '#c8ccd6');
+          grad.addColorStop(1, '#8b92a4');
+        }
+        g.fillStyle = grad;
+        g.fillRect(0, 0, c.width, c.height);
+
+        // Center of panel
+        const cx = (poly[0][0] + poly[2][0]) * 0.5;
+        const cy = (poly[0][1] + poly[2][1]) * 0.5;
+
+        // Manga action speed-lines / impact focus burst
+        g.strokeStyle = darkPanel ? 'rgba(255,255,255,0.22)' : 'rgba(10,12,18,0.26)';
+        for (let s = 0; s < 36; s++) {
+          const ang = (s / 36) * Math.PI * 2 + variant * 0.25;
+          const r1 = 36 + ((s * 17) % 55);
+          const r2 = 280;
+          g.lineWidth = s % 4 === 0 ? 2.4 : 1;
+          g.beginPath();
+          g.moveTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+          g.lineTo(cx + Math.cos(ang) * r2, cy + Math.sin(ang) * r2);
+          g.stroke();
+        }
+
+        // Stylized anime/manga silhouette motif inside each panel
+        if (pi === 0) {
+          // Dramatic slash arc across sky + eclipse moon
+          g.fillStyle = 'rgba(244,244,245,0.85)';
+          g.beginPath();
+          g.arc(cx + 65, cy - 10, 42, 0, Math.PI * 2);
+          g.fill();
+          g.strokeStyle = '#f43f5e';
+          g.lineWidth = 7;
+          g.beginPath();
+          g.moveTo(cx - 190, cy + 75);
+          g.quadraticCurveTo(cx, cy - 35, cx + 210, cy - 65);
+          g.stroke();
+        } else if (pi === 1 || pi === 2) {
+          // Dramatic manga character eye / close-up framing + ink shadows
+          g.fillStyle = darkPanel ? '#f4f4f5' : '#0b0c12';
+          g.beginPath();
+          g.moveTo(cx - 80, cy);
+          g.quadraticCurveTo(cx, cy - 38, cx + 80, cy - 6);
+          g.quadraticCurveTo(cx, cy + 28, cx - 80, cy);
+          g.fill();
+          g.fillStyle = pi === 1 ? '#e11d48' : '#090b10';
+          g.beginPath();
+          g.arc(cx + 4, cy - 3, 15, 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = '#ffffff';
+          g.beginPath();
+          g.arc(cx + 9, cy - 8, 4.5, 0, Math.PI * 2);
+          g.fill();
+        } else {
+          // Dramatic skyline / horizon silhouettes
+          g.fillStyle = '#07080d';
+          for (let b = 0; b < 11; b++) {
+            const bw = 28 + ((b * 19 + variant * 11) % 34);
+            const bh = 45 + ((b * 37 + variant * 23) % 95);
+            g.fillRect(14 + b * 42, 666 - bh, bw, bh);
+          }
+          // Vertical manga rain / speed streaks
+          g.strokeStyle = 'rgba(255,255,255,0.24)';
+          g.lineWidth = 1.4;
+          for (let r = 0; r < 18; r++) {
+            const rx = 24 + ((r * 53 + variant * 19) % 440);
+            const ry = 480 + ((r * 29) % 140);
+            g.beginPath();
+            g.moveTo(rx, ry);
+            g.lineTo(rx - 12, ry + 54);
+            g.stroke();
+          }
+        }
+
+        // Bold manga panel ink border
+        g.restore();
+        g.strokeStyle = '#050609';
+        g.lineWidth = 4.5;
+        g.beginPath();
+        g.moveTo(poly[0][0], poly[0][1]);
+        for (let k = 1; k < poly.length; k++) g.lineTo(poly[k][0], poly[k][1]);
+        g.closePath();
+        g.stroke();
+      });
+
+      return c;
     }
 
-    function unlockAndPlaySayroSplashSound() {
-      const ok = playSayroIntroSound(false);
-      const pill = document.getElementById('sp-sound-pill');
-      if (ok && pill) pill.style.display = 'none';
+    function seedIntroArtworkDeck() {
+      // 1) Instant 0ms procedural manga page panels (6 varied comic sheets)
+      for (let i = 0; i < 6; i++) {
+        introArtworkDeck.push({ src: buildProceduralMangaPanel(i), isManga: true });
+      }
+      // 2) Weave in real cached anime & manga artwork from AniList cache!
+      const seen = new Set();
+      Object.values(coverCache || {}).forEach((entry) => {
+        if (seen.size >= 16) return;
+        const url = sanitizeURL((entry && (entry.banner || entry.cover)) || '');
+        if (!url || seen.has(url)) return;
+        seen.add(url);
+        const img = new Image();
+        img.decoding = 'async';
+        img.onload = () => {
+          if (img.naturalWidth > 40) {
+            // Interleave real anime/manga frames between manga pages
+            const insertAt = Math.min(introArtworkDeck.length, 1 + (seen.size * 2) % (introArtworkDeck.length + 1));
+            introArtworkDeck.splice(insertAt, 0, { src: img, isManga: false });
+          }
+        };
+        img.src = url;
+      });
     }
 
     function dismissSayroSplash() {
       if (sayroSplashDismissed) return;
       sayroSplashDismissed = true;
-      clearTimeout(sayroSplashHideTimer);
+      if (sayroSplashRaf) { cancelAnimationFrame(sayroSplashRaf); sayroSplashRaf = null; }
       const el = document.getElementById('sayro-splash');
       if (!el) return;
       el.classList.add('is-leaving');
-      setTimeout(() => el.classList.add('is-gone'), 600);
+      setTimeout(() => el.classList.add('is-gone'), 680);
     }
 
-    function scheduleSayroSplashDismiss() {
+    function startSayroMarvelIntro() {
+      const overlay = document.getElementById('sayro-splash');
+      const canvas = document.getElementById('sayro-intro-canvas');
+      if (!overlay || !canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) { dismissSayroSplash(); return; }
+
+      seedIntroArtworkDeck();
+
       const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const minMs = prefersReduced ? 450 : 1950;
-      const elapsed = Date.now() - sayroSplashStartedAt;
-      const waitMs = Math.max(0, minMs - elapsed);
-      clearTimeout(sayroSplashHideTimer);
-      sayroSplashHideTimer = setTimeout(() => dismissSayroSplash(), waitMs);
-    }
+      const TOTAL_MS = prefersReduced ? 1200 : 5500;
+      const startTime = performance.now();
 
-    function replaySayroSplashIntro() {
-      const el = document.getElementById('sayro-splash');
-      if (!el) return;
-      sayroSplashDismissed = false;
-      sayroSplashSoundPlayed = false;
-      sayroSplashStartedAt = Date.now();
-      // Reset CSS animations cleanly by cloning inner SVG/wordmark
-      const clone = el.cloneNode(true);
-      clone.classList.remove('is-leaving', 'is-gone');
-      const pill = clone.querySelector('#sp-sound-pill');
-      if (pill) pill.style.display = 'none';
-      el.parentNode.replaceChild(clone, el);
-      // Plays immediately with full sound since triggered by user click!
-      playSayroIntroSound(true);
-      setTimeout(() => dismissSayroSplash(), 2150);
-    }
+      // Offscreen mask canvas for crisp Marvel-style cutout compositing
+      const maskCanvas = document.createElement('canvas');
+      const mCtx = maskCanvas.getContext('2d');
 
-    // Update splash sound pill label & attempt auto-audio (plays automatically where browser allows)
-    (() => {
-      const lbl = document.getElementById('sp-sound-lbl');
-      if (lbl) lbl.textContent = state.lang === 'ar' ? 'اضغط لتشغيل صوت الانترو' : 'Tap for intro sound';
-      const played = playSayroIntroSound(false);
-      if (played) {
-        const pill = document.getElementById('sp-sound-pill');
-        if (pill) pill.style.display = 'none';
+      const resize = () => {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(320, window.innerWidth);
+        const h = Math.max(320, window.innerHeight);
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        maskCanvas.width = canvas.width;
+        maskCanvas.height = canvas.height;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        mCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      };
+      resize();
+      window.addEventListener('resize', resize);
+
+      const clamp01 = (v) => Math.max(0, Math.min(1, v));
+      const easeOutCubic = (x) => 1 - Math.pow(1 - clamp01(x), 3);
+      const easeInOutQuart = (x) => {
+        const t = clamp01(x);
+        return t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
+      };
+      const easeOutExpo = (x) => {
+        const t = clamp01(x);
+        return t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
+      };
+
+      function drawCoverFit(targetCtx, imgEl, x, y, w, h, zoom = 1, offsetX = 0, offsetY = 0) {
+        const iw = imgEl.naturalWidth || imgEl.width || 480;
+        const ih = imgEl.naturalHeight || imgEl.height || 680;
+        const scale = Math.max(w / iw, h / ih) * zoom;
+        const dw = iw * scale;
+        const dh = ih * scale;
+        const dx = x + (w - dw) * 0.5 + offsetX;
+        const dy = y + (h - dh) * 0.5 + offsetY;
+        targetCtx.drawImage(imgEl, dx, dy, dw, dh);
       }
-      // Hard safety ceiling so splash NEVER stalls even offline
-      setTimeout(() => dismissSayroSplash(), 2800);
-    })();
+
+      // Draw the redesigned bespoke SAYRØ Split-Eclipse Ring + Tapered Katana Slash geometry
+      function traceSplitRingArcs(targetCtx, cx, cy, r, lineW, drawProgress = 1) {
+        // Upper-left crescent arc (from 142deg to 308deg)
+        const gapRad = 0.24;
+        const a1Start = Math.PI * 0.75 + gapRad;
+        const a1End = Math.PI * 1.75 - gapRad;
+        const a2Start = -Math.PI * 0.25 + gapRad;
+        const a2End = Math.PI * 0.75 - gapRad;
+        const p = clamp01(drawProgress);
+        targetCtx.lineWidth = lineW;
+        targetCtx.lineCap = 'butt';
+        targetCtx.beginPath();
+        targetCtx.arc(cx, cy, r, a1Start, a1Start + (a1End - a1Start) * p);
+        targetCtx.stroke();
+        targetCtx.beginPath();
+        targetCtx.arc(cx, cy, r, a2Start, a2Start + (a2End - a2Start) * p);
+        targetCtx.stroke();
+      }
+
+      function traceTaperedBlade(targetCtx, cx, cy, len, thickness, progress = 1) {
+        const p = clamp01(progress);
+        if (p <= 0.001) return;
+        // Diagonal bottom-left to top-right
+        const x0 = cx - len * 0.72;
+        const y0 = cy + len * 0.72;
+        const x1 = cx + len * 0.72;
+        const y1 = cy - len * 0.72;
+        const curX = x0 + (x1 - x0) * p;
+        const curY = y0 + (y1 - y0) * p;
+        const midX = x0 + (curX - x0) * 0.52;
+        const midY = y0 + (curY - y0) * 0.52;
+        // Perpendicular unit vector
+        const nx = -0.7071;
+        const ny = -0.7071;
+        const hw = thickness * (0.55 + 0.45 * p);
+        targetCtx.beginPath();
+        targetCtx.moveTo(x0, y0);
+        targetCtx.lineTo(midX + nx * hw, midY + ny * hw);
+        targetCtx.lineTo(curX, curY);
+        targetCtx.lineTo(midX - nx * hw, midY - ny * hw);
+        targetCtx.closePath();
+      }
+
+      const renderFrame = (now) => {
+        if (sayroSplashDismissed) {
+          window.removeEventListener('resize', resize);
+          return;
+        }
+        const elapsed = now - startTime;
+        const tSec = elapsed / 1000;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        const cx = w * 0.5;
+        const cy = h * 0.455;
+        const baseUnit = Math.min(w, h);
+        const ringR = Math.max(46, Math.min(72, baseUnit * 0.14));
+
+        // 1) Pure obsidian backdrop
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#040508';
+        ctx.fillRect(0, 0, w, h);
+
+        // Rising Marvel-style illumination curve: starts very dim (0.10), swells cleanly to full radiance by 3.6s
+        const lumRamp = 0.08 + 0.92 * easeInOutQuart(tSec / 3.45);
+        // Background manga reel fades out as final emblem forges (3.2s -> 4.3s)
+        const bgReelFade = tSec < 3.15 ? 1 : (1 - easeOutCubic((tSec - 3.15) / 1.15));
+        const deckLen = Math.max(1, introArtworkDeck.length);
+
+        // Rapid Marvel flip tempo (starts deliberate ~240ms, accelerates to crisp ~125ms cuts, slows at climax)
+        const flipIdx = Math.floor(
+          tSec < 1.0 ? (tSec * 4.2) :
+          tSec < 3.2 ? (4.2 + (tSec - 1.0) * 7.6) :
+          (21 + (tSec - 3.2) * 3.5)
+        );
+        const curArt = introArtworkDeck[flipIdx % deckLen];
+        const nextArt = introArtworkDeck[(flipIdx + 3) % deckLen];
+
+        // 2) Full-bleed dim manga/anime background stage (depth + parallax pull-back)
+        if (bgReelFade > 0.005 && curArt && curArt.src) {
+          const bgScale = 1.24 - 0.16 * easeOutCubic(tSec / 3.8);
+          ctx.save();
+          // Low-light atmospheric backdrop (dim at start, builds softly)
+          ctx.globalAlpha = (0.06 + 0.24 * lumRamp) * bgReelFade;
+          try {
+            ctx.filter = curArt.isManga
+              ? `grayscale(1) contrast(1.25) brightness(${(0.32 + 0.58 * lumRamp).toFixed(2)})`
+              : `saturate(0.65) contrast(1.18) brightness(${(0.28 + 0.55 * lumRamp).toFixed(2)})`;
+          } catch {}
+          drawCoverFit(ctx, curArt.src, 0, 0, w, h, bgScale, Math.sin(tSec * 1.4) * 14, Math.cos(tSec * 1.1) * 10);
+          ctx.restore();
+
+          // Dark cinematic vignette + crimson cinema atmosphere
+          const vig = ctx.createRadialGradient(cx, cy, ringR * 0.6, cx, cy, Math.max(w, h) * 0.72);
+          vig.addColorStop(0, `rgba(225, 29, 72, ${(0.04 + 0.16 * lumRamp) * bgReelFade})`);
+          vig.addColorStop(0.42, `rgba(6, 7, 12, ${(0.62 + 0.25 * (1 - lumRamp))})`);
+          vig.addColorStop(1, 'rgba(3, 4, 7, 0.96)');
+          ctx.fillStyle = vig;
+          ctx.fillRect(0, 0, w, h);
+        } else {
+          // Subtle sculptural studio lighting behind the finished mark
+          const finGlow = ctx.createRadialGradient(cx, cy, ringR * 0.15, cx, cy, Math.max(w, h) * 0.52);
+          finGlow.addColorStop(0, 'rgba(225, 29, 72, 0.16)');
+          finGlow.addColorStop(0.45, 'rgba(18, 20, 30, 0.22)');
+          finGlow.addColorStop(1, 'rgba(4, 5, 8, 0)');
+          ctx.fillStyle = finGlow;
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        // Camera pull-back scale for the centerpiece emblem + title
+        const camScale = 1.42 - 0.42 * easeOutExpo(tSec / 3.6);
+        // Solidification factor (0 = live manga/anime shots inside logo, 1 = crisp solid sculpted logo)
+        const solidMix = easeInOutQuart((tSec - 2.95) / 1.05);
+        // Slash cut progress (3.05s -> 3.65s)
+        const slashProg = easeOutExpo((tSec - 3.05) / 0.62);
+
+        // 3) MARVEL-STYLE MASKED CUTOUT LAYER: Live Manga Panels & Anime Scenes INSIDE the SAYRØ Emblem + Giant Typography!
+        const reelInsideAlpha = (1 - solidMix) * clamp01(tSec / 0.55);
+        if (reelInsideAlpha > 0.01 && nextArt && nextArt.src) {
+          mCtx.save();
+          mCtx.clearRect(0, 0, w, h);
+
+          // Step A: Draw mask shapes (the bold Ø ring + giant SAYRØ wordmark silhouette)
+          mCtx.save();
+          mCtx.translate(cx, cy);
+          mCtx.scale(camScale, camScale);
+          mCtx.translate(-cx, -cy);
+
+          mCtx.fillStyle = '#ffffff';
+          mCtx.strokeStyle = '#ffffff';
+          // Bold thick ring silhouette for maximum visual window into manga/anime scenes
+          traceSplitRingArcs(mCtx, cx, cy, ringR, ringR * 0.28, easeOutCubic(tSec / 1.05));
+          // Inner filled aperture window during peak flip reel (fades out cleanly as ring hollows out!)
+          const apertureAlpha = clamp01(tSec / 0.7) * (1 - easeInOutQuart((tSec - 2.55) / 0.75));
+          if (apertureAlpha > 0.02) {
+            mCtx.globalAlpha = apertureAlpha;
+            mCtx.beginPath();
+            mCtx.arc(cx, cy, ringR * 0.86, 0, Math.PI * 2);
+            mCtx.fill();
+            mCtx.globalAlpha = 1;
+          }
+
+          // Giant editorial SAYRØ typography masked window underneath
+          const wordY = cy + ringR + Math.max(44, ringR * 0.78);
+          const enSize = Math.max(28, Math.min(54, w * 0.11));
+          mCtx.font = `800 ${enSize}px "Space Grotesk", "Inter", system-ui, sans-serif`;
+          mCtx.textAlign = 'center';
+          mCtx.textBaseline = 'middle';
+          const spacedEn = 'S A Y R Ø';
+          mCtx.fillText(spacedEn, cx, wordY);
+          mCtx.restore();
+
+          // Step B: Composite bright flipping manga/anime shots STRICTLY INSIDE the mask
+          mCtx.globalCompositeOperation = 'source-in';
+          const panelZoom = 1.12 + 0.16 * ((flipIdx % 5) / 5);
+          const panX = ((flipIdx % 3) - 1) * 28;
+          const panY = (((flipIdx + 1) % 3) - 1) * 22;
+          try {
+            mCtx.filter = `contrast(1.24) saturate(${nextArt.isManga ? '0.2' : '1.15'}) brightness(${(0.38 + 0.88 * lumRamp).toFixed(2)})`;
+          } catch {}
+          drawCoverFit(mCtx, nextArt.src, 0, 0, w, h, panelZoom, panX, panY);
+          try { mCtx.filter = 'none'; } catch {}
+
+          // Rising crimson-gold studio light tint over the masked imagery
+          const tintGrad = mCtx.createLinearGradient(cx - ringR * 2, cy - ringR, cx + ringR * 2, cy + ringR * 2);
+          tintGrad.addColorStop(0, `rgba(255, 255, 255, ${(0.06 + 0.18 * lumRamp).toFixed(2)})`);
+          tintGrad.addColorStop(0.5, `rgba(225, 29, 72, ${(0.18 + 0.16 * (1 - lumRamp)).toFixed(2)})`);
+          tintGrad.addColorStop(1, 'rgba(15, 18, 28, 0.25)');
+          mCtx.fillStyle = tintGrad;
+          mCtx.fillRect(0, 0, w, h);
+          mCtx.restore();
+
+          // Paint masked reel onto main canvas
+          ctx.save();
+          ctx.globalAlpha = reelInsideAlpha;
+          ctx.drawImage(maskCanvas, 0, 0, w, h);
+          ctx.restore();
+        }
+
+        // 4) SCULPTED FINAL REDESIGNED SAYRØ EMBLEM (Forges cleanly from the light & slash!)
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(camScale, camScale);
+        ctx.translate(-cx, -cy);
+
+        // Precision outer rim hairline trace during flip phase -> solid metallic split-eclipse arcs
+        const ringAlpha = clamp01(0.18 * lumRamp + 0.82 * solidMix);
+        if (ringAlpha > 0.02) {
+          const ringGrad = ctx.createLinearGradient(cx - ringR, cy - ringR, cx + ringR, cy + ringR);
+          ringGrad.addColorStop(0, '#ffffff');
+          ringGrad.addColorStop(0.5, '#e4e4e7');
+          ringGrad.addColorStop(1, '#a1a1aa');
+          ctx.save();
+          ctx.globalAlpha = ringAlpha;
+          ctx.strokeStyle = ringGrad;
+          ctx.shadowColor = `rgba(255, 255, 255, ${(0.28 * lumRamp).toFixed(2)})`;
+          ctx.shadowBlur = 16;
+          traceSplitRingArcs(ctx, cx, cy, ringR, Math.max(7, ringR * 0.175), easeOutCubic(tSec / 1.1));
+          ctx.restore();
+        }
+
+        // Precision inner orbital hairline accent (rotates slowly into lock)
+        if (solidMix > 0.05) {
+          ctx.save();
+          ctx.globalAlpha = 0.34 * solidMix;
+          ctx.strokeStyle = '#f4f4f5';
+          ctx.lineWidth = 1.35;
+          ctx.setLineDash([ringR * 1.1, ringR * 0.48]);
+          ctx.translate(cx, cy);
+          ctx.rotate(-0.45 + 0.45 * solidMix);
+          ctx.beginPath();
+          ctx.arc(0, 0, ringR * 0.68, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Razor-Sharp Tapered Crimson Katana Slash cutting diagonally through the ring!
+        if (slashProg > 0.001) {
+          const bladeGrad = ctx.createLinearGradient(cx - ringR, cy + ringR, cx + ringR, cy - ringR);
+          bladeGrad.addColorStop(0, '#be123c');
+          bladeGrad.addColorStop(0.45, '#f43f5e');
+          bladeGrad.addColorStop(0.75, '#fb7185');
+          bladeGrad.addColorStop(1, '#ffe4e6');
+
+          ctx.save();
+          ctx.shadowColor = 'rgba(244, 63, 94, 0.72)';
+          ctx.shadowBlur = 22 * (1.2 - 0.5 * solidMix);
+          traceTaperedBlade(ctx, cx, cy, ringR * 1.32, Math.max(4.5, ringR * 0.115), slashProg);
+          ctx.fillStyle = bladeGrad;
+          ctx.fill();
+
+          // Fine crisp specular highlight along the blade's spine
+          ctx.shadowBlur = 0;
+          ctx.globalAlpha = 0.65 * slashProg;
+          ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(cx - ringR * 0.75, cy + ringR * 0.75);
+          ctx.lineTo(cx - ringR * 0.75 + ringR * 1.5 * slashProg, cy + ringR * 0.75 - ringR * 1.5 * slashProg);
+          ctx.stroke();
+          ctx.restore();
+
+          // Brief anamorphic horizontal lens flash right when the slash locks (3.35s -> 4.05s)
+          const flashWindow = 1 - Math.abs((tSec - 3.55) / 0.42);
+          if (flashWindow > 0) {
+            const fa = Math.pow(flashWindow, 2) * 0.75;
+            const flare = ctx.createLinearGradient(cx - ringR * 3.2, cy, cx + ringR * 3.2, cy);
+            flare.addColorStop(0, 'rgba(244, 63, 94, 0)');
+            flare.addColorStop(0.35, `rgba(244, 63, 94, ${(fa * 0.45).toFixed(3)})`);
+            flare.addColorStop(0.5, `rgba(255, 255, 255, ${fa.toFixed(3)})`);
+            flare.addColorStop(0.65, `rgba(244, 63, 94, ${(fa * 0.45).toFixed(3)})`);
+            flare.addColorStop(1, 'rgba(244, 63, 94, 0)');
+            ctx.save();
+            ctx.fillStyle = flare;
+            ctx.fillRect(cx - ringR * 3.2, cy - 2.5, ringR * 6.4, 5);
+            ctx.restore();
+          }
+        }
+
+        // 5) FINAL EDITORIAL WORDMARK LOCKUP: SAYRØ | سايرو
+        const wordY = cy + ringR + Math.max(44, ringR * 0.78);
+        const enSize = Math.max(26, Math.min(44, w * 0.088));
+        const arSize = Math.max(30, Math.min(50, w * 0.098));
+        const lockupAlpha = easeOutCubic((tSec - 3.15) / 0.85);
+
+        if (lockupAlpha > 0.01) {
+          const settleY = (1 - lockupAlpha) * 14;
+          const tracking = 0.34 - 0.14 * lockupAlpha;
+          ctx.save();
+          ctx.globalAlpha = lockupAlpha;
+          ctx.textBaseline = 'middle';
+
+          // Draw wide-tracked "SAYRØ" cleanly centered on top line, "سايرو" refined below
+          const letters = ['S', 'A', 'Y', 'R', 'Ø'];
+          ctx.font = `700 ${enSize}px "Space Grotesk", "Inter", system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          const step = enSize * (0.64 + tracking);
+          const startX = cx - step * 2;
+          letters.forEach((ch, idx) => {
+            ctx.fillStyle = idx === 4 ? '#f43f5e' : '#f4f4f5';
+            ctx.shadowColor = idx === 4 ? 'rgba(244, 63, 94, 0.5)' : 'rgba(255, 255, 255, 0.16)';
+            ctx.shadowBlur = idx === 4 ? 14 : 6;
+            ctx.fillText(ch, startX + idx * step, wordY + settleY);
+          });
+
+          // Fine hairline divider + Arabic "سايرو" underneath
+          const arAlpha = easeOutCubic((tSec - 3.55) / 0.75);
+          if (arAlpha > 0.01) {
+            ctx.globalAlpha = arAlpha;
+            const lineW = Math.min(120, enSize * 2.8) * arAlpha;
+            const lineGrad = ctx.createLinearGradient(cx - lineW, 0, cx + lineW, 0);
+            lineGrad.addColorStop(0, 'rgba(255,255,255,0)');
+            lineGrad.addColorStop(0.5, 'rgba(244,63,94,0.55)');
+            lineGrad.addColorStop(1, 'rgba(255,255,255,0)');
+            ctx.fillStyle = lineGrad;
+            ctx.shadowBlur = 0;
+            ctx.fillRect(cx - lineW * 0.5, wordY + enSize * 0.68 + settleY, lineW, 1.2);
+
+            ctx.font = `400 ${arSize}px "Lalezar", "Cairo", system-ui, sans-serif`;
+            ctx.fillStyle = '#ffffff';
+            ctx.shadowColor = 'rgba(0,0,0,0.6)';
+            ctx.shadowBlur = 12;
+            ctx.fillText('سايرو', cx, wordY + enSize * 1.48 + settleY * 0.7);
+          }
+          ctx.restore();
+        }
+
+        // Single clean metallic sheen passing across completed mark (4.25s -> 4.95s)
+        if (tSec >= 4.2 && tSec <= 5.05) {
+          const sp = (tSec - 4.2) / 0.85;
+          const sx = cx - ringR * 2.2 + ringR * 4.4 * sp;
+          const sheen = ctx.createLinearGradient(sx - 35, cy - ringR, sx + 35, cy + ringR);
+          sheen.addColorStop(0, 'rgba(255,255,255,0)');
+          sheen.addColorStop(0.5, 'rgba(255,255,255,0.14)');
+          sheen.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.save();
+          ctx.fillStyle = sheen;
+          ctx.fillRect(cx - ringR * 2.5, cy - ringR * 1.5, ringR * 5, ringR * 4.5);
+          ctx.restore();
+        }
+
+        ctx.restore();
+
+        // 6) Subtle authentic cinema grain overlay
+        if (tSec < 4.4) {
+          ctx.save();
+          ctx.globalAlpha = 0.045 * (1 - solidMix * 0.6);
+          ctx.fillStyle = '#ffffff';
+          for (let g = 0; g < 45; g++) {
+            const gx = (Math.sin(g * 91.7 + flipIdx * 13.3) * 0.5 + 0.5) * w;
+            const gy = (Math.cos(g * 47.1 + flipIdx * 7.9) * 0.5 + 0.5) * h;
+            ctx.fillRect(gx, gy, 1.5, 1.5);
+          }
+          ctx.restore();
+        }
+
+        if (elapsed >= TOTAL_MS) {
+          window.removeEventListener('resize', resize);
+          dismissSayroSplash();
+          return;
+        }
+        sayroSplashRaf = requestAnimationFrame(renderFrame);
+      };
+
+      sayroSplashRaf = requestAnimationFrame(renderFrame);
+      // Hard safety ceiling so splash NEVER stalls
+      setTimeout(() => {
+        window.removeEventListener('resize', resize);
+        dismissSayroSplash();
+      }, TOTAL_MS + 650);
+    }
+
+    // Launch the 5.5s silent Marvel-style intro immediately while the app hydrates smoothly behind it!
+    startSayroMarvelIntro();
 
     // Synchronous immediate UI paint behind splash (Zero flicker when splash dissolves!)
     document.body.setAttribute('data-theme', state.theme || 'crimson');
@@ -17237,7 +17538,7 @@ ${squares}`;
     initPwaAndDeepLinks();
     handleDeepLinkHash(location.hash);
 
-    // Async background hydration (runs while splash animates smoothly!)
+    // Async background hydration (completes seamlessly during the 5.5s intro!)
     Promise.all([
       idbGetAll('customWorks'),
       refreshChapterCounts(),
@@ -17246,12 +17547,7 @@ ${squares}`;
       customWorks = cw || [];
       renderCurrentView();
       tryResolvePendingDeepLink();
-      sayroBootAssetsReady = true;
-      scheduleSayroSplashDismiss();
-    }).catch(() => {
-      sayroBootAssetsReady = true;
-      scheduleSayroSplashDismiss();
-    });
+    }).catch(() => {});
     initFirebase();
   </script>
 </body>

@@ -4,9 +4,13 @@
   "description": "سايرو / SAYRØ — الأنمي والمانجا والمانهوا",
   "start_url": "./",
   "scope": "./",
-  "display": "standalone",
-  "background_color": "#06070c",
-  "theme_color": "#06070c",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "background_color": "#040508",
+  "theme_color": "#040508",
   "orientation": "any",
   "dir": "rtl",
   "lang": "ar",
