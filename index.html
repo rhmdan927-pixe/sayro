@@ -2,7 +2,16 @@
 <html lang="ar" dir="rtl" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0b0f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SAYRØ" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
   <title>سايرو / SAYRØ — منصة المانجا والمانهوا والأنمي</title>
   <meta name="description" content="سايرو / SAYRØ — منصة عربية وإنجليزية لقراءة المانجا والمانهوا ومشاهدة الأنمي مع قارئ عمودي سلس، مشغل فيديو داخلي، ترجمة ذكية، ومجتمع قراء." />
   <meta name="keywords" content="سايرو, SAYRØ, مانجا, مانهوا, أنمي, قراءة مانجا, ترجمة مانجا, manga, manhwa, anime, webtoon" />
@@ -17,6 +26,8 @@
   <meta property="og:title" content="سايرو / SAYRØ — منصة المانجا والمانهوا والأنمي" />
   <meta property="og:description" content="منصة قراءة المانجا والمانهوا ومشاهدة الأنمي بتصميم تحريري داكن، قارئ عمودي سلس، ومشغل فيديو داخلي." />
   <meta property="og:url" content="https://rhmdan927-pixe.github.io/sayro/" />
+  <meta property="og:image" content="https://rhmdan927-pixe.github.io/sayro/icon-512.png" />
+  <meta name="twitter:image" content="https://rhmdan927-pixe.github.io/sayro/icon-512.png" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="سايرو / SAYRØ — منصة المانجا والمانهوا والأنمي" />
   <meta name="twitter:description" content="منصة قراءة المانجا والمانهوا ومشاهدة الأنمي بتصميم تحريري داكن ومجتمع قراء متكامل." />
@@ -665,6 +676,23 @@
       transform: scale(0.98);
     }
 
+    /* PWA Standalone Mode Safe-Area Polish (iPhone Notch / Dynamic Island) */
+    @media (display-mode: standalone) {
+      #main-header {
+        padding-top: env(safe-area-inset-top, 0px);
+      }
+      #social-hub-overlay #sh-main-topbar,
+      #public-profile-overlay > .surface-header,
+      #profile-settings-overlay > .surface-header,
+      #full-comments-overlay > .surface-header,
+      #creator-works-overlay > .surface-header {
+        padding-top: env(safe-area-inset-top, 0px);
+      }
+      #detail-modal > div {
+        padding-top: env(safe-area-inset-top, 0px);
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
     }
@@ -699,6 +727,10 @@
 
       <!-- Minimalist Clean Header Right Slot -->
       <div class="flex items-center gap-2 shrink-0">
+        <button type="button" id="hdr-pwa-install-btn" onclick="openPwaInstallModal()" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/[0.12] text-[11px] font-extrabold text-zinc-100 active:scale-95 transition">
+          <svg class="w-3.5 h-3.5 accent-text shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+          <span id="hdr-pwa-install-lbl">تثبيت التطبيق</span>
+        </button>
         <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/[0.07] text-[10px] font-bold text-zinc-400 font-latin tracking-wider">ANIME • MANGA • MANHWA</span>
       </div>
     </div>
@@ -1207,6 +1239,25 @@
 
   <!-- ============================ LIVE INCOMING MESSAGE BANNER ============================ -->
   <div id="live-msg-banner-wrap"></div>
+
+  <!-- ============================ PWA INSTALL APP MODAL ============================ -->
+  <div id="pwa-install-modal" class="hidden fixed inset-0 z-[91] flex items-end sm:items-center justify-center sm:p-4 bg-black/82 backdrop-blur-sm">
+    <div onclick="closePwaInstallModal()" class="absolute inset-0"></div>
+    <div class="relative w-full sm:max-w-md surface-panel rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl border-white/15 animate-modal-in z-10">
+      <div id="pwa-install-modal-body" class="p-5 sm:p-6 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- ============================ PWA UPDATE AVAILABLE BANNER ============================ -->
+  <div id="pwa-update-banner" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-[108] w-[92vw] max-w-md">
+    <div class="glass-sheet rounded-2xl px-4 py-3 border-emerald-500/35 shadow-2xl flex items-center justify-between gap-3 animate-toast-in">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+        <span id="pwa-update-lbl" class="text-xs font-extrabold text-white truncate">تحديث جديد متوفر لسايرو</span>
+      </div>
+      <button type="button" id="pwa-update-btn" onclick="applyPwaUpdate()" class="px-3.5 py-1.5 rounded-xl accent-bg text-white text-xs font-extrabold shrink-0 active:scale-95">تحديث الآن</button>
+    </div>
+  </div>
 
   <!-- ============================ TOP CENTER SMOOTH GLASS TOAST CONTAINER ============================ -->
   <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[110] flex flex-col items-center gap-2 pointer-events-none w-[92vw] max-w-md"></div>
@@ -2253,6 +2304,7 @@
         }
         saveState();
         renderCurrentView();
+        tryResolvePendingDeepLink();
         if (ownerUnlocked && !document.getElementById('owner-modal')?.classList.contains('hidden')) {
           renderOwnerModal();
         }
@@ -2513,6 +2565,7 @@
       if (!document.getElementById('profile-settings-overlay')?.classList.contains('hidden')) renderProfileSettingsMenu();
 
       updateOwnerQuickBadge();
+      updatePwaInstallUI();
       renderNavMenus();
       renderFooter();
       renderCurrentView();
@@ -2620,6 +2673,7 @@
       stopHeroTimer();
       window.scrollTo({ top: 0, behavior: 'smooth' });
       renderCurrentView();
+      syncTopLevelHash(view);
     }
 
     function renderCurrentView() {
@@ -3486,7 +3540,7 @@
     }
 
     function unlockBodyScrollIfNoneOpen() {
-      const ids = ['detail-modal', 'reader-overlay', 'anime-player-overlay', 'full-comments-overlay', 'creator-works-overlay', 'public-profile-overlay', 'follow-list-modal', 'share-work-modal', 'social-hub-overlay', 'profile-settings-overlay', 'owner-modal', 'quick-upload-modal'];
+      const ids = ['detail-modal', 'reader-overlay', 'anime-player-overlay', 'full-comments-overlay', 'creator-works-overlay', 'public-profile-overlay', 'follow-list-modal', 'share-work-modal', 'pwa-install-modal', 'social-hub-overlay', 'profile-settings-overlay', 'owner-modal', 'quick-upload-modal'];
       const anyOpen = ids.some(id => {
         const el = document.getElementById(id);
         return el && !el.classList.contains('hidden');
@@ -3517,6 +3571,8 @@
       dm.scrollTop = 0;
       document.getElementById('ios-floating-dock')?.classList.add('dock-hidden');
       lockBodyScroll();
+      setAppHash(`#work/${encodeURIComponent(m.id)}`);
+      setDocTitle(loc(m.title));
       renderDetailModal(m);
     }
     let detailReturnToChat = null;
@@ -3533,6 +3589,7 @@
       }
       document.getElementById('ios-floating-dock')?.classList.remove('dock-hidden');
       unlockBodyScrollIfNoneOpen();
+      syncTopLevelHash(currentView);
     }
     function toggleDetailDescLang() {
       detailLangOverride = (detailLangOverride || state.lang) === 'ar' ? 'en' : 'ar';
@@ -4112,6 +4169,7 @@
                   </select>
                   <button type="button" onclick="openListPicker('${escapeHTML(m.id)}')" class="px-4 py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-xs font-bold text-white">${t('addToList')}</button>
                   <button type="button" onclick="openQuickShareToChat('${escapeHTML(m.id)}')" class="px-3.5 py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-xs font-bold text-white flex items-center gap-1.5 active:scale-95" title="${state.lang === 'ar' ? 'إرسال العمل في الشات' : 'Share in Chat'}"><svg class="w-3.5 h-3.5 accent-text" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg><span>${state.lang === 'ar' ? 'مشاركة' : 'Share'}</span></button>
+                  <button type="button" onclick="shareWorkDirectLink('${escapeHTML(m.id)}')" class="px-3.5 py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-xs font-bold text-zinc-200 hover:text-white flex items-center gap-1.5 active:scale-95" title="${state.lang === 'ar' ? 'نسخ الرابط المباشر للعمل' : 'Copy direct link'}"><svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg><span>${state.lang === 'ar' ? 'الرابط' : 'Link'}</span></button>
                 </div>
               </div>
             </div>
@@ -4731,6 +4789,7 @@
             <div class="h-32 sm:h-40 relative" style="${getBannerStyleCSS(prof)}">
               <div class="absolute inset-0 bg-gradient-to-t from-[#12141c] via-[#12141c]/35 to-transparent"></div>
               <div class="absolute top-3 end-3 flex items-center gap-2 z-10">
+                ${u ? `<button type="button" onclick="shareMyProfileLink()" class="px-3 py-1.5 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/15 text-[11px] font-bold text-white flex items-center gap-1.5 active:scale-95" title="${state.lang === 'ar' ? 'مشاركة رابط حسابي المباشر' : 'Share my profile link'}"><svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg><span class="hidden sm:inline">${state.lang === 'ar' ? 'رابط حسابي' : 'Share Profile'}</span></button>` : ''}
                 <label class="px-3 py-1.5 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/15 text-[11px] font-bold text-white cursor-pointer flex items-center gap-1.5 active:scale-95">
                   <span>🖼️</span><span class="hidden sm:inline">${state.lang === 'ar' ? 'تغيير الخلفية' : 'Change Cover'}</span>
                   <input type="file" accept="image/*" onchange="handleProfilePhotoUpload(event, 'banner')" class="hidden" />
@@ -7993,6 +8052,7 @@
             if (u && u.uid) state.publicUsers[u.uid] = u;
           });
           saveState();
+          tryResolvePendingDeepLink();
           if (currentView === 'profile') renderProfileView();
           if (!document.getElementById('social-hub-overlay')?.classList.contains('hidden') && !activeChatId) renderSocialHubBody();
         });
@@ -8627,6 +8687,9 @@
         return;
       }
       currentPublicProfileUid = uid;
+      const handleSlug = target.username ? target.username : uid;
+      setAppHash(`#user/${encodeURIComponent(handleSlug)}`);
+      setDocTitle(target.username ? `@${target.username}` : target.name);
       const isAr = state.lang === 'ar';
       const isRtlDir = document.documentElement.dir === 'rtl';
       const arrow = isRtlDir ? 'M9 5l7 7-7 7' : 'M15 19l-7-7 7-7';
@@ -8637,7 +8700,9 @@
       const blocked = isUserBlocked(uid);
       const actionsSlot = document.getElementById('pp-header-actions');
       if (actionsSlot) {
-        actionsSlot.innerHTML = `<button type="button" onclick="toggleBlockUser('${escapeHTML(uid)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border active:scale-95 ${blocked ? 'bg-rose-500/20 border-rose-500/40 text-rose-300' : 'bg-[#181b25] hover:bg-rose-500/15 border-white/10 text-zinc-400 hover:text-rose-300'}">${blocked ? (isAr ? 'إلغاء الحظر' : 'Unblock') : (isAr ? '🚫 حظر' : '🚫 Block')}</button>`;
+        actionsSlot.innerHTML = `
+          <button type="button" onclick="shareUserDirectLink('${escapeHTML(uid)}')" class="px-2.5 py-1 rounded-lg bg-[#181b25] hover:bg-white/15 border border-white/10 text-[11px] font-bold text-zinc-200 hover:text-white flex items-center gap-1 active:scale-95" title="${isAr ? 'نسخ رابط الحساب' : 'Copy profile link'}"><svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg><span class="hidden sm:inline">${isAr ? 'رابط' : 'Link'}</span></button>
+          <button type="button" onclick="toggleBlockUser('${escapeHTML(uid)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border active:scale-95 ${blocked ? 'bg-rose-500/20 border-rose-500/40 text-rose-300' : 'bg-[#181b25] hover:bg-rose-500/15 border-white/10 text-zinc-400 hover:text-rose-300'}">${blocked ? (isAr ? 'إلغاء الحظر' : 'Unblock') : (isAr ? '🚫 حظر' : '🚫 Block')}</button>`;
       }
 
       const isFollowing = (state.following || []).includes(uid);
@@ -8731,6 +8796,8 @@
       currentPublicProfileUid = null;
       document.getElementById('public-profile-overlay')?.classList.add('hidden');
       unlockBodyScrollIfNoneOpen();
+      if (isSocialHubOpen()) setAppHash(socialHubTab === 'groups' ? '#chat/groups' : '#chat');
+      else syncTopLevelHash(currentView);
     }
 
     async function toggleFollowUser(targetUid, silent = false) {
@@ -8897,6 +8964,8 @@
       updateSocialHubHeader();
       renderSocialHubBody();
       renderNavMenus();
+      setAppHash(tab === 'groups' ? '#chat/groups' : '#chat');
+      setDocTitle(state.lang === 'ar' ? 'الشات والمجموعات' : 'Chat & Groups');
     }
 
     function closeSocialHub() {
@@ -8911,6 +8980,7 @@
       document.getElementById('ios-floating-dock')?.classList.remove('dock-hidden');
       unlockBodyScrollIfNoneOpen();
       renderNavMenus();
+      syncTopLevelHash(currentView);
     }
 
     function setSocialHubTab(tab) {
@@ -9980,6 +10050,23 @@
       body.innerHTML = `
         <p class="text-[11px] font-bold text-zinc-400 px-1 pb-1">${isAr ? 'تخصيص المنصة وأدوات القراءة السريعة' : 'Platform Preferences & Quick Tools'}</p>
 
+        <!-- Install SAYRØ as Mobile/Desktop App (PWA) -->
+        <button type="button" onclick="openPwaInstallModal()" class="w-full surface-panel hover:border-white/25 rounded-2xl p-4 flex items-center justify-between gap-3 text-start active:scale-[0.99] transition">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <span class="w-10 h-10 rounded-xl accent-soft-bg border accent-border/35 accent-text flex items-center justify-center text-base shrink-0">📲</span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-extrabold text-white">${isAr ? 'تثبيت تطبيق سايرو (PWA)' : 'Install SAYRØ App (PWA)'}</h3>
+                ${isStandalonePWA() ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold">${isAr ? 'مثبّت ✓' : 'Installed ✓'}</span>` : ''}
+              </div>
+              <p class="text-[11px] text-zinc-400 mt-0.5">${isStandalonePWA()
+                ? (isAr ? 'أنت تستخدم سايرو حالياً بوضع التطبيق الكامل' : 'You are running SAYRØ in full standalone app mode')
+                : (isAr ? 'أضف سايرو لشاشتك الرئيسية لتجربة تطبيق كاملة بدون شريط المتصفح' : 'Add SAYRØ to your home screen for a fullscreen native-like app experience')}</p>
+            </div>
+          </div>
+          <span class="text-lg text-zinc-500 shrink-0">${chev}</span>
+        </button>
+
         <!-- Account Privacy & DM Safety Card -->
         <div class="w-full surface-panel rounded-2xl p-4 space-y-3">
           <div class="flex items-start justify-between gap-3">
@@ -10165,7 +10252,9 @@
       syncSocialHubViewport, onShDmSearchInput, toggleShCreateGroup, toggleShJoinCode, onShGroupSearch,
       setSiteTheme, clearAnimeHistory, clearReadingHistory, ownerForceSyncCloud,
       openShareWorkPicker, openQuickShareToChat, closeShareWorkPicker, setShareWorkFilter,
-      onShareWorkSearch, selectWorkToShare, clearSelectedShareWork, confirmSendSharedWork, openSharedWorkFromChat
+      onShareWorkSearch, selectWorkToShare, clearSelectedShareWork, confirmSendSharedWork, openSharedWorkFromChat,
+      openPwaInstallModal, closePwaInstallModal, triggerNativePwaInstall, applyPwaUpdate,
+      shareWorkDirectLink, shareUserDirectLink, shareMyProfileLink
     });
 
     // --- UNIVERSAL RIGHT-EDGE SWIPE-BACK GESTURE (Chat, Work Detail, Anime Player, Profiles, Settings) ---
@@ -10181,6 +10270,7 @@
         };
         if (isOpen('reader-overlay')) return null;
         const isAr = state.lang === 'ar';
+        if (isOpen('pwa-install-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closePwaInstallModal };
         if (isOpen('share-work-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeShareWorkPicker };
         if (isOpen('follow-list-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeFollowListModal };
         if (isOpen('public-profile-overlay')) return { label: isAr ? 'رجوع' : 'Back', fn: closePublicProfile };
@@ -10287,6 +10377,7 @@
       else if (e.key === 'Escape') {
         closeSearchModal(); closeListPicker(); closeDetailModal(); closeOwnerModal(); closeQuickUploadModal(); closeAccountModal();
         if (readerOpen) closeReader();
+        if (!document.getElementById('pwa-install-modal')?.classList.contains('hidden')) { closePwaInstallModal(); return; }
         if (!document.getElementById('share-work-modal')?.classList.contains('hidden')) { closeShareWorkPicker(); return; }
         if (!document.getElementById('follow-list-modal')?.classList.contains('hidden')) { closeFollowListModal(); return; }
         if (!document.getElementById('profile-settings-overlay')?.classList.contains('hidden')) { closeProfileSettingsMenu(); return; }
@@ -10298,15 +10389,390 @@
       }
     });
 
+    // -----------------------------------------------------------------------
+    // 20. PWA INSTALLER, SERVICE WORKER UPDATER & DEEP LINKING ENGINE
+    // -----------------------------------------------------------------------
+    const BASE_DOC_TITLE = 'سايرو / SAYRØ — منصة المانجا والمانهوا والأنمي';
+    let deferredInstallPrompt = null;
+    let swWaitingWorker = null;
+    let pendingDeepLink = null;
+    let isHandlingHashRoute = false;
+
+    function isStandalonePWA() {
+      try {
+        return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      } catch {
+        return false;
+      }
+    }
+
+    function isIOSDevice() {
+      const ua = navigator.userAgent || '';
+      return /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
+
+    function setDocTitle(prefix) {
+      document.title = prefix ? `${prefix} — سايرو / SAYRØ` : BASE_DOC_TITLE;
+    }
+
+    function setAppHash(hashStr) {
+      if (isHandlingHashRoute) return;
+      try {
+        const clean = hashStr ? (hashStr.startsWith('#') ? hashStr : '#' + hashStr) : '';
+        if (location.hash === clean) return;
+        const base = location.pathname + location.search;
+        history.replaceState(null, '', clean ? base + clean : base);
+      } catch {}
+    }
+
+    function syncTopLevelHash(view) {
+      if (view === 'home') {
+        setAppHash('');
+        setDocTitle('');
+      } else {
+        setAppHash('#' + view);
+        setDocTitle(t(view));
+      }
+    }
+
+    function buildDirectLink(hashPath) {
+      const cleanHash = hashPath ? (hashPath.startsWith('#') ? hashPath : '#' + hashPath) : '';
+      try {
+        if (/^https?:/i.test(location.protocol)) {
+          return `${location.origin}${location.pathname}${cleanHash}`;
+        }
+      } catch {}
+      return `https://rhmdan927-pixe.github.io/sayro/${cleanHash}`;
+    }
+
+    async function copyOrShareLink(url, titleText, descText) {
+      const isAr = state.lang === 'ar';
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: titleText || 'SAYRØ | سايرو', text: descText || '', url });
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(url);
+          showToast(isAr ? 'تم نسخ الرابط المباشر 🔗' : 'Direct link copied 🔗');
+          return;
+        }
+      } catch {}
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        showToast(isAr ? 'تم نسخ الرابط المباشر 🔗' : 'Direct link copied 🔗');
+      } catch {
+        window.prompt(isAr ? 'انسخ الرابط المباشر:' : 'Copy direct link:', url);
+      }
+    }
+
+    function shareWorkDirectLink(workId) {
+      const w = getAllManga().find(x => x.id === workId);
+      if (!w) return;
+      const url = buildDirectLink(`#work/${encodeURIComponent(w.id)}`);
+      const title = `${loc(w.title)} — سايرو / SAYRØ`;
+      const desc = state.lang === 'ar' ? `شاهد تفاصيل «${loc(w.title)}» على منصة سايرو:` : `Check out "${loc(w.title)}" on SAYRØ:`;
+      copyOrShareLink(url, title, desc);
+    }
+
+    function shareUserDirectLink(uid) {
+      const u = (state.publicUsers || {})[uid];
+      const slug = (u && u.username) ? u.username : uid;
+      if (!slug) return;
+      const url = buildDirectLink(`#user/${encodeURIComponent(slug)}`);
+      const display = (u && u.username) ? `@${u.username}` : (u?.name || 'SAYRØ');
+      const title = `${display} — سايرو / SAYRØ`;
+      const desc = state.lang === 'ar' ? `حساب ${display} على منصة سايرو:` : `${display}'s profile on SAYRØ:`;
+      copyOrShareLink(url, title, desc);
+    }
+
+    function shareMyProfileLink() {
+      const me = getActiveUser();
+      if (!me) {
+        showToast(state.lang === 'ar' ? 'سجّل الدخول أولاً لمشاركة رابط حسابك' : 'Sign in first to share your profile link', 'danger');
+        return;
+      }
+      const uname = (state.userProfile && state.userProfile.username || '').trim();
+      const slug = uname || me.uid;
+      const url = buildDirectLink(`#user/${encodeURIComponent(slug)}`);
+      const display = uname ? `@${uname}` : me.name;
+      const title = `${display} — سايرو / SAYRØ`;
+      const desc = state.lang === 'ar' ? `تابعني على منصة سايرو (${display}):` : `Follow me on SAYRØ (${display}):`;
+      copyOrShareLink(url, title, desc);
+    }
+
+    function resolveUserByHandleOrUid(rawKey) {
+      const clean = decodeURIComponent(String(rawKey || '')).replace(/^@/, '').trim();
+      if (!clean) return null;
+      const lower = clean.toLowerCase();
+      const me = getActiveUser();
+      const myUname = (state.userProfile && state.userProfile.username || '').toLowerCase();
+      if (me && (me.uid === clean || (myUname && myUname === lower))) {
+        return { isSelf: true, uid: me.uid };
+      }
+      const allUsers = Object.values(state.publicUsers || {});
+      const exactUid = (state.publicUsers || {})[clean];
+      if (exactUid) return { isSelf: false, uid: exactUid.uid };
+      const byHandle = allUsers.find(u => u && (u.username || '').toLowerCase() === lower);
+      if (byHandle) return { isSelf: false, uid: byHandle.uid };
+      return null;
+    }
+
+    function handleDeepLinkHash(rawHash = location.hash) {
+      const h = String(rawHash || '').trim();
+      if (!h || h === '#') return false;
+      isHandlingHashRoute = true;
+      try {
+        if (h === '#owner') {
+          openOwnerModal();
+          return true;
+        }
+        if (h.startsWith('#work/')) {
+          const workId = decodeURIComponent(h.slice('#work/'.length)).split(/[?&#]/)[0];
+          const found = getAllManga().find(x => x.id === workId);
+          if (found) {
+            pendingDeepLink = null;
+            openDetailModal(found.id);
+          } else {
+            pendingDeepLink = { type: 'work', key: workId };
+          }
+          return true;
+        }
+        if (h.startsWith('#user/')) {
+          const key = decodeURIComponent(h.slice('#user/'.length)).split(/[?&#]/)[0];
+          const match = resolveUserByHandleOrUid(key);
+          if (match) {
+            pendingDeepLink = null;
+            if (match.isSelf) switchView('profile');
+            else openPublicProfile(match.uid);
+          } else {
+            pendingDeepLink = { type: 'user', key };
+          }
+          return true;
+        }
+        if (h === '#chat' || h === '#chat/dms') {
+          openSocialHub('dms');
+          return true;
+        }
+        if (h === '#chat/groups') {
+          openSocialHub('groups');
+          return true;
+        }
+        const simpleViews = ['home', 'anime', 'browse', 'library', 'history', 'lists', 'profile'];
+        const cleanView = h.replace(/^#/, '');
+        if (simpleViews.includes(cleanView)) {
+          closeDetailModal();
+          closePublicProfile();
+          closeSocialHub();
+          switchView(cleanView);
+          return true;
+        }
+      } finally {
+        isHandlingHashRoute = false;
+      }
+      return false;
+    }
+
+    function tryResolvePendingDeepLink() {
+      if (!pendingDeepLink) return;
+      if (pendingDeepLink.type === 'work') {
+        const found = getAllManga().find(x => x.id === pendingDeepLink.key);
+        if (found) {
+          pendingDeepLink = null;
+          isHandlingHashRoute = true;
+          try { openDetailModal(found.id); } finally { isHandlingHashRoute = false; }
+        }
+      } else if (pendingDeepLink.type === 'user') {
+        const match = resolveUserByHandleOrUid(pendingDeepLink.key);
+        if (match) {
+          pendingDeepLink = null;
+          isHandlingHashRoute = true;
+          try {
+            if (match.isSelf) switchView('profile');
+            else openPublicProfile(match.uid);
+          } finally { isHandlingHashRoute = false; }
+        }
+      }
+    }
+
+    function updatePwaInstallUI() {
+      const btn = document.getElementById('hdr-pwa-install-btn');
+      const lbl = document.getElementById('hdr-pwa-install-lbl');
+      const isAr = state.lang === 'ar';
+      if (lbl) lbl.textContent = isAr ? 'تثبيت التطبيق' : 'Install App';
+      if (btn) {
+        if (isStandalonePWA()) {
+          btn.classList.add('hidden');
+          btn.classList.remove('inline-flex');
+        } else {
+          btn.classList.remove('hidden');
+          btn.classList.add('inline-flex');
+        }
+      }
+      const upLbl = document.getElementById('pwa-update-lbl');
+      const upBtn = document.getElementById('pwa-update-btn');
+      if (upLbl) upLbl.textContent = isAr ? 'تحديث جديد متوفر لسايرو' : 'New SAYRØ update ready';
+      if (upBtn) upBtn.textContent = isAr ? 'تحديث الآن' : 'Update Now';
+    }
+
+    function openPwaInstallModal() {
+      const modal = document.getElementById('pwa-install-modal');
+      const body = document.getElementById('pwa-install-modal-body');
+      if (!modal || !body) return;
+      const isAr = state.lang === 'ar';
+      const installed = isStandalonePWA();
+      const ios = isIOSDevice();
+
+      let actionBlock = '';
+      if (installed) {
+        actionBlock = `
+          <div class="p-4 rounded-2xl bg-emerald-500/12 border border-emerald-500/30 text-center space-y-1.5">
+            <p class="text-sm font-extrabold text-emerald-300">✅ ${isAr ? 'تطبيق سايرو مثبّت ويعمل بكامل الشاشة!' : 'SAYRØ is already installed!'}</p>
+            <p class="text-xs text-zinc-300">${isAr ? 'استمتع بسرعة التصفح والوصول الفوري من شاشتك الرئيسية.' : 'Enjoy fast full-screen access right from your home screen.'}</p>
+          </div>`;
+      } else if (deferredInstallPrompt) {
+        actionBlock = `
+          <button type="button" onclick="triggerNativePwaInstall()" class="w-full py-3.5 rounded-2xl accent-bg text-white text-sm font-extrabold shadow-xl active:scale-95 flex items-center justify-center gap-2">
+            <span>📲</span>
+            <span>${isAr ? 'تثبيت تطبيق سايرو الآن' : 'Install SAYRØ App Now'}</span>
+          </button>`;
+      } else if (ios) {
+        actionBlock = `
+          <div class="p-4 rounded-2xl bg-[#0a0b0f] border border-white/10 space-y-3 text-xs">
+            <p class="font-extrabold text-white">${isAr ? 'خطوات التثبيت على الآيفون والآيباد (سفاري):' : 'How to install on iPhone / iPad (Safari):'}</p>
+            <div class="flex items-start gap-2.5">
+              <span class="w-6 h-6 rounded-full accent-bg text-white font-extrabold flex items-center justify-center shrink-0 font-latin">1</span>
+              <p class="text-zinc-200 leading-relaxed pt-0.5">${isAr ? 'اضغط على زر <strong>المشاركة</strong> أسفل الشاشة (المربع الذي يخرج منه سهم للأعلى ⬆️).' : 'Tap the <strong>Share</strong> button at the bottom of Safari (square with up arrow ⬆️).'}</p>
+            </div>
+            <div class="flex items-start gap-2.5">
+              <span class="w-6 h-6 rounded-full accent-bg text-white font-extrabold flex items-center justify-center shrink-0 font-latin">2</span>
+              <p class="text-zinc-200 leading-relaxed pt-0.5">${isAr ? 'اسحب للأعلى واختر <strong>«إضافة إلى الشاشة الرئيسية»</strong> (Add to Home Screen ➕).' : 'Scroll down and tap <strong>"Add to Home Screen"</strong> ➕.'}</p>
+            </div>
+            <div class="flex items-start gap-2.5">
+              <span class="w-6 h-6 rounded-full accent-bg text-white font-extrabold flex items-center justify-center shrink-0 font-latin">3</span>
+              <p class="text-zinc-200 leading-relaxed pt-0.5">${isAr ? 'اضغط <strong>«إضافة»</strong> أعلى الشاشة — سيظهر أيقونة <strong>SAYRØ</strong> كتطبيق مستقل!' : 'Tap <strong>"Add"</strong> — SAYRØ will appear as a standalone app!'}</p>
+            </div>
+          </div>`;
+      } else {
+        actionBlock = `
+          <div class="p-4 rounded-2xl bg-[#0a0b0f] border border-white/10 space-y-2.5 text-xs">
+            <p class="font-extrabold text-white">${isAr ? 'خطوات التثبيت على المتصفح:' : 'How to install on your browser:'}</p>
+            <p class="text-zinc-300 leading-relaxed">${isAr
+              ? 'افتح قائمة المتصفح (⋮ أو أيقونة التثبيت في شريط العنوان) ثم اختر <strong>«تثبيت التطبيق»</strong> أو <strong>«إضافة إلى الشاشة الرئيسية»</strong>.'
+              : 'Open your browser menu (⋮ or install icon in the address bar) and select <strong>"Install App"</strong> or <strong>"Add to Home Screen"</strong>.'}</p>
+          </div>`;
+      }
+
+      body.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-3">
+            <img src="./icon-192.png" alt="SAYRØ" class="w-12 h-12 rounded-2xl border border-white/15 shadow-lg" onerror="this.style.display='none'" />
+            <div>
+              <h3 class="text-base font-extrabold text-white">${isAr ? 'تطبيق سايرو / SAYRØ' : 'SAYRØ App'}</h3>
+              <p class="text-[11px] text-zinc-400">${isAr ? 'تطبيق ويب مستقل وسريع (PWA)' : 'Fast Standalone Web App (PWA)'}</p>
+            </div>
+          </div>
+          <button type="button" onclick="closePwaInstallModal()" class="w-8 h-8 rounded-full bg-white/[0.08] hover:bg-white/15 text-zinc-300 hover:text-white flex items-center justify-center text-xs">✕</button>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center text-[11px]">
+          <div class="p-2.5 rounded-xl bg-[#0a0b0f] border border-white/[0.07]"><span class="text-base block mb-0.5">📱</span><span class="font-bold text-zinc-200">${isAr ? 'ملء الشاشة' : 'Fullscreen'}</span></div>
+          <div class="p-2.5 rounded-xl bg-[#0a0b0f] border border-white/[0.07]"><span class="text-base block mb-0.5">⚡</span><span class="font-bold text-zinc-200">${isAr ? 'فتح فوري' : 'Instant Load'}</span></div>
+          <div class="p-2.5 rounded-xl bg-[#0a0b0f] border border-white/[0.07]"><span class="text-base block mb-0.5">🔗</span><span class="font-bold text-zinc-200">${isAr ? 'روابط مباشرة' : 'Deep Links'}</span></div>
+        </div>
+        ${actionBlock}`;
+      modal.classList.remove('hidden');
+      lockBodyScroll();
+    }
+
+    function closePwaInstallModal() {
+      document.getElementById('pwa-install-modal')?.classList.add('hidden');
+      unlockBodyScrollIfNoneOpen();
+    }
+
+    async function triggerNativePwaInstall() {
+      if (!deferredInstallPrompt) return;
+      try {
+        deferredInstallPrompt.prompt();
+        const res = await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        if (res && res.outcome === 'accepted') {
+          closePwaInstallModal();
+          updatePwaInstallUI();
+          showToast(state.lang === 'ar' ? 'جاري تثبيت تطبيق سايرو ✨' : 'Installing SAYRØ App ✨');
+        }
+      } catch {}
+    }
+
+    function applyPwaUpdate() {
+      document.getElementById('pwa-update-banner')?.classList.add('hidden');
+      if (swWaitingWorker) {
+        try { swWaitingWorker.postMessage({ type: 'SKIP_WAITING' }); } catch {}
+      }
+      setTimeout(() => location.reload(), 250);
+    }
+
+    function initPwaAndDeepLinks() {
+      updatePwaInstallUI();
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        updatePwaInstallUI();
+      });
+
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        updatePwaInstallUI();
+        closePwaInstallModal();
+        showToast(state.lang === 'ar' ? 'تم تثبيت تطبيق سايرو بنجاح 🎉' : 'SAYRØ App installed 🎉');
+      });
+
+      window.addEventListener('hashchange', () => {
+        handleDeepLinkHash(location.hash);
+      });
+
+      if ('serviceWorker' in navigator && /^https?:/i.test(location.protocol)) {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).then((reg) => {
+          if (reg.waiting) {
+            swWaitingWorker = reg.waiting;
+            document.getElementById('pwa-update-banner')?.classList.remove('hidden');
+          }
+          reg.addEventListener('updatefound', () => {
+            const nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener('statechange', () => {
+              if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+                swWaitingWorker = nw;
+                document.getElementById('pwa-update-banner')?.classList.remove('hidden');
+              }
+            });
+          });
+        }).catch(() => {});
+      }
+    }
+
     // Synchronous immediate UI paint (Zero blank screen!)
     document.body.setAttribute('data-theme', state.theme || 'crimson');
     applyLanguage();
-    if (location.hash === '#owner') openOwnerModal();
+    initPwaAndDeepLinks();
+    handleDeepLinkHash(location.hash);
 
     // Async background hydration
     Promise.all([idbGetAll('customWorks'), refreshChapterCounts()]).then(([cw]) => {
       customWorks = cw || [];
       renderCurrentView();
+      tryResolvePendingDeepLink();
     }).catch(() => {});
     hydrateOfficialCovers();
     initFirebase();
