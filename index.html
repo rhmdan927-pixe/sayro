@@ -11391,8 +11391,7 @@
             <div class="px-3.5 py-2.5 sh-bubble-other inline-flex items-center gap-1.5">
               <span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>
             </div>
-          </div>` : '') : `
-          (activeChatType === 'group' && !activeChatCloudSynced ? `
+          </div>` : '') : (activeChatType === 'group' && !activeChatCloudSynced ? `
           <div class="h-full flex flex-col items-center justify-center text-center py-12 space-y-3 opacity-85">
             <div class="w-8 h-8 rounded-full border-2 border-white/20 border-t-white animate-spin"></div>
             <p class="text-xs font-bold text-zinc-300">${isAr ? 'جاري تحميل رسائل المجموعة من السحابة...' : 'Syncing group messages from cloud...'}</p>
