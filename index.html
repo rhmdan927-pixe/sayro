@@ -1006,6 +1006,7 @@
   <!-- ============================ CINEMATIC MARVEL-STYLE INTRO SPLASH ============================ -->
   <div id="sayro-splash" aria-hidden="true">
     <canvas id="sayro-intro-canvas"></canvas>
+    <button type="button" id="sayro-intro-skip" onclick="dismissSayroSplash()" style="position:fixed;top:max(16px,env(safe-area-inset-top,16px));inset-inline-end:16px;z-index:10000;" class="px-3.5 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.16] backdrop-blur-md border border-white/15 text-zinc-200 hover:text-white text-[11px] font-bold active:scale-95 transition">تخطي ✕</button>
   </div>
 
   <a href="#app-content" class="skip-link">تخطّي إلى المحتوى الرئيسي / Skip to content</a>
@@ -4495,12 +4496,32 @@
       showToast(`${t('sayroRating')}: ${cleanScore}/10`);
 
       if (fb.ready && fb.db && fb.fsMod) {
+        const uid = fb.user.uid;
         try {
-          await fb.fsMod.setDoc(
-            fb.fsMod.doc(fb.db, 'ratings', String(mangaId)),
-            { votes: { [fb.user.uid]: cleanScore }, updatedAt: Date.now() },
-            { merge: true }
-          );
+          const ref = fb.fsMod.doc(fb.db, 'ratings', String(mangaId));
+          let remoteVotes = null;
+          if (typeof fb.fsMod.runTransaction === 'function') {
+            await fb.fsMod.runTransaction(fb.db, async (tx) => {
+              const snap = await tx.get(ref);
+              const now = Date.now();
+              if (snap.exists()) {
+                const curVotes = Object.assign({}, (snap.data() && snap.data().votes) || {});
+                curVotes[uid] = cleanScore;
+                remoteVotes = curVotes;
+                tx.update(ref, { [`votes.${uid}`]: cleanScore, updatedAt: now });
+              } else {
+                remoteVotes = { [uid]: cleanScore };
+                tx.set(ref, { votes: remoteVotes, updatedAt: now });
+              }
+            });
+          } else {
+            await fb.fsMod.setDoc(ref, { votes: { [uid]: cleanScore }, updatedAt: Date.now() }, { merge: true });
+          }
+          if (remoteVotes) {
+            recomputeRatingFromVotes(mangaId, remoteVotes);
+            saveState();
+            updateDetailRatingBox(mangaId);
+          }
           syncPublicUserRecord();
         } catch (err) {
           state.sayroRatings[mangaId] = prev;
@@ -4893,35 +4914,96 @@
       return arr;
     }
 
+    const inFlightCommentLikes = new Set();
+
     async function toggleCommentLike(scope, targetId, cid, replyId) {
       if (!isAuthenticatedMember()) {
         showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً للتفاعل مع التعليقات' : 'Sign in first to like comments', 'danger');
         return;
       }
+      const likeKey = replyId ? `${cid}__${replyId}` : cid;
+      if (inFlightCommentLikes.has(likeKey)) return;
       const bucket = getCommentBucket(scope, targetId);
       const c = bucket.find(x => x.id === cid);
       if (!c) return;
       const uid = fb.user.uid;
       const targetObj = replyId ? ((c.replies || []).find(r => r.id === replyId)) : c;
       if (!targetObj || targetObj.deleted) return;
-      const likeKey = replyId ? `${cid}__${replyId}` : cid;
       if (!state.likedComments) state.likedComments = {};
       if (!Array.isArray(targetObj.likedBy)) targetObj.likedBy = [];
-      const already = targetObj.likedBy.includes(uid) || Boolean(state.likedComments[likeKey]);
+
+      const prevLikedBy = targetObj.likedBy.slice();
+      const prevLikes = Number(targetObj.likes || 0);
+      const prevLocalFlag = Boolean(state.likedComments[likeKey]);
+      const already = prevLikedBy.includes(uid) || prevLocalFlag;
+
       if (already) {
         delete state.likedComments[likeKey];
-        targetObj.likedBy = targetObj.likedBy.filter(x => x !== uid);
+        targetObj.likedBy = prevLikedBy.filter(x => x !== uid);
         targetObj.likes = Math.max(0, targetObj.likedBy.length);
       } else {
         state.likedComments[likeKey] = true;
-        targetObj.likedBy.push(uid);
+        targetObj.likedBy = Array.from(new Set(prevLikedBy.concat([uid])));
         targetObj.likes = targetObj.likedBy.length;
       }
-      saveState(); syncUserCloudProfile();
+      saveState();
       refreshCommentScope(scope, targetId);
-      await syncCommentCloudUpdate(c, replyId
-        ? { replies: c.replies || [] }
-        : { likes: c.likes, likedBy: c.likedBy });
+
+      if (fb.ready && fb.db && fb.fsMod && typeof fb.fsMod.runTransaction === 'function') {
+        inFlightCommentLikes.add(likeKey);
+        try {
+          const ref = fb.fsMod.doc(fb.db, 'comments', String(c.id));
+          let syncedLikedBy = null;
+          await fb.fsMod.runTransaction(fb.db, async (tx) => {
+            const snap = await tx.get(ref);
+            const now = Date.now();
+            if (!snap.exists()) {
+              tx.set(ref, Object.assign({}, c, { updatedAt: now }));
+              syncedLikedBy = targetObj.likedBy.slice();
+              return;
+            }
+            const data = snap.data() || {};
+            if (replyId) {
+              const remoteReplies = Array.isArray(data.replies) ? data.replies.map(r => Object.assign({}, r)) : [];
+              const rTarget = remoteReplies.find(r => r && r.id === replyId);
+              if (!rTarget || rTarget.deleted) return;
+              const curList = Array.isArray(rTarget.likedBy) ? rTarget.likedBy.slice() : [];
+              const nextList = curList.includes(uid) ? curList.filter(x => x !== uid) : curList.concat([uid]);
+              rTarget.likedBy = nextList;
+              rTarget.likes = nextList.length;
+              syncedLikedBy = nextList;
+              tx.update(ref, { replies: remoteReplies, updatedAt: now });
+            } else {
+              const curList = Array.isArray(data.likedBy) ? data.likedBy.slice() : [];
+              const nextList = curList.includes(uid) ? curList.filter(x => x !== uid) : curList.concat([uid]);
+              syncedLikedBy = nextList;
+              tx.update(ref, { likedBy: nextList, likes: nextList.length, updatedAt: now });
+            }
+          });
+          if (Array.isArray(syncedLikedBy)) {
+            targetObj.likedBy = syncedLikedBy;
+            targetObj.likes = syncedLikedBy.length;
+            if (syncedLikedBy.includes(uid)) state.likedComments[likeKey] = true;
+            else delete state.likedComments[likeKey];
+            saveState();
+            syncUserCloudProfile();
+            refreshCommentScope(scope, targetId);
+          }
+        } catch (err) {
+          targetObj.likedBy = prevLikedBy;
+          targetObj.likes = prevLikes;
+          if (prevLocalFlag) state.likedComments[likeKey] = true;
+          else delete state.likedComments[likeKey];
+          saveState();
+          refreshCommentScope(scope, targetId);
+          logSiteError('Comment Like', (err && (err.code || err.message)) || 'Failed to sync comment like');
+          showToast(state.lang === 'ar' ? 'تعذر حفظ الإعجاب في السحابة — حاول مجدداً' : 'Failed to save like to cloud', 'danger');
+        } finally {
+          inFlightCommentLikes.delete(likeKey);
+        }
+      } else {
+        syncUserCloudProfile();
+      }
     }
 
     function toggleReplyForm(scope, targetId, cid, parentReplyId = '') {
@@ -11310,17 +11392,25 @@
       const now = Date.now();
       isClaimingUsername = true;
       try {
-        // Atomic Firestore transaction: read both new & old docs before writing/deleting
+        // Atomic Firestore transaction: serverTimestamp enables server-side 30-day cooldown in firestore.rules!
+        const srvTs = (typeof fb.fsMod.serverTimestamp === 'function') ? fb.fsMod.serverTimestamp() : now;
         await fb.fsMod.runTransaction(fb.db, async (tx) => {
           const newRef = fb.fsMod.doc(fb.db, 'usernames', handle);
+          const pubRef = fb.fsMod.doc(fb.db, 'publicUsers', myUid);
           const oldRef = (oldHandle && oldHandle !== handle) ? fb.fsMod.doc(fb.db, 'usernames', oldHandle) : null;
           const newSnap = await tx.get(newRef);
+          const pubSnap = await tx.get(pubRef);
           const oldSnap = oldRef ? await tx.get(oldRef) : null;
 
           if (newSnap.exists() && newSnap.data()?.uid !== myUid) {
             throw new Error('USERNAME_TAKEN');
           }
-          tx.set(newRef, { uid: myUid, username: handle, updatedAt: now });
+          tx.set(newRef, { uid: myUid, username: handle, createdAt: srvTs, updatedAt: now });
+          if (pubSnap.exists()) {
+            tx.update(pubRef, { username: handle, usernameChangedAt: now, usernameChangedAtTs: srvTs, updatedAt: now });
+          } else {
+            tx.set(pubRef, { uid: myUid, username: handle, usernameChangedAt: now, usernameChangedAtTs: srvTs, updatedAt: now }, { merge: true });
+          }
           if (oldRef && oldSnap && oldSnap.exists() && oldSnap.data()?.uid === myUid) {
             tx.delete(oldRef);
           }
@@ -13561,7 +13651,7 @@
       openAnimePlayer, closeAnimePlayer, setAnimeSpeed, toggleAnimeAutoNextPref, toggleAnimePlayerSettings,
       switchAnimeServer, switchAnimeQuality, prevAnimeEpisode, nextAnimeEpisode,
       reloadAnimeSource, switchAnimeToFastStream, switchAnimeToArchiveEmbed, tryNextAnimeServerOrQuality, openCurrentAnimeDirect,
-      enterAnimeCinemaMode, exitAnimeCinemaMode, toggleAnimeCinemaFit,
+      enterAnimeCinemaMode, exitAnimeCinemaMode, toggleAnimeCinemaFit, dismissSayroSplash,
       toggleEpisodeCommentsDrawer, postEpisodeComment,
       ownerSelectAnimeForEps, ownerAddAnimeServerRow, ownerRemoveAnimeServerRow, ownerAddAnimeQualityRow, ownerRemoveAnimeQualityRow,
       ownerAutoFetchEpisodeTitle, ownerSaveAnimeEpisode, ownerEditAnimeEpisode, ownerDeleteAnimeEpisode,
@@ -14291,7 +14381,7 @@
       if (!g) return false;
       const isMember = Array.isArray(g.members) ? g.members.includes(uid) : (g.privacy === 'open');
       if (!isMember) return false;
-      const isCreator = Boolean(g.creatorUid && g.creatorUid === uid);
+      const isCreator = Boolean((g.ownerUid && g.ownerUid === uid) || (g.creatorUid && g.creatorUid === uid));
       if (!sessionObj || !sessionObj.active) return true;
       const isHost = Boolean(sessionObj.hostUid && sessionObj.hostUid === uid);
       if (isHost || isCreator) return true;
@@ -14300,10 +14390,10 @@
     }
 
     async function pushWatchPartyState(groupId, wpObj) {
-      if (!groupId) return;
-      const curWp = state.groups[groupId] && state.groups[groupId].watchParty;
+      if (!groupId) return false;
+      const prevWp = state.groups[groupId] ? state.groups[groupId].watchParty : null;
       const isEnding = wpObj && wpObj.active === false;
-      if (!canManageGroupSession(groupId, curWp, !isEnding)) {
+      if (!canManageGroupSession(groupId, prevWp, !isEnding)) {
         showToast(state.lang === 'ar' ? 'التحكم في الجلسة محصور بالمضيف أو مشرف المجموعة فقط' : 'Only the host or group admin can control this session', 'danger');
         return false;
       }
@@ -14312,7 +14402,14 @@
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
         try {
           await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groups', groupId), { watchParty: wpObj, updatedAt: Date.now() }, { merge: true });
-        } catch {}
+        } catch (err) {
+          if (state.groups[groupId]) state.groups[groupId].watchParty = prevWp;
+          saveState();
+          if (isSocialHubOpen()) renderSocialHubBody();
+          logSiteError('WatchParty Sync', (err && (err.code || err.message)) || 'Failed to sync Watch Party');
+          showToast(state.lang === 'ar' ? 'تعذرت مزامنة المشاهدة الجماعية مع السحابة — تحقق من اتصالك أو صلاحيتك' : 'Failed to sync Watch Party to cloud', 'danger');
+          return false;
+        }
       }
       return true;
     }
@@ -14403,13 +14500,19 @@
     async function sendWatchPartyReaction(groupId, emoji) {
       const me = getActiveUser();
       const g = state.groups[groupId];
-      if (!g || !g.watchParty || !g.watchParty.active) return;
+      if (!g || !g.watchParty || !g.watchParty.active || !isAuthenticatedMember()) return;
       const sender = me ? me.name : 'SAYRØ';
-      const rObj = { id: 'wpr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), emoji, sender, ts: Date.now() };
+      const rObj = { id: 'wpr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), uid: fb.user.uid, emoji, sender, ts: Date.now() };
       wpLastShownReactionId = rObj.id;
       spawnFloatingWpReaction(emoji, sender);
-      const nextWp = Object.assign({}, g.watchParty, { lastReaction: rObj });
-      await pushWatchPartyState(groupId, nextWp);
+      g.watchParty = Object.assign({}, g.watchParty, { lastReaction: rObj });
+      if (fb.ready && fb.db && fb.fsMod) {
+        try {
+          await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'groups', groupId), { 'watchParty.lastReaction': rObj });
+        } catch (err) {
+          logSiteError('WP Reaction', (err && (err.code || err.message)) || 'Reaction failed');
+        }
+      }
     }
 
     async function toggleWatchPartyHostOnly(groupId) {
@@ -15103,10 +15206,10 @@ ${squares}`;
     }
 
     async function pushReadAlongState(groupId, raObj) {
-      if (!groupId) return;
-      const curRa = state.groups[groupId] && state.groups[groupId].readAlong;
+      if (!groupId) return false;
+      const prevRa = state.groups[groupId] ? state.groups[groupId].readAlong : null;
       const isEnding = raObj && raObj.active === false;
-      if (!canManageGroupSession(groupId, curRa, !isEnding)) {
+      if (!canManageGroupSession(groupId, prevRa, !isEnding)) {
         showToast(state.lang === 'ar' ? 'التحكم في القراءة الجماعية محصور بالمضيف أو مشرف المجموعة فقط' : 'Only the host or group admin can control this Read-Along', 'danger');
         return false;
       }
@@ -15115,7 +15218,14 @@ ${squares}`;
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
         try {
           await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groups', groupId), { readAlong: raObj, updatedAt: Date.now() }, { merge: true });
-        } catch {}
+        } catch (err) {
+          if (state.groups[groupId]) state.groups[groupId].readAlong = prevRa;
+          saveState();
+          if (isSocialHubOpen()) renderSocialHubBody();
+          logSiteError('ReadAlong Sync', (err && (err.code || err.message)) || 'Failed to sync Read-Along');
+          showToast(state.lang === 'ar' ? 'تعذرت مزامنة القراءة الجماعية مع السحابة — تحقق من اتصالك أو صلاحيتك' : 'Failed to sync Read-Along to cloud', 'danger');
+          return false;
+        }
       }
       return true;
     }
@@ -15236,13 +15346,19 @@ ${squares}`;
     async function sendReadAlongReaction(groupId, emoji) {
       const me = getActiveUser();
       const g = state.groups[groupId];
-      if (!g || !g.readAlong || !g.readAlong.active) return;
+      if (!g || !g.readAlong || !g.readAlong.active || !isAuthenticatedMember()) return;
       const sender = me ? me.name : 'SAYRØ';
-      const rObj = { id: 'rar_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), emoji, sender, ts: Date.now() };
+      const rObj = { id: 'rar_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), uid: fb.user.uid, emoji, sender, ts: Date.now() };
       raLastShownReactionId = rObj.id;
       spawnFloatingRaReaction(emoji, sender);
-      const nextRa = Object.assign({}, g.readAlong, { lastReaction: rObj });
-      await pushReadAlongState(groupId, nextRa);
+      g.readAlong = Object.assign({}, g.readAlong, { lastReaction: rObj });
+      if (fb.ready && fb.db && fb.fsMod) {
+        try {
+          await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'groups', groupId), { 'readAlong.lastReaction': rObj });
+        } catch (err) {
+          logSiteError('RA Reaction', (err && (err.code || err.message)) || 'Reaction failed');
+        }
+      }
     }
 
     function renderReadAlongTheaterShellHTML(groupId, ra, raKey, isAr) {
@@ -15414,14 +15530,23 @@ ${squares}`;
     }
 
     async function pushGroupPollState(groupId, pollObj) {
-      if (!groupId) return;
+      if (!groupId) return false;
+      const prevPoll = state.groups[groupId] ? state.groups[groupId].activePoll : null;
       if (state.groups[groupId]) state.groups[groupId].activePoll = pollObj;
       saveState();
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
         try {
           await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groups', groupId), { activePoll: pollObj, updatedAt: Date.now() }, { merge: true });
-        } catch {}
+        } catch (err) {
+          if (state.groups[groupId]) state.groups[groupId].activePoll = prevPoll;
+          saveState();
+          if (isSocialHubOpen()) renderSocialHubBody();
+          logSiteError('Group Poll Sync', (err && (err.code || err.message)) || 'Failed to sync poll');
+          showToast(state.lang === 'ar' ? 'تعذرت مزامنة التصويت مع السحابة — حاول مجدداً' : 'Failed to sync group poll', 'danger');
+          return false;
+        }
       }
+      return true;
     }
 
     async function launchGroupPoll() {
@@ -17696,8 +17821,20 @@ ${squares}`;
       }, TOTAL_MS + 650);
     }
 
-    // Launch the 5.5s silent Marvel-style intro immediately while the app hydrates smoothly behind it!
-    startSayroMarvelIntro();
+    // Play the 5.5s silent Marvel-style intro ONCE per browser session (with instant Skip button)
+    (() => {
+      const skipBtn = document.getElementById('sayro-intro-skip');
+      if (skipBtn) skipBtn.textContent = state.lang === 'ar' ? 'تخطي ✕' : 'Skip ✕';
+      let seen = false;
+      try { seen = sessionStorage.getItem('sayro_intro_seen_v42') === '1'; } catch {}
+      if (seen) {
+        sayroSplashDismissed = true;
+        document.getElementById('sayro-splash')?.classList.add('is-gone');
+      } else {
+        try { sessionStorage.setItem('sayro_intro_seen_v42', '1'); } catch {}
+        startSayroMarvelIntro();
+      }
+    })();
 
     // Synchronous immediate UI paint behind splash (Zero flicker when splash dissolves!)
     document.body.setAttribute('data-theme', state.theme || 'crimson');
