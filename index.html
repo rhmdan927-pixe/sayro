@@ -48,7 +48,7 @@
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- PDF.js for direct multi-page Manga PDF reading & chapter uploads -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <!-- HLS.js for smooth .m3u8 anime streaming across all browsers -->
   <script defer src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
   <!-- Google Fonts -->
@@ -1522,10 +1522,14 @@
   <script type="module">
     'use strict';
 
-    // Configure PDF.js worker
-    if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
-      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    // Configure PDF.js worker lazily (compatible with deferred pdf.min.js)
+    function ensurePdfWorker() {
+      if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions && !window.pdfjsLib.GlobalWorkerOptions.workerSrc) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      }
+      return Boolean(window.pdfjsLib);
     }
+    ensurePdfWorker();
 
     // -----------------------------------------------------------------------
     // 1. SECURITY, HASHING & UTILITIES
@@ -2754,6 +2758,17 @@
         if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
           try { await authMod.signInWithCustomToken(fb.auth, __initial_auth_token); } catch {}
         }
+        if (authMod.getRedirectResult) {
+          authMod.getRedirectResult(fb.auth).then((res) => {
+            if (res && res.user) {
+              showToast(state.lang === 'ar' ? 'تم تسجيل الدخول بنجاح ✨' : 'Signed in successfully ✨');
+            }
+          }).catch((err) => {
+            if (err && err.code && err.code !== 'auth/no-auth-event') {
+              showToast(formatAuthError(err), 'danger');
+            }
+          });
+        }
 
         authMod.onAuthStateChanged(fb.auth, async (user) => {
           fb.user = user;
@@ -2844,17 +2859,71 @@
     // -----------------------------------------------------------------------
     // 9. TOASTS, THEME, LANGUAGE & NAVIGATION
     // -----------------------------------------------------------------------
-    function showToast(msg, type) {
+    function showToast(msg, type, customMs) {
       const c = document.getElementById('toast-container');
       if (!c) return;
       if (c.children.length >= 3) c.firstElementChild?.remove();
+      const text = String(msg === null || msg === undefined ? '' : msg);
+      const isLong = text.length > 44;
+      const isAr = state.lang === 'ar';
+      const duration = Number(customMs) || (isLong || type === 'danger' ? 6800 : 4200);
+
       const el = document.createElement('div');
-      const border = type === 'danger' ? 'border-rose-500/45' : 'border-white/15';
+      const border = type === 'danger' ? 'border-rose-500/50' : 'border-white/20';
       const dot = type === 'danger' ? 'bg-rose-500' : 'accent-bg';
-      el.className = `pointer-events-auto glass-sheet ${border} rounded-full px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-2xl flex items-center gap-2.5 animate-toast-in max-w-full`;
-      el.innerHTML = `<span class="w-2 h-2 rounded-full shrink-0 ${dot}"></span><span class="truncate">${escapeHTML(msg)}</span>`;
+      el.setAttribute('role', 'status');
+      el.className = `pointer-events-auto glass-sheet ${border} rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-2xl flex items-start gap-2.5 animate-toast-in w-auto max-w-full cursor-pointer select-none transition-all`;
+      el.innerHTML = `
+        <span class="w-2 h-2 rounded-full shrink-0 mt-1.5 ${dot}"></span>
+        <div class="min-w-0 flex-1 text-start">
+          <p class="toast-msg-text leading-relaxed break-words ${isLong ? 'line-clamp-2' : ''}">${escapeHTML(text)}</p>
+          ${isLong ? `<span class="toast-expand-hint block text-[10px] font-semibold text-zinc-400 mt-0.5">${isAr ? 'اضغط لعرض النص بالكامل' : 'Tap to read full message'}</span>` : ''}
+        </div>
+        <button type="button" class="toast-close-btn w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-zinc-300 hover:text-white flex items-center justify-center text-[11px] shrink-0 active:scale-90 transition" aria-label="${isAr ? 'إغلاق' : 'Close'}">✕</button>`;
+
+      let dismissed = false;
+      let expanded = false;
+      let hideTimer = null;
+
+      const dismiss = () => {
+        if (dismissed) return;
+        dismissed = true;
+        clearTimeout(hideTimer);
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-10px) scale(0.97)';
+        el.style.transition = 'all 0.22s ease';
+        setTimeout(() => el.remove(), 230);
+      };
+
+      const startTimer = (ms) => {
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(dismiss, ms);
+      };
+
+      const closeBtn = el.querySelector('.toast-close-btn');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          dismiss();
+        });
+      }
+
+      el.addEventListener('click', () => {
+        const msgEl = el.querySelector('.toast-msg-text');
+        const hintEl = el.querySelector('.toast-expand-hint');
+        if (!expanded) {
+          expanded = true;
+          clearTimeout(hideTimer);
+          if (msgEl) msgEl.classList.remove('line-clamp-2');
+          if (hintEl) hintEl.textContent = isAr ? 'مثبّت للقراءة — اضغط ✕ للإغلاق' : 'Pinned — tap ✕ to close';
+          el.classList.add('ring-1', 'ring-white/25', 'w-full');
+        } else {
+          dismiss();
+        }
+      });
+
       c.appendChild(el);
-      setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(-10px)'; el.style.transition = 'all 0.24s ease'; setTimeout(() => el.remove(), 250); }, 2800);
+      startTimer(duration);
     }
 
     function setSiteTheme(th) {
@@ -4722,7 +4791,7 @@
       const statusEl = document.getElementById('quick-upload-status');
       const rangeEl = document.getElementById('quick-pdf-range');
       const pdf = files.find(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
-      if (pdf && window.pdfjsLib) {
+      if (pdf && ensurePdfWorker()) {
         if (statusEl) statusEl.textContent = '...';
         try {
           quickPdfDoc = await window.pdfjsLib.getDocument({ data: await pdf.arrayBuffer() }).promise;
@@ -5213,7 +5282,7 @@
                   <div class="p-3.5 rounded-xl bg-amber-500/[0.09] border border-amber-500/30 space-y-2.5">
                     <div class="space-y-1">
                       <p class="text-xs font-extrabold text-amber-200">✉️ ${state.lang === 'ar' ? 'أكّد بريدك الإلكتروني لحماية حسابك' : 'Verify your email to secure your account'}</p>
-                      <p class="text-[11px] text-amber-100/80 leading-relaxed">${state.lang === 'ar' ? 'اضغط «إرسال رابط التأكيد» ثم افتح الرابط في بريدك (تحقق من البريد الوارد أو الرسائل غير المرغوب فيها Spam)، وبعدها اضغط «تحقّق الآن».' : 'Tap Send Verification Link, click the link in your email (check Inbox/Spam), then tap Check Now.'}</p>
+                      <p class="text-[11px] text-amber-100/80 leading-relaxed">${state.lang === 'ar' ? 'اضغط «إرسال رابط التأكيد» ثم افتح البريد (إذا وصل في الرسائل غير المرغوب فيها Spam اضغط «ليست رسالة غير مرغوب فيها» ليصبح الرابط قابلاً للضغط مباشرة)، وبعدها اضغط «تحقّق الآن».' : 'Tap Send Verification Link, open the email (if in Spam, mark "Not Spam" so the link becomes clickable), then tap Check Now.'}</p>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
                       <button type="button" onclick="sendAccountVerificationEmail()" class="py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-extrabold active:scale-95">${state.lang === 'ar' ? '✉️ إرسال رابط التأكيد' : '✉️ Send Link'}</button>
@@ -5406,9 +5475,19 @@
         return;
       }
       try {
-        await fb.authMod.sendEmailVerification(fb.user);
+        fb.auth.languageCode = isAr ? 'ar' : 'en';
+        const actionCfg = { url: 'https://rhmdan927-pixe.github.io/sayro/', handleCodeInApp: false };
+        try {
+          await fb.authMod.sendEmailVerification(fb.user, actionCfg);
+        } catch (cfgErr) {
+          if (cfgErr && (cfgErr.code === 'auth/unauthorized-continue-uri' || cfgErr.code === 'auth/invalid-continue-uri')) {
+            await fb.authMod.sendEmailVerification(fb.user);
+          } else { throw cfgErr; }
+        }
         lastVerifyEmailSentAt = Date.now();
-        showToast(isAr ? 'تم إرسال رابط التأكيد إلى بريدك الإلكتروني (تفقد البريد الوارد أو Spam) ✉️' : 'Verification link sent! Check your Inbox or Spam ✉️');
+        showToast(isAr
+          ? 'تم إرسال رابط التأكيد إلى بريدك ✉️ إذا وصلت الرسالة في Spam اضغط «ليست رسالة غير مرغوب فيها» ليصبح الرابط قابلاً للضغط مباشرة.'
+          : 'Verification link sent ✉️ If it lands in Spam, mark "Not Spam" so the link becomes clickable.', undefined, 8000);
       } catch (err) {
         showToast(formatAuthError(err), 'danger');
       }
@@ -5452,8 +5531,18 @@
         }
       }
       try {
-        await fb.authMod.sendPasswordResetEmail(fb.auth, email);
-        showToast(isAr ? 'تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك (تفقد البريد الوارد أو Spam) ✉️' : 'Password reset link sent! Check your Inbox or Spam ✉️');
+        fb.auth.languageCode = isAr ? 'ar' : 'en';
+        const actionCfg = { url: 'https://rhmdan927-pixe.github.io/sayro/', handleCodeInApp: false };
+        try {
+          await fb.authMod.sendPasswordResetEmail(fb.auth, email, actionCfg);
+        } catch (cfgErr) {
+          if (cfgErr && (cfgErr.code === 'auth/unauthorized-continue-uri' || cfgErr.code === 'auth/invalid-continue-uri')) {
+            await fb.authMod.sendPasswordResetEmail(fb.auth, email);
+          } else { throw cfgErr; }
+        }
+        showToast(isAr
+          ? 'تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك ✉️ إذا وصلت في Spam اضغط «ليست رسالة غير مرغوب فيها» ليصبح الرابط قابلاً للضغط مباشرة.'
+          : 'Password reset link sent ✉️ If it lands in Spam, mark "Not Spam" so the link becomes clickable.', undefined, 8000);
       } catch (err) {
         showToast(formatAuthError(err), 'danger');
       }
@@ -5480,7 +5569,9 @@
           if (name && fb.authMod.updateProfile) { try { await fb.authMod.updateProfile(cred.user, { displayName: name }); } catch {} }
           try {
             if (fb.authMod.sendEmailVerification) {
-              await fb.authMod.sendEmailVerification(cred.user);
+              fb.auth.languageCode = state.lang === 'ar' ? 'ar' : 'en';
+              const actionCfg = { url: 'https://rhmdan927-pixe.github.io/sayro/', handleCodeInApp: false };
+              await fb.authMod.sendEmailVerification(cred.user, actionCfg).catch(() => fb.authMod.sendEmailVerification(cred.user));
               lastVerifyEmailSentAt = Date.now();
             }
           } catch {}
@@ -7497,7 +7588,7 @@
     async function handleOwnerChFiles(e) {
       const files = Array.from(e.target.files || []);
       const pdf = files.find(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
-      if (pdf && window.pdfjsLib) {
+      if (pdf && ensurePdfWorker()) {
         ownerPdfDoc = await window.pdfjsLib.getDocument({ data: await pdf.arrayBuffer() }).promise;
         ownerImgFiles = [];
         document.getElementById('och-pdf-range').classList.remove('hidden');
@@ -8289,6 +8380,12 @@
 
     async function deleteChapterCloud(chId) {
       if (!fb.ready || !fb.db || !fb.fsMod || !isCloudOwner()) return;
+      try {
+        const chunkSnap = await fb.fsMod.getDocs(fb.fsMod.collection(fb.db, 'chapters', chId, 'chunks'));
+        const dels = [];
+        chunkSnap.forEach(d => dels.push(fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'chapters', chId, 'chunks', d.id)).catch(() => {})));
+        if (dels.length) await Promise.allSettled(dels);
+      } catch {}
       try { await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'chapters', chId)); } catch {}
     }
 
