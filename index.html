@@ -147,17 +147,7 @@
     .owner-avatar-ring {
       box-shadow: 0 0 0 2px #f59e0b, 0 0 18px rgba(245,158,11,0.45);
     }
-    #ap-scrub-preview {
-      position: absolute; bottom: 32px; transform: translateX(-50%);
-      z-index: 40; pointer-events: none;
-      width: 156px; border-radius: 12px; overflow: hidden;
-      background: rgba(10, 11, 16, 0.94);
-      border: 1px solid rgba(255,255,255,0.24);
-      box-shadow: 0 14px 34px rgba(0,0,0,0.75);
-      transition: opacity 0.12s ease;
-    }
-    #ap-progress-wrap.is-scrubbing .ap-progress-track { height: 7px; }
-    #ap-progress-wrap.is-scrubbing .ap-progress-fill::after { transform: translateY(-50%) scale(1.25); }
+
     .surface-elevated { background-color: var(--bg-elevated); border: 1px solid var(--border-subtle); }
     .surface-header {
       background-color: rgba(10, 11, 15, 0.9);
@@ -462,7 +452,7 @@
     .tr-pill:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
     .tr-pill.is-on { background: var(--accent); border-color: transparent; color: #fff; box-shadow: 0 4px 16px var(--accent-soft); }
 
-    /* Anime Internal Video Player */
+    /* Anime Internal Video Player (Clean Native Video Stage — Matches Watch Party Smoothness) */
     #anime-stage {
       position: relative;
       width: 100%;
@@ -470,69 +460,16 @@
       background: #000;
       border-radius: 16px;
       overflow: hidden;
-      user-select: none;
-      -webkit-user-select: none;
       touch-action: pan-y;
     }
-    #anime-stage:fullscreen { border-radius: 0; width: 100vw; height: 100vh; aspect-ratio: auto; }
-    #anime-stage video, #anime-stage iframe { width: 100%; height: 100%; object-fit: contain; background: #000; border: 0; }
-    .ap-controls {
-      position: absolute; inset: 0; z-index: 20;
-      display: flex; flex-direction: column; justify-content: space-between;
-      background: linear-gradient(to bottom, rgba(0,0,0,0.72) 0%, transparent 26%, transparent 66%, rgba(0,0,0,0.88) 100%);
-      transition: opacity 0.25s ease;
+    #anime-stage video, #anime-stage iframe {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+      border: 0;
+      display: block;
     }
-    .ap-controls.ap-hidden { opacity: 0; pointer-events: none; }
-    @keyframes seekBurst {
-      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.7); }
-      25% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
-      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.25); }
-    }
-    .ap-seek-burst {
-      position: absolute; top: 50%; z-index: 30; pointer-events: none;
-      padding: 12px 18px; border-radius: 9999px;
-      background: rgba(10, 11, 15, 0.82); backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      color: #fff; font-size: 14px; font-weight: 900;
-      animation: seekBurst 0.65s var(--ease) forwards;
-    }
-    @keyframes speedPulse {
-      0%, 100% { transform: translateX(-50%) scale(1); }
-      50% { transform: translateX(-50%) scale(1.05); }
-    }
-    #ap-speed-pill {
-      position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
-      z-index: 32; pointer-events: none;
-      padding: 6px 14px; border-radius: 9999px;
-      background: var(--accent); color: #fff; font-size: 12px; font-weight: 800;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.55);
-      animation: speedPulse 1.1s ease-in-out infinite;
-    }
-    .ap-progress-wrap {
-      position: relative; height: 22px; display: flex; align-items: center; cursor: pointer; direction: ltr;
-    }
-    .ap-progress-track {
-      position: relative; width: 100%; height: 4px; border-radius: 999px;
-      background: rgba(255, 255, 255, 0.22); overflow: visible; direction: ltr;
-      transition: height 0.16s ease;
-    }
-    .ap-progress-wrap:hover .ap-progress-track { height: 6px; }
-    .ap-progress-buf { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 999px; background: rgba(255,255,255,0.34); pointer-events: none; }
-    .ap-progress-fill { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 999px; background: var(--accent-hover); pointer-events: none; }
-    .ap-progress-fill::after {
-      content: ''; position: absolute; right: -6px; top: 50%; transform: translateY(-50%) scale(0.85);
-      width: 12px; height: 12px; border-radius: 9999px; background: #ffffff;
-      box-shadow: 0 0 8px rgba(0,0,0,0.6); transition: transform 0.15s ease;
-    }
-    .ap-progress-wrap:hover .ap-progress-fill::after { transform: translateY(-50%) scale(1.1); }
-    .ap-icon-btn {
-      display: inline-flex; align-items: center; justify-content: center;
-      color: #ffffff; background: rgba(255,255,255,0.08);
-      border: 1px solid rgba(255,255,255,0.14);
-      border-radius: 9999px; transition: background 0.16s ease, transform 0.16s ease;
-    }
-    .ap-icon-btn:hover { background: rgba(255,255,255,0.2); }
-    .ap-icon-btn:active { transform: scale(0.92); }
 
     /* Pro Social Hub & iOS Safari VisualViewport Keyboard Fix */
     #social-hub-overlay {
@@ -676,37 +613,6 @@
       transform: scale(0.98);
     }
 
-    /* Skip Intro Floating Button in Anime Player */
-    #ap-skip-intro-btn {
-      position: absolute;
-      bottom: 72px;
-      inset-inline-end: 14px;
-      z-index: 26;
-      background: rgba(14, 16, 24, 0.86);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
-      color: #ffffff;
-      border-radius: 9999px;
-      padding: 8px 15px;
-      font-size: 12px;
-      font-weight: 800;
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      transition: opacity 0.22s ease, transform 0.2s var(--ease), background-color 0.18s ease, border-color 0.18s ease;
-    }
-    #ap-skip-intro-btn:hover {
-      background: var(--accent);
-      border-color: rgba(255, 255, 255, 0.42);
-      transform: translateY(-1px);
-    }
-    #ap-skip-intro-btn:active { transform: scale(0.94); }
-    @media (min-width: 640px) {
-      #ap-skip-intro-btn { bottom: 82px; inset-inline-end: 20px; padding: 9px 17px; }
-    }
-
     /* True Standalone Screen Isolation (Zero background page bleed / scroll-through on iOS) */
     :root {
       --safe-top: env(safe-area-inset-top, 0px);
@@ -835,20 +741,8 @@
       width: 100%; height: 100%; object-fit: contain; border: 0; background: #000;
     }
 
-    /* Anime Stage Pre-Play Cover */
-    #ap-preplay-cover {
-      position: absolute;
-      inset: 0;
-      z-index: 24;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 12px;
-      background: radial-gradient(circle at center, rgba(10,11,16,0.45) 0%, rgba(6,7,10,0.88) 100%);
-      cursor: pointer;
-      transition: opacity 0.28s ease;
-    }
+    /* Universal Safeguard: .hidden ALWAYS wins over any custom ID/class display rule */
+    .hidden { display: none !important; }
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
@@ -1172,92 +1066,12 @@
       <!-- Main Player + Layout -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <div class="lg:col-span-8 space-y-3.5">
-          <!-- Video Stage -->
+          <!-- Clean Native Video Stage (Identical smoothness to Watch Party) -->
           <div id="anime-stage" class="shadow-2xl border border-white/10">
             <div id="ap-video-host" class="w-full h-full"></div>
-            <div id="ap-speed-pill" class="hidden">2.0x</div>
-            <div id="ap-gesture-layer" class="absolute inset-0 z-10"></div>
-
-            <!-- Clean Pre-Play Cover (Hides all player controls until playback actually starts!) -->
-            <div id="ap-preplay-cover" onclick="startAnimePlaybackNow(event)" class="hidden">
-              <img id="ap-preplay-bg" src="" alt="" class="hidden absolute inset-0 w-full h-full object-cover opacity-35 blur-[2px] pointer-events-none" />
-              <div class="relative z-10 flex flex-col items-center gap-3">
-                <span class="w-16 h-16 sm:w-20 sm:h-20 rounded-full accent-bg/95 hover:scale-105 active:scale-95 transition flex items-center justify-center text-white shadow-2xl ring-4 ring-white/20">
-                  <svg class="w-8 h-8 sm:w-9 sm:h-9 translate-x-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                </span>
-                <span id="ap-preplay-lbl" class="px-3.5 py-1 rounded-full bg-black/70 border border-white/15 text-xs font-extrabold text-white">تشغيل الحلقة</span>
-              </div>
-            </div>
-
-            <!-- Custom Modern YouTube-Style Controls Overlay -->
-            <div id="ap-controls" class="ap-controls hidden p-3 sm:p-4">
-              <div class="flex items-center justify-between gap-2">
-                <span id="ap-badge-quality" class="px-2.5 py-1 rounded-lg bg-black/65 border border-white/15 text-[11px] font-extrabold text-white font-latin">HD</span>
-                <div class="flex items-center gap-1.5">
-                  <button type="button" id="ap-lock-btn" onclick="toggleAnimeScreenLock(event)" class="ap-icon-btn w-9 h-9" title="Lock Screen">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path stroke-linecap="round" d="M8 11V7a4 4 0 017.5-1.9"/></svg>
-                  </button>
-                  <button type="button" onclick="toggleAnimePlayerSettings(event)" class="ap-icon-btn w-9 h-9" title="Settings">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Center Play / Rewind / Forward Controls (Always LTR: Left = Rewind, Right = Forward) -->
-              <div dir="ltr" class="flex items-center justify-center gap-6 sm:gap-10">
-                <button type="button" onclick="seekAnimeRelative(-getSeekStep(), event)" class="w-12 h-12 rounded-full bg-black/55 hover:bg-black/75 border border-white/20 text-white flex flex-col items-center justify-center active:scale-90 transition" title="Rewind">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12.5 8V4L6 9.5l6.5 5.5v-4c4 0 6.5 1.8 7.5 5-.5-5-3.5-8-7.5-8z"/></svg>
-                  <span class="ap-step-val text-[10px] font-extrabold font-latin leading-none -mt-0.5">10</span>
-                </button>
-                <button type="button" id="ap-center-play-btn" onclick="toggleAnimePlayPause(event)" class="w-15 h-15 sm:w-16 sm:h-16 rounded-full bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/30 text-white flex items-center justify-center shadow-2xl active:scale-90 transition" style="width:60px;height:60px;">
-                  <svg class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                </button>
-                <button type="button" onclick="seekAnimeRelative(getSeekStep(), event)" class="w-12 h-12 rounded-full bg-black/55 hover:bg-black/75 border border-white/20 text-white flex flex-col items-center justify-center active:scale-90 transition" title="Forward">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11.5 8V4L18 9.5 11.5 15v-4c-4 0-6.5 1.8-7.5 5 .5-5 3.5-8 7.5-8z"/></svg>
-                  <span class="ap-step-val text-[10px] font-extrabold font-latin leading-none -mt-0.5">10</span>
-                </button>
-              </div>
-
-              <!-- Bottom Seek & Utility Row (Always LTR Progress Bar) -->
-              <div class="space-y-1.5">
-                <div id="ap-progress-wrap" dir="ltr" class="ap-progress-wrap">
-                  <div id="ap-scrub-preview" class="hidden">
-                    <div class="relative w-full aspect-video bg-black flex items-center justify-center">
-                      <canvas id="ap-scrub-canvas" width="160" height="90" class="w-full h-full object-cover"></canvas>
-                      <span id="ap-scrub-fallback" class="hidden absolute inset-0 flex items-center justify-center text-[11px] font-bold text-zinc-300 bg-zinc-900/90">🎬</span>
-                    </div>
-                    <div id="ap-scrub-time" class="py-1 text-center text-[11px] font-extrabold font-latin text-white bg-black/90">00:00</div>
-                  </div>
-                  <div class="ap-progress-track">
-                    <div id="ap-progress-buf" class="ap-progress-buf" style="width:0%"></div>
-                    <div id="ap-progress-fill" class="ap-progress-fill" style="width:0%"></div>
-                  </div>
-                </div>
-                <div dir="ltr" class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <div class="flex items-center gap-2">
-                    <button type="button" id="ap-mini-play-btn" onclick="toggleAnimePlayPause(event)" class="ap-icon-btn w-8 h-8" aria-label="Play/Pause">
-                      <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                    </button>
-                    <button type="button" id="ap-mute-btn" onclick="toggleAnimeMute(event)" class="ap-icon-btn w-8 h-8" aria-label="Mute/Unmute">
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/></svg>
-                    </button>
-                    <span id="ap-time-lbl" class="text-[11px] font-latin text-white/90 font-semibold tracking-wide">00:00 / 00:00</span>
-                  </div>
-                  <div class="flex items-center gap-1.5">
-                    <button type="button" id="ap-speed-cycle-btn" onclick="cycleAnimeSpeed(event)" class="px-2.5 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-white text-[11px] font-bold font-latin">1x</button>
-                    <button type="button" onclick="toggleAnimePiP(event)" class="ap-icon-btn w-8 h-8" title="Picture-in-Picture">
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="5" rx="1" fill="currentColor"/></svg>
-                    </button>
-                    <button type="button" onclick="toggleAnimeFullscreen(event)" class="ap-icon-btn w-8 h-8" title="Fullscreen">
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 3H5a2 2 0 00-2 2v3m18 0V5a2 2 0 00-2-2h-3m0 18h3a2 2 0 002-2v-3M3 16v3a2 2 0 002 2h3"/></svg>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
 
             <!-- 5-Second Auto-Next Episode Countdown Overlay -->
-            <div id="ap-next-countdown" class="hidden absolute inset-0 z-35 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-modal-in">
+            <div id="ap-next-countdown" class="hidden absolute inset-0 z-30 bg-black/82 backdrop-blur-md flex items-center justify-center p-4 animate-modal-in">
               <div class="max-w-sm w-full glass-sheet rounded-2xl p-5 text-center space-y-4 shadow-2xl">
                 <p id="ap-next-cd-sub" class="text-xs font-bold text-zinc-400"></p>
                 <h4 id="ap-next-cd-title" class="text-sm sm:text-base font-extrabold text-white truncate"></h4>
@@ -1270,19 +1084,6 @@
                 </div>
               </div>
             </div>
-
-            <!-- Floating Skip Intro (+85s) Button -->
-            <button type="button" id="ap-skip-intro-btn" onclick="skipAnimeIntro(event)" class="hidden">
-              <span id="ap-skip-intro-lbl">تخطي المقدمة</span>
-              <span id="ap-skip-intro-sec" class="px-1.5 py-0.5 rounded-full bg-white/15 text-[10px] font-latin">+85s</span>
-              <svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6zM20 6h2v12h-2z"/></svg>
-            </button>
-
-            <!-- Locked Screen Unlock Pill -->
-            <button type="button" id="ap-unlock-pill" onclick="toggleAnimeScreenLock(event)" class="hidden absolute top-3 end-3 z-30 px-3.5 py-1.5 rounded-full bg-black/80 border border-white/25 text-white text-xs font-bold inline-flex items-center gap-1.5">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path stroke-linecap="round" d="M8 11V7a4 4 0 018 0v4"/></svg>
-              <span id="ap-unlock-lbl">فك القفل</span>
-            </button>
           </div>
 
           <!-- Gesture Hint + Settings Drawer -->
@@ -5051,9 +4852,7 @@
                     <option value="vertical"${(prof.defaultReaderMode || 'vertical') === 'vertical' ? ' selected' : ''}>${state.lang === 'ar' ? 'قارئ المانجا: عمودي' : 'Reader: Vertical'}</option>
                     <option value="page"${prof.defaultReaderMode === 'page' ? ' selected' : ''}>${state.lang === 'ar' ? 'قارئ المانجا: صفحة بصفحة' : 'Reader: Single Page'}</option>
                   </select>
-                  <select id="prof-seek-sec" class="bg-[#0a0b0f] border border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-white">
-                    ${[5, 10, 15, 30].map(sec => `<option value="${sec}"${(prof.playerSeekSec || 10) === sec ? ' selected' : ''}>${state.lang === 'ar' ? `التقديم بالنقر المزدوج: ${sec} ث` : `Double-tap seek: ${sec}s`}</option>`).join('')}
-                  </select>
+
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2 bg-[#0a0b0f] border border-white/10 rounded-xl px-3 py-2 text-xs">
                   <select id="prof-def-speed" class="bg-transparent text-white font-bold font-latin focus:outline-none">
@@ -6554,67 +6353,11 @@
     // -----------------------------------------------------------------------
     const animePlayer = {
       animeId: null, episodeId: null, serverIdx: 0, qualityIdx: 0,
-      speed: 1, controlsVisible: true, locked: false, commentsOpen: false,
-      hls: null, videoEl: null, hideTimer: null,
-      longPressTimer: null, isBoosted2x: false, speedBeforeBoost: 1,
-      lastTapTime: 0, lastTapSide: null, singleTapTimer: null,
+      speed: 1, commentsOpen: false,
+      hls: null, videoEl: null,
       nextCdTimer: null, nextCdSec: 5,
-      lastPaused: null, lastMuted: null, lastSpeedLbl: null, lastTimeLbl: '',
-      isScrubbing: false, scrubRatio: 0, previewVid: null, previewSeekTimer: null,
-      isDirect: true, introSkipped: false, hasStarted: false
+      isDirect: true
     };
-
-    function getSeekStep() {
-      return Number((state.userProfile && state.userProfile.playerSeekSec) || 10);
-    }
-    function getSkipIntroSec() {
-      return Number((state.userProfile && state.userProfile.playerSkipIntroSec) || 85);
-    }
-    function setAnimeSkipIntroSec(sec) {
-      if (!state.userProfile) state.userProfile = structuredClone(defaultState.userProfile);
-      state.userProfile.playerSkipIntroSec = Number(sec) || 85;
-      saveState(); syncUserCloudProfile();
-      updateSkipIntroButtonUI();
-      renderAnimePlayerSettingsPanel();
-      showToast(state.lang === 'ar' ? `تخطي المقدمة: +${sec} ثانية` : `Skip Intro: +${sec}s`);
-    }
-    function updateSkipIntroButtonUI() {
-      const btn = document.getElementById('ap-skip-intro-btn');
-      if (!btn) return;
-      const vid = animePlayer.videoEl;
-      const dur = (vid && isFinite(vid.duration)) ? vid.duration : 0;
-      const cur = vid ? (vid.currentTime || 0) : 0;
-      if (cur < 4 && animePlayer.introSkipped) animePlayer.introSkipped = false;
-      const sec = getSkipIntroSec();
-      const lbl = document.getElementById('ap-skip-intro-lbl');
-      const secEl = document.getElementById('ap-skip-intro-sec');
-      if (lbl) lbl.textContent = state.lang === 'ar' ? 'تخطي المقدمة' : 'Skip Intro';
-      if (secEl) secEl.textContent = `+${sec}s`;
-      const shouldShow = Boolean(
-        animePlayer.isDirect &&
-        animePlayer.hasStarted &&
-        !animePlayer.locked &&
-        !animePlayer.introSkipped &&
-        vid &&
-        dur >= 120 &&
-        cur >= 3 &&
-        cur <= 270
-      );
-      btn.classList.toggle('hidden', !shouldShow);
-    }
-    function skipAnimeIntro(e) {
-      if (e) e.stopPropagation();
-      const vid = animePlayer.videoEl;
-      if (!vid) return;
-      const sec = getSkipIntroSec();
-      const dur = isFinite(vid.duration) ? vid.duration : 99999;
-      vid.currentTime = Math.min(Math.max(0, dur - 3), (vid.currentTime || 0) + sec);
-      animePlayer.introSkipped = true;
-      updateSkipIntroButtonUI();
-      triggerSeekBurst('right', sec);
-      syncAnimeControlUI();
-      showToast(state.lang === 'ar' ? `تم تخطي المقدمة (+${sec} ثانية) ⏭️` : `Skipped Intro (+${sec}s) ⏭️`);
-    }
 
     function fmtTime(sec) {
       if (!isFinite(sec) || sec < 0) return '00:00';
@@ -6631,10 +6374,8 @@
       if (!u) return { kind: 'invalid', src: '' };
       if (/\.m3u8(\?|#|$)/i.test(u)) return { kind: 'hls', src: u };
       if (/\.(mp4|webm|ogg|ogv|mov|m4v)(\?|#|$)/i.test(u)) return { kind: 'video', src: u };
-      // Auto-convert YouTube watch/short links to embed
       const yt = u.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{11})/);
       if (yt) return { kind: 'iframe', src: `https://www.youtube.com/embed/${yt[1]}?autoplay=1&rel=0` };
-      // Auto-convert Google Drive file links to preview
       const gd = u.match(/drive\.google\.com\/file\/d\/([^/]+)/);
       if (gd) return { kind: 'iframe', src: `https://drive.google.com/file/d/${gd[1]}/preview` };
       return { kind: 'iframe', src: u };
@@ -6642,9 +6383,14 @@
 
     function destroyAnimeHls() {
       if (animePlayer.hls) { try { animePlayer.hls.destroy(); } catch {} animePlayer.hls = null; }
-      if (animePlayer.videoEl) { try { animePlayer.videoEl.pause(); animePlayer.videoEl.removeAttribute('src'); animePlayer.videoEl.load(); } catch {} animePlayer.videoEl = null; }
-      if (animePlayer.previewVid) { try { animePlayer.previewVid.pause(); animePlayer.previewVid.removeAttribute('src'); } catch {} animePlayer.previewVid = null; }
-      animePlayer.lastPaused = null; animePlayer.lastMuted = null; animePlayer.lastSpeedLbl = null; animePlayer.lastTimeLbl = '';
+      if (animePlayer.videoEl) {
+        try {
+          animePlayer.videoEl.pause();
+          animePlayer.videoEl.removeAttribute('src');
+          animePlayer.videoEl.load();
+        } catch {}
+        animePlayer.videoEl = null;
+      }
     }
 
     function openAnimePlayer(animeId, episodeId) {
@@ -6655,10 +6401,15 @@
         showToast(t('noEpisodesYet'), 'danger');
         return;
       }
+      cancelNextEpisodeCountdown();
       detailReturnToChat = null;
       closeDetailModal();
       document.getElementById('ios-floating-dock')?.classList.add('dock-hidden');
-      document.getElementById('anime-player-overlay')?.classList.remove('hidden');
+      const overlay = document.getElementById('anime-player-overlay');
+      if (overlay) {
+        overlay.classList.remove('hidden');
+        overlay.scrollTop = 0;
+      }
       lockBodyScroll();
 
       animePlayer.animeId = animeId;
@@ -6666,9 +6417,7 @@
       animePlayer.serverIdx = 0;
       animePlayer.qualityIdx = 0;
       animePlayer.speed = Number((state.userProfile && state.userProfile.playerDefaultSpeed) || 1);
-      animePlayer.locked = false;
       animePlayer.commentsOpen = false;
-      animePlayer.introSkipped = false;
       document.getElementById('episode-comments-drawer')?.classList.add('hidden');
       document.getElementById('ap-settings-panel')?.classList.add('hidden');
 
@@ -6677,7 +6426,6 @@
       loadCurrentAnimeSource(0);
       renderAnimePlayerChrome();
       renderEpisodeComments();
-      bindAnimeGestureLayer();
     }
 
     function saveAnimeHistoryEntry(animeId, ep, curTime, dur) {
@@ -6691,15 +6439,13 @@
         duration: dur || (prev ? prev.duration : 0),
         ts: Date.now()
       };
-      state.animeHistory = [entry].concat((state.animeHistory || []).filter(h => h.animeId !== animeId)).slice(0, 25);
+      state.animeHistory = [entry].concat((state.animeHistory || []).filter(x => x.animeId !== animeId)).slice(0, 25);
       saveState();
     }
 
     function closeAnimePlayer() {
       cancelNextEpisodeCountdown();
       destroyAnimeHls();
-      clearTimeout(animePlayer.hideTimer);
-      clearTimeout(animePlayer.longPressTimer);
       if (document.fullscreenElement) { try { document.exitFullscreen(); } catch {} }
       document.getElementById('episode-comments-drawer')?.classList.add('hidden');
       document.getElementById('anime-player-overlay')?.classList.add('hidden');
@@ -6720,21 +6466,20 @@
       const arrow = isRtlDir ? 'M9 5l7 7-7 7' : 'M15 19l-7-7 7-7';
       const exitBtn = document.getElementById('ap-exit-btn');
       if (exitBtn) exitBtn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${arrow}"/></svg><span>${t('exitChapter')}</span>`;
-      if (anime) document.getElementById('ap-anime-title').textContent = loc(anime.title);
-      if (ep) document.getElementById('ap-ep-subtitle').textContent = `${t('episode')} ${ep.number}${ep.title ? ' — ' + ep.title : ''}`;
-      const cCnt = getCommentBucket('episode', animePlayer.episodeId || '').length;
-      const cLbl = document.getElementById('ap-side-comments-lbl');
-      if (cLbl) cLbl.textContent = `${t('episodeComments')} (${cCnt})`;
-      const step = getSeekStep();
-      document.querySelectorAll('.ap-step-val').forEach(el => { el.textContent = String(step); });
+      const titleEl = document.getElementById('ap-anime-title');
+      if (titleEl && anime) titleEl.textContent = loc(anime.title);
+      const subEl = document.getElementById('ap-ep-subtitle');
+      if (subEl && ep) subEl.textContent = `${t('episode')} ${ep.number}${ep.title ? ' — ' + ep.title : ''}`;
+      const epComCnt = ep ? getCommentBucket('episode', ep.id).length : 0;
+      const sideLbl = document.getElementById('ap-side-comments-lbl');
+      if (sideLbl) sideLbl.textContent = `${t('episodeComments')} (${epComCnt})`;
     }
 
     function loadCurrentAnimeSource(resumeTime = 0) {
       destroyAnimeHls();
-      const { ep } = getCurrentAnimeAndEp();
+      cancelNextEpisodeCountdown();
+      const { anime, ep } = getCurrentAnimeAndEp();
       const host = document.getElementById('ap-video-host');
-      const controls = document.getElementById('ap-controls');
-      const gesture = document.getElementById('ap-gesture-layer');
       if (!host || !ep) return;
 
       const servers = ep.servers || [];
@@ -6743,54 +6488,22 @@
       const qObj = qualities[animePlayer.qualityIdx] || qualities[0];
       const info = classifyVideoUrl(qObj ? qObj.url : '');
 
-      const qBadge = document.getElementById('ap-badge-quality');
-      if (qBadge) qBadge.textContent = (qObj && qObj.label) ? qObj.label : 'HD';
-
       if (info.kind === 'invalid') {
         animePlayer.isDirect = false;
-        document.getElementById('ap-preplay-cover')?.classList.add('hidden');
-        document.getElementById('ap-skip-intro-btn')?.classList.add('hidden');
-        controls?.classList.add('hidden');
-        gesture?.classList.add('hidden');
         host.innerHTML = `<div class="w-full h-full flex flex-col items-center justify-center p-6 text-center space-y-2 text-zinc-400"><span class="text-3xl">⚠️</span><p class="text-xs font-bold text-white">${state.lang === 'ar' ? 'الرابط غير صالح أو السيرفر فارغ — جرّب سيرفراً آخر بالأسفل' : 'Invalid source — try another server below'}</p></div>`;
         return;
       }
 
       if (info.kind === 'iframe') {
         animePlayer.isDirect = false;
-        controls?.classList.add('hidden');
-        gesture?.classList.add('hidden');
-        document.getElementById('ap-preplay-cover')?.classList.add('hidden');
-        document.getElementById('ap-skip-intro-btn')?.classList.add('hidden');
         host.innerHTML = `<iframe src="${escapeHTML(info.src)}" allowfullscreen allow="autoplay; fullscreen; picture-in-picture" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"></iframe>`;
         return;
       }
 
       animePlayer.isDirect = true;
-      animePlayer.hasStarted = resumeTime > 0;
-      const preplay = document.getElementById('ap-preplay-cover');
-      const preplayBg = document.getElementById('ap-preplay-bg');
-      const preplayLbl = document.getElementById('ap-preplay-lbl');
-      const { anime: curAnimeObj } = getCurrentAnimeAndEp();
-      if (preplayBg) {
-        const posterUrl = sanitizeURL((curAnimeObj && (curAnimeObj.bannerUrl || curAnimeObj.coverUrl)) || '');
-        if (posterUrl) { preplayBg.src = posterUrl; preplayBg.classList.remove('hidden'); }
-        else preplayBg.classList.add('hidden');
-      }
-      if (preplayLbl) preplayLbl.textContent = state.lang === 'ar' ? `تشغيل الحلقة ${ep.number}` : `Play Episode ${ep.number}`;
-
-      // Keep ALL controls hidden smoothly until playback actually begins!
-      controls?.classList.remove('hidden');
-      if (!animePlayer.hasStarted) {
-        controls?.classList.add('ap-hidden');
-        animePlayer.controlsVisible = false;
-        preplay?.classList.remove('hidden');
-      } else {
-        preplay?.classList.add('hidden');
-      }
-      document.getElementById('ap-skip-intro-btn')?.classList.add('hidden');
-      gesture?.classList.remove('hidden');
-      host.innerHTML = `<video id="ap-video-el" playsinline webkit-playsinline preload="metadata"></video>`;
+      const posterUrl = sanitizeURL((anime && (anime.bannerUrl || anime.coverUrl)) || '');
+      const posterAttr = posterUrl ? ` poster="${escapeHTML(posterUrl)}"` : '';
+      host.innerHTML = `<video id="ap-video-el" controls playsinline webkit-playsinline preload="metadata" controlsList="nodownload"${posterAttr}></video>`;
       const vid = document.getElementById('ap-video-el');
       animePlayer.videoEl = vid;
       vid.playbackRate = animePlayer.speed || 1;
@@ -6801,7 +6514,6 @@
           vid.play().catch(() => {});
         }
         vid.playbackRate = animePlayer.speed || 1;
-        syncAnimeControlUI();
       };
 
       if (info.kind === 'hls') {
@@ -6825,299 +6537,31 @@
 
       let lastSavedSec = 0;
       vid.addEventListener('timeupdate', () => {
-        syncAnimeControlUI();
         if (Math.abs((vid.currentTime || 0) - lastSavedSec) >= 6) {
           lastSavedSec = vid.currentTime || 0;
           saveAnimeHistoryEntry(animePlayer.animeId, ep, vid.currentTime, vid.duration);
         }
       });
-      vid.addEventListener('progress', syncAnimeControlUI);
-      vid.addEventListener('playing', () => {
-        if (!animePlayer.hasStarted) {
-          animePlayer.hasStarted = true;
-          document.getElementById('ap-preplay-cover')?.classList.add('hidden');
-          showAnimeControlsTemporarily();
-        }
-        syncAnimeControlUI();
-      });
-      vid.addEventListener('play', syncAnimeControlUI);
-      vid.addEventListener('pause', syncAnimeControlUI);
       vid.addEventListener('ended', () => {
-        syncAnimeControlUI();
         if (!state.userProfile || state.userProfile.playerAutoNext !== false) {
           startNextEpisodeCountdown();
         }
       });
       vid.addEventListener('error', () => {
+        if (!animePlayer.videoEl) return;
         showToast(state.lang === 'ar' ? 'تعذر تشغيل هذا السيرفر — جرّب سيرفراً أو جودة أخرى بالأسفل' : 'Server playback error — switch server below', 'danger');
       });
-
-      if (info.kind === 'video') {
-        const pv = document.createElement('video');
-        pv.muted = true; pv.preload = 'metadata'; pv.playsInline = true; pv.crossOrigin = 'anonymous';
-        pv.src = info.src;
-        pv.addEventListener('seeked', () => {
-          const cv = document.getElementById('ap-scrub-canvas');
-          const fbEl = document.getElementById('ap-scrub-fallback');
-          if (!cv || !animePlayer.isScrubbing) return;
-          try {
-            const ctx = cv.getContext('2d');
-            ctx.drawImage(pv, 0, 0, cv.width, cv.height);
-            cv.classList.remove('hidden'); fbEl?.classList.add('hidden');
-          } catch {
-            cv.classList.add('hidden'); fbEl?.classList.remove('hidden');
-          }
-        });
-        animePlayer.previewVid = pv;
-      }
-      bindAnimeScrubber();
-      showAnimeControlsTemporarily();
-    }
-
-    function syncAnimeControlUI() {
-      const vid = animePlayer.videoEl;
-      if (!vid) return;
-      const dur = isFinite(vid.duration) ? vid.duration : 0;
-      const cur = vid.currentTime || 0;
-      if (!animePlayer.isScrubbing) {
-        const pct = dur > 0 ? Math.min(100, (cur / dur) * 100) : 0;
-        const fill = document.getElementById('ap-progress-fill');
-        if (fill) fill.style.width = pct.toFixed(2) + '%';
-        const timeStr = `${fmtTime(cur)} / ${fmtTime(dur)}`;
-        if (timeStr !== animePlayer.lastTimeLbl) {
-          animePlayer.lastTimeLbl = timeStr;
-          const tLbl = document.getElementById('ap-time-lbl');
-          if (tLbl) tLbl.textContent = timeStr;
-        }
-      }
-      try {
-        if (dur > 0 && vid.buffered && vid.buffered.length) {
-          const bufEnd = vid.buffered.end(vid.buffered.length - 1);
-          const bufEl = document.getElementById('ap-progress-buf');
-          if (bufEl) bufEl.style.width = Math.min(100, (bufEnd / dur) * 100).toFixed(1) + '%';
-        }
-      } catch {}
-
-      const isPaused = vid.paused;
-      if (isPaused !== animePlayer.lastPaused) {
-        animePlayer.lastPaused = isPaused;
-        const centerBtn = document.getElementById('ap-center-play-btn');
-        if (centerBtn) {
-          centerBtn.innerHTML = isPaused
-            ? '<svg class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>'
-            : '<svg class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>';
-        }
-        const miniBtn = document.getElementById('ap-mini-play-btn');
-        if (miniBtn) {
-          miniBtn.innerHTML = isPaused
-            ? '<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>'
-            : '<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>';
-        }
-      }
-      const isMuted = vid.muted || vid.volume === 0;
-      if (isMuted !== animePlayer.lastMuted) {
-        animePlayer.lastMuted = isMuted;
-        const muteBtn = document.getElementById('ap-mute-btn');
-        if (muteBtn) {
-          muteBtn.innerHTML = isMuted
-            ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5z"/><path stroke-linecap="round" d="M23 9l-6 6M17 9l6 6"/></svg>'
-            : '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H3v6h3l5 4V5z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/></svg>';
-        }
-      }
-      const spTxt = (animePlayer.speed || 1) + 'x';
-      if (spTxt !== animePlayer.lastSpeedLbl) {
-        animePlayer.lastSpeedLbl = spTxt;
-        const spBtn = document.getElementById('ap-speed-cycle-btn');
-        if (spBtn) spBtn.textContent = spTxt;
-      }
-      updateSkipIntroButtonUI();
-    }
-
-    function bindAnimeScrubber() {
-      const wrap = document.getElementById('ap-progress-wrap');
-      if (!wrap || wrap.dataset.scrubBound) return;
-      wrap.dataset.scrubBound = '1';
-
-      const updateScrubVisual = (clientX) => {
-        const vid = animePlayer.videoEl;
-        if (!vid || !isFinite(vid.duration) || vid.duration <= 0) return;
-        const rect = wrap.getBoundingClientRect();
-        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
-        animePlayer.scrubRatio = ratio;
-        const targetSec = ratio * vid.duration;
-
-        const fill = document.getElementById('ap-progress-fill');
-        if (fill) fill.style.width = (ratio * 100).toFixed(2) + '%';
-        const tLbl = document.getElementById('ap-time-lbl');
-        if (tLbl) tLbl.textContent = `${fmtTime(targetSec)} / ${fmtTime(vid.duration)}`;
-
-        const prevBox = document.getElementById('ap-scrub-preview');
-        const prevTime = document.getElementById('ap-scrub-time');
-        if (prevBox) {
-          prevBox.classList.remove('hidden');
-          const halfW = 80;
-          const px = Math.max(halfW, Math.min(rect.width - halfW, ratio * rect.width));
-          prevBox.style.left = px + 'px';
-        }
-        if (prevTime) prevTime.textContent = fmtTime(targetSec);
-
-        clearTimeout(animePlayer.previewSeekTimer);
-        animePlayer.previewSeekTimer = setTimeout(() => {
-          const pv = animePlayer.previewVid;
-          if (pv && isFinite(pv.duration)) {
-            try { pv.currentTime = targetSec; } catch {}
-          } else if (vid) {
-            const cv = document.getElementById('ap-scrub-canvas');
-            const fbEl = document.getElementById('ap-scrub-fallback');
-            if (cv) {
-              try {
-                cv.getContext('2d').drawImage(vid, 0, 0, cv.width, cv.height);
-                cv.classList.remove('hidden'); fbEl?.classList.add('hidden');
-              } catch {
-                cv.classList.add('hidden'); fbEl?.classList.remove('hidden');
-              }
-            }
-          }
-        }, 70);
-      };
-
-      const startScrub = (clientX) => {
-        if (!animePlayer.videoEl || !isFinite(animePlayer.videoEl.duration)) return;
-        animePlayer.isScrubbing = true;
-        clearTimeout(animePlayer.hideTimer);
-        wrap.classList.add('is-scrubbing');
-        updateScrubVisual(clientX);
-      };
-      const endScrub = () => {
-        if (!animePlayer.isScrubbing) return;
-        animePlayer.isScrubbing = false;
-        wrap.classList.remove('is-scrubbing');
-        document.getElementById('ap-scrub-preview')?.classList.add('hidden');
-        const vid = animePlayer.videoEl;
-        if (vid && isFinite(vid.duration)) {
-          try { vid.currentTime = animePlayer.scrubRatio * vid.duration; } catch {}
-        }
-        syncAnimeControlUI();
-        showAnimeControlsTemporarily();
-      };
-
-      wrap.addEventListener('mousedown', (e) => { e.stopPropagation(); startScrub(e.clientX); });
-      window.addEventListener('mousemove', (e) => { if (animePlayer.isScrubbing) updateScrubVisual(e.clientX); });
-      window.addEventListener('mouseup', endScrub);
-
-      wrap.addEventListener('touchstart', (e) => {
-        e.stopPropagation();
-        if (e.touches[0]) startScrub(e.touches[0].clientX);
-      }, { passive: true });
-      wrap.addEventListener('touchmove', (e) => {
-        if (!animePlayer.isScrubbing) return;
-        if (e.cancelable) e.preventDefault();
-        if (e.touches[0]) updateScrubVisual(e.touches[0].clientX);
-      }, { passive: false });
-      wrap.addEventListener('touchend', endScrub, { passive: true });
-      wrap.addEventListener('touchcancel', endScrub, { passive: true });
-    }
-
-    function startAnimePlaybackNow(e) {
-      if (e) e.stopPropagation();
-      const vid = animePlayer.videoEl;
-      if (!vid) return;
-      animePlayer.hasStarted = true;
-      document.getElementById('ap-preplay-cover')?.classList.add('hidden');
-      vid.play().catch(() => {});
-      syncAnimeControlUI();
-      showAnimeControlsTemporarily();
-    }
-
-    function showAnimeControlsTemporarily() {
-      if (animePlayer.locked || !animePlayer.isDirect || !animePlayer.hasStarted) return;
-      animePlayer.controlsVisible = true;
-      document.getElementById('ap-controls')?.classList.remove('ap-hidden');
-      clearTimeout(animePlayer.hideTimer);
-      animePlayer.hideTimer = setTimeout(() => {
-        if (animePlayer.videoEl && !animePlayer.videoEl.paused) {
-          animePlayer.controlsVisible = false;
-          document.getElementById('ap-controls')?.classList.add('ap-hidden');
-        }
-      }, 3200);
-    }
-
-    function toggleAnimePlayPause(e) {
-      if (e) e.stopPropagation();
-      const vid = animePlayer.videoEl;
-      if (!vid) return;
-      if (vid.paused) vid.play().catch(() => {});
-      else vid.pause();
-      syncAnimeControlUI();
-      showAnimeControlsTemporarily();
-    }
-
-    function seekAnimeRelative(delta, e) {
-      if (e) e.stopPropagation();
-      const vid = animePlayer.videoEl;
-      if (!vid) return;
-      const dur = isFinite(vid.duration) ? vid.duration : 99999;
-      vid.currentTime = Math.max(0, Math.min(dur, (vid.currentTime || 0) + delta));
-      triggerSeekBurst(delta > 0 ? 'right' : 'left', delta);
-      syncAnimeControlUI();
-      showAnimeControlsTemporarily();
-    }
-
-    function triggerSeekBurst(side, delta) {
-      const stage = document.getElementById('anime-stage');
-      if (!stage) return;
-      const el = document.createElement('div');
-      el.className = 'ap-seek-burst font-latin flex items-center gap-1.5';
-      el.style.left = side === 'left' ? '24%' : '76%';
-      const icon = delta > 0
-        ? '<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"/></svg>'
-        : '<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z"/></svg>';
-      el.innerHTML = delta > 0 ? `<span>+${delta}s</span>${icon}` : `${icon}<span>${delta}s</span>`;
-      stage.appendChild(el);
-      setTimeout(() => el.remove(), 680);
-    }
-
-    function seekAnimeByBar(e) {
-      if (e) e.stopPropagation();
-      const vid = animePlayer.videoEl;
-      const bar = document.getElementById('ap-progress-wrap');
-      if (!vid || !bar || !isFinite(vid.duration)) return;
-      const rect = bar.getBoundingClientRect();
-      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
-      vid.currentTime = ratio * vid.duration;
-      syncAnimeControlUI();
-      showAnimeControlsTemporarily();
-    }
-
-    function toggleAnimeMute(e) {
-      if (e) e.stopPropagation();
-      if (!animePlayer.videoEl) return;
-      animePlayer.videoEl.muted = !animePlayer.videoEl.muted;
-      syncAnimeControlUI();
     }
 
     function setAnimeSpeed(sp) {
       animePlayer.speed = Number(sp) || 1;
       if (animePlayer.videoEl) animePlayer.videoEl.playbackRate = animePlayer.speed;
-      syncAnimeControlUI();
-      renderAnimePlayerSettingsPanel();
-    }
-
-    function cycleAnimeSpeed(e) {
-      if (e) e.stopPropagation();
-      const list = [0.75, 1, 1.25, 1.5, 2];
-      const next = list[(list.indexOf(animePlayer.speed) + 1) % list.length];
-      setAnimeSpeed(next);
-      showToast(`${state.lang === 'ar' ? 'سرعة التشغيل:' : 'Speed:'} ${next}x`);
-    }
-
-    function setAnimeSeekStep(sec) {
       if (!state.userProfile) state.userProfile = structuredClone(defaultState.userProfile);
-      state.userProfile.playerSeekSec = Number(sec) || 10;
+      state.userProfile.playerDefaultSpeed = animePlayer.speed;
       saveState(); syncUserCloudProfile();
-      updateAnimePlayerLabels();
       renderAnimePlayerSettingsPanel();
-      showToast(state.lang === 'ar' ? `التقديم/الترجيع: ${sec} ثوانٍ` : `Seek step: ${sec}s`);
+      renderAnimePlayerChrome();
+      showToast(`${animePlayer.speed}x`);
     }
 
     function toggleAnimeAutoNextPref(checked) {
@@ -7126,172 +6570,35 @@
       saveState(); syncUserCloudProfile();
     }
 
-    function toggleAnimeScreenLock(e) {
-      if (e) e.stopPropagation();
-      animePlayer.locked = !animePlayer.locked;
-      document.getElementById('ap-controls')?.classList.toggle('ap-hidden', animePlayer.locked);
-      document.getElementById('ap-unlock-pill')?.classList.toggle('hidden', !animePlayer.locked);
-      updateSkipIntroButtonUI();
-      if (!animePlayer.locked) showAnimeControlsTemporarily();
-    }
-
-    async function toggleAnimePiP(e) {
-      if (e) e.stopPropagation();
-      const vid = animePlayer.videoEl;
-      if (!vid || !document.pictureInPictureEnabled) return;
-      try {
-        if (document.pictureInPictureElement) await document.exitPictureInPicture();
-        else await vid.requestPictureInPicture();
-      } catch {}
-    }
-
-    function toggleAnimeFullscreen(e) {
-      if (e) e.stopPropagation();
-      const stage = document.getElementById('anime-stage');
-      if (!stage) return;
-      if (document.fullscreenElement) { try { document.exitFullscreen(); } catch {} }
-      else if (stage.requestFullscreen) { stage.requestFullscreen().catch(() => {}); }
-      else if (animePlayer.videoEl && animePlayer.videoEl.webkitEnterFullscreen) {
-        try { animePlayer.videoEl.webkitEnterFullscreen(); } catch {}
-      }
-    }
-
     function toggleAnimePlayerSettings(e) {
       if (e) e.stopPropagation();
       const panel = document.getElementById('ap-settings-panel');
       if (!panel) return;
-      const isHidden = panel.classList.toggle('hidden');
-      if (!isHidden) renderAnimePlayerSettingsPanel();
+      panel.classList.toggle('hidden');
+      if (!panel.classList.contains('hidden')) renderAnimePlayerSettingsPanel();
     }
 
     function renderAnimePlayerSettingsPanel() {
       const panel = document.getElementById('ap-settings-panel');
       if (!panel) return;
-      const curStep = getSeekStep();
       const autoNext = !state.userProfile || state.userProfile.playerAutoNext !== false;
       panel.innerHTML = `
         <div class="flex items-center justify-between">
-          <h4 class="font-extrabold text-white">⚙️ ${state.lang === 'ar' ? 'إعدادات المشغل الداخلي' : 'Internal Player Settings'}</h4>
-          <button type="button" onclick="toggleAnimePlayerSettings()" class="text-zinc-400 hover:text-white text-xs">✕</button>
+          <h4 class="font-extrabold text-white">⚙️ ${state.lang === 'ar' ? 'إعدادات المشغل' : 'Player Settings'}</h4>
+          <button type="button" onclick="toggleAnimePlayerSettings()" class="text-zinc-400 hover:text-white text-xs px-1.5">✕</button>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div class="space-y-1.5">
-            <span class="text-[11px] text-zinc-400 font-bold block">${state.lang === 'ar' ? 'مدة التقديم/الترجيع عند النقر المزدوج' : 'Double-Tap Seek Duration'}</span>
-            <div class="flex flex-wrap gap-1.5">
-              ${[5, 10, 15, 30].map(s => `<button type="button" onclick="setAnimeSeekStep(${s})" class="px-3 py-1.5 rounded-xl font-bold font-latin border ${curStep === s ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300'}">${s}s</button>`).join('')}
-            </div>
-          </div>
-          <div class="space-y-1.5">
-            <span class="text-[11px] text-zinc-400 font-bold block">${state.lang === 'ar' ? 'سرعة التشغيل' : 'Playback Speed'}</span>
-            <div class="flex flex-wrap gap-1.5">
-              ${[0.5, 0.75, 1, 1.25, 1.5, 2].map(sp => `<button type="button" onclick="setAnimeSpeed(${sp})" class="px-2.5 py-1.5 rounded-xl font-bold font-latin border ${animePlayer.speed === sp ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300'}">${sp}x</button>`).join('')}
-            </div>
-          </div>
-        </div>
-        <div class="space-y-1.5 pt-2 border-t border-white/[0.08]">
-          <span class="text-[11px] text-zinc-400 font-bold block">⏭️ ${state.lang === 'ar' ? 'مدة زر «تخطي المقدمة»' : 'Skip Intro Jump Duration'}</span>
+        <div class="space-y-2">
+          <span class="text-[11px] text-zinc-400 font-bold block">${state.lang === 'ar' ? 'سرعة التشغيل' : 'Playback Speed'}</span>
           <div class="flex flex-wrap gap-1.5">
-            ${[60, 85, 90, 105].map(s => `<button type="button" onclick="setAnimeSkipIntroSec(${s})" class="px-3 py-1.5 rounded-xl font-bold font-latin border ${getSkipIntroSec() === s ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300'}">+${s}s</button>`).join('')}
+            ${[0.5, 0.75, 1, 1.25, 1.5, 2].map(sp => `<button type="button" onclick="setAnimeSpeed(${sp})" class="px-3 py-1.5 rounded-xl font-bold font-latin border transition active:scale-95 ${animePlayer.speed === sp ? 'accent-bg border-transparent text-white shadow' : 'bg-[#0a0b0f] border-white/10 text-zinc-300'}">${sp}x</button>`).join('')}
           </div>
         </div>
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.08]">
-          <p class="text-[11px] text-zinc-400">💡 ${t('playerGesturesHint')}</p>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-white/[0.08]">
           <label class="inline-flex items-center gap-2 cursor-pointer text-zinc-200 font-bold">
             <input type="checkbox" ${autoNext ? 'checked' : ''} onchange="toggleAnimeAutoNextPref(this.checked)" class="accent-rose-600" />
-            <span>${state.lang === 'ar' ? 'تشغيل التالي تلقائياً' : 'Auto-Next'}</span>
+            <span>${state.lang === 'ar' ? 'تشغيل الحلقة التالية تلقائياً بعد النهاية' : 'Auto-play next episode'}</span>
           </label>
         </div>`;
-    }
-
-    function bindAnimeGestureLayer() {
-      const layer = document.getElementById('anime-stage');
-      if (!layer || layer.dataset.bound) return;
-      layer.dataset.bound = '1';
-      const isInteractive = (target) => Boolean(target && target.closest('button, input, select, a, .ap-progress-wrap, #ap-next-countdown, #ap-unlock-pill, #ap-skip-intro-btn, #ap-preplay-cover'));
-
-      let downTs = 0;
-      const startBoost = () => {
-        if (animePlayer.locked || !animePlayer.videoEl) return;
-        animePlayer.isBoosted2x = true;
-        animePlayer.speedBeforeBoost = animePlayer.videoEl.playbackRate || animePlayer.speed || 1;
-        animePlayer.videoEl.playbackRate = 2.0;
-        const pill = document.getElementById('ap-speed-pill');
-        if (pill) {
-          pill.textContent = state.lang === 'ar' ? '⚡ تسريع 2.0x' : '⚡ 2.0x Speed';
-          pill.classList.remove('hidden');
-        }
-      };
-      const endBoost = () => {
-        clearTimeout(animePlayer.longPressTimer);
-        if (animePlayer.isBoosted2x) {
-          animePlayer.isBoosted2x = false;
-          if (animePlayer.videoEl) animePlayer.videoEl.playbackRate = animePlayer.speedBeforeBoost || animePlayer.speed || 1;
-          document.getElementById('ap-speed-pill')?.classList.add('hidden');
-          return true;
-        }
-        return false;
-      };
-
-      const onDown = (clientX) => {
-        if (animePlayer.locked || !animePlayer.isDirect) return;
-        downTs = Date.now();
-        clearTimeout(animePlayer.longPressTimer);
-        animePlayer.longPressTimer = setTimeout(startBoost, 320);
-      };
-
-      const onUp = (clientX) => {
-        if (animePlayer.locked || !animePlayer.isDirect) return;
-        if (endBoost()) return;
-        if (Date.now() - downTs > 300) return;
-
-        const rect = layer.getBoundingClientRect();
-        const ratio = (clientX - rect.left) / Math.max(1, rect.width);
-        const side = ratio < 0.36 ? 'left' : (ratio > 0.64 ? 'right' : 'center');
-        const now = Date.now();
-
-        if (side !== 'center' && animePlayer.lastTapSide === side && (now - animePlayer.lastTapTime) < 310) {
-          clearTimeout(animePlayer.singleTapTimer);
-          animePlayer.lastTapTime = 0;
-          animePlayer.lastTapSide = null;
-          const step = getSeekStep();
-          // Right side seeks forward (+step), Left side seeks backward (-step) universally in video players
-          seekAnimeRelative(side === 'right' ? step : -step);
-          return;
-        }
-
-        animePlayer.lastTapTime = now;
-        animePlayer.lastTapSide = side;
-        clearTimeout(animePlayer.singleTapTimer);
-        animePlayer.singleTapTimer = setTimeout(() => {
-          if (animePlayer.controlsVisible) {
-            animePlayer.controlsVisible = false;
-            document.getElementById('ap-controls')?.classList.add('ap-hidden');
-          } else {
-            showAnimeControlsTemporarily();
-          }
-        }, 230);
-      };
-
-      let lastTouch = 0;
-      layer.addEventListener('touchstart', (e) => {
-        if (isInteractive(e.target)) return;
-        lastTouch = Date.now();
-        if (e.touches[0]) onDown(e.touches[0].clientX);
-      }, { passive: true });
-      layer.addEventListener('touchend', (e) => {
-        if (isInteractive(e.target)) return;
-        if (e.changedTouches[0]) onUp(e.changedTouches[0].clientX);
-      }, { passive: true });
-      layer.addEventListener('touchcancel', endBoost, { passive: true });
-      layer.addEventListener('mousedown', (e) => {
-        if (isInteractive(e.target) || Date.now() - lastTouch < 500) return;
-        onDown(e.clientX);
-      });
-      layer.addEventListener('mouseup', (e) => {
-        if (isInteractive(e.target) || Date.now() - lastTouch < 500) return;
-        onUp(e.clientX);
-      });
-      layer.addEventListener('mouseleave', endBoost);
     }
 
     function switchAnimeServer(sIdx) {
@@ -7380,7 +6687,7 @@
               <button type="button" onclick="prevAnimeEpisode()" ${epIdx <= 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl bg-[#181b25] hover:bg-white/15 text-xs font-bold text-white disabled:opacity-35">${t('prevCh')}</button>
               <button type="button" onclick="nextAnimeEpisode()" ${epIdx < 0 || epIdx >= eps.length - 1 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl accent-bg text-xs font-bold text-white disabled:opacity-35">${t('nextCh')}</button>
             </div>
-            <p class="text-[11px] text-zinc-400">💡 ${t('playerGesturesHint')}</p>
+            <span class="px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/10 text-[11px] font-bold text-zinc-300 font-latin">${escapeHTML((qualities[animePlayer.qualityIdx] || qualities[0])?.label || 'HD')} • ${animePlayer.speed || 1}x</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div class="space-y-1.5">
@@ -10448,8 +9755,12 @@
                     </div>
                   </div>
                   <div class="flex flex-col gap-1 opacity-75 sm:opacity-0 sm:group-hover:opacity-100 transition shrink-0">
-                    <button type="button" onclick="toggleReactionPicker('${escapeHTML(m.id)}')" title="${isAr ? 'تفاعل' : 'React'}" class="w-7 h-7 rounded-full bg-white/[0.05] hover:bg-white/15 text-zinc-300 text-xs flex items-center justify-center active:scale-90">☺</button>
-                    <button type="button" onclick="setChatReplyTarget('${escapeHTML(m.id)}')" title="${isAr ? 'رد' : 'Reply'}" class="w-7 h-7 rounded-full bg-white/[0.05] hover:bg-white/15 text-zinc-300 text-xs flex items-center justify-center active:scale-90">↩</button>
+                    <button type="button" onclick="toggleReactionPicker('${escapeHTML(m.id)}')" title="${isAr ? 'تفاعل' : 'React'}" class="w-7 h-7 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/[0.08] text-zinc-400 hover:text-white flex items-center justify-center active:scale-90 transition">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M8.5 14.5s1.3 2 3.5 2 3.5-2 3.5-2"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
+                    </button>
+                    <button type="button" onclick="setChatReplyTarget('${escapeHTML(m.id)}')" title="${isAr ? 'رد' : 'Reply'}" class="w-7 h-7 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/[0.08] text-zinc-400 hover:text-white flex items-center justify-center active:scale-90 transition">
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 14L4 9l5-5"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 9h10.5a5.5 5.5 0 015.5 5.5v1.5"/></svg>
+                    </button>
                   </div>
                 </div>
 
@@ -10799,7 +10110,7 @@
       const msgStr = String(message || '').trim();
       if (!msgStr) return;
       // Ignore transient third-party/SDK internal assertions & cross-origin script noise
-      if (/INTERNAL ASSERTION FAILED|Unexpected state \(ID:\s*ca9\)|ResizeObserver|Script error\.?$|AbortError|Loading chunk/i.test(msgStr)) {
+      if (/INTERNAL ASSERTION FAILED|Unexpected state \(ID:\s*ca9\)|ResizeObserver|Script error\.?$|AbortError|operation was aborted|aborted|request was interrupted|Load failed|Loading chunk/i.test(msgStr)) {
         return;
       }
       // Deduplicate identical errors within 60 seconds so one hiccup never floods logs
@@ -10889,8 +10200,10 @@
       }
     });
     window.addEventListener('unhandledrejection', (ev) => {
+      const name = String(ev?.reason?.name || '');
       const msg = ev?.reason?.message || String(ev?.reason || '');
-      if (msg && !msg.includes('AbortError')) logSiteError('Promise Rejection', msg);
+      if (name === 'AbortError' || /AbortError|operation was aborted|request was interrupted|aborted/i.test(msg)) return;
+      if (msg) logSiteError('Promise Rejection', msg);
     });
 
 
@@ -11110,9 +10423,7 @@
       renderAnimeView, setCommentSort, toggleCommentLike, toggleReplyForm, submitCommentReply, deleteScopedComment, togglePinComment,
       setProfileBannerPreset, handleProfilePhotoUpload, clearProfilePhoto,
       toggleTranslatorStyleDrawer, dismissAiNotice,
-      openAnimePlayer, closeAnimePlayer, toggleAnimePlayPause, seekAnimeRelative, seekAnimeByBar, getSeekStep,
-      toggleAnimeMute, setAnimeSpeed, cycleAnimeSpeed, setAnimeSeekStep, toggleAnimeAutoNextPref,
-      toggleAnimeScreenLock, toggleAnimePiP, toggleAnimeFullscreen, toggleAnimePlayerSettings,
+      openAnimePlayer, closeAnimePlayer, setAnimeSpeed, toggleAnimeAutoNextPref, toggleAnimePlayerSettings,
       switchAnimeServer, switchAnimeQuality, prevAnimeEpisode, nextAnimeEpisode,
       toggleEpisodeCommentsDrawer, postEpisodeComment,
       ownerSelectAnimeForEps, ownerAddAnimeServerRow, ownerRemoveAnimeServerRow, ownerAddAnimeQualityRow, ownerRemoveAnimeQualityRow,
@@ -11136,8 +10447,7 @@
       onShareWorkSearch, selectWorkToShare, clearSelectedShareWork, confirmSendSharedWork, openSharedWorkFromChat,
       openPwaInstallModal, closePwaInstallModal, triggerNativePwaInstall, applyPwaUpdate,
       shareWorkDirectLink, shareUserDirectLink, shareMyProfileLink,
-      setReaderTint, skipAnimeIntro, setAnimeSkipIntroSec,
-      startAnimePlaybackNow,
+      setReaderTint,
       openTasteCardModal, closeTasteCardModal, setTasteCardFormat, setTasteCardAccent, downloadTasteCard, shareTasteCard,
       setChatReplyTarget, cancelChatReply, toggleReactionPicker, toggleMessageReaction, scrollToChatMessage,
       onChatBubbleTouchStart, onChatBubbleTouchMove, onChatBubbleTouchEnd, handleChatTypingInput,
@@ -11268,22 +10578,28 @@
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearchModal(); }
       else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'l') { e.preventDefault(); openOwnerModal(); }
       else if (e.key === 'Escape') {
-        closeSearchModal(); closeListPicker(); closeDetailModal(); closeOwnerModal(); closeQuickUploadModal(); closeAccountModal();
-        if (readerOpen) closeReader();
-        if (!document.getElementById('chapter-comments-drawer')?.classList.contains('hidden')) { toggleChapterCommentsDrawer(); return; }
-        if (!document.getElementById('episode-comments-drawer')?.classList.contains('hidden')) { toggleEpisodeCommentsDrawer(); return; }
-        if (!document.getElementById('watch-party-picker-modal')?.classList.contains('hidden')) { closeWatchPartyPicker(); return; }
-        if (!document.getElementById('notifications-overlay')?.classList.contains('hidden')) { closeNotificationsCenter(); return; }
-        if (!document.getElementById('taste-card-modal')?.classList.contains('hidden')) { closeTasteCardModal(); return; }
-        if (!document.getElementById('pwa-install-modal')?.classList.contains('hidden')) { closePwaInstallModal(); return; }
-        if (!document.getElementById('share-work-modal')?.classList.contains('hidden')) { closeShareWorkPicker(); return; }
-        if (!document.getElementById('follow-list-modal')?.classList.contains('hidden')) { closeFollowListModal(); return; }
-        if (!document.getElementById('profile-settings-overlay')?.classList.contains('hidden')) { closeProfileSettingsMenu(); return; }
-        if (!document.getElementById('social-hub-overlay')?.classList.contains('hidden')) { closeSocialHub(); return; }
-        if (!document.getElementById('public-profile-overlay')?.classList.contains('hidden')) { closePublicProfile(); return; }
-        if (!document.getElementById('creator-works-overlay')?.classList.contains('hidden')) { closeCreatorWorks(); return; }
-        if (!document.getElementById('full-comments-overlay')?.classList.contains('hidden')) { closeFullCommentsPage(); return; }
-        if (!document.getElementById('anime-player-overlay')?.classList.contains('hidden')) closeAnimePlayer();
+        const isVis = (id) => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); };
+        if (isVis('search-modal')) { closeSearchModal(); return; }
+        if (isVis('list-picker-modal')) { closeListPicker(); return; }
+        if (isVis('quick-upload-modal')) { closeQuickUploadModal(); return; }
+        if (isVis('account-modal')) { closeAccountModal(); return; }
+        if (isVis('chapter-comments-drawer')) { toggleChapterCommentsDrawer(); return; }
+        if (isVis('episode-comments-drawer')) { toggleEpisodeCommentsDrawer(); return; }
+        if (isVis('watch-party-picker-modal')) { closeWatchPartyPicker(); return; }
+        if (isVis('taste-card-modal')) { closeTasteCardModal(); return; }
+        if (isVis('pwa-install-modal')) { closePwaInstallModal(); return; }
+        if (isVis('share-work-modal')) { closeShareWorkPicker(); return; }
+        if (isVis('follow-list-modal')) { closeFollowListModal(); return; }
+        if (isVis('owner-modal')) { closeOwnerModal(); return; }
+        if (isVis('public-profile-overlay')) { closePublicProfile(); return; }
+        if (isVis('notifications-overlay')) { closeNotificationsCenter(); return; }
+        if (isVis('profile-settings-overlay')) { closeProfileSettingsMenu(); return; }
+        if (isVis('social-hub-overlay')) { if (activeChatId) exitSocialChatRoom(); else closeSocialHub(); return; }
+        if (isVis('creator-works-overlay')) { closeCreatorWorks(); return; }
+        if (isVis('full-comments-overlay')) { closeFullCommentsPage(); return; }
+        if (isVis('anime-player-overlay')) { closeAnimePlayer(); return; }
+        if (readerOpen) { closeReader(); return; }
+        if (isVis('detail-modal')) { closeDetailModal(); return; }
       }
     });
 
