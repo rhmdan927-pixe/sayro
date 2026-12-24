@@ -2267,6 +2267,7 @@
         if (!Array.isArray(merged.following)) merged.following = [];
         if (!merged.chats || typeof merged.chats !== 'object') merged.chats = {};
         if (!merged.groups || typeof merged.groups !== 'object') merged.groups = {};
+        Object.values(merged.groups).forEach(g => { if (g && typeof g === 'object') g.messages = []; });
         if (!merged.chatLastRead || typeof merged.chatLastRead !== 'object') merged.chatLastRead = {};
         if (!merged.chatLastReadMsgId || typeof merged.chatLastReadMsgId !== 'object') merged.chatLastReadMsgId = {};
         if (!Array.isArray(merged.userProfile.blockedUsers)) merged.userProfile.blockedUsers = [];
@@ -2292,16 +2293,26 @@
       } catch { return structuredClone(defaultState); }
     }
 
+    function serializeStateForStorage() {
+      const strippedGroups = {};
+      Object.entries(state.groups || {}).forEach(([gid, g]) => {
+        if (g && typeof g === 'object') {
+          const { messages: _dropLocalMsgs, ...metaOnly } = g;
+          strippedGroups[gid] = Object.assign({}, metaOnly, { messages: [] });
+        }
+      });
+      return JSON.stringify(Object.assign({}, state, { groups: strippedGroups }));
+    }
+
     function saveState() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        localStorage.setItem(STORAGE_KEY, serializeStateForStorage());
       } catch {
         try {
           Object.values(state.chats || {}).forEach(c => { if (Array.isArray(c.messages) && c.messages.length > 40) c.messages = c.messages.slice(-40); });
-          Object.values(state.groups || {}).forEach(g => { if (Array.isArray(g.messages) && g.messages.length > 40) g.messages = g.messages.slice(-40); });
           if (Array.isArray(state.errorLogs) && state.errorLogs.length > 20) state.errorLogs = state.errorLogs.slice(0, 20);
           if (Array.isArray(state.notifications) && state.notifications.length > 35) state.notifications = state.notifications.slice(0, 35);
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          localStorage.setItem(STORAGE_KEY, serializeStateForStorage());
         } catch {}
       }
     }
@@ -2323,6 +2334,8 @@
     let activeChatId = null;
     let activeChatType = null;
     let activeChatUnsub = null;
+    let activeChatCloudSynced = false;
+    let activeChatLoadError = '';
     let lockedScrollY = 0;
     let isBodyScrollLocked = false;
     let homeGreetingDismissed = false;
@@ -6095,6 +6108,8 @@
       if (activeChatUnsub) { try { activeChatUnsub(); } catch {} activeChatUnsub = null; }
       activeChatId = null;
       activeChatType = null;
+      activeChatCloudSynced = false;
+      activeChatLoadError = '';
       activeReplyTarget = null;
       pendingDeleteCommentKey = null;
       dmCloudInitialized = false;
@@ -9411,11 +9426,23 @@
       try {
         const qOpen = fb.fsMod.query(fb.fsMod.collection(fb.db, 'groups'), fb.fsMod.where('privacy', '==', 'open'));
         fb.fsMod.onSnapshot(qOpen, (snap) => {
+          const meNow = getActiveUser();
+          snap.docChanges().forEach(chg => {
+            if (chg.type === 'removed') {
+              const cur = state.groups[chg.doc.id];
+              const stillMyPrivate = cur && cur.privacy === 'private' && meNow && Array.isArray(cur.members) && cur.members.includes(meNow.uid);
+              if (!stillMyPrivate) {
+                delete state.groups[chg.doc.id];
+                if (activeChatType === 'group' && activeChatId === chg.doc.id) exitSocialChatRoom();
+              }
+            }
+          });
           snap.forEach(d => {
-            const g = Object.assign({}, d.data(), { id: d.id });
-            if (g && g.id) {
-              const prevMsgs = state.groups[d.id]?.messages || [];
-              state.groups[d.id] = Object.assign({}, g, { messages: prevMsgs.length ? prevMsgs : (g.messages || []) });
+            const { messages: _dropLegacy, ...cleanMeta } = Object.assign({}, d.data(), { id: d.id });
+            if (cleanMeta && cleanMeta.id) {
+              const keepLiveCloudMsgs = activeChatType === 'group' && activeChatId === d.id && activeChatCloudSynced;
+              const liveMsgs = keepLiveCloudMsgs ? (state.groups[d.id]?.messages || []) : [];
+              state.groups[d.id] = Object.assign({}, cleanMeta, { messages: liveMsgs });
             }
           });
           saveState();
@@ -9528,9 +9555,11 @@
     function applyIncomingGroupDoc(g, user, allowBanner) {
       if (!g || !g.id) return;
       const prevGrp = state.groups[g.id];
-      const prevMsgs = prevGrp?.messages || [];
       const prevLastMsgId = prevGrp?.lastMessageId || '';
-      state.groups[g.id] = Object.assign({}, g, { messages: prevMsgs.length ? prevMsgs : (g.messages || []) });
+      const { messages: _dropLegacy, ...cleanMeta } = g;
+      const keepLiveCloudMsgs = activeChatType === 'group' && activeChatId === g.id && activeChatCloudSynced;
+      const liveMsgs = keepLiveCloudMsgs ? (prevGrp?.messages || []) : [];
+      state.groups[g.id] = Object.assign({}, cleanMeta, { messages: liveMsgs });
 
       const incomingId = g.lastMessageId || (g.lastMessageTs ? `${g.id}_${g.lastMessageTs}` : '');
       const isMember = Array.isArray(g.members) && g.members.includes(user.uid);
@@ -9596,6 +9625,15 @@
         const qMyGroups = fb.fsMod.query(fb.fsMod.collection(fb.db, 'groups'), fb.fsMod.where('members', 'array-contains', user.uid));
         authCloudUnsubs.push(fb.fsMod.onSnapshot(qMyGroups, (snap) => {
           const allowBanner = grpCloudInitialized;
+          snap.docChanges().forEach(chg => {
+            if (chg.type === 'removed') {
+              const cur = state.groups[chg.doc.id];
+              if (cur && cur.privacy !== 'open') {
+                delete state.groups[chg.doc.id];
+                if (activeChatType === 'group' && activeChatId === chg.doc.id) exitSocialChatRoom();
+              }
+            }
+          });
           snap.forEach(d => applyIncomingGroupDoc(Object.assign({}, d.data(), { id: d.id }), user, allowBanner));
           grpCloudInitialized = true;
           saveState();
@@ -9787,7 +9825,10 @@
       }, 260);
     }
 
+    let isClaimingUsername = false;
+
     async function claimProfileUsername() {
+      if (isClaimingUsername) return;
       const inp = document.getElementById('prof-username-inp');
       const handle = normalizeUsername(inp ? inp.value : '');
       const minLen = isOwnerUser() ? 1 : 3;
@@ -9795,42 +9836,66 @@
         showToast(state.lang === 'ar' ? `اليوزر نيم يجب أن يكون بين ${minLen} و20 حرفاً (أحرف إنجليزية وأرقام فقط)` : `Username must be ${minLen}-20 chars`, 'danger');
         return;
       }
+      if (!isAuthenticatedMember()) {
+        showToast(state.lang === 'ar' ? 'سجّل دخولك بحسابك أولاً لحجز اسم مستخدم فريد (@)' : 'Sign in first to reserve a unique @username', 'danger');
+        return;
+      }
+      if (!fb.ready || !fb.db || !fb.fsMod || typeof fb.fsMod.runTransaction !== 'function') {
+        showToast(state.lang === 'ar' ? 'تعذر الاتصال بالسحابة حالياً — تحقق من الإنترنت وحاول مجدداً' : 'Cloud unavailable — check your internet connection and retry', 'danger');
+        return;
+      }
       const prof = state.userProfile || {};
+      const oldHandle = normalizeUsername(prof.username || '');
       const lastChanged = Number(prof.usernameChangedAt || 0);
       const cooldownMs = 30 * 86400000;
-      if (!isOwnerUser() && prof.username && prof.username !== handle && lastChanged && (Date.now() - lastChanged) < cooldownMs) {
+      if (!isOwnerUser() && oldHandle && oldHandle !== handle && lastChanged && (Date.now() - lastChanged) < cooldownMs) {
         const daysLeft = Math.ceil((cooldownMs - (Date.now() - lastChanged)) / 86400000);
         showToast(state.lang === 'ar' ? `لا يمكنك تغيير اليوزر نيم إلا بعد ${daysLeft} يوماً (الحد: كل 30 يوم)` : `You can change username again in ${daysLeft} days`, 'danger');
         return;
       }
-      const u = getActiveUser();
-      const myUid = u ? u.uid : ('local-' + fallbackHashHex(handle));
-      if (!u) {
-        state.localUser = { uid: myUid, name: handle, email: '' };
-      }
-      const taken = await isUsernameTaken(handle, myUid);
-      if (taken) {
-        checkUsernameLive(handle);
-        showToast(state.lang === 'ar' ? 'هذا اليوزر مستخدم بالفعل، اختر آخر' : 'Username is already taken', 'danger');
-        return;
-      }
 
-      const oldHandle = prof.username;
-      if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
-        try {
-          if (oldHandle && oldHandle !== handle) {
-            try { await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'usernames', oldHandle)); } catch {}
+      const myUid = fb.user.uid;
+      const now = Date.now();
+      isClaimingUsername = true;
+      try {
+        // Atomic Firestore transaction: read both new & old docs before writing/deleting
+        await fb.fsMod.runTransaction(fb.db, async (tx) => {
+          const newRef = fb.fsMod.doc(fb.db, 'usernames', handle);
+          const oldRef = (oldHandle && oldHandle !== handle) ? fb.fsMod.doc(fb.db, 'usernames', oldHandle) : null;
+          const newSnap = await tx.get(newRef);
+          const oldSnap = oldRef ? await tx.get(oldRef) : null;
+
+          if (newSnap.exists() && newSnap.data()?.uid !== myUid) {
+            throw new Error('USERNAME_TAKEN');
           }
-          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'usernames', handle), { uid: myUid, username: handle, updatedAt: Date.now() });
-        } catch {}
+          tx.set(newRef, { uid: myUid, username: handle, updatedAt: now });
+          if (oldRef && oldSnap && oldSnap.exists() && oldSnap.data()?.uid === myUid) {
+            tx.delete(oldRef);
+          }
+        });
+
+        state.userProfile.username = handle;
+        if (oldHandle !== handle || !state.userProfile.usernameChangedAt) {
+          state.userProfile.usernameChangedAt = now;
+        }
+        saveState();
+        await syncPublicUserRecord();
+        await syncUserCloudProfile();
+        renderProfileView();
+        showToast(state.lang === 'ar' ? `تم حجز وتثبيت يوزرك @${handle} بنجاح ✨` : `Username @${handle} reserved ✨`);
+      } catch (err) {
+        const errMsg = String((err && err.message) || '');
+        const errCode = String((err && err.code) || '');
+        if (errMsg === 'USERNAME_TAKEN' || errCode === 'permission-denied') {
+          checkUsernameLive(handle);
+          showToast(state.lang === 'ar' ? 'هذا اليوزر محجوز بالفعل لشخص آخر، اختر اسماً مختلفاً' : 'Username is already taken — choose another one', 'danger');
+        } else {
+          logSiteError('Username Claim', errCode || errMsg || 'Transaction failed');
+          showToast(state.lang === 'ar' ? 'تعذر حجز اليوزر نيم في السحابة — تحقق من اتصالك وحاول مجدداً' : 'Failed to reserve username in cloud — please retry', 'danger');
+        }
+      } finally {
+        isClaimingUsername = false;
       }
-      state.userProfile.username = handle;
-      state.userProfile.usernameChangedAt = Date.now();
-      saveState();
-      await syncPublicUserRecord();
-      await syncUserCloudProfile();
-      renderProfileView();
-      showToast(state.lang === 'ar' ? `تم تثبيت يوزرك @${handle} بنجاح ✨` : `Username @${handle} claimed ✨`);
     }
 
     let shCreateGroupOpen = false;
@@ -10447,6 +10512,8 @@
       socialHubTab = tab;
       activeChatId = null;
       activeChatType = null;
+      activeChatCloudSynced = false;
+      activeChatLoadError = '';
       if (activeChatUnsub) { try { activeChatUnsub(); } catch {} activeChatUnsub = null; }
       document.getElementById('ios-floating-dock')?.classList.add('dock-hidden');
       document.getElementById('social-hub-overlay')?.classList.remove('hidden');
@@ -10465,7 +10532,11 @@
       chatReplyTarget = null;
       activeReactionPickerMsgId = null;
       if (activeChatUnsub) { try { activeChatUnsub(); } catch {} activeChatUnsub = null; }
+      if (activeChatType === 'group' && activeChatId && state.groups[activeChatId]) {
+        state.groups[activeChatId].messages = [];
+      }
       activeChatId = null; activeChatType = null;
+      activeChatCloudSynced = false; activeChatLoadError = '';
       const overlay = document.getElementById('social-hub-overlay');
       if (overlay) {
         overlay.classList.add('hidden');
@@ -10480,7 +10551,11 @@
 
     function setSocialHubTab(tab) {
       socialHubTab = tab;
+      if (activeChatType === 'group' && activeChatId && state.groups[activeChatId]) {
+        state.groups[activeChatId].messages = [];
+      }
       activeChatId = null; activeChatType = null;
+      activeChatCloudSynced = false; activeChatLoadError = '';
       if (activeChatUnsub) { try { activeChatUnsub(); } catch {} activeChatUnsub = null; }
       updateSocialHubHeader();
       renderSocialHubBody();
@@ -10492,7 +10567,11 @@
       chatReplyTarget = null;
       activeReactionPickerMsgId = null;
       if (activeChatUnsub) { try { activeChatUnsub(); } catch {} activeChatUnsub = null; }
+      if (activeChatType === 'group' && activeChatId && state.groups[activeChatId]) {
+        state.groups[activeChatId].messages = [];
+      }
       activeChatId = null; activeChatType = null;
+      activeChatCloudSynced = false; activeChatLoadError = '';
       updateSocialHubHeader();
       renderSocialHubBody();
       renderNavMenus();
@@ -10603,7 +10682,14 @@
 
     async function createSocialGroup() {
       const me = getActiveUser();
-      if (!me) { showToast(state.lang === 'ar' ? 'سجّل الدخول أولاً لإنشاء مجموعة' : 'Sign in first to create a group', 'danger'); return; }
+      if (!me || !isAuthenticatedMember()) {
+        showToast(state.lang === 'ar' ? 'سجّل الدخول بحسابك أولاً لإنشاء مجموعة' : 'Sign in first to create a group', 'danger');
+        return;
+      }
+      if (!fb.ready || !fb.db || !fb.fsMod) {
+        showToast(state.lang === 'ar' ? 'تعذر الاتصال بالسحابة حالياً — تحقق من الإنترنت وحاول مجدداً' : 'Cloud unavailable — check your connection and retry', 'danger');
+        return;
+      }
       if (Date.now() - lastGroupCreatedAt < 5000) {
         showToast(state.lang === 'ar' ? 'انتظر لحظة قبل إنشاء مجموعة أخرى' : 'Please wait a moment before creating another group', 'danger');
         return;
@@ -10615,24 +10701,27 @@
       lastGroupCreatedAt = Date.now();
       const id = 'grp_' + Date.now();
       const inviteCode = Math.random().toString(36).slice(2, 8).toUpperCase();
-      const grp = {
+      const now = Date.now();
+      const cloudGrp = {
         id, name, desc, privacy, inviteCode,
-        ownerUid: me.uid, ownerName: me.name,
-        members: [me.uid], messages: [], createdAt: Date.now(), updatedAt: Date.now()
+        ownerUid: fb.user.uid, ownerName: me.name,
+        members: [fb.user.uid], createdAt: now, updatedAt: now
       };
-      state.groups[id] = grp;
-      state.chatLastRead[id] = Date.now();
+      try {
+        await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groups', id), cloudGrp);
+        if (privacy === 'private') {
+          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groupInvites', inviteCode), { groupId: id, name, ownerUid: fb.user.uid, createdAt: now });
+        }
+      } catch (err) {
+        lastGroupCreatedAt = 0;
+        logSiteError('Create Group', (err && (err.code || err.message)) || 'Failed to create group');
+        showToast(state.lang === 'ar' ? 'تعذر إنشاء المجموعة في السحابة — تحقق من الاتصال وحاول مجدداً' : 'Failed to create group in cloud', 'danger');
+        return;
+      }
+      state.groups[id] = Object.assign({}, cloudGrp, { messages: [] });
+      state.chatLastRead[id] = now;
       shCreateGroupOpen = false;
       saveState();
-      if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
-        try {
-          const { messages: _skip, ...cloudGrp } = grp;
-          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groups', id), cloudGrp);
-          if (privacy === 'private') {
-            await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groupInvites', inviteCode), { groupId: id, name, ownerUid: me.uid, createdAt: Date.now() });
-          }
-        } catch {}
-      }
       showToast(privacy === 'private'
         ? (state.lang === 'ar' ? `تم إنشاء المجموعة الخاصة! كود الدعوة: ${inviteCode}` : `Private group created! Code: ${inviteCode}`)
         : (state.lang === 'ar' ? 'تم إنشاء المجموعة المفتوحة بنجاح ✨' : 'Open group created ✨'));
@@ -10641,20 +10730,29 @@
 
     async function joinGroupById(grpId) {
       const me = getActiveUser();
-      if (!me) { showToast(state.lang === 'ar' ? 'سجّل الدخول أولاً للانضمام' : 'Sign in first to join', 'danger'); return; }
+      if (!me || !isAuthenticatedMember()) {
+        showToast(state.lang === 'ar' ? 'سجّل الدخول بحسابك أولاً للانضمام' : 'Sign in first to join', 'danger');
+        return;
+      }
+      if (!fb.ready || !fb.db || !fb.fsMod) {
+        showToast(state.lang === 'ar' ? 'تعذر الاتصال بالسحابة حالياً — تحقق من الإنترنت' : 'Cloud unavailable — check your connection', 'danger');
+        return;
+      }
       const g = state.groups[grpId];
       if (!g) return;
       if (!Array.isArray(g.members)) g.members = [];
-      if (!g.members.includes(me.uid)) {
-        g.members.push(me.uid);
-        saveState();
-        if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
-          try {
-            await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'groups', grpId), {
-              members: fb.fsMod.arrayUnion(me.uid),
-              updatedAt: Date.now()
-            });
-          } catch {}
+      if (!g.members.includes(fb.user.uid)) {
+        try {
+          await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'groups', grpId), {
+            members: fb.fsMod.arrayUnion(fb.user.uid),
+            updatedAt: Date.now()
+          });
+          g.members.push(fb.user.uid);
+          saveState();
+        } catch (err) {
+          logSiteError('Join Group', (err && (err.code || err.message)) || 'Failed to join group');
+          showToast(state.lang === 'ar' ? 'تعذر الانضمام للمجموعة في السحابة — حاول مجدداً' : 'Failed to join group in cloud', 'danger');
+          return;
         }
       }
       openChatRoom('group', grpId);
@@ -10662,58 +10760,93 @@
 
     async function joinPrivateGroupByCode() {
       const me = getActiveUser();
-      if (!me) { showToast(state.lang === 'ar' ? 'سجّل الدخول أولاً للانضمام' : 'Sign in first to join', 'danger'); return; }
+      if (!me || !isAuthenticatedMember()) {
+        showToast(state.lang === 'ar' ? 'سجّل الدخول بحسابك أولاً للانضمام' : 'Sign in first to join', 'danger');
+        return;
+      }
+      if (!fb.ready || !fb.db || !fb.fsMod) {
+        showToast(state.lang === 'ar' ? 'تعذر الاتصال بالسحابة حالياً — تحقق من الإنترنت' : 'Cloud unavailable — check your connection', 'danger');
+        return;
+      }
       const code = (document.getElementById('sh-join-code-inp')?.value || '').trim().toUpperCase();
       if (!code) return;
-      let g = Object.values(state.groups || {}).find(x => x && x.inviteCode === code);
-      if (!g && fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
-        try {
-          const invSnap = await fb.fsMod.getDoc(fb.fsMod.doc(fb.db, 'groupInvites', code));
-          if (invSnap.exists()) {
-            const { groupId, name } = invSnap.data();
-            await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'groups', groupId), {
-              members: fb.fsMod.arrayUnion(me.uid),
-              updatedAt: Date.now()
-            });
-            const grpSnap = await fb.fsMod.getDoc(fb.fsMod.doc(fb.db, 'groups', groupId));
-            g = grpSnap.exists() ? grpSnap.data() : { id: groupId, name: name || 'Private Group', privacy: 'private', inviteCode: code, members: [me.uid], messages: [] };
-            state.groups[groupId] = Object.assign({ messages: [] }, g);
-            shJoinCodeOpen = false;
-            saveState();
-            openChatRoom('group', groupId);
-            return;
-          }
-        } catch {}
+      try {
+        const invSnap = await fb.fsMod.getDoc(fb.fsMod.doc(fb.db, 'groupInvites', code));
+        if (!invSnap.exists()) {
+          showToast(state.lang === 'ar' ? 'كود الدعوة غير صحيح' : 'Invalid invite code', 'danger');
+          return;
+        }
+        const { groupId, name } = invSnap.data();
+        await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'groups', groupId), {
+          members: fb.fsMod.arrayUnion(fb.user.uid),
+          updatedAt: Date.now()
+        });
+        const grpSnap = await fb.fsMod.getDoc(fb.fsMod.doc(fb.db, 'groups', groupId));
+        const { messages: _dropLegacy, ...cleanMeta } = grpSnap.exists()
+          ? Object.assign({}, grpSnap.data(), { id: groupId })
+          : { id: groupId, name: name || 'Private Group', privacy: 'private', inviteCode: code, members: [fb.user.uid] };
+        state.groups[groupId] = Object.assign({}, cleanMeta, { messages: [] });
+        shJoinCodeOpen = false;
+        saveState();
+        openChatRoom('group', groupId);
+      } catch (err) {
+        logSiteError('Join Private Group', (err && (err.code || err.message)) || 'Failed to join via code');
+        showToast(state.lang === 'ar' ? 'تعذر الانضمام بكود الدعوة — تأكد من صحة الكود واتصالك' : 'Could not join with invite code', 'danger');
       }
-      if (!g) { showToast(state.lang === 'ar' ? 'كود الدعوة غير صحيح' : 'Invalid invite code', 'danger'); return; }
-      shJoinCodeOpen = false;
-      joinGroupById(g.id);
     }
 
     function openChatRoom(type, roomId) {
+      if (activeChatType === 'group' && activeChatId && activeChatId !== roomId && state.groups[activeChatId]) {
+        state.groups[activeChatId].messages = [];
+      }
       activeChatType = type;
       activeChatId = roomId;
+      activeChatCloudSynced = false;
+      activeChatLoadError = '';
       if (activeChatUnsub) { try { activeChatUnsub(); } catch {} activeChatUnsub = null; }
+      if (type === 'group' && state.groups[roomId]) {
+        state.groups[roomId].messages = [];
+      }
       updateSocialHubHeader();
       markRoomAsRead(type, roomId);
-      if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
+
+      const isOpenGroup = type === 'group' && state.groups[roomId] && state.groups[roomId].privacy === 'open';
+      const canReadCloud = Boolean(fb.ready && fb.db && fb.fsMod && (isAuthenticatedMember() || isOpenGroup));
+      if (canReadCloud) {
         try {
           const colRef = fb.fsMod.collection(fb.db, type === 'group' ? 'groups' : 'chats', roomId, 'messages');
           activeChatUnsub = fb.fsMod.onSnapshot(colRef, (snap) => {
+            if (activeChatType !== type || activeChatId !== roomId) return;
             const msgs = [];
             snap.forEach(d => msgs.push(Object.assign({}, d.data(), { id: d.id })));
             msgs.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+            activeChatCloudSynced = true;
+            activeChatLoadError = '';
             if (type === 'group' && state.groups[roomId]) state.groups[roomId].messages = msgs;
             else if (type === 'dm' && state.chats[roomId]) state.chats[roomId].messages = msgs;
-            saveState();
+            if (type === 'dm') saveState();
             if (isSocialHubOpen() && activeChatId === roomId) {
               const me = getActiveUser();
               const lastMsg = msgs[msgs.length - 1];
               if (lastMsg && me && lastMsg.uid !== me.uid) markRoomAsRead(type, roomId);
             }
             renderSocialHubBody();
+          }, (err) => {
+            if (activeChatType !== type || activeChatId !== roomId) return;
+            activeChatCloudSynced = true;
+            activeChatLoadError = (err && (err.code || err.message)) || 'cloud_error';
+            logSiteError(type === 'group' ? 'Group Messages Sync' : 'DM Messages Sync', activeChatLoadError);
+            renderSocialHubBody();
           });
-        } catch {}
+        } catch (err) {
+          activeChatCloudSynced = true;
+          activeChatLoadError = (err && err.message) || 'cloud_error';
+        }
+      } else {
+        activeChatCloudSynced = true;
+        if (type === 'group') {
+          activeChatLoadError = fb.ready ? 'auth_required' : 'offline';
+        }
       }
       renderSocialHubBody();
       syncSocialHubViewport();
@@ -10743,23 +10876,38 @@
       if ((!text && !sharedWork) || !targetRoomId) return;
       if (Date.now() - lastMsgSentAt < 350) return;
       const me = getActiveUser();
-      if (!me) { showToast(state.lang === 'ar' ? 'سجّل الدخول أولاً لإرسال رسالة' : 'Sign in to send messages', 'danger'); return; }
+      if (!me || !isAuthenticatedMember()) {
+        showToast(state.lang === 'ar' ? 'سجّل الدخول بحسابك أولاً لإرسال رسالة' : 'Sign in to send messages', 'danger');
+        return;
+      }
+      if (!fb.ready || !fb.db || !fb.fsMod) {
+        showToast(state.lang === 'ar' ? 'تعذر الاتصال بالسحابة لإرسال الرسالة — تحقق من الإنترنت' : 'Cloud unavailable — cannot send message offline', 'danger');
+        return;
+      }
+      if (targetRoomType === 'group') {
+        const gCheck = state.groups[targetRoomId];
+        if (!gCheck || !Array.isArray(gCheck.members) || !gCheck.members.includes(fb.user.uid)) {
+          showToast(state.lang === 'ar' ? 'انضم إلى المجموعة أولاً لتتمكن من إرسال الرسائل' : 'Join this group first to send messages', 'danger');
+          return;
+        }
+      }
       lastMsgSentAt = Date.now();
       const prof = state.userProfile || {};
       const now = Date.now();
       const msg = {
         id: 'm_' + now + '_' + Math.random().toString(36).slice(2, 6),
-        uid: me.uid, author: me.name, username: prof.username || '',
+        uid: fb.user.uid, author: me.name, username: prof.username || '',
         avatarUrl: sanitizeURL(prof.avatarUrl || ''),
         avatarEmoji: prof.avatarEmoji || '⚡', avatarBg: prof.avatarBg || '#e11d48',
         text, ts: now
       };
       if (sharedWork) msg.sharedWork = sharedWork;
-      if (!overridePayload && chatReplyTarget && chatReplyTarget.roomId === targetRoomId) {
+      const prevReplyTarget = (!overridePayload && chatReplyTarget && chatReplyTarget.roomId === targetRoomId) ? chatReplyTarget : null;
+      if (prevReplyTarget) {
         msg.replyTo = {
-          id: chatReplyTarget.id,
-          author: chatReplyTarget.author,
-          text: chatReplyTarget.text
+          id: prevReplyTarget.id,
+          author: prevReplyTarget.author,
+          text: prevReplyTarget.text
         };
         chatReplyTarget = null;
       }
@@ -10770,6 +10918,17 @@
         : '';
       const preview = sharedWork ? (text ? `${workLabel} — ${text}` : workLabel).slice(0, 140) : text.slice(0, 140);
 
+      // Snapshot previous metadata for clean rollback if cloud write fails
+      const targetRoomObj = targetRoomType === 'group' ? state.groups[targetRoomId] : state.chats[targetRoomId];
+      const prevMeta = targetRoomObj ? {
+        lastMessage: targetRoomObj.lastMessage,
+        lastMessageId: targetRoomObj.lastMessageId,
+        lastSenderUid: targetRoomObj.lastSenderUid,
+        lastSenderName: targetRoomObj.lastSenderName,
+        lastMessageTs: targetRoomObj.lastMessageTs,
+        updatedAt: targetRoomObj.updatedAt
+      } : null;
+
       state.chatLastRead[targetRoomId] = now;
       state.chatLastReadMsgId[targetRoomId] = msg.id;
 
@@ -10778,69 +10937,77 @@
         g.messages = (g.messages || []).concat([msg]);
         g.lastMessage = preview;
         g.lastMessageId = msg.id;
-        g.lastSenderUid = me.uid;
+        g.lastSenderUid = fb.user.uid;
         g.lastSenderName = me.name;
         g.lastMessageTs = now;
         g.updatedAt = now;
       } else if (state.chats[targetRoomId]) {
         const ch = state.chats[targetRoomId];
-        const peerUid = ch.peerUid || (ch.participants || []).find(id => id !== me.uid) || (targetRoomId.startsWith('dm_') ? targetRoomId.slice(3).split('__').find(id => id !== me.uid) : '') || '';
+        const peerUid = ch.peerUid || (ch.participants || []).find(id => id !== fb.user.uid) || (targetRoomId.startsWith('dm_') ? targetRoomId.slice(3).split('__').find(id => id !== fb.user.uid) : '') || '';
         const prevPeerUnread = Number((ch.unreadCounts && ch.unreadCounts[peerUid]) || 0);
         ch.messages = (ch.messages || []).concat([msg]);
         ch.lastMessage = preview;
         ch.lastMessageId = msg.id;
-        ch.lastSenderUid = me.uid;
+        ch.lastSenderUid = fb.user.uid;
         ch.lastSenderName = me.name;
         ch.lastMessageTs = now;
         ch.updatedAt = now;
-        ch.lastReadAt = Object.assign({}, ch.lastReadAt, { [me.uid]: now });
-        ch.lastReadMsgId = Object.assign({}, ch.lastReadMsgId, { [me.uid]: msg.id });
-        ch.unreadCounts = Object.assign({}, ch.unreadCounts, { [me.uid]: 0, ...(peerUid ? { [peerUid]: prevPeerUnread + 1 } : {}) });
+        ch.lastReadAt = Object.assign({}, ch.lastReadAt, { [fb.user.uid]: now });
+        ch.lastReadMsgId = Object.assign({}, ch.lastReadMsgId, { [fb.user.uid]: msg.id });
+        ch.unreadCounts = Object.assign({}, ch.unreadCounts, { [fb.user.uid]: 0, ...(peerUid ? { [peerUid]: prevPeerUnread + 1 } : {}) });
       }
       if (inp && !overridePayload) inp.value = '';
-      saveState();
+      if (targetRoomType === 'dm') saveState();
       if (isSocialHubOpen()) renderSocialHubBody();
       renderNavMenus();
 
-      if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
-        try {
-          const colName = targetRoomType === 'group' ? 'groups' : 'chats';
-          const writes = [
-            fb.fsMod.setDoc(fb.fsMod.doc(fb.db, colName, targetRoomId, 'messages', msg.id), msg)
-          ];
-          if (targetRoomType === 'dm' && state.chats[targetRoomId]) {
-            const ch = state.chats[targetRoomId];
-            const peerUid = ch.peerUid || (ch.participants || []).find(id => id !== me.uid) || (targetRoomId.startsWith('dm_') ? targetRoomId.slice(3).split('__').find(id => id !== me.uid) : '') || '';
-            const peerRec = (state.publicUsers || {})[peerUid];
-            const incVal = typeof fb.fsMod.increment === 'function' ? fb.fsMod.increment(1) : Number((ch.unreadCounts && ch.unreadCounts[peerUid]) || 1);
-            writes.push(fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chats', targetRoomId), {
-              id: targetRoomId, type: 'dm',
-              participants: [me.uid, peerUid].filter(Boolean).sort(),
-              participantNames: { [me.uid]: me.name, ...(peerUid ? { [peerUid]: (peerRec && peerRec.name) || ch.peerName || 'User' } : {}) },
-              lastMessage: preview,
-              lastMessageId: msg.id,
-              lastSenderUid: me.uid,
-              lastSenderName: me.name,
-              lastMessageTs: now,
-              lastReadAt: { [me.uid]: now },
-              lastReadMsgId: { [me.uid]: msg.id },
-              unreadCounts: { [me.uid]: 0, ...(peerUid ? { [peerUid]: incVal } : {}) },
-              updatedAt: now
-            }, { merge: true }));
-          } else if (targetRoomType === 'group' && state.groups[targetRoomId]) {
-            writes.push(fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groups', targetRoomId), {
-              lastMessage: preview,
-              lastMessageId: msg.id,
-              lastSenderUid: me.uid,
-              lastSenderName: me.name,
-              lastMessageTs: now,
-              updatedAt: now
-            }, { merge: true }));
-          }
-          await Promise.allSettled(writes);
-        } catch (err) {
-          logSiteError('Send Message', err?.message || 'Failed to sync message');
+      try {
+        const colName = targetRoomType === 'group' ? 'groups' : 'chats';
+        // Write message to Firestore first (source of truth!)
+        await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, colName, targetRoomId, 'messages', msg.id), msg);
+
+        if (targetRoomType === 'dm' && state.chats[targetRoomId]) {
+          const ch = state.chats[targetRoomId];
+          const peerUid = ch.peerUid || (ch.participants || []).find(id => id !== fb.user.uid) || (targetRoomId.startsWith('dm_') ? targetRoomId.slice(3).split('__').find(id => id !== fb.user.uid) : '') || '';
+          const peerRec = (state.publicUsers || {})[peerUid];
+          const incVal = typeof fb.fsMod.increment === 'function' ? fb.fsMod.increment(1) : Number((ch.unreadCounts && ch.unreadCounts[peerUid]) || 1);
+          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chats', targetRoomId), {
+            id: targetRoomId, type: 'dm',
+            participants: [fb.user.uid, peerUid].filter(Boolean).sort(),
+            participantNames: { [fb.user.uid]: me.name, ...(peerUid ? { [peerUid]: (peerRec && peerRec.name) || ch.peerName || 'User' } : {}) },
+            lastMessage: preview,
+            lastMessageId: msg.id,
+            lastSenderUid: fb.user.uid,
+            lastSenderName: me.name,
+            lastMessageTs: now,
+            lastReadAt: { [fb.user.uid]: now },
+            lastReadMsgId: { [fb.user.uid]: msg.id },
+            unreadCounts: { [fb.user.uid]: 0, ...(peerUid ? { [peerUid]: incVal } : {}) },
+            updatedAt: now
+          }, { merge: true });
+        } else if (targetRoomType === 'group' && state.groups[targetRoomId]) {
+          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groups', targetRoomId), {
+            lastMessage: preview,
+            lastMessageId: msg.id,
+            lastSenderUid: fb.user.uid,
+            lastSenderName: me.name,
+            lastMessageTs: now,
+            updatedAt: now
+          }, { merge: true });
         }
+      } catch (err) {
+        // Roll back optimistic local copy if cloud write was rejected
+        if (targetRoomObj) {
+          targetRoomObj.messages = (targetRoomObj.messages || []).filter(m => m && m.id !== msg.id);
+          if (prevMeta) Object.assign(targetRoomObj, prevMeta);
+        }
+        if (prevReplyTarget) chatReplyTarget = prevReplyTarget;
+        if (inp && !overridePayload && !inp.value) inp.value = text;
+        if (targetRoomType === 'dm') saveState();
+        if (isSocialHubOpen()) renderSocialHubBody();
+        renderNavMenus();
+        logSiteError('Send Message', (err && (err.code || err.message)) || 'Failed to sync message');
+        showToast(state.lang === 'ar' ? 'تعذر إرسال الرسالة إلى السحابة — تحقق من اتصالك وعضويتك بالمجموعة' : 'Failed to send message to cloud — please retry', 'danger');
       }
     }
 
@@ -11225,11 +11392,21 @@
               <span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>
             </div>
           </div>` : '') : `
+          (activeChatType === 'group' && !activeChatCloudSynced ? `
+          <div class="h-full flex flex-col items-center justify-center text-center py-12 space-y-3 opacity-85">
+            <div class="w-8 h-8 rounded-full border-2 border-white/20 border-t-white animate-spin"></div>
+            <p class="text-xs font-bold text-zinc-300">${isAr ? 'جاري تحميل رسائل المجموعة من السحابة...' : 'Syncing group messages from cloud...'}</p>
+          </div>` : (activeChatType === 'group' && activeChatLoadError ? `
+          <div class="h-full flex flex-col items-center justify-center text-center py-12 space-y-3">
+            <div class="w-14 h-14 rounded-3xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-2xl">☁️</div>
+            <p class="text-sm font-extrabold text-white">${isAr ? 'تعذر جلب رسائل المجموعة من السحابة' : 'Could not load group messages from cloud'}</p>
+            <button type="button" data-rid="${escapeHTML(activeChatId)}" onclick="openChatRoom('group', this.dataset.rid)" class="px-4 py-2 rounded-xl accent-bg text-white text-xs font-extrabold active:scale-95">${isAr ? 'إعادة المحاولة' : 'Retry'}</button>
+          </div>` : `
           <div class="h-full flex flex-col items-center justify-center text-center py-12 space-y-2.5 opacity-80">
             <div class="w-14 h-14 rounded-3xl accent-soft-bg border border-white/10 flex items-center justify-center text-2xl">💬</div>
             <p class="text-sm font-extrabold text-white">${isAr ? 'ابدأ المحادثة الآن' : 'Start the conversation'}</p>
             <p class="text-xs text-zinc-400 max-w-xs">${isAr ? 'اضغط مطولاً أو على ☺ للتفاعل، واسحب أو اضغط ↩ للرد السريع.' : 'Tap ☺ to react or ↩ to reply to any message.'}</p>
-          </div>`;
+          </div>`));
 
         if ((keepWpAlive || keepRaAlive) && document.getElementById('sh-msgs-scroll')) {
           const scrollBox = document.getElementById('sh-msgs-scroll');
