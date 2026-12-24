@@ -789,26 +789,50 @@
       touch-action: pan-y;
     }
 
-    /* Smooth Reader Floating Zoom Pill */
-    #reader-zoom-pill {
-      position: fixed;
-      bottom: calc(var(--safe-bot) + 74px);
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 84;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 12px;
-      border-radius: 9999px;
-      background: rgba(14, 16, 24, 0.9);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
-      font-size: 11px;
-      font-weight: 800;
-      color: #ffffff;
+    /* Full-Screen Standalone Chapter & Episode Comments + Notifications Safe-Area */
+    #chapter-comments-drawer > .surface-header,
+    #episode-comments-drawer > .surface-header,
+    #notifications-overlay > .surface-header {
+      padding-top: calc(var(--safe-top) + 6px);
+    }
+    #chapter-comments-drawer,
+    #episode-comments-drawer,
+    #notifications-overlay {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+
+    /* Chat Reply Quote, Reactions Picker & Typing Indicator */
+    @keyframes msgHighlightFlash {
+      0%, 100% { box-shadow: 0 0 0 0 transparent; }
+      35% { box-shadow: 0 0 0 2px var(--accent-hover), 0 0 24px var(--accent-soft); }
+    }
+    .sh-msg-highlight {
+      animation: msgHighlightFlash 1.2s ease;
+    }
+    @keyframes typingDotBounce {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+      40% { transform: translateY(-4px); opacity: 1; }
+    }
+    .typing-dot {
+      display: inline-block; width: 5px; height: 5px; border-radius: 9999px;
+      background: var(--accent-hover);
+      animation: typingDotBounce 1.15s infinite ease-in-out;
+    }
+    .typing-dot:nth-child(2) { animation-delay: 0.16s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.32s; }
+
+    /* Watch Party Synced Theater inside Group Chat */
+    #wp-video-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 36vh;
+      background: #000;
+      overflow: hidden;
+    }
+    #wp-video-stage video, #wp-video-stage iframe {
+      width: 100%; height: 100%; object-fit: contain; border: 0; background: #000;
     }
 
     /* Anime Stage Pre-Play Cover */
@@ -860,6 +884,10 @@
 
       <!-- Minimalist Clean Header Right Slot -->
       <div class="flex items-center gap-2 shrink-0">
+        <button type="button" id="hdr-notif-btn" onclick="openNotificationsCenter()" aria-label="الإشعارات" class="relative w-9 h-9 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/[0.12] text-zinc-100 flex items-center justify-center active:scale-90 transition">
+          <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+          <span id="hdr-notif-badge" class="hidden absolute -top-1 -end-1 min-w-[17px] h-[17px] px-1 rounded-full accent-bg text-white text-[9px] font-black font-latin flex items-center justify-center ring-2 ring-[#0a0b0f] shadow">0</span>
+        </button>
         <button type="button" id="hdr-pwa-install-btn" onclick="openPwaInstallModal()" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/[0.12] text-[11px] font-extrabold text-zinc-100 active:scale-95 transition">
           <svg class="w-3.5 h-3.5 accent-text shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
           <span id="hdr-pwa-install-lbl">تثبيت التطبيق</span>
@@ -1087,22 +1115,21 @@
       <div id="reader-end-comments" dir="auto" class="max-w-3xl mx-auto px-3 sm:px-4 pt-8 pb-10"></div>
     </div>
 
-    <!-- Floating Pinch-Zoom Indicator & Quick Reset Pill -->
-    <div id="reader-zoom-pill" class="hidden">
-      <button type="button" onclick="stepReaderPinchZoom(-0.4)" class="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center font-latin text-xs">−</button>
-      <span id="reader-zoom-pill-val" class="font-latin accent-text min-w-[42px] text-center">100%</span>
-      <button type="button" onclick="stepReaderPinchZoom(0.4)" class="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center font-latin text-xs">+</button>
-      <span class="w-px h-3.5 bg-white/15"></span>
-      <button type="button" id="reader-zoom-reset-btn" onclick="resetReaderPinchZoom()" class="text-[11px] text-zinc-200 hover:text-white px-1">إعادة</button>
-    </div>
-
-    <!-- Slide-Over Chapter Comments Drawer -->
-    <div id="chapter-comments-drawer" class="hidden fixed inset-y-16 end-3 z-[84] w-96 max-w-[92vw] surface-panel rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-modal-in">
-      <div class="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between">
-        <h4 id="ch-comments-drawer-title" class="text-xs font-extrabold text-white"></h4>
-        <button type="button" onclick="toggleChapterCommentsDrawer()" class="text-zinc-400 hover:text-white text-xs px-1.5">✕</button>
+    <!-- Full-Screen Standalone Chapter Comments View -->
+    <div id="chapter-comments-drawer" class="hidden fixed inset-0 z-[88] bg-[#0a0b0f] flex flex-col overflow-hidden animate-modal-in">
+      <div class="surface-header shrink-0">
+        <div class="max-w-3xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button type="button" id="ch-comments-back-btn" onclick="toggleChapterCommentsDrawer()" class="px-3 py-1.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-white text-xs font-bold active:scale-95 flex items-center gap-1.5 shrink-0"></button>
+            <div class="min-w-0">
+              <h4 id="ch-comments-drawer-title" class="text-sm sm:text-base font-extrabold text-white truncate"></h4>
+              <p id="ch-comments-drawer-sub" class="text-[11px] text-zinc-400 truncate"></p>
+            </div>
+          </div>
+          <span id="ch-comments-drawer-count" class="px-2.5 py-1 rounded-full accent-soft-bg accent-text text-xs font-extrabold font-latin shrink-0">0</span>
+        </div>
       </div>
-      <div id="ch-comments-drawer-body" class="flex-1 overflow-y-auto p-3.5 space-y-3 text-xs"></div>
+      <div id="ch-comments-drawer-body" class="flex-1 min-h-0 overflow-y-auto overscroll-contain max-w-3xl w-full mx-auto px-3 sm:px-6 py-5 pb-16 space-y-4"></div>
     </div>
 
     <!-- Auto-Hiding Bottom HUD -->
@@ -1279,13 +1306,21 @@
       </div>
     </div>
 
-    <!-- Slide-Over Episode Side Comments Drawer -->
-    <div id="episode-comments-drawer" class="hidden fixed inset-y-16 end-3 z-[85] w-96 max-w-[92vw] glass-sheet rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-modal-in">
-      <div class="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between">
-        <h4 id="ep-comments-drawer-title" class="text-xs font-extrabold text-white"></h4>
-        <button type="button" onclick="toggleEpisodeCommentsDrawer()" class="text-zinc-400 hover:text-white text-xs px-1.5">✕</button>
+    <!-- Full-Screen Standalone Episode Comments View -->
+    <div id="episode-comments-drawer" class="hidden fixed inset-0 z-[88] bg-[#0a0b0f] flex flex-col overflow-hidden animate-modal-in">
+      <div class="surface-header shrink-0">
+        <div class="max-w-3xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button type="button" id="ep-comments-back-btn" onclick="toggleEpisodeCommentsDrawer()" class="px-3 py-1.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-white text-xs font-bold active:scale-95 flex items-center gap-1.5 shrink-0"></button>
+            <div class="min-w-0">
+              <h4 id="ep-comments-drawer-title" class="text-sm sm:text-base font-extrabold text-white truncate"></h4>
+              <p id="ep-comments-drawer-sub" class="text-[11px] text-zinc-400 truncate"></p>
+            </div>
+          </div>
+          <span id="ep-comments-drawer-count" class="px-2.5 py-1 rounded-full accent-soft-bg accent-text text-xs font-extrabold font-latin shrink-0">0</span>
+        </div>
       </div>
-      <div id="ep-comments-drawer-body" class="flex-1 overflow-y-auto p-3.5 space-y-3 text-xs"></div>
+      <div id="ep-comments-drawer-body" class="flex-1 min-h-0 overflow-y-auto overscroll-contain max-w-3xl w-full mx-auto px-3 sm:px-6 py-5 pb-16 space-y-4"></div>
     </div>
   </div>
 
@@ -1406,6 +1441,38 @@
 
   <!-- ============================ LIVE INCOMING MESSAGE BANNER ============================ -->
   <div id="live-msg-banner-wrap"></div>
+
+  <!-- ============================ UNIFIED NOTIFICATIONS CENTER ============================ -->
+  <div id="notifications-overlay" class="hidden fixed inset-0 z-[84] bg-[#0a0b0f] flex flex-col overflow-hidden animate-modal-in">
+    <div class="surface-header shrink-0">
+      <div class="max-w-3xl mx-auto px-3 sm:px-6 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button type="button" id="notif-back-btn" onclick="closeNotificationsCenter()" class="px-3 py-1.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-white text-xs font-bold active:scale-95 flex items-center gap-1.5 shrink-0"></button>
+          <h2 id="notif-title" class="text-base sm:text-lg font-extrabold text-white truncate">الإشعارات</h2>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="notif-markall-btn" onclick="markAllNotificationsRead()" class="px-2.5 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/15 border border-white/10 text-[11px] font-bold text-zinc-200 active:scale-95"></button>
+          <button type="button" id="notif-clear-btn" onclick="clearAllNotifications()" class="px-2.5 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-[11px] font-bold text-rose-300 active:scale-95"></button>
+        </div>
+      </div>
+    </div>
+    <div id="notifications-body" class="flex-1 min-h-0 overflow-y-auto overscroll-contain max-w-3xl w-full mx-auto px-3 sm:px-6 py-4 pb-20 space-y-3"></div>
+  </div>
+
+  <!-- ============================ WATCH PARTY EPISODE PICKER MODAL ============================ -->
+  <div id="watch-party-picker-modal" class="hidden fixed inset-0 z-[90] flex items-end sm:items-center justify-center sm:p-4 bg-black/84 backdrop-blur-sm">
+    <div onclick="closeWatchPartyPicker()" class="absolute inset-0"></div>
+    <div class="relative w-full sm:max-w-md max-h-[86vh] surface-panel rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl border-white/15 flex flex-col animate-modal-in z-10">
+      <div class="px-4 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0 bg-[#0e1017]">
+        <div class="min-w-0">
+          <h3 id="wp-picker-title" class="text-sm font-extrabold text-white truncate">🎬 مشاهدة جماعية (Watch Party)</h3>
+          <p id="wp-picker-sub" class="text-[11px] text-zinc-400 truncate">اختر الأنمي والحلقة لمشاهدتها مع أعضاء المجموعة لحظياً</p>
+        </div>
+        <button type="button" onclick="closeWatchPartyPicker()" class="w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/15 text-zinc-300 hover:text-white flex items-center justify-center text-xs shrink-0">✕</button>
+      </div>
+      <div id="wp-picker-body" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-3.5"></div>
+    </div>
+  </div>
 
   <!-- ============================ SAYRØ TASTE FLEX CARD MODAL ============================ -->
   <div id="taste-card-modal" class="hidden fixed inset-0 z-[92] flex items-end sm:items-center justify-center sm:p-4 bg-black/86 backdrop-blur-md">
@@ -2098,6 +2165,7 @@
       chatLastRead: {},
       chatLastReadMsgId: {},
       errorLogs: [],
+      notifications: [],
       ownerAlertWebhook: '',
       catalogOverrides: {},
       deletedWorkIds: [],
@@ -2159,6 +2227,7 @@
         if (!merged.userProfile.dmPrivacy) merged.userProfile.dmPrivacy = 'everyone';
         merged.userProfile.isPrivate = Boolean(merged.userProfile.isPrivate);
         if (!Array.isArray(merged.errorLogs)) merged.errorLogs = [];
+        if (!Array.isArray(merged.notifications)) merged.notifications = [];
         if (!merged.homeShelves.some(s => s.id === 'anime-top')) {
           merged.homeShelves.splice(Math.min(5, merged.homeShelves.length), 0, { id: 'anime-top', type: 'anime', title: { ar: 'أبرز الأنميات للمشاهدة', en: 'Featured Anime' }, visible: true, pinnedIds: [], excludedIds: [] });
         }
@@ -2507,6 +2576,31 @@
           customWorks = data.customWorks.slice();
         }
         if (data.animeEpisodes && typeof data.animeEpisodes === 'object') {
+          const prevEpsMap = state.animeEpisodes || {};
+          const hadPrevData = Object.keys(prevEpsMap).length > 0;
+          if (hadPrevData) {
+            Object.entries(data.animeEpisodes).forEach(([aId, epArr]) => {
+              if (!Array.isArray(epArr) || !state.library || !state.library[aId]) return;
+              const prevIds = new Set((prevEpsMap[aId] || []).map(e => e && e.id));
+              epArr.forEach(ep => {
+                if (ep && ep.id && !prevIds.has(ep.id)) {
+                  const work = getAllManga().find(w => w.id === aId);
+                  if (work) {
+                    pushNotification({
+                      id: 'notif_ep_' + ep.id,
+                      kind: 'release',
+                      icon: '🎬',
+                      titleAr: `حلقة جديدة من ${loc(work.title, 'ar')}`,
+                      titleEn: `New episode of ${loc(work.title, 'en')}`,
+                      bodyAr: `الحلقة ${ep.number}${ep.title ? ' — ' + ep.title : ''} جاهزة للمشاهدة الآن`,
+                      bodyEn: `Episode ${ep.number}${ep.title ? ' — ' + ep.title : ''} is ready to watch`,
+                      workId: aId
+                    });
+                  }
+                }
+              });
+            });
+          }
           state.animeEpisodes = Object.assign({}, data.animeEpisodes);
         }
         saveState();
@@ -2662,6 +2756,12 @@
                 if (d.likedRecs && typeof d.likedRecs === 'object') state.likedRecs = Object.assign({}, state.likedRecs, d.likedRecs);
                 if (d.likedComments && typeof d.likedComments === 'object') state.likedComments = Object.assign({}, state.likedComments, d.likedComments);
                 if (Array.isArray(d.following)) state.following = Array.from(new Set((state.following || []).concat(d.following)));
+                if (Array.isArray(d.notifications) && d.notifications.length) {
+                  const nMap = new Map((state.notifications || []).map(n => [n.id, n]));
+                  d.notifications.forEach(n => { if (n && n.id) nMap.set(n.id, n); });
+                  state.notifications = Array.from(nMap.values()).sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 60);
+                  updateNotificationBadge();
+                }
                 if (d.chatLastRead && typeof d.chatLastRead === 'object') {
                   Object.entries(d.chatLastRead).forEach(([rid, ts]) => {
                     state.chatLastRead[rid] = Math.max(Number(state.chatLastRead[rid] || 0), Number(ts || 0));
@@ -2690,7 +2790,7 @@
       try {
         await fb.fsMod.setDoc(
           fb.fsMod.doc(fb.db, 'users', fb.user.uid, 'profile', 'data'),
-          { library: state.library, customLists: state.customLists, userProfile: state.userProfile || {}, following: state.following || [], chatLastRead: state.chatLastRead || {}, chatLastReadMsgId: state.chatLastReadMsgId || {}, history: (state.history || []).slice(0, 25), animeHistory: (state.animeHistory || []).slice(0, 25), likedRecs: state.likedRecs || {}, likedComments: state.likedComments || {}, updatedAt: Date.now() },
+          { library: state.library, customLists: state.customLists, notifications: (state.notifications || []).slice(0, 50), userProfile: state.userProfile || {}, following: state.following || [], chatLastRead: state.chatLastRead || {}, chatLastReadMsgId: state.chatLastReadMsgId || {}, history: (state.history || []).slice(0, 25), animeHistory: (state.animeHistory || []).slice(0, 25), likedRecs: state.likedRecs || {}, likedComments: state.likedComments || {}, updatedAt: Date.now() },
           { merge: true }
         );
       } catch {}
@@ -2781,6 +2881,7 @@
 
       updateOwnerQuickBadge();
       updatePwaInstallUI();
+      updateNotificationBadge();
       renderNavMenus();
       renderFooter();
       renderCurrentView();
@@ -3745,11 +3846,11 @@
     const STANDALONE_SCREEN_IDS = [
       'detail-modal', 'reader-overlay', 'anime-player-overlay',
       'full-comments-overlay', 'creator-works-overlay', 'public-profile-overlay',
-      'social-hub-overlay', 'profile-settings-overlay'
+      'social-hub-overlay', 'profile-settings-overlay', 'notifications-overlay'
     ];
     const ALL_OVERLAY_IDS = STANDALONE_SCREEN_IDS.concat([
       'follow-list-modal', 'share-work-modal', 'taste-card-modal',
-      'pwa-install-modal', 'owner-modal', 'quick-upload-modal'
+      'pwa-install-modal', 'owner-modal', 'quick-upload-modal', 'watch-party-picker-modal'
     ]);
 
     function syncBaseShellVisibility() {
@@ -4036,6 +4137,18 @@
         likes: 0,
         ts: Date.now()
       });
+      if (c.uid && (!u || c.uid !== u.uid)) {
+        pushNotification({
+          id: 'notif_rep_' + Date.now(),
+          kind: 'reply',
+          icon: '💬',
+          titleAr: `رد جديد على تعليقك`,
+          titleEn: `New reply on a comment`,
+          bodyAr: `${u ? u.name : 'زائر'}: ${text.slice(0, 70)}`,
+          bodyEn: `${u ? u.name : 'Guest'}: ${text.slice(0, 70)}`,
+          workId: scope === 'work' ? targetId : ''
+        });
+      }
       activeReplyTarget = null;
       saveState();
       refreshCommentScope(scope, targetId);
@@ -5826,7 +5939,7 @@
     let _readerSingleTapTimer = null;
 
     function isInteractiveReaderTarget(target) {
-      return Boolean(target && target.closest('button, input, select, textarea, a, .page-divider-strip, #reader-end-comments, #reader-zoom-pill'));
+      return Boolean(target && target.closest('button, input, select, textarea, a, .page-divider-strip, #reader-end-comments'));
     }
 
     function onPagePointerDown(p, e) {
@@ -5895,8 +6008,8 @@
           _readerLastTapTs = 0;
           pageSwipeStartX = null;
           _readerSwipeStartY = null;
-          readerState.zoom = (readerState.zoom || 1) > 1.15 ? 1 : 2.1;
-          applyReaderZoomLayout(pt.clientX, pt.clientY);
+          const targetZ = (readerState.zoom || 1) > 1.15 ? 1 : 2.15;
+          animateReaderZoomTo(targetZ, pt.clientX, pt.clientY);
           return;
         }
         _readerLastTapTs = now;
@@ -6031,6 +6144,7 @@
 
       area.addEventListener('touchstart', (e) => {
         if (e.touches && e.touches.length === 2) {
+          cancelReaderZoomAnim();
           _readerPinching = true;
           clearTimeout(peekTimer);
           clearTimeout(_readerSingleTapTimer);
@@ -6200,19 +6314,29 @@
     function renderChapterComments() {
       const chId = readerState.chapterId;
       const list = getCommentBucket('chapter', chId);
+      const isRtlDir = document.documentElement.dir === 'rtl';
+      const arrow = isRtlDir ? 'M9 5l7 7-7 7' : 'M15 19l-7-7 7-7';
+      const backBtn = document.getElementById('ch-comments-back-btn');
+      if (backBtn) backBtn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${arrow}"/></svg><span>${t('back')}</span>`;
       const titleEl = document.getElementById('ch-comments-drawer-title');
-      if (titleEl) titleEl.textContent = `${t('chapterComments')} (${list.length})`;
-      const threadCompact = renderCommentThreadHTML('chapter', chId, true);
+      if (titleEl) titleEl.textContent = `${t('chapterComments')} — ${t('chapter')} ${readerState.chapterNumber}`;
+      const subEl = document.getElementById('ch-comments-drawer-sub');
+      if (subEl) subEl.textContent = document.getElementById('reader-manga-title')?.textContent || '';
+      const cntEl = document.getElementById('ch-comments-drawer-count');
+      if (cntEl) cntEl.textContent = String(list.length);
       const threadFull = renderCommentThreadHTML('chapter', chId, false);
 
       const drawerBody = document.getElementById('ch-comments-drawer-body');
       if (drawerBody) {
         drawerBody.innerHTML = `
-          <div class="space-y-2 pb-3 border-b border-white/[0.08]">
-            <textarea id="ch-drawer-inp" rows="2" placeholder="${escapeHTML(t('writeCommentPh'))}" class="w-full bg-[#0a0b0f] border border-white/10 rounded-xl p-2.5 text-xs text-white"></textarea>
-            <div class="flex items-center justify-between"><label class="flex items-center gap-1.5 text-[11px] text-zinc-400"><input id="ch-drawer-sp" type="checkbox" class="accent-rose-600" />${t('spoilerLbl')}</label><button type="button" onclick="postChapterComment('ch-drawer-inp','ch-drawer-sp')" class="px-3 py-1.5 rounded-lg accent-bg text-white text-xs font-bold">${t('postComment')}</button></div>
+          <div class="surface-panel rounded-2xl p-4 space-y-3">
+            <textarea id="ch-drawer-inp" rows="3" placeholder="${escapeHTML(t('writeCommentPh'))}" class="w-full bg-[#0a0b0f] border border-white/15 focus:border-white/30 rounded-xl p-3 text-xs sm:text-sm text-white focus:outline-none"></textarea>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="flex items-center gap-2 text-xs text-zinc-400 cursor-pointer"><input id="ch-drawer-sp" type="checkbox" class="accent-rose-600" /><span>${t('spoilerLbl')}</span></label>
+              <button type="button" onclick="postChapterComment('ch-drawer-inp','ch-drawer-sp')" class="px-5 py-2 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold active:scale-95">${t('postComment')}</button>
+            </div>
           </div>
-          <div class="space-y-2.5">${threadCompact}</div>`;
+          <div class="space-y-3">${threadFull}</div>`;
       }
 
       const endEl = document.getElementById('reader-end-comments');
@@ -6238,7 +6362,6 @@
       document.getElementById('reader-settings-panel')?.classList.add('hidden');
       document.getElementById('reader-translator-bar')?.classList.add('hidden');
       readerState.zoom = 1;
-      document.getElementById('reader-zoom-pill')?.classList.add('hidden');
       document.getElementById('reader-scroll-area')?.classList.remove('is-zoomed');
       document.getElementById('reader-overlay')?.classList.add('hidden');
       document.getElementById('ios-floating-dock')?.classList.remove('dock-hidden');
@@ -6251,30 +6374,44 @@
       if (readerState.mode === 'page') showToast(t('pageModeHint'));
     }
     function toggleReaderSettings() { document.getElementById('reader-settings-panel').classList.toggle('hidden'); }
-    function applyReaderZoomLayout(focusClientX = null, focusClientY = null) {
+    let _readerZoomRaf = null;
+    let _suppressReaderScrollHud = false;
+
+    function cancelReaderZoomAnim() {
+      if (_readerZoomRaf) {
+        cancelAnimationFrame(_readerZoomRaf);
+        _readerZoomRaf = null;
+      }
+    }
+
+    function applyReaderZoomLayout(focusClientX = null, focusClientY = null, fixedAnchor = null) {
       const area = document.getElementById('reader-scroll-area');
       const box = document.getElementById('reader-pages-container');
-      const pill = document.getElementById('reader-zoom-pill');
-      const pillVal = document.getElementById('reader-zoom-pill-val');
-      const resetBtn = document.getElementById('reader-zoom-reset-btn');
       if (!area || !box) return;
 
       const z = Math.max(1, Math.min(3.5, Number(readerState.zoom) || 1));
       readerState.zoom = z;
 
-      // Capture focal point in content coordinates BEFORE resizing
-      let relX = 0.5, relY = 0.5, prevW = box.offsetWidth || 1, prevH = box.offsetHeight || 1;
       const rect = area.getBoundingClientRect();
       const fx = focusClientX !== null ? (focusClientX - rect.left) : rect.width / 2;
       const fy = focusClientY !== null ? (focusClientY - rect.top) : rect.height / 2;
-      if (prevW > 0 && prevH > 0) {
-        relX = (area.scrollLeft + fx) / Math.max(1, area.scrollWidth);
-        relY = (area.scrollTop + fy) / Math.max(1, area.scrollHeight);
+
+      let relX = 0.5, relY = 0;
+      if (fixedAnchor) {
+        relX = fixedAnchor.relX;
+        relY = fixedAnchor.relY;
+      } else {
+        const boxTop = box.offsetTop || 0;
+        const boxH = Math.max(1, box.offsetHeight || 1);
+        const contentY = area.scrollTop + fy - boxTop;
+        relY = Math.max(0, Math.min(1, contentY / boxH));
+        relX = Math.max(0, Math.min(1, (area.scrollLeft + fx) / Math.max(1, area.scrollWidth)));
       }
 
       const basePct = readerState.width || 94;
-      const effPct = Math.round(basePct * z * 10) / 10;
-      if (z > 1.02) {
+      const effPct = Math.round(basePct * z * 100) / 100;
+      _suppressReaderScrollHud = true;
+      if (z > 1.01) {
         box.style.width = effPct + '%';
         box.style.maxWidth = 'none';
         box.style.marginLeft = '0';
@@ -6286,30 +6423,51 @@
         box.style.marginLeft = 'auto';
         box.style.marginRight = 'auto';
         area.classList.remove('is-zoomed');
-        area.scrollLeft = 0;
       }
 
-      // Restore focal point smoothly
-      if (z > 1.02) {
-        const nextLeft = relX * area.scrollWidth - fx;
-        const nextTop = relY * area.scrollHeight - fy;
-        area.scrollLeft = Math.max(0, nextLeft);
-        area.scrollTop = Math.max(0, nextTop);
-      }
-
-      if (pill) pill.classList.toggle('hidden', z <= 1.04);
-      if (pillVal) pillVal.textContent = Math.round(z * 100) + '%';
-      if (resetBtn) resetBtn.textContent = state.lang === 'ar' ? 'إعادة' : 'Reset';
+      // ALWAYS restore exact vertical coordinate proportionally (BOTH zooming IN and zooming OUT -> ZERO page jump!)
+      const newBoxTop = box.offsetTop || 0;
+      const newBoxH = Math.max(1, box.offsetHeight || 1);
+      area.scrollTop = Math.max(0, newBoxTop + relY * newBoxH - fy);
+      area.scrollLeft = z > 1.01 ? Math.max(0, relX * area.scrollWidth - fx) : 0;
+      lastReaderScrollTop = area.scrollTop;
+      requestAnimationFrame(() => { _suppressReaderScrollHud = false; });
     }
 
-    function stepReaderPinchZoom(delta) {
-      readerState.zoom = Math.max(1, Math.min(3.5, Math.round(((readerState.zoom || 1) + delta) * 10) / 10));
-      applyReaderZoomLayout();
-    }
+    function animateReaderZoomTo(targetZoom, focusClientX, focusClientY) {
+      cancelReaderZoomAnim();
+      const area = document.getElementById('reader-scroll-area');
+      const box = document.getElementById('reader-pages-container');
+      if (!area || !box) return;
 
-    function resetReaderPinchZoom() {
-      readerState.zoom = 1;
-      applyReaderZoomLayout();
+      const startZ = Number(readerState.zoom) || 1;
+      const endZ = Math.max(1, Math.min(3.5, targetZoom));
+      const rect = area.getBoundingClientRect();
+      const fx = focusClientX !== null ? (focusClientX - rect.left) : rect.width / 2;
+      const fy = focusClientY !== null ? (focusClientY - rect.top) : rect.height / 2;
+      const boxTop = box.offsetTop || 0;
+      const boxH = Math.max(1, box.offsetHeight || 1);
+      const fixedAnchor = {
+        relX: Math.max(0, Math.min(1, (area.scrollLeft + fx) / Math.max(1, area.scrollWidth))),
+        relY: Math.max(0, Math.min(1, (area.scrollTop + fy - boxTop) / boxH))
+      };
+
+      const dur = 260;
+      const t0 = performance.now();
+      const step = (now) => {
+        const rawT = Math.min(1, (now - t0) / dur);
+        const eased = 1 - Math.pow(1 - rawT, 3);
+        readerState.zoom = startZ + (endZ - startZ) * eased;
+        applyReaderZoomLayout(focusClientX, focusClientY, fixedAnchor);
+        if (rawT < 1) {
+          _readerZoomRaf = requestAnimationFrame(step);
+        } else {
+          readerState.zoom = endZ;
+          applyReaderZoomLayout(focusClientX, focusClientY, fixedAnchor);
+          _readerZoomRaf = null;
+        }
+      };
+      _readerZoomRaf = requestAnimationFrame(step);
     }
 
     function updateReaderWidth(v) {
@@ -6376,7 +6534,7 @@
       document.querySelectorAll('canvas.overlay-canvas').forEach(c => c.classList.toggle('peeking', readerState.showOriginal));
     }
     function handleReaderScroll() {
-      if (readerState.mode !== 'vertical') return;
+      if (readerState.mode !== 'vertical' || _suppressReaderScrollHud) return;
       const el = document.getElementById('reader-scroll-area');
       const st = el.scrollTop;
       document.getElementById('reader-progress-bar').style.width = Math.min(100, Math.round((st / Math.max(1, el.scrollHeight - el.clientHeight)) * 100)) + '%';
@@ -7287,21 +7445,31 @@
     function renderEpisodeComments() {
       const epId = animePlayer.episodeId;
       if (!epId) return;
-      const { ep } = getCurrentAnimeAndEp();
+      const { anime, ep } = getCurrentAnimeAndEp();
       const list = getCommentBucket('episode', epId);
+      const isRtlDir = document.documentElement.dir === 'rtl';
+      const arrow = isRtlDir ? 'M9 5l7 7-7 7' : 'M15 19l-7-7 7-7';
+      const backBtn = document.getElementById('ep-comments-back-btn');
+      if (backBtn) backBtn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${arrow}"/></svg><span>${t('back')}</span>`;
       const tEl = document.getElementById('ep-comments-drawer-title');
-      if (tEl) tEl.textContent = `${t('episodeComments')} (${list.length})`;
-      const compactThread = renderCommentThreadHTML('episode', epId, true);
+      if (tEl) tEl.textContent = `${t('episodeComments')} — ${t('episode')} ${ep ? ep.number : ''}`;
+      const subEl = document.getElementById('ep-comments-drawer-sub');
+      if (subEl) subEl.textContent = anime ? loc(anime.title) : '';
+      const cntEl = document.getElementById('ep-comments-drawer-count');
+      if (cntEl) cntEl.textContent = String(list.length);
       const fullThread = renderCommentThreadHTML('episode', epId, false);
 
       const drBody = document.getElementById('ep-comments-drawer-body');
       if (drBody) {
         drBody.innerHTML = `
-          <div class="space-y-2 pb-3 border-b border-white/[0.08]">
-            <textarea id="ep-drawer-inp" rows="2" placeholder="${escapeHTML(t('writeCommentPh'))}" class="w-full bg-[#0a0b0f] border border-white/10 rounded-xl p-2.5 text-xs text-white"></textarea>
-            <div class="flex items-center justify-between"><label class="flex items-center gap-1.5 text-[11px] text-zinc-400"><input id="ep-drawer-sp" type="checkbox" class="accent-rose-600" />${t('spoilerLbl')}</label><button type="button" onclick="postEpisodeComment('ep-drawer-inp','ep-drawer-sp')" class="px-3 py-1.5 rounded-lg accent-bg text-white text-xs font-bold">${t('postComment')}</button></div>
+          <div class="surface-panel rounded-2xl p-4 space-y-3">
+            <textarea id="ep-drawer-inp" rows="3" placeholder="${escapeHTML(t('writeCommentPh'))}" class="w-full bg-[#0a0b0f] border border-white/15 focus:border-white/30 rounded-xl p-3 text-xs sm:text-sm text-white focus:outline-none"></textarea>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="flex items-center gap-2 text-xs text-zinc-400 cursor-pointer"><input id="ep-drawer-sp" type="checkbox" class="accent-rose-600" /><span>${t('spoilerLbl')}</span></label>
+              <button type="button" onclick="postEpisodeComment('ep-drawer-inp','ep-drawer-sp')" class="px-5 py-2 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold active:scale-95">${t('postComment')}</button>
+            </div>
           </div>
-          <div class="space-y-2.5">${compactThread}</div>`;
+          <div class="space-y-3">${fullThread}</div>`;
       }
 
       const endEl = document.getElementById('ap-end-comments');
@@ -8555,6 +8723,7 @@
     function subscribeExtendedCloud() {
       if (!fb.ready || !fb.db || !fb.fsMod) return;
       try {
+        let chaptersCloudInit = false;
         fb.fsMod.onSnapshot(fb.fsMod.collection(fb.db, 'chapters'), async (snap) => {
           let changed = false;
           for (const chg of snap.docChanges()) {
@@ -8563,9 +8732,28 @@
               changed = true;
             } else {
               const c = chg.doc.data();
-              if (c && c.id) { await idbPut('chapters', c); changed = true; }
+              if (c && c.id) {
+                await idbPut('chapters', c);
+                changed = true;
+                if (chaptersCloudInit && chg.type === 'added' && c.mangaId && state.library && state.library[c.mangaId]) {
+                  const work = getAllManga().find(w => w.id === c.mangaId);
+                  if (work) {
+                    pushNotification({
+                      id: 'notif_ch_' + c.id,
+                      kind: 'release',
+                      icon: '📖',
+                      titleAr: `فصل جديد من ${loc(work.title, 'ar')}`,
+                      titleEn: `New chapter of ${loc(work.title, 'en')}`,
+                      bodyAr: `تم رفع الفصل ${c.number}${c.title ? ' — ' + c.title : ''} لعمل في مكتبتك`,
+                      bodyEn: `Chapter ${c.number}${c.title ? ' — ' + c.title : ''} is now available`,
+                      workId: c.mangaId
+                    });
+                  }
+                }
+              }
             }
           }
+          chaptersCloudInit = true;
           if (changed) {
             await refreshChapterCounts();
             renderCurrentView();
@@ -8576,11 +8764,29 @@
         });
       } catch {}
       try {
+        let pubUsersInit = false;
         fb.fsMod.onSnapshot(fb.fsMod.collection(fb.db, 'publicUsers'), (snap) => {
+          const meNow = getActiveUser();
+          const prevFollowersSet = new Set(meNow ? getFollowersList(meNow.uid).map(x => x.uid) : []);
           snap.forEach(d => {
             const u = d.data();
-            if (u && u.uid) state.publicUsers[u.uid] = u;
+            if (u && u.uid) {
+              state.publicUsers[u.uid] = u;
+              if (pubUsersInit && meNow && u.uid !== meNow.uid && Array.isArray(u.following) && u.following.includes(meNow.uid) && !prevFollowersSet.has(u.uid)) {
+                pushNotification({
+                  id: 'notif_flw_' + u.uid + '_' + Math.floor(Date.now() / 60000),
+                  kind: 'follow',
+                  icon: '👤',
+                  titleAr: `متابِع جديد: ${u.name || 'عضو سايرو'}`,
+                  titleEn: `New follower: ${u.name || 'SAYRØ Member'}`,
+                  bodyAr: u.username ? `@${u.username} بدأ بمتابعتك الآن` : 'بدأ بمتابعة حسابك في سايرو',
+                  bodyEn: u.username ? `@${u.username} started following you` : 'Started following your profile',
+                  uid: u.uid
+                });
+              }
+            }
           });
+          pubUsersInit = true;
           saveState();
           tryResolvePendingDeepLink();
           if (currentView === 'profile') renderProfileView();
@@ -9508,6 +9714,10 @@
     }
 
     function closeSocialHub() {
+      destroyWatchPartyMedia();
+      if (activeChatType === 'dm' && activeChatId) clearMyTypingStatus(activeChatId);
+      chatReplyTarget = null;
+      activeReactionPickerMsgId = null;
       if (activeChatUnsub) { try { activeChatUnsub(); } catch {} activeChatUnsub = null; }
       activeChatId = null; activeChatType = null;
       const overlay = document.getElementById('social-hub-overlay');
@@ -9531,6 +9741,10 @@
     }
 
     function exitSocialChatRoom() {
+      destroyWatchPartyMedia();
+      if (activeChatType === 'dm' && activeChatId) clearMyTypingStatus(activeChatId);
+      chatReplyTarget = null;
+      activeReactionPickerMsgId = null;
       if (activeChatUnsub) { try { activeChatUnsub(); } catch {} activeChatUnsub = null; }
       activeChatId = null; activeChatType = null;
       updateSocialHubHeader();
@@ -9795,6 +10009,15 @@
         text, ts: now
       };
       if (sharedWork) msg.sharedWork = sharedWork;
+      if (!overridePayload && chatReplyTarget && chatReplyTarget.roomId === targetRoomId) {
+        msg.replyTo = {
+          id: chatReplyTarget.id,
+          author: chatReplyTarget.author,
+          text: chatReplyTarget.text
+        };
+        chatReplyTarget = null;
+      }
+      if (targetRoomType === 'dm') clearMyTypingStatus(targetRoomId);
 
       const workLabel = sharedWork
         ? `${sharedWork.format === 'anime' ? '🎬' : '📖'} ${state.lang === 'ar' ? (sharedWork.titleAr || sharedWork.titleEn) : (sharedWork.titleEn || sharedWork.titleAr)}`
@@ -10151,10 +10374,120 @@
         const lastMyMsgId = [...msgs].reverse().find(m => me && m.uid === me.uid)?.id || '';
         const notFollowingPeer = Boolean(activeChatType === 'dm' && peerUid && me && peerUid !== me.uid && !(state.following || []).includes(peerUid));
 
-        // Preserve input value & focus if user is currently typing during a live snapshot update
+        // Preserve input value, focus & scroll state during live snapshot updates
         const prevInp = document.getElementById('sh-msg-inp');
         const prevVal = prevInp ? prevInp.value : '';
         const wasFocused = Boolean(prevInp && document.activeElement === prevInp);
+        const prevScrollEl = document.getElementById('sh-msgs-scroll');
+        const wasNearBottom = !prevScrollEl || (prevScrollEl.scrollHeight - prevScrollEl.scrollTop - prevScrollEl.clientHeight) < 120;
+        const savedScrollTop = prevScrollEl ? prevScrollEl.scrollTop : 0;
+
+        // Peer typing status in DMs (active if updated within last 6.5s)
+        const peerTypingTs = (activeChatType === 'dm' && peerUid && room.typing) ? Number(room.typing[peerUid] || 0) : 0;
+        const isPeerTyping = Boolean(peerTypingTs && (Date.now() - peerTypingTs) < 6500);
+        const hasActiveWp = Boolean(activeChatType === 'group' && room.watchParty && room.watchParty.active);
+        const replyBanner = (chatReplyTarget && chatReplyTarget.roomId === activeChatId) ? chatReplyTarget : null;
+
+        // Preserve Watch Party video shell if active for the same episode so chat updates never reload video!
+        const existingWpMount = document.getElementById('wp-theater-shell');
+        const existingWpKey = existingWpMount ? existingWpMount.dataset.wpKey : '';
+        const nextWpKey = hasActiveWp ? `${activeChatId}:${room.watchParty.animeId}:${room.watchParty.episodeId}:${room.watchParty.serverIdx || 0}:${room.watchParty.qualityIdx || 0}` : '';
+        const keepWpAlive = Boolean(hasActiveWp && existingWpMount && existingWpKey === nextWpKey);
+
+        const renderMessagesMarkup = () => msgs.length ? msgs.map(m => {
+          const mine = Boolean(me && m.uid === me.uid);
+          const senderRec = (state.publicUsers || {})[m.uid];
+          const sName = (senderRec && senderRec.name) || m.author || 'User';
+          const sAvatarUrl = (senderRec && senderRec.avatarUrl) || m.avatarUrl;
+          const sEmoji = (senderRec && senderRec.avatarEmoji) || m.avatarEmoji;
+          const sBg = (senderRec && senderRec.avatarBg) || m.avatarBg;
+          const sOwner = Boolean((senderRec && senderRec.isOwner) || m.isOwner);
+          const peerReadMsgId = (activeChatType === 'dm' && peerUid && room.lastReadMsgId) ? room.lastReadMsgId[peerUid] : '';
+          const peerUnreadForPeer = (activeChatType === 'dm' && peerUid && room.unreadCounts) ? Number(room.unreadCounts[peerUid] || 0) : -1;
+          const isSeen = activeChatType === 'dm' && mine && (peerReadTs >= Number(m.ts || 0) || (peerReadMsgId && peerReadMsgId === m.id) || (peerUnreadForPeer === 0 && peerReadTs > 0));
+          const isLastMine = mine && m.id === lastMyMsgId;
+          const reactions = (m.reactions && typeof m.reactions === 'object') ? Object.entries(m.reactions).filter(([, arr]) => Array.isArray(arr) && arr.length > 0) : [];
+          const pickerOpen = activeReactionPickerMsgId === m.id;
+          return `
+            <div id="sh-msg-${escapeHTML(m.id)}" class="flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'} group">
+              ${!mine ? `
+                <button type="button" onclick="openPublicProfile('${escapeHTML(m.uid)}')" class="shrink-0 mb-0.5 active:scale-90 transition ${sOwner ? 'owner-avatar-ring rounded-full' : ''}">
+                  ${renderAvatarBadge('w-7 h-7', 'text-[10px]', sAvatarUrl, sEmoji, sBg, sName.charAt(0))}
+                </button>` : ''}
+              <div class="max-w-[82%] sm:max-w-[72%] space-y-1">
+                ${!mine ? `
+                  <button type="button" onclick="openPublicProfile('${escapeHTML(m.uid)}')" class="flex items-center gap-1.5 px-1 text-[10px] text-zinc-400 hover:text-white transition">
+                    <span class="font-extrabold">${escapeHTML(sName)}</span>
+                    ${sOwner ? ownerBadgeHTML() : ''}
+                  </button>` : ''}
+
+                ${pickerOpen ? `
+                  <div class="flex items-center ${mine ? 'justify-end' : 'justify-start'} animate-modal-in">
+                    <div class="inline-flex items-center gap-1 px-2 py-1 rounded-full glass-sheet shadow-2xl border-white/20">
+                      ${CHAT_REACTION_EMOJIS.map(em => `<button type="button" onclick="toggleMessageReaction('${escapeHTML(m.id)}', '${em}')" class="w-8 h-8 rounded-full hover:bg-white/15 active:scale-125 text-base flex items-center justify-center transition">${em}</button>`).join('')}
+                      <span class="w-px h-4 bg-white/15 mx-0.5"></span>
+                      <button type="button" onclick="setChatReplyTarget('${escapeHTML(m.id)}')" class="px-2 py-1 rounded-full hover:bg-white/15 text-[11px] font-extrabold text-zinc-200">↩ ${isAr ? 'رد' : 'Reply'}</button>
+                    </div>
+                  </div>` : ''}
+
+                <div class="flex items-center gap-1.5 ${mine ? 'flex-row-reverse' : 'flex-row'}">
+                  <div ontouchstart="onChatBubbleTouchStart('${escapeHTML(m.id)}', event)" ontouchend="onChatBubbleTouchEnd('${escapeHTML(m.id)}', event)" ontouchmove="onChatBubbleTouchMove()" class="px-3 py-2.5 ${mine ? 'sh-bubble-mine' : 'sh-bubble-other'} min-w-[78px]">
+                    ${m.replyTo ? `
+                      <button type="button" onclick="scrollToChatMessage('${escapeHTML(m.replyTo.id || '')}')" class="w-full text-start mb-1.5 px-2.5 py-1.5 rounded-xl border-s-2 ${mine ? 'bg-black/25 border-white/75 text-white/90' : 'bg-white/[0.05] accent-border text-zinc-300'} text-[11px] block">
+                        <span class="font-extrabold block truncate text-[10px] opacity-90">${escapeHTML(m.replyTo.author || '')}</span>
+                        <span class="block truncate opacity-80">${escapeHTML(m.replyTo.text || '')}</span>
+                      </button>` : ''}
+                    ${m.sharedWork ? renderSharedWorkCardHTML(m.sharedWork, mine) : ''}
+                    ${m.text ? `<p class="text-[13px] sm:text-sm leading-relaxed break-words whitespace-pre-wrap px-0.5">${escapeHTML(m.text)}</p>` : ''}
+                    <div class="flex items-center justify-end gap-1.5 mt-1 text-[10px] ${mine ? 'text-white/75' : 'text-zinc-500'}">
+                      <span>${timeAgo(m.ts)}</span>
+                      ${mine && activeChatType === 'dm' ? `
+                        <span class="font-bold inline-flex items-center gap-0.5 ${isSeen ? 'text-sky-200' : 'text-white/65'}" title="${isSeen ? (isAr ? 'شوهدت' : 'Seen') : (isAr ? 'تم الإرسال' : 'Sent')}">
+                          ${isSeen ? '✓✓' : '✓'}${isLastMine ? `<span class="ms-0.5">${isSeen ? (isAr ? 'شوهدت' : 'Seen') : (isAr ? 'أُرسلت' : 'Sent')}</span>` : ''}
+                        </span>` : ''}
+                    </div>
+                  </div>
+                  <div class="flex flex-col gap-1 opacity-75 sm:opacity-0 sm:group-hover:opacity-100 transition shrink-0">
+                    <button type="button" onclick="toggleReactionPicker('${escapeHTML(m.id)}')" title="${isAr ? 'تفاعل' : 'React'}" class="w-7 h-7 rounded-full bg-white/[0.05] hover:bg-white/15 text-zinc-300 text-xs flex items-center justify-center active:scale-90">☺</button>
+                    <button type="button" onclick="setChatReplyTarget('${escapeHTML(m.id)}')" title="${isAr ? 'رد' : 'Reply'}" class="w-7 h-7 rounded-full bg-white/[0.05] hover:bg-white/15 text-zinc-300 text-xs flex items-center justify-center active:scale-90">↩</button>
+                  </div>
+                </div>
+
+                ${reactions.length ? `
+                  <div class="flex flex-wrap items-center gap-1 px-1 ${mine ? 'justify-end' : 'justify-start'}">
+                    ${reactions.map(([em, uids]) => {
+                      const iReacted = Boolean(me && uids.includes(me.uid));
+                      return `<button type="button" onclick="toggleMessageReaction('${escapeHTML(m.id)}', '${em}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border active:scale-90 transition ${iReacted ? 'accent-soft-bg accent-border text-white' : 'bg-[#141722] border-white/10 text-zinc-300'}"><span>${em}</span><span class="font-latin text-[10px]">${uids.length}</span></button>`;
+                    }).join('')}
+                  </div>` : ''}
+              </div>
+            </div>`;
+        }).join('') + (isPeerTyping ? `
+          <div class="flex items-end gap-2 justify-start animate-modal-in">
+            <div class="px-3.5 py-2.5 sh-bubble-other inline-flex items-center gap-1.5">
+              <span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>
+            </div>
+          </div>` : '') : `
+          <div class="h-full flex flex-col items-center justify-center text-center py-12 space-y-2.5 opacity-80">
+            <div class="w-14 h-14 rounded-3xl accent-soft-bg border border-white/10 flex items-center justify-center text-2xl">💬</div>
+            <p class="text-sm font-extrabold text-white">${isAr ? 'ابدأ المحادثة الآن' : 'Start the conversation'}</p>
+            <p class="text-xs text-zinc-400 max-w-xs">${isAr ? 'اضغط مطولاً أو على ☺ للتفاعل، واسحب أو اضغط ↩ للرد السريع.' : 'Tap ☺ to react or ↩ to reply to any message.'}</p>
+          </div>`;
+
+        if (keepWpAlive && document.getElementById('sh-msgs-scroll')) {
+          const scrollBox = document.getElementById('sh-msgs-scroll');
+          scrollBox.innerHTML = renderMessagesMarkup();
+          const rbSlot = document.getElementById('sh-reply-banner-slot');
+          if (rbSlot) rbSlot.innerHTML = renderChatReplyBannerHTML(replyBanner, isAr);
+          syncWatchPartyRemoteState(room.watchParty);
+          requestAnimationFrame(() => {
+            if (wasNearBottom) scrollBox.scrollTop = scrollBox.scrollHeight;
+            else scrollBox.scrollTop = savedScrollTop;
+          });
+          return;
+        }
+
+        destroyWatchPartyMedia();
 
         body.innerHTML = `
           <div class="flex-1 min-h-0 flex flex-col bg-[#0a0b0f] sm:border-x sm:border-white/[0.07]">
@@ -10174,9 +10507,10 @@
                         <h3 class="text-sm font-extrabold text-white group-hover:underline truncate">${escapeHTML(roomTitle)}</h3>
                         ${peerRec && peerRec.isOwner ? ownerBadgeHTML() : ''}
                       </div>
-                      <p class="text-[11px] text-zinc-400 truncate flex items-center gap-1">
-                        ${peerHandle ? `<span class="accent-text font-latin font-bold">${escapeHTML(peerHandle)}</span><span>•</span>` : ''}
-                        <span>${isAr ? 'اضغط لعرض الحساب' : 'Tap to view profile'}</span>
+                      <p class="text-[11px] truncate flex items-center gap-1.5 ${isPeerTyping ? 'text-emerald-400 font-bold' : 'text-zinc-400'}">
+                        ${isPeerTyping
+                          ? `<span>${isAr ? 'يكتب الآن...' : 'typing...'}</span>`
+                          : `${peerHandle ? `<span class="accent-text font-latin font-bold">${escapeHTML(peerHandle)}</span><span>•</span>` : ''}<span>${isAr ? 'اضغط لعرض الحساب' : 'Tap to view profile'}</span>`}
                       </p>
                     </div>
                   </button>` : `
@@ -10184,17 +10518,23 @@
                     <div class="w-10 h-10 rounded-2xl accent-soft-bg border border-white/10 flex items-center justify-center text-base shrink-0">${room.privacy === 'private' ? '🔒' : '🌐'}</div>
                     <div class="min-w-0 flex-1">
                       <h3 class="text-sm font-extrabold text-white truncate">${escapeHTML(roomTitle)}</h3>
-                      <p class="text-[11px] text-zinc-400 truncate">${(room.members || []).length} ${isAr ? 'عضو' : 'members'}${room.desc ? ' • ' + escapeHTML(room.desc) : ''}</p>
+                      <p class="text-[11px] text-zinc-400 truncate">${(room.members || []).length} ${isAr ? 'عضو' : 'members'}${hasActiveWp ? (isAr ? ' • 🔴 مشاهدة جماعية نشطة' : ' • 🔴 Watch Party Live') : (room.desc ? ' • ' + escapeHTML(room.desc) : '')}</p>
                     </div>
                   </div>`}
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 ${activeChatType === 'dm' && peerUid ? `
                   <button type="button" onclick="openPublicProfile('${escapeHTML(peerUid)}')" class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-[11px] font-bold text-zinc-200 active:scale-95">${isAr ? 'الحساب' : 'Profile'}</button>` : ''}
+                ${activeChatType === 'group' ? `
+                  <button type="button" onclick="openWatchPartyPicker('${escapeHTML(activeChatId)}')" class="px-2.5 py-1.5 rounded-xl ${hasActiveWp ? 'accent-bg text-white shadow' : 'bg-violet-500/20 hover:bg-violet-500/30 border border-violet-500/35 text-violet-200'} text-[11px] font-extrabold active:scale-95 flex items-center gap-1">
+                    <span>🎬</span><span class="hidden sm:inline">${isAr ? 'مشاهدة جماعية' : 'Watch Party'}</span>
+                  </button>` : ''}
                 ${activeChatType === 'group' && room.inviteCode ? `
                   <button type="button" onclick="navigator.clipboard?.writeText('${escapeHTML(room.inviteCode)}');showToast('${isAr ? 'تم نسخ كود الدعوة' : 'Invite code copied'}')" class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-[11px] font-extrabold text-amber-300 font-latin active:scale-95">🔑 ${escapeHTML(room.inviteCode)}</button>` : ''}
               </div>
             </div>
+
+            ${hasActiveWp ? renderWatchPartyTheaterShellHTML(activeChatId, room.watchParty, nextWpKey, isAr) : ''}
 
             ${notFollowingPeer ? `
               <div class="px-3.5 py-2 bg-white/[0.03] border-b border-white/[0.06] flex items-center justify-between gap-2 text-[11px] shrink-0">
@@ -10207,54 +10547,15 @@
 
             <!-- Messages Scroll Canvas (Fills 100% remaining space cleanly!) -->
             <div id="sh-msgs-scroll" class="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 sm:px-5 py-4 space-y-3" style="background: radial-gradient(circle at 80% 10%, rgba(225,29,72,0.04) 0%, transparent 45%), #0a0b0f;">
-              ${msgs.length ? msgs.map(m => {
-                const mine = Boolean(me && m.uid === me.uid);
-                const senderRec = (state.publicUsers || {})[m.uid];
-                const sName = (senderRec && senderRec.name) || m.author || 'User';
-                const sAvatarUrl = (senderRec && senderRec.avatarUrl) || m.avatarUrl;
-                const sEmoji = (senderRec && senderRec.avatarEmoji) || m.avatarEmoji;
-                const sBg = (senderRec && senderRec.avatarBg) || m.avatarBg;
-                const sOwner = Boolean((senderRec && senderRec.isOwner) || m.isOwner);
-                const peerReadMsgId = (activeChatType === 'dm' && peerUid && room.lastReadMsgId) ? room.lastReadMsgId[peerUid] : '';
-                const peerUnreadForPeer = (activeChatType === 'dm' && peerUid && room.unreadCounts) ? Number(room.unreadCounts[peerUid] || 0) : -1;
-                const isSeen = activeChatType === 'dm' && mine && (peerReadTs >= Number(m.ts || 0) || (peerReadMsgId && peerReadMsgId === m.id) || (peerUnreadForPeer === 0 && peerReadTs > 0));
-                const isLastMine = mine && m.id === lastMyMsgId;
-                return `
-                  <div class="flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'}">
-                    ${!mine ? `
-                      <button type="button" onclick="openPublicProfile('${escapeHTML(m.uid)}')" class="shrink-0 mb-0.5 active:scale-90 transition ${sOwner ? 'owner-avatar-ring rounded-full' : ''}">
-                        ${renderAvatarBadge('w-7 h-7', 'text-[10px]', sAvatarUrl, sEmoji, sBg, sName.charAt(0))}
-                      </button>` : ''}
-                    <div class="max-w-[80%] sm:max-w-[70%] space-y-1">
-                      ${!mine ? `
-                        <button type="button" onclick="openPublicProfile('${escapeHTML(m.uid)}')" class="flex items-center gap-1.5 px-1 text-[10px] text-zinc-400 hover:text-white transition">
-                          <span class="font-extrabold">${escapeHTML(sName)}</span>
-                          ${sOwner ? ownerBadgeHTML() : ''}
-                        </button>` : ''}
-                      <div class="px-3 py-2.5 ${mine ? 'sh-bubble-mine' : 'sh-bubble-other'}">
-                        ${m.sharedWork ? renderSharedWorkCardHTML(m.sharedWork, mine) : ''}
-                        ${m.text ? `<p class="text-[13px] sm:text-sm leading-relaxed break-words whitespace-pre-wrap px-0.5">${escapeHTML(m.text)}</p>` : ''}
-                        <div class="flex items-center justify-end gap-1.5 mt-1 text-[10px] ${mine ? 'text-white/75' : 'text-zinc-500'}">
-                          <span>${timeAgo(m.ts)}</span>
-                          ${mine && activeChatType === 'dm' ? `
-                            <span class="font-bold inline-flex items-center gap-0.5 ${isSeen ? 'text-sky-200' : 'text-white/65'}" title="${isSeen ? (isAr ? 'شوهدت' : 'Seen') : (isAr ? 'تم الإرسال' : 'Sent')}">
-                              ${isSeen ? '✓✓' : '✓'}${isLastMine ? `<span class="ms-0.5">${isSeen ? (isAr ? 'شوهدت' : 'Seen') : (isAr ? 'أُرسلت' : 'Sent')}</span>` : ''}
-                            </span>` : ''}
-                        </div>
-                      </div>
-                    </div>
-                  </div>`;
-              }).join('') : `
-                <div class="h-full flex flex-col items-center justify-center text-center py-12 space-y-2.5 opacity-80">
-                  <div class="w-14 h-14 rounded-3xl accent-soft-bg border border-white/10 flex items-center justify-center text-2xl">💬</div>
-                  <p class="text-sm font-extrabold text-white">${isAr ? 'ابدأ المحادثة الآن' : 'Start the conversation'}</p>
-                  <p class="text-xs text-zinc-400 max-w-xs">${isAr ? 'أرسل أول رسالة لتظهر هنا فوراً مع إشعار قراءة لحظي.' : 'Send the first message with live read receipts.'}</p>
-                </div>`}
+              ${renderMessagesMarkup()}
             </div>
 
-            <!-- Pinned Flush Glass Composer Bar (with Share Work Button) -->
+            <!-- Reply Preview Slot -->
+            <div id="sh-reply-banner-slot" class="shrink-0">${renderChatReplyBannerHTML(replyBanner, isAr)}</div>
+
+            <!-- Pinned Flush Glass Composer Bar (with Share Work Button & Typing Trigger) -->
             <form onsubmit="sendSocialMessage(event)" class="sh-composer-bar shrink-0 flex items-center gap-2">
-              <input id="sh-msg-inp" type="text" maxlength="1500" autocomplete="off" onfocus="setTimeout(syncSocialHubViewport, 120)" placeholder="${isAr ? 'اكتب رسالتك...' : 'Message...'}" class="flex-1 min-w-0 bg-[#161924] border border-white/15 focus:border-white/35 rounded-full px-4 py-2.5 text-white placeholder-zinc-500 focus:outline-none transition" />
+              <input id="sh-msg-inp" type="text" maxlength="1500" autocomplete="off" oninput="handleChatTypingInput()" onfocus="setTimeout(syncSocialHubViewport, 120)" placeholder="${isAr ? 'اكتب رسالتك...' : 'Message...'}" class="flex-1 min-w-0 bg-[#161924] border border-white/15 focus:border-white/35 rounded-full px-4 py-2.5 text-white placeholder-zinc-500 focus:outline-none transition" />
               <button type="button" onclick="openShareWorkPicker()" title="${isAr ? 'مشاركة عمل من الموقع' : 'Share a work'}" aria-label="${isAr ? 'مشاركة عمل' : 'Share work'}" class="w-11 h-11 rounded-full bg-[#181b25] hover:bg-white/15 border border-white/15 hover:border-white/30 text-zinc-200 hover:text-white flex items-center justify-center active:scale-90 shrink-0 transition">
                 <svg class="w-5 h-5 accent-text" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v10a2 2 0 01-2 2H6a2 2 0 01-2-2V6z"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 11v4m-2-2h4"/></svg>
               </button>
@@ -10264,11 +10565,18 @@
             </form>
           </div>`;
 
+        if (hasActiveWp) {
+          mountWatchPartyVideo(activeChatId, room.watchParty);
+        }
+
         const newInp = document.getElementById('sh-msg-inp');
         if (newInp && prevVal) newInp.value = prevVal;
         if (newInp && wasFocused) newInp.focus({ preventScroll: true });
         const sc = document.getElementById('sh-msgs-scroll');
-        if (sc) sc.scrollTop = sc.scrollHeight;
+        if (sc) {
+          if (wasNearBottom) sc.scrollTop = sc.scrollHeight;
+          else sc.scrollTop = savedScrollTop;
+        }
         return;
       }
 
@@ -10829,8 +11137,12 @@
       openPwaInstallModal, closePwaInstallModal, triggerNativePwaInstall, applyPwaUpdate,
       shareWorkDirectLink, shareUserDirectLink, shareMyProfileLink,
       setReaderTint, skipAnimeIntro, setAnimeSkipIntroSec,
-      startAnimePlaybackNow, stepReaderPinchZoom, resetReaderPinchZoom,
-      openTasteCardModal, closeTasteCardModal, setTasteCardFormat, setTasteCardAccent, downloadTasteCard, shareTasteCard
+      startAnimePlaybackNow,
+      openTasteCardModal, closeTasteCardModal, setTasteCardFormat, setTasteCardAccent, downloadTasteCard, shareTasteCard,
+      setChatReplyTarget, cancelChatReply, toggleReactionPicker, toggleMessageReaction, scrollToChatMessage,
+      onChatBubbleTouchStart, onChatBubbleTouchMove, onChatBubbleTouchEnd, handleChatTypingInput,
+      openNotificationsCenter, closeNotificationsCenter, setNotificationFilter, markAllNotificationsRead, clearAllNotifications, openNotificationTarget,
+      openWatchPartyPicker, closeWatchPartyPicker, selectWatchPartyAnime, launchGroupWatchParty, endGroupWatchParty, toggleWatchPartyCollapse, manualResyncWatchParty
     });
 
     // --- UNIVERSAL RIGHT-EDGE SWIPE-BACK GESTURE (Chat, Work Detail, Anime Player, Profiles, Settings) ---
@@ -10846,11 +11158,15 @@
         };
         if (isOpen('reader-overlay')) return null;
         const isAr = state.lang === 'ar';
+        if (isOpen('chapter-comments-drawer')) return { label: isAr ? 'رجوع' : 'Back', fn: toggleChapterCommentsDrawer };
+        if (isOpen('episode-comments-drawer')) return { label: isAr ? 'رجوع' : 'Back', fn: toggleEpisodeCommentsDrawer };
+        if (isOpen('watch-party-picker-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeWatchPartyPicker };
         if (isOpen('taste-card-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeTasteCardModal };
         if (isOpen('pwa-install-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closePwaInstallModal };
         if (isOpen('share-work-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeShareWorkPicker };
         if (isOpen('follow-list-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeFollowListModal };
         if (isOpen('public-profile-overlay')) return { label: isAr ? 'رجوع' : 'Back', fn: closePublicProfile };
+        if (isOpen('notifications-overlay')) return { label: isAr ? 'رجوع' : 'Back', fn: closeNotificationsCenter };
         if (isOpen('profile-settings-overlay')) return { label: isAr ? 'رجوع' : 'Back', fn: closeProfileSettingsMenu };
         if (isOpen('social-hub-overlay')) {
           if (activeChatId) return { label: isAr ? 'المحادثات' : 'Chats', fn: exitSocialChatRoom };
@@ -10954,6 +11270,10 @@
       else if (e.key === 'Escape') {
         closeSearchModal(); closeListPicker(); closeDetailModal(); closeOwnerModal(); closeQuickUploadModal(); closeAccountModal();
         if (readerOpen) closeReader();
+        if (!document.getElementById('chapter-comments-drawer')?.classList.contains('hidden')) { toggleChapterCommentsDrawer(); return; }
+        if (!document.getElementById('episode-comments-drawer')?.classList.contains('hidden')) { toggleEpisodeCommentsDrawer(); return; }
+        if (!document.getElementById('watch-party-picker-modal')?.classList.contains('hidden')) { closeWatchPartyPicker(); return; }
+        if (!document.getElementById('notifications-overlay')?.classList.contains('hidden')) { closeNotificationsCenter(); return; }
         if (!document.getElementById('taste-card-modal')?.classList.contains('hidden')) { closeTasteCardModal(); return; }
         if (!document.getElementById('pwa-install-modal')?.classList.contains('hidden')) { closePwaInstallModal(); return; }
         if (!document.getElementById('share-work-modal')?.classList.contains('hidden')) { closeShareWorkPicker(); return; }
@@ -10966,6 +11286,535 @@
         if (!document.getElementById('anime-player-overlay')?.classList.contains('hidden')) closeAnimePlayer();
       }
     });
+
+    // -----------------------------------------------------------------------
+    // 22. CHAT UPGRADES (REPLY / REACTIONS / TYPING), NOTIFICATIONS & WATCH PARTY
+    // -----------------------------------------------------------------------
+    const CHAT_REACTION_EMOJIS = ['❤️', '🔥', '😂', '👍', '😮'];
+    let chatReplyTarget = null;
+    let activeReactionPickerMsgId = null;
+    let _chatTypingLastSent = 0;
+    let _chatTypingIdleTimer = null;
+    let _chatBubbleHoldTimer = null;
+    let _chatSwipeStartX = 0;
+    let _chatSwipeStartY = 0;
+    let notifFilter = 'all';
+
+    function renderChatReplyBannerHTML(replyObj, isAr) {
+      if (!replyObj) return '';
+      return `
+        <div class="px-3.5 py-2 bg-[#121520] border-t border-white/[0.08] flex items-center justify-between gap-2.5 text-xs animate-modal-in">
+          <div class="min-w-0 border-s-2 accent-border ps-2.5">
+            <span class="text-[10px] font-extrabold accent-text block truncate">↩ ${isAr ? 'الرد على' : 'Replying to'} ${escapeHTML(replyObj.author || '')}</span>
+            <p class="text-[11px] text-zinc-300 truncate">${escapeHTML(replyObj.text || '')}</p>
+          </div>
+          <button type="button" onclick="cancelChatReply()" class="w-7 h-7 rounded-full bg-white/[0.07] hover:bg-white/15 text-zinc-300 hover:text-white flex items-center justify-center text-xs shrink-0">✕</button>
+        </div>`;
+    }
+
+    function setChatReplyTarget(msgId) {
+      if (!activeChatId) return;
+      const room = activeChatType === 'group' ? state.groups[activeChatId] : state.chats[activeChatId];
+      const msg = room && Array.isArray(room.messages) ? room.messages.find(m => m.id === msgId) : null;
+      if (!msg) return;
+      const senderRec = (state.publicUsers || {})[msg.uid];
+      const sName = (senderRec && senderRec.name) || msg.author || 'User';
+      const previewText = msg.text || (msg.sharedWork ? (msg.sharedWork.titleAr || msg.sharedWork.titleEn || 'Work') : '...');
+      chatReplyTarget = { roomId: activeChatId, id: msg.id, author: sName, text: previewText.slice(0, 90) };
+      activeReactionPickerMsgId = null;
+      renderSocialHubBody();
+      setTimeout(() => document.getElementById('sh-msg-inp')?.focus(), 50);
+    }
+
+    function cancelChatReply() {
+      chatReplyTarget = null;
+      const slot = document.getElementById('sh-reply-banner-slot');
+      if (slot) slot.innerHTML = '';
+    }
+
+    function toggleReactionPicker(msgId) {
+      activeReactionPickerMsgId = (activeReactionPickerMsgId === msgId) ? null : msgId;
+      renderSocialHubBody();
+    }
+
+    async function toggleMessageReaction(msgId, emoji) {
+      const me = getActiveUser();
+      if (!me || !activeChatId) return;
+      const room = activeChatType === 'group' ? state.groups[activeChatId] : state.chats[activeChatId];
+      const msg = room && Array.isArray(room.messages) ? room.messages.find(m => m.id === msgId) : null;
+      if (!msg) return;
+
+      if (!msg.reactions || typeof msg.reactions !== 'object') msg.reactions = {};
+      const curList = Array.isArray(msg.reactions[emoji]) ? msg.reactions[emoji].slice() : [];
+      if (curList.includes(me.uid)) {
+        msg.reactions[emoji] = curList.filter(x => x !== me.uid);
+        if (!msg.reactions[emoji].length) delete msg.reactions[emoji];
+      } else {
+        curList.push(me.uid);
+        msg.reactions[emoji] = curList;
+      }
+      activeReactionPickerMsgId = null;
+      saveState();
+      renderSocialHubBody();
+
+      if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
+        try {
+          const colName = activeChatType === 'group' ? 'groups' : 'chats';
+          await fb.fsMod.setDoc(
+            fb.fsMod.doc(fb.db, colName, activeChatId, 'messages', msgId),
+            { reactions: msg.reactions },
+            { merge: true }
+          );
+        } catch {}
+      }
+    }
+
+    function scrollToChatMessage(msgId) {
+      if (!msgId) return;
+      const el = document.getElementById('sh-msg-' + msgId);
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.remove('sh-msg-highlight');
+      void el.offsetWidth;
+      el.classList.add('sh-msg-highlight');
+    }
+
+    function onChatBubbleTouchStart(msgId, e) {
+      const tPt = e && e.touches && e.touches[0];
+      if (!tPt) return;
+      _chatSwipeStartX = tPt.clientX;
+      _chatSwipeStartY = tPt.clientY;
+      clearTimeout(_chatBubbleHoldTimer);
+      _chatBubbleHoldTimer = setTimeout(() => {
+        try { if (navigator.vibrate) navigator.vibrate(14); } catch {}
+        toggleReactionPicker(msgId);
+      }, 420);
+    }
+
+    function onChatBubbleTouchMove() {
+      clearTimeout(_chatBubbleHoldTimer);
+    }
+
+    function onChatBubbleTouchEnd(msgId, e) {
+      clearTimeout(_chatBubbleHoldTimer);
+      const tPt = e && e.changedTouches && e.changedTouches[0];
+      if (!tPt) return;
+      const dx = tPt.clientX - _chatSwipeStartX;
+      const dy = Math.abs(tPt.clientY - _chatSwipeStartY);
+      if (Math.abs(dx) > 58 && dy < 44) {
+        try { if (navigator.vibrate) navigator.vibrate(10); } catch {}
+        setChatReplyTarget(msgId);
+      }
+    }
+
+    function handleChatTypingInput() {
+      if (activeChatType !== 'dm' || !activeChatId) return;
+      const me = getActiveUser();
+      if (!me || !fb.ready || !fb.db || !fb.fsMod || !fb.user || fb.user.isAnonymous) return;
+      const roomId = activeChatId;
+      const now = Date.now();
+      clearTimeout(_chatTypingIdleTimer);
+      _chatTypingIdleTimer = setTimeout(() => clearMyTypingStatus(roomId), 4200);
+      if (now - _chatTypingLastSent < 2400) return;
+      _chatTypingLastSent = now;
+      try {
+        fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chats', roomId), { typing: { [me.uid]: now } }, { merge: true }).catch(() => {});
+      } catch {}
+    }
+
+    function clearMyTypingStatus(roomId) {
+      clearTimeout(_chatTypingIdleTimer);
+      const me = getActiveUser();
+      if (!me || !roomId || !fb.ready || !fb.db || !fb.fsMod || !fb.user || fb.user.isAnonymous) return;
+      try {
+        fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chats', roomId), { typing: { [me.uid]: 0 } }, { merge: true }).catch(() => {});
+      } catch {}
+    }
+
+    // ---- UNIFIED NOTIFICATIONS ENGINE ----
+    function pushNotification(item) {
+      if (!item || !item.id) return;
+      if (!Array.isArray(state.notifications)) state.notifications = [];
+      if (state.notifications.some(n => n.id === item.id)) return;
+      const entry = {
+        id: item.id,
+        kind: item.kind || 'info',
+        icon: item.icon || '🔔',
+        titleAr: item.titleAr || '',
+        titleEn: item.titleEn || '',
+        bodyAr: item.bodyAr || '',
+        bodyEn: item.bodyEn || '',
+        workId: item.workId || '',
+        uid: item.uid || '',
+        groupId: item.groupId || '',
+        read: false,
+        ts: Date.now()
+      };
+      state.notifications.unshift(entry);
+      state.notifications = state.notifications.slice(0, 60);
+      saveState();
+      updateNotificationBadge();
+      if (!document.getElementById('notifications-overlay')?.classList.contains('hidden')) {
+        renderNotificationsCenter();
+      }
+    }
+
+    function getUnreadNotificationsCount() {
+      return (state.notifications || []).filter(n => n && !n.read).length;
+    }
+
+    function updateNotificationBadge() {
+      const badge = document.getElementById('hdr-notif-badge');
+      if (!badge) return;
+      const cnt = getUnreadNotificationsCount();
+      if (cnt > 0) {
+        badge.textContent = cnt > 99 ? '99+' : String(cnt);
+        badge.classList.remove('hidden');
+        badge.classList.add('flex');
+      } else {
+        badge.classList.add('hidden');
+        badge.classList.remove('flex');
+      }
+    }
+
+    function openNotificationsCenter() {
+      document.getElementById('ios-floating-dock')?.classList.add('dock-hidden');
+      document.getElementById('notifications-overlay')?.classList.remove('hidden');
+      lockBodyScroll();
+      renderNotificationsCenter();
+    }
+
+    function closeNotificationsCenter() {
+      document.getElementById('notifications-overlay')?.classList.add('hidden');
+      document.getElementById('ios-floating-dock')?.classList.remove('dock-hidden');
+      unlockBodyScrollIfNoneOpen();
+    }
+
+    function setNotificationFilter(f) {
+      notifFilter = f === 'unread' ? 'unread' : 'all';
+      renderNotificationsCenter();
+    }
+
+    function markAllNotificationsRead() {
+      (state.notifications || []).forEach(n => { if (n) n.read = true; });
+      saveState(); syncUserCloudProfile();
+      updateNotificationBadge();
+      renderNotificationsCenter();
+    }
+
+    function clearAllNotifications() {
+      state.notifications = [];
+      saveState(); syncUserCloudProfile();
+      updateNotificationBadge();
+      renderNotificationsCenter();
+      showToast(state.lang === 'ar' ? 'تم مسح الإشعارات' : 'Notifications cleared');
+    }
+
+    function openNotificationTarget(notifId) {
+      const n = (state.notifications || []).find(x => x && x.id === notifId);
+      if (!n) return;
+      n.read = true;
+      saveState(); syncUserCloudProfile();
+      updateNotificationBadge();
+      closeNotificationsCenter();
+      if (n.workId) openDetailModal(n.workId);
+      else if (n.uid) openPublicProfile(n.uid);
+      else if (n.groupId) { openSocialHub('groups'); openChatRoom('group', n.groupId); }
+    }
+
+    function renderNotificationsCenter() {
+      const isAr = state.lang === 'ar';
+      const isRtlDir = document.documentElement.dir === 'rtl';
+      const arrow = isRtlDir ? 'M9 5l7 7-7 7' : 'M15 19l-7-7 7-7';
+      const backBtn = document.getElementById('notif-back-btn');
+      if (backBtn) backBtn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${arrow}"/></svg><span>${t('back')}</span>`;
+      const tEl = document.getElementById('notif-title');
+      if (tEl) tEl.textContent = isAr ? 'مركز الإشعارات' : 'Notifications';
+      const mBtn = document.getElementById('notif-markall-btn');
+      if (mBtn) mBtn.textContent = isAr ? 'قراءة الكل ✓' : 'Mark all read';
+      const cBtn = document.getElementById('notif-clear-btn');
+      if (cBtn) cBtn.textContent = isAr ? 'مسح' : 'Clear';
+
+      const body = document.getElementById('notifications-body');
+      if (!body) return;
+      const all = state.notifications || [];
+      const unreadCnt = all.filter(n => !n.read).length;
+      const list = notifFilter === 'unread' ? all.filter(n => !n.read) : all;
+
+      body.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div class="inline-flex items-center p-1 rounded-xl bg-[#12141c] border border-white/[0.08] gap-1">
+            <button type="button" onclick="setNotificationFilter('all')" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold ${notifFilter === 'all' ? 'accent-bg text-white' : 'text-zinc-400 hover:text-white'}">${isAr ? 'الكل' : 'All'} (${all.length})</button>
+            <button type="button" onclick="setNotificationFilter('unread')" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold ${notifFilter === 'unread' ? 'accent-bg text-white' : 'text-zinc-400 hover:text-white'}">${isAr ? 'غير مقروءة' : 'Unread'} (${unreadCnt})</button>
+          </div>
+          <span class="text-[11px] text-zinc-500">${isAr ? 'فصول جديدة، متابعون، وردود' : 'Releases, followers & replies'}</span>
+        </div>
+
+        ${list.length ? `
+          <div class="space-y-2">
+            ${list.map(n => `
+              <button type="button" onclick="openNotificationTarget('${escapeHTML(n.id)}')" class="w-full text-start p-3.5 rounded-2xl border transition active:scale-[0.99] flex items-start gap-3 ${n.read ? 'bg-[#12141c]/65 border-white/[0.06] opacity-80' : 'surface-panel accent-border/40 shadow-lg'}">
+                <span class="w-10 h-10 rounded-2xl ${n.read ? 'bg-white/[0.05]' : 'accent-soft-bg'} border border-white/10 flex items-center justify-center text-lg shrink-0">${escapeHTML(n.icon || '🔔')}</span>
+                <div class="min-w-0 flex-1 space-y-0.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <h4 class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHTML(isAr ? (n.titleAr || n.titleEn) : (n.titleEn || n.titleAr))}</h4>
+                    <span class="text-[10px] text-zinc-500 shrink-0">${timeAgo(n.ts)}</span>
+                  </div>
+                  <p class="text-xs text-zinc-300 leading-relaxed line-clamp-2">${escapeHTML(isAr ? (n.bodyAr || n.bodyEn) : (n.bodyEn || n.bodyAr))}</p>
+                </div>
+                ${!n.read ? '<span class="w-2.5 h-2.5 rounded-full accent-bg shrink-0 mt-1.5"></span>' : ''}
+              </button>`).join('')}
+          </div>` : `
+          <div class="surface-panel rounded-2xl p-10 text-center space-y-2.5">
+            <div class="w-14 h-14 mx-auto rounded-3xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-2xl">🔔</div>
+            <h3 class="text-sm font-extrabold text-white">${isAr ? 'لا توجد إشعارات حالياً' : 'No notifications yet'}</h3>
+            <p class="text-xs text-zinc-400 max-w-xs mx-auto leading-relaxed">${isAr ? 'ستصلك هنا تنبيهات المتابعين الجدد، الردود على تعليقاتك، وأي فصل أو حلقة جديدة لأعمال مكتبتك.' : 'You will get alerts here for new followers, replies, and new chapters or episodes for works in your library.'}</p>
+          </div>`}`;
+    }
+
+    // ---- GROUP WATCH PARTY ENGINE (SYNCED PLAY / PAUSE / SEEK + LIVE GROUP CHAT) ----
+    let wpHlsInstance = null;
+    let wpVideoEl = null;
+    let wpCollapsed = false;
+    let wpSuppressLocalPush = false;
+    let wpPickerGroupId = null;
+    let wpPickerAnimeId = '';
+
+    function destroyWatchPartyMedia() {
+      if (wpHlsInstance) { try { wpHlsInstance.destroy(); } catch {} wpHlsInstance = null; }
+      if (wpVideoEl) { try { wpVideoEl.pause(); wpVideoEl.removeAttribute('src'); wpVideoEl.load(); } catch {} wpVideoEl = null; }
+    }
+
+    function openWatchPartyPicker(groupId) {
+      wpPickerGroupId = groupId || activeChatId;
+      const modal = document.getElementById('watch-party-picker-modal');
+      if (!modal || !wpPickerGroupId) return;
+      const isAr = state.lang === 'ar';
+      const tEl = document.getElementById('wp-picker-title');
+      const sEl = document.getElementById('wp-picker-sub');
+      if (tEl) tEl.textContent = isAr ? '🎬 مشاهدة جماعية (Watch Party)' : '🎬 Group Watch Party';
+      if (sEl) sEl.textContent = isAr ? 'تتزامن الحلقة لحظياً بين جميع أعضاء المجموعة مع الشات الحي' : 'Sync playback in real-time with everyone in this group';
+      modal.classList.remove('hidden');
+      renderWatchPartyPickerBody();
+    }
+
+    function closeWatchPartyPicker() {
+      document.getElementById('watch-party-picker-modal')?.classList.add('hidden');
+    }
+
+    function selectWatchPartyAnime(animeId) {
+      wpPickerAnimeId = animeId;
+      renderWatchPartyPickerBody();
+    }
+
+    function renderWatchPartyPickerBody() {
+      const body = document.getElementById('wp-picker-body');
+      if (!body) return;
+      const isAr = state.lang === 'ar';
+      const allAnime = getAllManga().filter(w => w.format === 'anime' && Array.isArray(state.animeEpisodes && state.animeEpisodes[w.id]) && state.animeEpisodes[w.id].length > 0);
+      if (!allAnime.length) {
+        body.innerHTML = `
+          <div class="p-6 rounded-2xl bg-[#0a0b0f] border border-white/10 text-center space-y-2">
+            <span class="text-3xl block">🎬</span>
+            <p class="text-xs font-bold text-white">${isAr ? 'لا توجد حلقات أنمي مرفوعة بعد' : 'No anime episodes available yet'}</p>
+            <p class="text-[11px] text-zinc-400">${isAr ? 'بمجرد إضافة حلقات من لوحة المالك ستظهر هنا لبدء المشاهدة الجماعية.' : 'Once episodes are added, you can start a synced Watch Party here.'}</p>
+          </div>`;
+        return;
+      }
+      if (!wpPickerAnimeId || !allAnime.some(a => a.id === wpPickerAnimeId)) wpPickerAnimeId = allAnime[0].id;
+      const eps = ((state.animeEpisodes && state.animeEpisodes[wpPickerAnimeId]) || []).slice().sort((a, b) => Number(a.number) - Number(b.number));
+      const room = state.groups[wpPickerGroupId];
+      const hasLive = Boolean(room && room.watchParty && room.watchParty.active);
+
+      body.innerHTML = `
+        <div class="space-y-3 text-xs">
+          <div class="space-y-1.5">
+            <label class="font-bold text-zinc-300 block">${isAr ? 'اختر الأنمي:' : 'Select Anime:'}</label>
+            <select id="wp-anime-sel" onchange="selectWatchPartyAnime(this.value)" class="w-full bg-[#0a0b0f] border border-white/15 rounded-xl px-3 py-2.5 text-xs font-bold text-white">
+              ${allAnime.map(a => `<option value="${escapeHTML(a.id)}"${a.id === wpPickerAnimeId ? ' selected' : ''}>${escapeHTML(loc(a.title))}</option>`).join('')}
+            </select>
+          </div>
+          <div class="space-y-1.5">
+            <label class="font-bold text-zinc-300 block">${isAr ? 'اختر الحلقة:' : 'Select Episode:'}</label>
+            <select id="wp-ep-sel" class="w-full bg-[#0a0b0f] border border-white/15 rounded-xl px-3 py-2.5 text-xs font-bold text-white">
+              ${eps.map(ep => `<option value="${escapeHTML(ep.id)}">${t('episode')} ${escapeHTML(ep.number)}${ep.title ? ' — ' + escapeHTML(ep.title) : ''}</option>`).join('')}
+            </select>
+          </div>
+          <button type="button" onclick="launchGroupWatchParty()" class="w-full py-3 rounded-xl accent-bg text-white text-xs sm:text-sm font-extrabold shadow-lg active:scale-95">🎬 ${isAr ? 'بدء المشاهدة الجماعية الآن' : 'Start Watch Party Now'}</button>
+          ${hasLive ? `<button type="button" onclick="endGroupWatchParty('${escapeHTML(wpPickerGroupId)}');closeWatchPartyPicker();" class="w-full py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-bold">${isAr ? 'إيقاف جلسة المشاهدة الحالية' : 'End Active Watch Party'}</button>` : ''}
+        </div>`;
+    }
+
+    async function launchGroupWatchParty() {
+      const groupId = wpPickerGroupId || activeChatId;
+      const animeId = document.getElementById('wp-anime-sel')?.value;
+      const episodeId = document.getElementById('wp-ep-sel')?.value;
+      const me = getActiveUser();
+      if (!groupId || !animeId || !episodeId || !me) return;
+      const anime = getAllManga().find(w => w.id === animeId);
+      const ep = ((state.animeEpisodes && state.animeEpisodes[animeId]) || []).find(e => e.id === episodeId);
+      if (!anime || !ep) return;
+
+      const wpObj = {
+        active: true,
+        animeId,
+        episodeId,
+        animeTitle: loc(anime.title),
+        episodeNumber: ep.number,
+        serverIdx: 0,
+        qualityIdx: 0,
+        isPlaying: false,
+        currentTime: 0,
+        hostUid: me.uid,
+        hostName: me.name,
+        updatedAt: Date.now()
+      };
+      wpCollapsed = false;
+      if (state.groups[groupId]) state.groups[groupId].watchParty = wpObj;
+      saveState();
+      closeWatchPartyPicker();
+      await pushWatchPartyState(groupId, wpObj);
+      await sendSocialMessage(null, {
+        roomType: 'group',
+        roomId: groupId,
+        text: state.lang === 'ar'
+          ? `🎬 بدأ ${me.name} جلسة مشاهدة جماعية: ${loc(anime.title)} — الحلقة ${ep.number}`
+          : `🎬 ${me.name} started a Watch Party: ${loc(anime.title)} — Episode ${ep.number}`
+      });
+      renderSocialHubBody();
+    }
+
+    async function pushWatchPartyState(groupId, wpObj) {
+      if (!groupId) return;
+      if (state.groups[groupId]) state.groups[groupId].watchParty = wpObj;
+      saveState();
+      if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
+        try {
+          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groups', groupId), { watchParty: wpObj, updatedAt: Date.now() }, { merge: true });
+        } catch {}
+      }
+    }
+
+    async function endGroupWatchParty(groupId) {
+      destroyWatchPartyMedia();
+      const closedWp = { active: false, updatedAt: Date.now() };
+      await pushWatchPartyState(groupId, closedWp);
+      if (isSocialHubOpen()) renderSocialHubBody();
+      showToast(state.lang === 'ar' ? 'تم إنهاء جلسة المشاهدة الجماعية' : 'Watch Party ended');
+    }
+
+    function toggleWatchPartyCollapse() {
+      wpCollapsed = !wpCollapsed;
+      const stage = document.getElementById('wp-video-stage');
+      if (stage) stage.classList.toggle('hidden', wpCollapsed);
+      const btn = document.getElementById('wp-collapse-btn');
+      if (btn) btn.textContent = wpCollapsed ? (state.lang === 'ar' ? 'إظهار' : 'Show') : (state.lang === 'ar' ? 'طيّ' : 'Hide');
+    }
+
+    function renderWatchPartyTheaterShellHTML(groupId, wp, wpKey, isAr) {
+      return `
+        <div id="wp-theater-shell" data-wp-key="${escapeHTML(wpKey)}" class="shrink-0 border-b border-white/15 bg-[#07080d]">
+          <div class="px-3 py-2 flex items-center justify-between gap-2 bg-gradient-to-r from-violet-600/20 via-[#12141c] to-rose-600/20 border-b border-white/[0.08]">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse shrink-0"></span>
+              <div class="min-w-0">
+                <p class="text-[11px] font-extrabold text-white truncate">🎬 ${escapeHTML(wp.animeTitle || 'Watch Party')} — ${t('episode')} ${escapeHTML(wp.episodeNumber || 1)}</p>
+                <p id="wp-sync-status" class="text-[10px] text-zinc-400 truncate">${isAr ? `بواسطة ${escapeHTML(wp.hostName || '')} • متزامن` : `Hosted by ${escapeHTML(wp.hostName || '')} • Synced`}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0 text-[10px]">
+              <button type="button" onclick="manualResyncWatchParty('${escapeHTML(groupId)}')" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold active:scale-95">🔄 ${isAr ? 'مزامنة' : 'Sync'}</button>
+              <button type="button" id="wp-collapse-btn" onclick="toggleWatchPartyCollapse()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 font-bold active:scale-95">${wpCollapsed ? (isAr ? 'إظهار' : 'Show') : (isAr ? 'طيّ' : 'Hide')}</button>
+              <button type="button" onclick="endGroupWatchParty('${escapeHTML(groupId)}')" class="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 font-bold active:scale-95">✕</button>
+            </div>
+          </div>
+          <div id="wp-video-stage" class="${wpCollapsed ? 'hidden' : ''}"></div>
+        </div>`;
+    }
+
+    function mountWatchPartyVideo(groupId, wp) {
+      destroyWatchPartyMedia();
+      const stage = document.getElementById('wp-video-stage');
+      if (!stage || !wp || !wp.active) return;
+      const eps = (state.animeEpisodes && state.animeEpisodes[wp.animeId]) || [];
+      const ep = eps.find(e => e.id === wp.episodeId);
+      const srv = ep && ep.servers ? (ep.servers[wp.serverIdx || 0] || ep.servers[0]) : null;
+      const quals = srv && srv.qualities ? srv.qualities.filter(q => sanitizeURL(q.url)) : [];
+      const qObj = quals[wp.qualityIdx || 0] || quals[0];
+      const info = classifyVideoUrl(qObj ? qObj.url : '');
+
+      if (info.kind === 'invalid') {
+        stage.innerHTML = `<div class="w-full h-full flex items-center justify-center p-4 text-xs text-zinc-400">${state.lang === 'ar' ? 'تعذر تحميل رابط الحلقة' : 'Invalid episode stream'}</div>`;
+        return;
+      }
+      if (info.kind === 'iframe') {
+        stage.innerHTML = `<iframe src="${escapeHTML(info.src)}" allowfullscreen allow="autoplay; fullscreen" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"></iframe>`;
+        return;
+      }
+
+      stage.innerHTML = `<video id="wp-video-el" controls playsinline webkit-playsinline preload="metadata"></video>`;
+      const vid = document.getElementById('wp-video-el');
+      wpVideoEl = vid;
+
+      const onReady = () => syncWatchPartyRemoteState(wp);
+      if (info.kind === 'hls') {
+        if (vid.canPlayType('application/vnd.apple.mpegurl')) {
+          vid.src = info.src;
+          vid.addEventListener('loadedmetadata', onReady, { once: true });
+        } else if (window.Hls && window.Hls.isSupported()) {
+          wpHlsInstance = new window.Hls();
+          wpHlsInstance.loadSource(info.src);
+          wpHlsInstance.attachMedia(vid);
+          wpHlsInstance.on(window.Hls.Events.MANIFEST_PARSED, onReady);
+        } else {
+          vid.src = info.src;
+          vid.addEventListener('loadedmetadata', onReady, { once: true });
+        }
+      } else {
+        vid.src = info.src;
+        vid.addEventListener('loadedmetadata', onReady, { once: true });
+      }
+
+      const broadcastSync = (playingState) => {
+        if (wpSuppressLocalPush) return;
+        const g = state.groups[groupId];
+        if (!g || !g.watchParty || !g.watchParty.active) return;
+        const nextWp = Object.assign({}, g.watchParty, {
+          isPlaying: playingState,
+          currentTime: vid.currentTime || 0,
+          updatedAt: Date.now()
+        });
+        pushWatchPartyState(groupId, nextWp);
+      };
+
+      vid.addEventListener('play', () => broadcastSync(true));
+      vid.addEventListener('pause', () => broadcastSync(false));
+      vid.addEventListener('seeked', () => broadcastSync(!vid.paused));
+    }
+
+    function syncWatchPartyRemoteState(wp) {
+      if (!wp || !wp.active || !wpVideoEl) return;
+      const vid = wpVideoEl;
+      const elapsed = wp.isPlaying ? Math.max(0, (Date.now() - Number(wp.updatedAt || Date.now())) / 1000) : 0;
+      const targetTime = Math.max(0, Number(wp.currentTime || 0) + elapsed);
+      wpSuppressLocalPush = true;
+      try {
+        if (isFinite(vid.duration) && Math.abs((vid.currentTime || 0) - targetTime) > 1.8) {
+          vid.currentTime = Math.min(Math.max(0, vid.duration - 1), targetTime);
+        }
+        if (wp.isPlaying && vid.paused) vid.play().catch(() => {});
+        else if (!wp.isPlaying && !vid.paused) vid.pause();
+      } catch {}
+      setTimeout(() => { wpSuppressLocalPush = false; }, 450);
+    }
+
+    function manualResyncWatchParty(groupId) {
+      const g = state.groups[groupId];
+      if (g && g.watchParty && g.watchParty.active) {
+        syncWatchPartyRemoteState(g.watchParty);
+        showToast(state.lang === 'ar' ? '🔄 تمت مزامنة التوقيت مع المجموعة' : '🔄 Synced with group');
+      }
+    }
 
     // -----------------------------------------------------------------------
     // 21. SAYRØ TASTE FLEX CARD (CANVAS GENERATOR) & TASTE MATCH % ENGINE
