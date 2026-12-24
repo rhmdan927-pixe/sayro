@@ -2566,7 +2566,7 @@
 
     function isCloudOwner() {
       const em = (fb.user && fb.user.email ? fb.user.email : '').toLowerCase();
-      return Boolean(em && em === OWNER_EMAIL.toLowerCase());
+      return Boolean(em && em === OWNER_EMAIL.toLowerCase() && fb.user && fb.user.emailVerified === true);
     }
 
     function applyCloudCatalogDoc(data) {
@@ -2832,6 +2832,9 @@
                 renderCurrentView();
               }
             } catch {}
+            Object.entries(state.sayroRatings || {}).forEach(([mid, r]) => {
+              if (r && r.votes) recomputeRatingFromVotes(mid, r.votes);
+            });
             syncPublicUserRecord();
             subscribeAuthenticatedCloud(user);
           } else {
@@ -4108,16 +4111,63 @@
       saveState(); syncUserCloudProfile(); syncPublicUserRecord(); renderNavMenus();
       showToast(status ? t('inLibrary') : t('delete'));
     }
-    function rateWorkSayro(mangaId, score) {
-      const cur = state.sayroRatings[mangaId] || { sum: 0, count: 0, userScore: null };
-      if (cur.userScore) { cur.sum = cur.sum - cur.userScore + score; }
-      else { cur.sum += score; cur.count += 1; }
-      cur.userScore = score;
-      state.sayroRatings[mangaId] = cur;
+    const SEED_SAYRO_RATINGS = {
+      'death-note': { sum: 94, count: 10 },
+      'berserk': { sum: 97, count: 10 },
+      'chainsaw-man': { sum: 91, count: 10 },
+      'solo-leveling': { sum: 92, count: 10 },
+      'vagabond': { sum: 95, count: 10 }
+    };
+
+    function recomputeRatingFromVotes(mangaId, votesMap) {
+      const seed = SEED_SAYRO_RATINGS[mangaId] || { sum: 0, count: 0 };
+      let sum = seed.sum;
+      let count = seed.count;
+      const me = getActiveUser();
+      let userScore = null;
+      if (votesMap && typeof votesMap === 'object') {
+        Object.entries(votesMap).forEach(([uid, val]) => {
+          const n = Math.round(Number(val));
+          if (n >= 1 && n <= 10) {
+            sum += n;
+            count += 1;
+            if (me && uid === me.uid) userScore = n;
+          }
+        });
+      }
+      state.sayroRatings[mangaId] = { sum, count, userScore, votes: votesMap || {} };
+    }
+
+    async function rateWorkSayro(mangaId, score) {
+      const cleanScore = Math.max(1, Math.min(10, Math.round(Number(score) || 0)));
+      if (!cleanScore) return;
+      if (!fb.user || fb.user.isAnonymous) {
+        showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً ليُحفظ تقييمك ويظهر للمجتمع' : 'Sign in first to save your SAYRØ rating', 'danger');
+        return;
+      }
+      const prev = state.sayroRatings[mangaId] ? Object.assign({}, state.sayroRatings[mangaId]) : { sum: 0, count: 0, userScore: null, votes: {} };
+      const nextVotes = Object.assign({}, prev.votes || {}, { [fb.user.uid]: cleanScore });
+      recomputeRatingFromVotes(mangaId, nextVotes);
       saveState();
-      showToast(`${t('sayroRating')}: ${score}/10`);
-      // Partial DOM update ONLY for #detail-rating-box (ZERO Similar Works flicker!)
       updateDetailRatingBox(mangaId);
+      showToast(`${t('sayroRating')}: ${cleanScore}/10`);
+
+      if (fb.ready && fb.db && fb.fsMod) {
+        try {
+          await fb.fsMod.setDoc(
+            fb.fsMod.doc(fb.db, 'ratings', String(mangaId)),
+            { votes: { [fb.user.uid]: cleanScore }, updatedAt: Date.now() },
+            { merge: true }
+          );
+          syncPublicUserRecord();
+        } catch (err) {
+          state.sayroRatings[mangaId] = prev;
+          saveState();
+          updateDetailRatingBox(mangaId);
+          logSiteError('Rating Sync', (err && (err.code || err.message)) || 'Failed to save rating');
+          showToast(state.lang === 'ar' ? 'تعذر حفظ التقييم في السحابة (تحقق من قواعد Firestore)' : 'Failed to save rating to cloud', 'danger');
+        }
+      }
     }
 
     function submitRecommendation(mangaId) {
@@ -4224,52 +4274,103 @@
       }
     }
 
-    function postScopedComment(scope, targetId, inputId, spoilerId) {
+    async function syncCommentCloudUpdate(c, fields) {
+      if (!fb.ready || !fb.db || !fb.fsMod || !fb.user || fb.user.isAnonymous || !c || !c.id) return;
+      try {
+        await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'comments', String(c.id)), Object.assign({}, fields, { updatedAt: Date.now() }));
+      } catch (err) {
+        if (err && err.code === 'not-found') {
+          try {
+            await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'comments', String(c.id)), Object.assign({}, c, fields, { updatedAt: Date.now() }));
+            return;
+          } catch (e2) { err = e2; }
+        }
+        logSiteError('Comment Sync', (err && (err.code || err.message)) || 'Failed to sync comment');
+      }
+    }
+
+    async function postScopedComment(scope, targetId, inputId, spoilerId) {
       const inp = document.getElementById(inputId);
       const sp = document.getElementById(spoilerId);
       const text = (inp ? inp.value.trim() : '').slice(0, 1000);
       if (!text) return;
+      if (!fb.user || fb.user.isAnonymous) {
+        showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً لنشر تعليقك مع المجتمع' : 'Sign in first to post comments', 'danger');
+        return;
+      }
       if (Date.now() - lastCommentPostedAt < 400) return;
       lastCommentPostedAt = Date.now();
       const u = getActiveUser();
       const prof = state.userProfile || {};
       const bucket = getCommentBucket(scope, targetId);
-      bucket.unshift({
-        id: scope.charAt(0) + 'c-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-        author: u ? u.name : (state.lang === 'ar' ? 'زائر سايرو' : 'SAYRØ Guest'),
-        uid: u ? u.uid : 'guest',
+      const now = Date.now();
+      const newComment = {
+        id: scope.charAt(0) + 'c-' + now + '-' + Math.random().toString(36).slice(2, 6),
+        scope,
+        targetId: String(targetId),
+        author: u ? u.name : 'SAYRØ Reader',
+        uid: fb.user.uid,
         avatarUrl: sanitizeURL(prof.avatarUrl || ''),
         avatarEmoji: prof.avatarEmoji || '⚡',
         avatarBg: prof.avatarBg || '#e11d48',
         text,
         spoiler: Boolean(sp && sp.checked),
         likes: 0,
+        likedBy: [],
         replies: [],
-        ts: Date.now()
-      });
+        pinned: false,
+        ts: now,
+        updatedAt: now
+      };
+      bucket.unshift(newComment);
       if (inp) inp.value = '';
       if (sp) sp.checked = false;
       saveState();
       refreshCommentScope(scope, targetId);
+
+      if (fb.ready && fb.db && fb.fsMod) {
+        try {
+          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'comments', newComment.id), newComment);
+        } catch (err) {
+          const idx = bucket.findIndex(x => x.id === newComment.id);
+          if (idx >= 0) bucket.splice(idx, 1);
+          saveState();
+          refreshCommentScope(scope, targetId);
+          logSiteError('Post Comment', (err && (err.code || err.message)) || 'Failed to publish comment');
+          showToast(state.lang === 'ar' ? 'تعذر نشر التعليق في السحابة (تحقق من قواعد Firestore)' : 'Failed to publish comment', 'danger');
+        }
+      }
     }
 
-    function toggleCommentLike(scope, targetId, cid, replyId) {
+    async function toggleCommentLike(scope, targetId, cid, replyId) {
+      if (!fb.user || fb.user.isAnonymous) {
+        showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً للتفاعل مع التعليقات' : 'Sign in first to like comments', 'danger');
+        return;
+      }
       const bucket = getCommentBucket(scope, targetId);
       const c = bucket.find(x => x.id === cid);
       if (!c) return;
+      const uid = fb.user.uid;
       const targetObj = replyId ? ((c.replies || []).find(r => r.id === replyId)) : c;
       if (!targetObj) return;
       const likeKey = replyId ? `${cid}__${replyId}` : cid;
       if (!state.likedComments) state.likedComments = {};
-      if (state.likedComments[likeKey]) {
+      if (!Array.isArray(targetObj.likedBy)) targetObj.likedBy = [];
+      const already = targetObj.likedBy.includes(uid) || Boolean(state.likedComments[likeKey]);
+      if (already) {
         delete state.likedComments[likeKey];
-        targetObj.likes = Math.max(0, (targetObj.likes || 0) - 1);
+        targetObj.likedBy = targetObj.likedBy.filter(x => x !== uid);
+        targetObj.likes = Math.max(0, targetObj.likedBy.length);
       } else {
         state.likedComments[likeKey] = true;
-        targetObj.likes = (targetObj.likes || 0) + 1;
+        targetObj.likedBy.push(uid);
+        targetObj.likes = targetObj.likedBy.length;
       }
       saveState(); syncUserCloudProfile();
       refreshCommentScope(scope, targetId);
+      await syncCommentCloudUpdate(c, replyId
+        ? { replies: c.replies || [] }
+        : { likes: c.likes, likedBy: c.likedBy });
     }
 
     function toggleReplyForm(scope, targetId, cid) {
@@ -4278,63 +4379,71 @@
       refreshCommentScope(scope, targetId);
     }
 
-    function submitCommentReply(scope, targetId, cid, inputId, spoilerId) {
+    async function submitCommentReply(scope, targetId, cid, inputId, spoilerId) {
       const inp = document.getElementById(inputId);
       const sp = document.getElementById(spoilerId);
-      const text = inp ? inp.value.trim() : '';
+      const text = (inp ? inp.value.trim() : '').slice(0, 800);
       if (!text) return;
+      if (!fb.user || fb.user.isAnonymous) {
+        showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً للرد على التعليقات' : 'Sign in first to reply', 'danger');
+        return;
+      }
       const bucket = getCommentBucket(scope, targetId);
       const c = bucket.find(x => x.id === cid);
       if (!c) return;
       if (!Array.isArray(c.replies)) c.replies = [];
       const u = getActiveUser();
       const prof = state.userProfile || {};
-      c.replies.push({
+      const replyObj = {
         id: 'rep-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-        author: u ? u.name : (state.lang === 'ar' ? 'زائر سايرو' : 'SAYRØ Guest'),
-        uid: u ? u.uid : 'guest',
+        author: u ? u.name : 'SAYRØ Reader',
+        uid: fb.user.uid,
         avatarUrl: sanitizeURL(prof.avatarUrl || ''),
         avatarEmoji: prof.avatarEmoji || '⚡',
         avatarBg: prof.avatarBg || '#e11d48',
         text,
         spoiler: Boolean(sp && sp.checked),
         likes: 0,
+        likedBy: [],
         ts: Date.now()
-      });
-      if (c.uid && (!u || c.uid !== u.uid)) {
-        pushNotification({
-          id: 'notif_rep_' + Date.now(),
-          kind: 'reply',
-          icon: '💬',
-          titleAr: `رد جديد على تعليقك`,
-          titleEn: `New reply on a comment`,
-          bodyAr: `${u ? u.name : 'زائر'}: ${text.slice(0, 70)}`,
-          bodyEn: `${u ? u.name : 'Guest'}: ${text.slice(0, 70)}`,
-          workId: scope === 'work' ? targetId : ''
-        });
-      }
+      };
+      c.replies.push(replyObj);
       activeReplyTarget = null;
       saveState();
       refreshCommentScope(scope, targetId);
+      await syncCommentCloudUpdate(c, { replies: c.replies });
     }
 
-    function deleteScopedComment(scope, targetId, cid, replyId) {
+    async function deleteScopedComment(scope, targetId, cid, replyId) {
       const bucket = getCommentBucket(scope, targetId);
       if (replyId) {
         const c = bucket.find(x => x.id === cid);
-        if (c && Array.isArray(c.replies)) c.replies = c.replies.filter(r => r.id !== replyId);
+        if (c && Array.isArray(c.replies)) {
+          c.replies = c.replies.filter(r => r.id !== replyId);
+          saveState();
+          refreshCommentScope(scope, targetId);
+          await syncCommentCloudUpdate(c, { replies: c.replies });
+        }
       } else {
         const idx = bucket.findIndex(x => x.id === cid);
         if (idx >= 0) bucket.splice(idx, 1);
+        saveState();
+        refreshCommentScope(scope, targetId);
+        if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
+          try { await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'comments', String(cid))); } catch {}
+        }
       }
-      saveState();
-      refreshCommentScope(scope, targetId);
     }
 
-    function togglePinComment(scope, targetId, cid) {
-      if (!ownerUnlocked) return;
+    async function togglePinComment(scope, targetId, cid) {
+      if (!ownerUnlocked || !isCloudOwner()) return;
       const c = getCommentBucket(scope, targetId).find(x => x.id === cid);
-      if (c) { c.pinned = !c.pinned; saveState(); refreshCommentScope(scope, targetId); }
+      if (c) {
+        c.pinned = !c.pinned;
+        saveState();
+        refreshCommentScope(scope, targetId);
+        await syncCommentCloudUpdate(c, { pinned: Boolean(c.pinned) });
+      }
     }
 
     function renderCommentThreadHTML(scope, targetId, compact = false) {
@@ -4356,7 +4465,7 @@
         ${sortTabsHTML}
         <div class="space-y-2.5">
           ${list.map(c => {
-            const liked = Boolean(state.likedComments && state.likedComments[c.id]);
+            const liked = Boolean((u && Array.isArray(c.likedBy) && c.likedBy.includes(u.uid)) || (state.likedComments && state.likedComments[c.id]));
             const replies = Array.isArray(c.replies) ? c.replies : [];
             const replyKey = `${scope}:${targetId}:${c.id}`;
             const isReplying = activeReplyTarget === replyKey;
@@ -4392,7 +4501,7 @@
                 ${replies.length ? `
                   <div class="pt-2 ps-3.5 border-s-2 border-white/10 space-y-2">
                     ${replies.map(r => {
-                      const rLiked = Boolean(state.likedComments && state.likedComments[`${c.id}__${r.id}`]);
+                      const rLiked = Boolean((u && Array.isArray(r.likedBy) && r.likedBy.includes(u.uid)) || (state.likedComments && state.likedComments[`${c.id}__${r.id}`]));
                       const canDelR = ownerUnlocked || (u && u.uid === r.uid) || r.uid === 'guest';
                       return `
                         <div class="p-2.5 rounded-xl bg-[#0a0b0f]/80 border border-white/[0.06] space-y-1">
@@ -7241,7 +7350,10 @@
       if (!isCloudOwner()) {
         ownerUnlocked = false;
         updateOwnerQuickBadge();
-        showToast(state.lang === 'ar' ? 'سجّل الدخول بحساب المالك الموثّق أولاً' : 'Sign in with verified owner account first', 'danger');
+        const isUnverifiedOwner = Boolean(fb.user && fb.user.email && fb.user.email.toLowerCase() === OWNER_EMAIL.toLowerCase() && !fb.user.emailVerified);
+        showToast(isUnverifiedOwner
+          ? (state.lang === 'ar' ? 'أكّد بريد المالك أولاً من «حسابي ← الحساب والمزامنة» ثم اضغط تحقّق الآن' : 'Verify owner email first in Account tab, then tap Check Now')
+          : (state.lang === 'ar' ? 'سجّل الدخول بحساب المالك الموثّق أولاً' : 'Sign in with verified owner account first'), 'danger');
         switchView('profile');
         setProfileTab('account');
         return;
@@ -8465,6 +8577,86 @@
           tryResolvePendingDeepLink();
           if (currentView === 'profile') renderProfileView();
           if (!document.getElementById('social-hub-overlay')?.classList.contains('hidden') && !activeChatId) renderSocialHubBody();
+        });
+      } catch {}
+      try {
+        fb.fsMod.onSnapshot(fb.fsMod.collection(fb.db, 'ratings'), (snap) => {
+          snap.forEach(d => {
+            const data = d.data();
+            if (data && data.votes && typeof data.votes === 'object') {
+              recomputeRatingFromVotes(d.id, data.votes);
+            }
+          });
+          saveState();
+          if (currentDetailId && !document.getElementById('detail-modal')?.classList.contains('hidden')) {
+            updateDetailRatingBox(currentDetailId);
+          }
+        });
+      } catch {}
+      try {
+        let commentsCloudInit = false;
+        fb.fsMod.onSnapshot(fb.fsMod.collection(fb.db, 'comments'), (snap) => {
+          const prevReplyCounts = {};
+          [state.workComments || {}, state.chapterComments || {}, state.episodeComments || {}].forEach(map => {
+            Object.values(map).forEach(arr => {
+              (arr || []).forEach(x => { if (x && x.id) prevReplyCounts[x.id] = Array.isArray(x.replies) ? x.replies.length : 0; });
+            });
+          });
+
+          const nextWork = {};
+          const nextCh = {};
+          const nextEp = {};
+          const meNow = getActiveUser();
+
+          snap.forEach(d => {
+            const c = Object.assign({}, d.data(), { id: d.id });
+            if (!c || !c.scope || !c.targetId) return;
+            const bucketMap = c.scope === 'chapter' ? nextCh : (c.scope === 'episode' ? nextEp : nextWork);
+            if (!bucketMap[c.targetId]) bucketMap[c.targetId] = [];
+            bucketMap[c.targetId].push(c);
+
+            if (commentsCloudInit && meNow && c.uid === meNow.uid && Array.isArray(c.replies)) {
+              const prevCnt = prevReplyCounts[c.id] || 0;
+              if (c.replies.length > prevCnt) {
+                const latestRep = c.replies[c.replies.length - 1];
+                if (latestRep && latestRep.uid !== meNow.uid) {
+                  pushNotification({
+                    id: 'notif_rep_' + (latestRep.id || Date.now()),
+                    kind: 'reply',
+                    icon: '💬',
+                    titleAr: `رد جديد على تعليقك`,
+                    titleEn: `New reply on your comment`,
+                    bodyAr: `${latestRep.author || 'عضو سايرو'}: ${String(latestRep.text || '').slice(0, 70)}`,
+                    bodyEn: `${latestRep.author || 'SAYRØ Member'}: ${String(latestRep.text || '').slice(0, 70)}`,
+                    workId: c.scope === 'work' ? c.targetId : ''
+                  });
+                }
+              }
+            }
+          });
+
+          const sortDesc = (m) => Object.values(m).forEach(arr => arr.sort((a, b) => (b.ts || 0) - (a.ts || 0)));
+          sortDesc(nextWork); sortDesc(nextCh); sortDesc(nextEp);
+          state.workComments = nextWork;
+          state.chapterComments = nextCh;
+          state.episodeComments = nextEp;
+          commentsCloudInit = true;
+          saveState();
+
+          if (currentDetailId && !document.getElementById('detail-modal')?.classList.contains('hidden')) {
+            updateDetailCommentsBox(currentDetailId);
+          }
+          if (fullCommentsWorkId && !document.getElementById('full-comments-overlay')?.classList.contains('hidden')) {
+            renderFullCommentsPage(fullCommentsWorkId);
+          }
+          if (readerState.chapterId && !document.getElementById('reader-overlay')?.classList.contains('hidden')) {
+            updateReaderLabels();
+            renderChapterComments();
+          }
+          if (animePlayer && animePlayer.episodeId && !document.getElementById('anime-player-overlay')?.classList.contains('hidden')) {
+            updateAnimePlayerLabels();
+            renderEpisodeComments();
+          }
         });
       } catch {}
       try {
