@@ -2751,11 +2751,23 @@
             isApplyingCloudSnapshot = true;
             try {
               const byId = new Map((state.recommendations || []).map(r => [r.id, r]));
-              cloudRecs.forEach(r => byId.set(r.id, r));
+              const myUid = isAuthenticatedMember() ? fb.user.uid : '';
+              if (!state.likedRecs) state.likedRecs = {};
+              cloudRecs.forEach(r => {
+                byId.set(r.id, r);
+                if (myUid && Array.isArray(r.votedBy)) {
+                  if (r.votedBy.includes(myUid)) state.likedRecs[r.id] = true;
+                  else delete state.likedRecs[r.id];
+                }
+              });
               state.recommendations = Array.from(byId.values())
                 .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.votes || 0) - (a.votes || 0) || (b.ts || 0) - (a.ts || 0));
               saveState();
-              if (currentView === 'home') renderCurrentView();
+              if (currentDetailId && !document.getElementById('detail-modal')?.classList.contains('hidden')) {
+                updateDetailRecsBox(currentDetailId);
+              } else if (currentView === 'home') {
+                renderCurrentView();
+              }
             } finally {
               isApplyingCloudSnapshot = false;
             }
@@ -2879,6 +2891,7 @@
             Object.entries(state.sayroRatings || {}).forEach(([mid, r]) => {
               if (r && r.votes) recomputeRatingFromVotes(mid, r.votes);
             });
+            backfillMyFollowEdgesCloud();
             syncPublicUserRecord();
             subscribeAuthenticatedCloud(user);
           } else {
@@ -3456,7 +3469,7 @@
                       <p class="text-[10px] text-zinc-400 truncate">${t('becauseYouLiked')} ${escapeHTML(loc(srcM.title))}</p>
                       <h4 class="text-xs font-extrabold text-white truncate">${escapeHTML(loc(tgtM.title))}</h4>
                       <div class="flex items-center gap-2">
-                        <button type="button" data-arg="${escapeHTML(rec.id)}" onclick="event.stopPropagation();upvoteRec(this.dataset.arg)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border transition active:scale-90 ${state.likedRecs && state.likedRecs[rec.id] ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f] border-white/10 text-amber-400 hover:border-amber-400/40'}">♥ ${rec.votes || 0}</button>
+                        <button type="button" data-arg="${escapeHTML(rec.id)}" onclick="event.stopPropagation();upvoteRec(this.dataset.arg)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border transition active:scale-90 ${isRecLikedByMe(rec) ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f] border-white/10 text-amber-400 hover:border-amber-400/40'}">♥ ${rec.votes || 0}</button>
                         ${rec.pinned ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 font-bold">★ ${state.lang === 'ar' ? 'مثبّت' : 'Pinned'}</span>` : ''}
                       </div>
                     </div>
@@ -4217,6 +4230,15 @@
       }
     }
 
+    const inFlightRecVotes = new Set();
+
+    function isRecLikedByMe(rec) {
+      if (!rec || !rec.id || !isAuthenticatedMember()) return false;
+      const uid = fb.user.uid;
+      if (Array.isArray(rec.votedBy)) return rec.votedBy.includes(uid);
+      return Boolean(state.likedRecs && state.likedRecs[rec.id]);
+    }
+
     function submitRecommendation(mangaId) {
       if (!isAuthenticatedMember()) {
         showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً لإضافة ترشيح للمجتمع' : 'Sign in first to post a recommendation', 'danger');
@@ -4230,9 +4252,16 @@
         id: 'rec-' + Date.now(), sourceId: mangaId, targetId,
         uid: fb.user.uid,
         author: u ? u.name : (state.lang === 'ar' ? 'قارئ سايرو' : 'SAYRØ Reader'),
-        reason, votes: 1, ts: Date.now()
+        reason,
+        baseVotes: 0,
+        votedBy: [fb.user.uid],
+        votes: 1,
+        pinned: false,
+        hidden: false,
+        ts: Date.now()
       };
       state.recommendations.unshift(newRec);
+      if (!state.likedRecs) state.likedRecs = {};
       state.likedRecs[newRec.id] = true;
       sortRecommendationsInPlace();
       saveState(); syncUserCloudProfile();
@@ -4250,28 +4279,124 @@
       );
     }
 
-    function upvoteRec(recId) {
-      if (!isAuthenticatedMember()) {
-        showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً للإعجاب بالترشيحات' : 'Sign in first to like recommendations', 'danger');
-        return;
-      }
-      const r = state.recommendations.find(x => x.id === recId);
-      if (!r) return;
-      if (!state.likedRecs) state.likedRecs = {};
-      if (state.likedRecs[recId]) {
-        delete state.likedRecs[recId];
-        r.votes = Math.max(0, (r.votes || 0) - 1);
-      } else {
-        state.likedRecs[recId] = true;
-        r.votes = (r.votes || 0) + 1;
-      }
-      sortRecommendationsInPlace();
-      saveState(); syncUserCloudProfile();
-      if (isCloudOwner()) syncRecommendationCloud(r);
+    function refreshRecsUI() {
       if (currentDetailId && !document.getElementById('detail-modal')?.classList.contains('hidden')) {
         updateDetailRecsBox(currentDetailId);
       } else if (currentView === 'home') {
         renderHomeView();
+      }
+    }
+
+    async function upvoteRec(recId) {
+      if (!isAuthenticatedMember()) {
+        showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً للإعجاب بالترشيحات' : 'Sign in first to like recommendations', 'danger');
+        return;
+      }
+      if (inFlightRecVotes.has(recId)) return;
+      const r = (state.recommendations || []).find(x => x.id === recId);
+      if (!r) return;
+      const uid = fb.user.uid;
+      if (!state.likedRecs) state.likedRecs = {};
+
+      const prevVotes = Number(r.votes || 0);
+      const prevBaseVotes = typeof r.baseVotes === 'number' ? r.baseVotes : null;
+      const prevVotedBy = Array.isArray(r.votedBy) ? r.votedBy.slice() : null;
+      const prevLiked = Boolean(state.likedRecs[recId]);
+
+      const curVotedBy = Array.isArray(r.votedBy) ? r.votedBy.slice() : (prevLiked ? [uid] : []);
+      const curBaseVotes = typeof r.baseVotes === 'number'
+        ? r.baseVotes
+        : Math.max(0, prevVotes - curVotedBy.length);
+      const alreadyLiked = curVotedBy.includes(uid);
+      const nextVotedBy = alreadyLiked
+        ? curVotedBy.filter(x => x !== uid)
+        : curVotedBy.concat([uid]);
+      const nextVotes = Math.max(0, curBaseVotes + nextVotedBy.length);
+
+      r.baseVotes = curBaseVotes;
+      r.votedBy = nextVotedBy;
+      r.votes = nextVotes;
+      if (alreadyLiked) delete state.likedRecs[recId];
+      else state.likedRecs[recId] = true;
+      sortRecommendationsInPlace();
+      saveState();
+      refreshRecsUI();
+
+      if (fb.ready && fb.db && fb.fsMod) {
+        inFlightRecVotes.add(recId);
+        try {
+          let syncedDoc = null;
+          await fb.fsMod.runTransaction(fb.db, async (tx) => {
+            const ref = fb.fsMod.doc(fb.db, 'recommendations', String(recId));
+            const snap = await tx.get(ref);
+            if (snap.exists()) {
+              const d = snap.data() || {};
+              const remoteVotedBy = Array.isArray(d.votedBy) ? d.votedBy.slice() : [];
+              const remoteBase = typeof d.baseVotes === 'number'
+                ? d.baseVotes
+                : Math.max(0, Number(d.votes || 0) - remoteVotedBy.length);
+              const remoteHasMe = remoteVotedBy.includes(uid);
+              const finalVotedBy = remoteHasMe
+                ? remoteVotedBy.filter(x => x !== uid)
+                : remoteVotedBy.concat([uid]);
+              const finalVotes = Math.max(0, remoteBase + finalVotedBy.length);
+              tx.update(ref, {
+                votedBy: finalVotedBy,
+                baseVotes: remoteBase,
+                votes: finalVotes,
+                updatedAt: Date.now()
+              });
+              syncedDoc = { votedBy: finalVotedBy, baseVotes: remoteBase, votes: finalVotes };
+            } else {
+              const starterBase = typeof prevBaseVotes === 'number' ? prevBaseVotes : Math.max(0, prevVotes);
+              const finalVotedBy = alreadyLiked ? [] : [uid];
+              const finalVotes = Math.max(0, starterBase + finalVotedBy.length);
+              const payload = {
+                id: String(r.id),
+                sourceId: r.sourceId,
+                targetId: r.targetId,
+                uid: r.uid || uid,
+                author: r.author || 'SAYRØ Reader',
+                reason: r.reason || '',
+                baseVotes: starterBase,
+                votedBy: finalVotedBy,
+                votes: finalVotes,
+                pinned: Boolean(r.pinned),
+                hidden: Boolean(r.hidden),
+                ts: Number(r.ts || Date.now()),
+                updatedAt: Date.now()
+              };
+              tx.set(ref, payload);
+              syncedDoc = { votedBy: finalVotedBy, baseVotes: starterBase, votes: finalVotes };
+            }
+          });
+          if (syncedDoc) {
+            r.votedBy = syncedDoc.votedBy;
+            r.baseVotes = syncedDoc.baseVotes;
+            r.votes = syncedDoc.votes;
+            if (syncedDoc.votedBy.includes(uid)) state.likedRecs[recId] = true;
+            else delete state.likedRecs[recId];
+            sortRecommendationsInPlace();
+            saveState();
+            syncUserCloudProfile();
+            refreshRecsUI();
+          }
+        } catch (err) {
+          r.votes = prevVotes;
+          if (prevBaseVotes === null) delete r.baseVotes;
+          else r.baseVotes = prevBaseVotes;
+          if (prevVotedBy === null) delete r.votedBy;
+          else r.votedBy = prevVotedBy;
+          if (prevLiked) state.likedRecs[recId] = true;
+          else delete state.likedRecs[recId];
+          sortRecommendationsInPlace();
+          saveState();
+          refreshRecsUI();
+          logSiteError('Rec Vote', (err && (err.code || err.message)) || 'Failed to save recommendation vote');
+          showToast(state.lang === 'ar' ? 'تعذر حفظ تصويتك في السحابة — تأكد من تحديث قواعد Firestore' : 'Failed to save vote to cloud', 'danger');
+        } finally {
+          inFlightRecVotes.delete(recId);
+        }
       }
     }
 
@@ -4926,7 +5051,7 @@
           ${recs.length ? recs.map(r => {
             const tgt = getAllManga().find(x => x.id === r.targetId);
             if (!tgt) return '';
-            const isLiked = Boolean(state.likedRecs && state.likedRecs[r.id]);
+            const isLiked = isRecLikedByMe(r);
             return `<div class="p-3.5 rounded-xl bg-[#181b25] border ${r.pinned ? 'border-amber-500/35' : 'border-white/[0.08]'} flex items-center justify-between gap-3">
               <div data-arg="${escapeHTML(tgt.id)}" onclick="openDetailModal(this.dataset.arg)" class="flex items-center gap-3 min-w-0 cursor-pointer">
                 <div class="w-10 h-14 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(tgt)}</div>
@@ -5343,6 +5468,7 @@
       const next = typeof forceVal === 'boolean' ? forceVal : !state.userProfile.isPrivate;
       state.userProfile.isPrivate = next;
       saveState();
+      if (next) await backfillMyFollowEdgesCloud(true);
       await syncPublicUserRecord();
       await syncUserCloudProfile();
       if (currentView === 'profile') renderProfileView();
@@ -5973,6 +6099,10 @@
       pendingDeleteCommentKey = null;
       dmCloudInitialized = false;
       grpCloudInitialized = false;
+      myFollowerUids = [];
+      myFollowersCloudInitialized = false;
+      publicFollowersCache = {};
+      followEdgesBackfilledUid = '';
       notifiedIncomingMsgIds.clear();
       const bannerWrap = document.getElementById('live-msg-banner-wrap');
       if (bannerWrap) bannerWrap.innerHTML = '';
@@ -6120,6 +6250,8 @@
       }
       // 1. Delete user's own cloud records while still authenticated
       try {
+        const myFollowingSnap = Array.isArray(state.following) ? state.following.slice() : [];
+        await Promise.all(myFollowingSnap.map(tid => tid ? fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'publicUsers', tid, 'followers', uid)).catch(() => {}) : Promise.resolve()));
         if (handle) await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'usernames', handle)).catch(() => {});
         await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'publicUsers', uid)).catch(() => {});
         await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'users', uid, 'profile', 'data')).catch(() => {});
@@ -8049,8 +8181,9 @@
       }
       state.recommendations.unshift({
         id: 'rec-owner-' + Date.now(), sourceId: srcId, targetId: tgtId,
+        uid: (fb.user && fb.user.uid) ? fb.user.uid : '',
         author: state.lang === 'ar' ? 'ترشيح المالك 👑' : 'Owner Pick 👑',
-        reason, votes: 99, pinned: true, hidden: false, ts: Date.now()
+        reason, baseVotes: 99, votedBy: [], votes: 99, pinned: true, hidden: false, ts: Date.now()
       });
       saveState(); syncRecommendationCloud(state.recommendations[0]); renderOwnerModal(); renderCurrentView();
       showToast(state.lang === 'ar' ? 'تمت إضافة الترشيح وتثبيته' : 'Recommendation added & pinned');
@@ -9298,6 +9431,10 @@
     const notifiedIncomingMsgIds = new Set();
     let dmCloudInitialized = false;
     let grpCloudInitialized = false;
+    let myFollowerUids = [];
+    let myFollowersCloudInitialized = false;
+    let publicFollowersCache = {};
+    let followEdgesBackfilledUid = '';
 
     function playSoftMsgChime() {
       try {
@@ -9470,6 +9607,42 @@
         }, (err) => {
           logSiteError('Group Sync', err?.message || 'Group snapshot error');
         }));
+      } catch {}
+      try {
+        myFollowersCloudInitialized = false;
+        const myFollowersCol = fb.fsMod.collection(fb.db, 'publicUsers', user.uid, 'followers');
+        authCloudUnsubs.push(fb.fsMod.onSnapshot(myFollowersCol, (snap) => {
+          const prevSet = new Set(myFollowerUids || []);
+          const nextIds = [];
+          snap.forEach(d => {
+            const fUid = d.id;
+            if (fUid && fUid !== user.uid) {
+              nextIds.push(fUid);
+              if (myFollowersCloudInitialized && !prevSet.has(fUid)) {
+                const fProfile = (state.publicUsers || {})[fUid] || {};
+                pushNotification({
+                  id: 'notif_flw_' + fUid + '_' + Math.floor(Date.now() / 60000),
+                  kind: 'follow',
+                  icon: '👤',
+                  titleAr: `متابِع جديد: ${fProfile.name || 'عضو سايرو'}`,
+                  titleEn: `New follower: ${fProfile.name || 'SAYRØ Member'}`,
+                  bodyAr: fProfile.username ? `@${fProfile.username} بدأ بمتابعتك الآن` : 'بدأ بمتابعة حسابك في سايرو',
+                  bodyEn: fProfile.username ? `@${fProfile.username} started following you` : 'Started following your profile',
+                  uid: fUid
+                });
+              }
+            }
+          });
+          myFollowerUids = nextIds;
+          myFollowersCloudInitialized = true;
+          if (currentView === 'profile') renderProfileView();
+          if (currentPublicProfileUid && !document.getElementById('public-profile-overlay')?.classList.contains('hidden')) {
+            openPublicProfile(currentPublicProfileUid);
+          }
+          if (!document.getElementById('follow-list-modal')?.classList.contains('hidden') && currentFollowModalState && currentFollowModalState.uid === user.uid && currentFollowModalState.listType === 'followers') {
+            renderFollowListModalBody(user.uid, 'followers');
+          }
+        }, () => {}));
       } catch {}
       if (isCloudOwner()) {
         try {
@@ -9683,6 +9856,7 @@
       } else {
         state.userProfile.blockedUsers.push(targetUid);
         state.following = (state.following || []).filter(x => x !== targetUid);
+        await syncFollowEdgeCloud(targetUid, false);
         showToast(state.lang === 'ar' ? 'تم حظر هذا الحساب — لن تصلك رسائله' : 'User blocked');
       }
       saveState();
@@ -9733,7 +9907,7 @@
         dailyGuessStreak: Number((state.dailyGuess && state.dailyGuess.streak) || 0),
         dailyGuessBest: Number((state.dailyGuess && state.dailyGuess.bestStreak) || 0),
         dailyGuessWins: Number((state.dailyGuess && state.dailyGuess.wins) || 0),
-        following: state.following || [],
+        following: isPriv ? [] : (state.following || []),
         updatedAt: Date.now()
       };
       state.publicUsers[u.uid] = rec;
@@ -9743,10 +9917,76 @@
       }
     }
 
+    async function syncFollowEdgeCloud(targetUid, isFollowing) {
+      if (!isAuthenticatedMember() || !fb.db || !fb.fsMod || !targetUid || targetUid === fb.user.uid) return;
+      const edgeRef = fb.fsMod.doc(fb.db, 'publicUsers', String(targetUid), 'followers', fb.user.uid);
+      try {
+        if (isFollowing) {
+          await fb.fsMod.setDoc(edgeRef, { followerUid: fb.user.uid, targetUid: String(targetUid), createdAt: Date.now() }, { merge: true });
+        } else {
+          await fb.fsMod.deleteDoc(edgeRef);
+        }
+      } catch {}
+    }
+
+    async function backfillMyFollowEdgesCloud(force = false) {
+      if (!isAuthenticatedMember() || !fb.db || !fb.fsMod) return;
+      const myUid = fb.user.uid;
+      if (!force && followEdgesBackfilledUid === myUid) return;
+      followEdgesBackfilledUid = myUid;
+      const list = Array.isArray(state.following) ? state.following.slice(0, 120) : [];
+      if (!list.length) return;
+      try {
+        await Promise.all(list.map(tid => syncFollowEdgeCloud(tid, true)));
+      } catch {}
+    }
+
+    async function fetchPublicFollowersFor(targetUid) {
+      if (!fb.ready || !fb.db || !fb.fsMod || !targetUid) return;
+      const me = getActiveUser();
+      if (me && me.uid === targetUid) return;
+      if (!canViewFollowListsOf(targetUid).allowed) return;
+      try {
+        const snap = await fb.fsMod.getDocs(fb.fsMod.collection(fb.db, 'publicUsers', String(targetUid), 'followers'));
+        const ids = [];
+        snap.forEach(d => { if (d.id && d.id !== targetUid) ids.push(d.id); });
+        publicFollowersCache[targetUid] = ids;
+        if (currentPublicProfileUid === targetUid && !document.getElementById('public-profile-overlay')?.classList.contains('hidden')) {
+          const cntEl = document.getElementById('pp-followers-count-val');
+          if (cntEl && canViewFollowListsOf(targetUid).allowed) {
+            cntEl.textContent = String(getFollowersList(targetUid).length);
+          }
+        }
+        if (!document.getElementById('follow-list-modal')?.classList.contains('hidden') && currentFollowModalState && currentFollowModalState.uid === targetUid && currentFollowModalState.listType === 'followers') {
+          renderFollowListModalBody(targetUid, 'followers');
+        }
+      } catch {}
+    }
+
+    function doesTargetFollowMe(targetUid) {
+      const me = getActiveUser();
+      if (!me || !targetUid || targetUid === me.uid) return false;
+      if (Array.isArray(myFollowerUids) && myFollowerUids.includes(targetUid)) return true;
+      const target = (state.publicUsers || {})[targetUid];
+      return Boolean(target && Array.isArray(target.following) && target.following.includes(me.uid));
+    }
+
     function getFollowersList(uid) {
       if (!uid) return [];
-      return Object.values(state.publicUsers || {})
-        .filter(p => p && p.uid && p.uid !== uid && Array.isArray(p.following) && p.following.includes(uid))
+      const me = getActiveUser();
+      const idSet = new Set();
+      if (me && me.uid === uid) {
+        (myFollowerUids || []).forEach(id => { if (id && id !== uid) idSet.add(id); });
+      } else {
+        (publicFollowersCache[uid] || []).forEach(id => { if (id && id !== uid) idSet.add(id); });
+      }
+      Object.values(state.publicUsers || {}).forEach(p => {
+        if (p && p.uid && p.uid !== uid && Array.isArray(p.following) && p.following.includes(uid)) {
+          idSet.add(p.uid);
+        }
+      });
+      return Array.from(idSet)
+        .map(id => (state.publicUsers || {})[id] || { uid: id, name: 'SAYRØ User', username: '' })
         .sort((a, b) => (isVerifiedFounderUid(b.uid) ? 1 : 0) - (isVerifiedFounderUid(a.uid) ? 1 : 0) || (b.xp || 0) - (a.xp || 0));
     }
 
@@ -9793,11 +10033,53 @@
       if (!target) return { allowed: true };
       const mode = target.dmPrivacy || 'everyone';
       if (mode === 'everyone') return { allowed: true };
-      const targetFollowsMe = Array.isArray(target.following) && target.following.includes(me.uid);
+      const targetFollowsMe = doesTargetFollowMe(targetUid);
       const iFollowTarget = (state.following || []).includes(targetUid);
       if (mode === 'following' && !targetFollowsMe) return { allowed: false, reason: 'dm_following_only' };
       if (mode === 'mutual' && !(targetFollowsMe && iFollowTarget)) return { allowed: false, reason: 'dm_mutual_only' };
       return { allowed: true };
+    }
+
+    let currentFollowModalState = null;
+
+    function renderFollowListModalBody(targetUid, listType) {
+      const me = getActiveUser();
+      const isAr = state.lang === 'ar';
+      const bodyEl = document.getElementById('fl-modal-body');
+      if (!bodyEl) return;
+      const list = listType === 'followers' ? getFollowersList(targetUid) : getFollowingList(targetUid);
+      if (!list.length) {
+        bodyEl.innerHTML = `
+          <div class="py-10 text-center space-y-2">
+            <div class="text-2xl opacity-70">👥</div>
+            <p class="text-xs text-zinc-400 font-semibold">${listType === 'followers'
+              ? (isAr ? 'لا يوجد متابِعون بعد.' : 'No followers yet.')
+              : (isAr ? 'لا يتابع أحداً بعد.' : 'Not following anyone yet.')}</p>
+          </div>`;
+        return;
+      }
+      bodyEl.innerHTML = list.map(person => {
+        const isMe = me && person.uid === me.uid;
+        const iFollow = (state.following || []).includes(person.uid);
+        return `
+          <div class="p-2.5 rounded-2xl bg-[#0e1017] hover:bg-[#181b25] border border-white/[0.07] flex items-center justify-between gap-2.5 transition">
+            <button type="button" data-arg="${escapeHTML(person.uid)}" onclick="closeFollowListModal();openPublicProfile(this.dataset.arg)" class="flex items-center gap-3 min-w-0 flex-1 text-start">
+              <div class="${isVerifiedFounderUid(person.uid) ? 'owner-avatar-ring rounded-full' : ''}">
+                ${renderAvatarBadge('w-10 h-10', 'text-sm', person.avatarUrl, person.avatarEmoji, person.avatarBg, (person.name || 'U').charAt(0))}
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHTML(person.name || 'SAYRØ User')}</span>
+                  ${isVerifiedFounderUid(person.uid) ? ownerBadgeHTML() : ''}
+                </div>
+                ${person.username ? `<p class="text-[11px] font-latin font-bold accent-text truncate">@${escapeHTML(person.username)}</p>` : ''}
+              </div>
+            </button>
+            ${!isMe ? `
+              <button type="button" data-uid="${escapeHTML(person.uid)}" data-target-uid="${escapeHTML(targetUid)}" data-list-type="${escapeHTML(listType)}" onclick="toggleFollowFromList(this.dataset.uid, this.dataset.targetUid, this.dataset.listType)" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold shrink-0 active:scale-95 ${iFollow ? 'bg-[#181b25] border border-white/15 text-zinc-300' : 'accent-bg text-white'}">${iFollow ? (isAr ? '✓ تتابعه' : '✓ Following') : (isAr ? '+ متابعة' : '+ Follow')}</button>
+            ` : `<span class="text-[10px] px-2 py-1 rounded-lg bg-white/[0.06] text-zinc-400 font-bold shrink-0">${isAr ? 'أنت' : 'You'}</span>`}
+          </div>`;
+      }).join('');
     }
 
     function openFollowListModal(targetUid, listType = 'followers') {
@@ -9806,6 +10088,7 @@
         showToast(state.lang === 'ar' ? 'سجّل الدخول أولاً لعرض المتابِعين' : 'Sign in first to view lists', 'danger');
         return;
       }
+      currentFollowModalState = { uid: targetUid, listType };
       const isAr = state.lang === 'ar';
       const target = (me && me.uid === targetUid)
         ? { uid: me.uid, name: me.name, username: state.userProfile?.username || '' }
@@ -9849,44 +10132,14 @@
         return;
       }
 
-      const list = listType === 'followers' ? getFollowersList(targetUid) : getFollowingList(targetUid);
-      if (!list.length) {
-        bodyEl.innerHTML = `
-          <div class="py-10 text-center space-y-2">
-            <div class="text-2xl opacity-70">👥</div>
-            <p class="text-xs text-zinc-400 font-semibold">${listType === 'followers'
-              ? (isAr ? 'لا يوجد متابِعون بعد.' : 'No followers yet.')
-              : (isAr ? 'لا يتابع أحداً بعد.' : 'Not following anyone yet.')}</p>
-          </div>`;
-      } else {
-        bodyEl.innerHTML = list.map(person => {
-          const isMe = me && person.uid === me.uid;
-          const iFollow = (state.following || []).includes(person.uid);
-          return `
-            <div class="p-2.5 rounded-2xl bg-[#0e1017] hover:bg-[#181b25] border border-white/[0.07] flex items-center justify-between gap-2.5 transition">
-              <button type="button" data-arg="${escapeHTML(person.uid)}" onclick="closeFollowListModal();openPublicProfile(this.dataset.arg)" class="flex items-center gap-3 min-w-0 flex-1 text-start">
-                <div class="${isVerifiedFounderUid(person.uid) ? 'owner-avatar-ring rounded-full' : ''}">
-                  ${renderAvatarBadge('w-10 h-10', 'text-sm', person.avatarUrl, person.avatarEmoji, person.avatarBg, (person.name || 'U').charAt(0))}
-                </div>
-                <div class="min-w-0">
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHTML(person.name || 'SAYRØ User')}</span>
-                    ${isVerifiedFounderUid(person.uid) ? ownerBadgeHTML() : ''}
-                  </div>
-                  ${person.username ? `<p class="text-[11px] font-latin font-bold accent-text truncate">@${escapeHTML(person.username)}</p>` : ''}
-                </div>
-              </button>
-              ${!isMe ? `
-                <button type="button" data-uid="${escapeHTML(person.uid)}" data-target-uid="${escapeHTML(targetUid)}" data-list-type="${escapeHTML(listType)}" onclick="toggleFollowFromList(this.dataset.uid, this.dataset.targetUid, this.dataset.listType)" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold shrink-0 active:scale-95 ${iFollow ? 'bg-[#181b25] border border-white/15 text-zinc-300' : 'accent-bg text-white'}">${iFollow ? (isAr ? '✓ تتابعه' : '✓ Following') : (isAr ? '+ متابعة' : '+ Follow')}</button>
-              ` : `<span class="text-[10px] px-2 py-1 rounded-lg bg-white/[0.06] text-zinc-400 font-bold shrink-0">${isAr ? 'أنت' : 'You'}</span>`}
-            </div>`;
-        }).join('');
-      }
+      renderFollowListModalBody(targetUid, listType);
       modal.classList.remove('hidden');
       lockBodyScroll();
+      if (listType === 'followers') fetchPublicFollowersFor(targetUid);
     }
 
     function closeFollowListModal() {
+      currentFollowModalState = null;
       document.getElementById('follow-list-modal')?.classList.add('hidden');
       unlockBodyScrollIfNoneOpen();
     }
@@ -9933,7 +10186,7 @@
       }
 
       const isFollowing = (state.following || []).includes(uid);
-      const followsMe = Array.isArray(target.following) && me && target.following.includes(me.uid);
+      const followsMe = doesTargetFollowMe(uid);
       const followersCnt = getFollowersList(uid).length;
       const followingCnt = Array.isArray(target.following) ? target.following.length : 0;
       const followAccess = canViewFollowListsOf(uid);
@@ -9977,7 +10230,7 @@
               ${target.bio ? `<p class="text-xs sm:text-sm text-zinc-300 leading-relaxed">${escapeHTML(target.bio)}</p>` : ''}
               <div class="grid grid-cols-3 gap-2 pt-2">
                 <button type="button" data-uid="${escapeHTML(uid)}" onclick="openFollowListModal(this.dataset.uid, 'followers')" class="p-3 rounded-xl bg-[#0a0b0f] hover:bg-[#181b25] border border-white/[0.07] hover:border-white/20 text-center transition active:scale-95">
-                  <div class="text-base font-extrabold text-white font-latin">${countDisplay(followersCnt)}</div>
+                  <div id="pp-followers-count-val" class="text-base font-extrabold text-white font-latin">${countDisplay(followersCnt)}</div>
                   <div class="text-[11px] text-zinc-400">${isAr ? 'المتابِعون' : 'Followers'}</div>
                 </button>
                 <button type="button" data-uid="${escapeHTML(uid)}" onclick="openFollowListModal(this.dataset.uid, 'following')" class="p-3 rounded-xl bg-[#0a0b0f] hover:bg-[#181b25] border border-white/[0.07] hover:border-white/20 text-center transition active:scale-95">
@@ -10019,6 +10272,7 @@
         </div>`;
       document.getElementById('public-profile-overlay').classList.remove('hidden');
       lockBodyScroll();
+      if (followAccess.allowed) fetchPublicFollowersFor(uid);
     }
 
     function closePublicProfile() {
@@ -10031,17 +10285,23 @@
 
     async function toggleFollowUser(targetUid, silent = false) {
       const me = getActiveUser();
-      if (!me) { showToast(state.lang === 'ar' ? 'سجّل الدخول أولاً لمتابعة الأشخاص' : 'Sign in first to follow users', 'danger'); return; }
+      if (!me || !isAuthenticatedMember()) { showToast(state.lang === 'ar' ? 'سجّل الدخول أولاً لمتابعة الأشخاص' : 'Sign in first to follow users', 'danger'); return; }
       if (!targetUid || targetUid === me.uid) return;
       if (!Array.isArray(state.following)) state.following = [];
+      let nowFollowing = false;
       if (state.following.includes(targetUid)) {
         state.following = state.following.filter(x => x !== targetUid);
+        nowFollowing = false;
       } else {
         state.following.push(targetUid);
+        nowFollowing = true;
       }
       saveState();
-      await syncPublicUserRecord();
-      await syncUserCloudProfile();
+      await Promise.all([
+        syncFollowEdgeCloud(targetUid, nowFollowing),
+        syncPublicUserRecord(),
+        syncUserCloudProfile()
+      ]);
       if (!silent) {
         if (currentPublicProfileUid === targetUid && !document.getElementById('public-profile-overlay')?.classList.contains('hidden')) {
           openPublicProfile(targetUid);
