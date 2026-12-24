@@ -2124,6 +2124,7 @@
       theme: 'crimson',
       ownerPinHash: '',
       ownerPinFallback: '',
+      trustedOwnerUid: '',
       geminiProxyUrl: 'https://sayro-translator.rhmdan927.workers.dev',
       geminiModel: 'gemini-3.5-flash-lite',
       translateSfx: true,
@@ -2588,6 +2589,9 @@
         if (typeof data.geminiProxyUrl === 'string' && data.geminiProxyUrl.trim()) {
           state.geminiProxyUrl = sanitizeURL(data.geminiProxyUrl);
         }
+        if (typeof data.ownerUid === 'string' && data.ownerUid.trim()) {
+          state.trustedOwnerUid = data.ownerUid.trim();
+        }
         if (Array.isArray(data.airingSchedule)) {
           state.airingSchedule = data.airingSchedule.slice();
         }
@@ -2647,6 +2651,7 @@
             showSmartBecauseShelf: state.showSmartBecauseShelf !== false,
             customWorks: Array.isArray(customWorks) ? customWorks : [],
             animeEpisodes: state.animeEpisodes || {},
+            ownerUid: (fb.user && fb.user.uid) ? fb.user.uid : (state.trustedOwnerUid || ''),
             geminiProxyUrl: sanitizeURL(state.geminiProxyUrl || ''),
             airingSchedule: Array.isArray(state.airingSchedule) ? state.airingSchedule : null,
             updatedAt: Date.now()
@@ -2692,7 +2697,7 @@
       try {
         unsubs.push(fb.fsMod.onSnapshot(fb.fsMod.collection(fb.db, 'recommendations'), (snap) => {
           const cloudRecs = [];
-          snap.forEach(d => cloudRecs.push(Object.assign({ id: d.id }, d.data())));
+          snap.forEach(d => cloudRecs.push(Object.assign({}, d.data(), { id: d.id })));
           if (cloudRecs.length) {
             isApplyingCloudSnapshot = true;
             try {
@@ -2755,11 +2760,20 @@
           if (user && !user.isAnonymous) {
             if (isCloudOwner()) {
               ownerUnlocked = true;
+              if (user && user.uid && state.trustedOwnerUid !== user.uid) {
+                state.trustedOwnerUid = user.uid;
+                saveState();
+              }
               updateOwnerQuickBadge();
               try {
                 const catSnap = await fb.fsMod.getDoc(fb.fsMod.doc(fb.db, 'catalog', 'main'));
-                if (catSnap.exists()) applyCloudCatalogDoc(catSnap.data());
-                else await syncOwnerCatalogCloud();
+                if (catSnap.exists()) {
+                  const catData = catSnap.data();
+                  applyCloudCatalogDoc(catData);
+                  if (!catData || catData.ownerUid !== user.uid) await syncOwnerCatalogCloud();
+                } else {
+                  await syncOwnerCatalogCloud();
+                }
               } catch {}
             } else {
               ownerUnlocked = false;
@@ -3044,7 +3058,7 @@
       const chCount = manga.realChaptersCount || 0;
       const ratingBadge = manga.sayroCount ? `★ ${manga.sayroAvg}` : `MAL ${manga.malScore}`;
       return `
-        <div onclick="openDetailModal('${escapeHTML(manga.id)}')" class="manga-card ${isShelf ? 'shelf-card' : ''} rounded-xl overflow-hidden cursor-pointer group flex flex-col">
+        <div data-arg="${escapeHTML(manga.id)}" onclick="openDetailModal(this.dataset.arg)" class="manga-card ${isShelf ? 'shelf-card' : ''} rounded-xl overflow-hidden cursor-pointer group flex flex-col">
           <div class="cover-wrap relative aspect-[5/7] overflow-hidden bg-[#151722]">
             ${renderCoverMedia(manga)}
             <div class="absolute top-2 start-2 px-2 py-0.5 rounded-md bg-[#0a0b0f]/85 border border-white/10 text-[10px] font-bold text-amber-400 font-latin">${escapeHTML(ratingBadge)}</div>
@@ -3147,7 +3161,7 @@
       const pillsEl = document.getElementById('because-seed-pills');
       if (pillsEl) {
         pillsEl.innerHTML = seedCandidates.map(s =>
-          `<button type="button" onclick="setSmartShelfSeed('${escapeHTML(s.id)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${s.id === activeSeed.id ? 'accent-bg border-transparent text-white' : 'bg-[#12141c] border-white/10 text-zinc-400 hover:text-white'}">${escapeHTML(loc(s.title))}</button>`
+          `<button type="button" data-arg="${escapeHTML(s.id)}" onclick="setSmartShelfSeed(this.dataset.arg)" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${s.id === activeSeed.id ? 'accent-bg border-transparent text-white' : 'bg-[#12141c] border-white/10 text-zinc-400 hover:text-white'}">${escapeHTML(loc(s.title))}</button>`
         ).join('');
       }
       const trackEl = document.getElementById('shelf-smart');
@@ -3276,7 +3290,7 @@
                   </div>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
-                  ${lastHist ? `<button type="button" onclick="openRealChapter('${escapeHTML(lastHist.m.id)}', '${escapeHTML(lastHist.h.chapterId)}')" class="px-3 py-1.5 rounded-xl accent-bg text-white text-xs font-bold active:scale-95 truncate max-w-[175px]">▶ ${escapeHTML(loc(lastHist.m.title))} (${lastHist.h.chapterNumber})</button>` : ''}
+                  ${lastHist ? `<button type="button" data-a="${escapeHTML(lastHist.m.id)}" data-b="${escapeHTML(lastHist.h.chapterId)}" onclick="openRealChapter(this.dataset.a, this.dataset.b)" class="px-3 py-1.5 rounded-xl accent-bg text-white text-xs font-bold active:scale-95 truncate max-w-[175px]">▶ ${escapeHTML(loc(lastHist.m.title))} (${lastHist.h.chapterNumber})</button>` : ''}
                 </div>
               </section>
             </div>
@@ -3299,7 +3313,7 @@
       const activeSeed = all.find(m => m.id === smartShelfSeedId) || seedCandidates[0] || all[0];
       const smartSimilar = activeSeed ? getSimilarWorks(activeSeed, 10) : [];
       const seedPillsHTML = `<div id="because-seed-pills" class="flex flex-wrap items-center gap-1.5">${seedCandidates.map(s =>
-        `<button type="button" onclick="setSmartShelfSeed('${escapeHTML(s.id)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${activeSeed && s.id === activeSeed.id ? 'accent-bg border-transparent text-white' : 'bg-[#12141c] border-white/10 text-zinc-400 hover:text-white'}">${escapeHTML(loc(s.title))}</button>`
+        `<button type="button" data-arg="${escapeHTML(s.id)}" onclick="setSmartShelfSeed(this.dataset.arg)" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${activeSeed && s.id === activeSeed.id ? 'accent-bg border-transparent text-white' : 'bg-[#12141c] border-white/10 text-zinc-400 hover:text-white'}">${escapeHTML(loc(s.title))}</button>`
       ).join('')}</div>`;
 
       const visibleRecs = (state.recommendations || []).filter(r => !r.hidden)
@@ -3313,7 +3327,7 @@
               const tgtM = all.find(m => m.id === rec.targetId);
               if (!srcM || !tgtM) return '';
               return `
-                <div onclick="openDetailModal('${escapeHTML(tgtM.id)}')" class="flex-none w-[285px] sm:w-[320px] surface-panel hover:border-white/20 rounded-xl p-3.5 cursor-pointer space-y-2.5 transition">
+                <div data-arg="${escapeHTML(tgtM.id)}" onclick="openDetailModal(this.dataset.arg)" class="flex-none w-[285px] sm:w-[320px] surface-panel hover:border-white/20 rounded-xl p-3.5 cursor-pointer space-y-2.5 transition">
                   <div class="flex items-center gap-2.5">
                     <div class="w-10 h-14 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(srcM)}</div>
                     <span class="accent-text font-bold text-sm">→</span>
@@ -3322,7 +3336,7 @@
                       <p class="text-[10px] text-zinc-400 truncate">${t('becauseYouLiked')} ${escapeHTML(loc(srcM.title))}</p>
                       <h4 class="text-xs font-extrabold text-white truncate">${escapeHTML(loc(tgtM.title))}</h4>
                       <div class="flex items-center gap-2">
-                        <button type="button" onclick="event.stopPropagation();upvoteRec('${escapeHTML(rec.id)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border transition active:scale-90 ${state.likedRecs && state.likedRecs[rec.id] ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f] border-white/10 text-amber-400 hover:border-amber-400/40'}">♥ ${rec.votes || 0}</button>
+                        <button type="button" data-arg="${escapeHTML(rec.id)}" onclick="event.stopPropagation();upvoteRec(this.dataset.arg)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold border transition active:scale-90 ${state.likedRecs && state.likedRecs[rec.id] ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f] border-white/10 text-amber-400 hover:border-amber-400/40'}">♥ ${rec.votes || 0}</button>
                         ${rec.pinned ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 font-bold">★ ${state.lang === 'ar' ? 'مثبّت' : 'Pinned'}</span>` : ''}
                       </div>
                     </div>
@@ -3339,7 +3353,7 @@
           <h2 class="text-base sm:text-lg font-extrabold text-white flex items-center gap-2.5"><span class="w-1 h-5 rounded-full accent-bg"></span>${t('continueReading')}</h2>
           <div class="shelf-track no-scrollbar">
             ${histItems.map(({ h, m }) => `
-              <div onclick="openRealChapter('${escapeHTML(m.id)}', '${escapeHTML(h.chapterId)}')" class="flex-none w-[240px] manga-card rounded-xl p-3 flex items-center gap-3 cursor-pointer">
+              <div data-a="${escapeHTML(m.id)}" data-b="${escapeHTML(h.chapterId)}" onclick="openRealChapter(this.dataset.a, this.dataset.b)" class="flex-none w-[240px] manga-card rounded-xl p-3 flex items-center gap-3 cursor-pointer">
                 <div class="w-12 h-16 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(m)}</div>
                 <div class="min-w-0 flex-1">
                   <h4 class="text-xs font-bold text-white truncate">${escapeHTML(loc(m.title))}</h4>
@@ -3364,7 +3378,7 @@
                     <img data-banner-id="${escapeHTML(m.id)}" src="${escapeHTML(bgUrl)}" alt="" style="${bgUrl ? '' : 'display:none'}" class="absolute inset-0 w-full h-full object-cover opacity-30 scale-105 blur-[10px] brightness-50 pointer-events-none" />
                     <div class="absolute inset-0 bg-gradient-to-t from-[#0a0b0f] via-[#0a0b0f]/75 to-[#0a0b0f]/40 pointer-events-none"></div>
                     <div class="relative z-10 w-full max-w-full flex flex-col md:flex-row items-center md:items-center justify-between gap-5 sm:gap-8">
-                      <div onclick="openDetailModal('${escapeHTML(m.id)}')" class="w-[128px] sm:w-[152px] md:w-[196px] aspect-[2/3] shrink-0 rounded-xl overflow-hidden border border-white/15 shadow-2xl cursor-pointer md:order-2">
+                      <div data-arg="${escapeHTML(m.id)}" onclick="openDetailModal(this.dataset.arg)" class="w-[128px] sm:w-[152px] md:w-[196px] aspect-[2/3] shrink-0 rounded-xl overflow-hidden border border-white/15 shadow-2xl cursor-pointer md:order-2">
                         ${renderCoverMedia(m)}
                       </div>
                       <div class="hero-text-col flex-1 space-y-2.5 sm:space-y-3 text-center md:text-start px-1 sm:px-0 md:order-1">
@@ -3377,8 +3391,8 @@
                         <h1 class="font-display text-2xl sm:text-4xl md:text-5xl text-white tracking-wide leading-tight">${escapeHTML(loc(m.title))}</h1>
                         <p class="text-xs sm:text-sm text-zinc-200 leading-relaxed max-w-xl mx-auto md:mx-0 line-clamp-3">${escapeHTML(loc(m.synopsis))}</p>
                         <div class="flex flex-wrap items-center justify-center md:justify-start gap-2.5 pt-1.5">
-                          <button type="button" onclick="openDetailModal('${escapeHTML(m.id)}')" class="px-4 sm:px-5 py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold active:scale-95">${t('startReading')}</button>
-                          <button type="button" data-hero-lib-btn="${escapeHTML(m.id)}" onclick="toggleLibraryQuick('${escapeHTML(m.id)}')" class="px-4 py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-white text-xs sm:text-sm font-semibold active:scale-95">${inLib ? t('inLibrary') : t('addLibrary')}</button>
+                          <button type="button" data-arg="${escapeHTML(m.id)}" onclick="openDetailModal(this.dataset.arg)" class="px-4 sm:px-5 py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold active:scale-95">${t('startReading')}</button>
+                          <button type="button" data-hero-lib-btn="${escapeHTML(m.id)}" data-arg="${escapeHTML(m.id)}" onclick="toggleLibraryQuick(this.dataset.arg)" class="px-4 py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-white text-xs sm:text-sm font-semibold active:scale-95">${inLib ? t('inLibrary') : t('addLibrary')}</button>
                         </div>
                       </div>
                     </div>
@@ -3494,7 +3508,7 @@
                   <img data-banner-id="${escapeHTML(a.id)}" src="${escapeHTML(bgUrl)}" alt="" style="${bgUrl ? '' : 'display:none'}" class="absolute inset-0 w-full h-full object-cover opacity-30 scale-105 blur-[10px] brightness-50 pointer-events-none" />
                   <div class="absolute inset-0 bg-gradient-to-t from-[#0a0b0f] via-[#0a0b0f]/75 to-[#0a0b0f]/40 pointer-events-none"></div>
                   <div class="relative z-10 w-full max-w-full flex flex-col md:flex-row items-center justify-between gap-5 sm:gap-8">
-                    <div onclick="openDetailModal('${escapeHTML(a.id)}')" class="w-[128px] sm:w-[152px] md:w-[196px] aspect-[2/3] shrink-0 rounded-xl overflow-hidden border border-white/15 shadow-2xl cursor-pointer md:order-2">
+                    <div data-arg="${escapeHTML(a.id)}" onclick="openDetailModal(this.dataset.arg)" class="w-[128px] sm:w-[152px] md:w-[196px] aspect-[2/3] shrink-0 rounded-xl overflow-hidden border border-white/15 shadow-2xl cursor-pointer md:order-2">
                       ${renderCoverMedia(a)}
                     </div>
                     <div class="hero-text-col flex-1 space-y-2.5 sm:space-y-3 text-center md:text-start px-1 sm:px-0 md:order-1">
@@ -3507,8 +3521,8 @@
                       <h1 class="font-display text-2xl sm:text-4xl md:text-5xl text-white tracking-wide leading-tight">${escapeHTML(loc(a.title))}</h1>
                       <p class="text-xs sm:text-sm text-zinc-200 leading-relaxed max-w-xl mx-auto md:mx-0 line-clamp-3">${escapeHTML(loc(a.synopsis))}</p>
                       <div class="flex flex-wrap items-center justify-center md:justify-start gap-2.5 pt-1.5">
-                        ${eps.length ? `<button type="button" onclick="openAnimePlayer('${escapeHTML(a.id)}', '${escapeHTML(eps[0].id)}')" class="px-5 py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold active:scale-95">▶ ${t('watch')} (${t('episode')} ${eps[0].number})</button>` : `<button type="button" onclick="openDetailModal('${escapeHTML(a.id)}')" class="px-5 py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold active:scale-95">${t('details')}</button>`}
-                        <button type="button" data-hero-lib-btn="${escapeHTML(a.id)}" onclick="toggleLibraryQuick('${escapeHTML(a.id)}')" class="px-4 py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-white text-xs sm:text-sm font-semibold active:scale-95">${inLib ? t('inLibrary') : t('addLibrary')}</button>
+                        ${eps.length ? `<button type="button" data-a="${escapeHTML(a.id)}" data-b="${escapeHTML(eps[0].id)}" onclick="openAnimePlayer(this.dataset.a, this.dataset.b)" class="px-5 py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold active:scale-95">▶ ${t('watch')} (${t('episode')} ${eps[0].number})</button>` : `<button type="button" data-arg="${escapeHTML(a.id)}" onclick="openDetailModal(this.dataset.arg)" class="px-5 py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold active:scale-95">${t('details')}</button>`}
+                        <button type="button" data-hero-lib-btn="${escapeHTML(a.id)}" data-arg="${escapeHTML(a.id)}" onclick="toggleLibraryQuick(this.dataset.arg)" class="px-4 py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-white text-xs sm:text-sm font-semibold active:scale-95">${inLib ? t('inLibrary') : t('addLibrary')}</button>
                       </div>
                     </div>
                   </div>
@@ -3529,7 +3543,7 @@
             ${animeHist.map(({ h, a }) => {
               const pct = h.duration ? Math.min(100, Math.round(((h.currentTime || 0) / h.duration) * 100)) : 0;
               return `
-                <div onclick="openAnimePlayer('${escapeHTML(a.id)}', '${escapeHTML(h.episodeId)}')" class="flex-none w-[255px] manga-card rounded-xl p-3 flex items-center gap-3 cursor-pointer">
+                <div data-a="${escapeHTML(a.id)}" data-b="${escapeHTML(h.episodeId)}" onclick="openAnimePlayer(this.dataset.a, this.dataset.b)" class="flex-none w-[255px] manga-card rounded-xl p-3 flex items-center gap-3 cursor-pointer">
                   <div class="w-12 h-16 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(a)}</div>
                   <div class="min-w-0 flex-1 space-y-1">
                     <h4 class="text-xs font-bold text-white truncate">${escapeHTML(loc(a.title))}</h4>
@@ -3759,7 +3773,7 @@
               const sizeStr = oc.sizeKB >= 1024 ? `${(oc.sizeKB / 1024).toFixed(1)} MB` : `${Math.round(oc.sizeKB || 0)} KB`;
               return `
                 <div class="manga-card rounded-2xl p-3 flex items-center justify-between gap-3">
-                  <div onclick="openRealChapter('${escapeHTML(oc.mangaId)}', '${escapeHTML(oc.chapterId)}')" class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer">
+                  <div data-a="${escapeHTML(oc.mangaId)}" data-b="${escapeHTML(oc.chapterId)}" onclick="openRealChapter(this.dataset.a, this.dataset.b)" class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer">
                     ${w ? `<div class="w-11 h-16 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(w)}</div>` : '<div class="w-11 h-16 rounded-lg bg-[#181b25] flex items-center justify-center shrink-0">📖</div>'}
                     <div class="min-w-0">
                       <h4 class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHTML(w ? loc(w.title) : oc.mangaId)}</h4>
@@ -3768,8 +3782,8 @@
                     </div>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" onclick="openRealChapter('${escapeHTML(oc.mangaId)}', '${escapeHTML(oc.chapterId)}')" class="px-3 py-1.5 rounded-xl accent-bg text-white text-xs font-bold active:scale-95">${t('read')}</button>
-                    <button type="button" onclick="removeOfflineChapter('${escapeHTML(oc.chapterId)}')" class="w-8 h-8 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-bold flex items-center justify-center">✕</button>
+                    <button type="button" data-a="${escapeHTML(oc.mangaId)}" data-b="${escapeHTML(oc.chapterId)}" onclick="openRealChapter(this.dataset.a, this.dataset.b)" class="px-3 py-1.5 rounded-xl accent-bg text-white text-xs font-bold active:scale-95">${t('read')}</button>
+                    <button type="button" data-arg="${escapeHTML(oc.chapterId)}" onclick="removeOfflineChapter(this.dataset.arg)" class="w-8 h-8 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-bold flex items-center justify-center">✕</button>
                   </div>
                 </div>`;
             }).join('')}
@@ -3807,7 +3821,7 @@
           ${(state.history || []).length ? `<div class="space-y-2.5">${state.history.map(h => {
             const m = all.find(x => x.id === h.mangaId);
             if (!m) return '';
-            return `<div onclick="openRealChapter('${escapeHTML(m.id)}', '${escapeHTML(h.chapterId)}')" class="manga-card rounded-xl p-3 flex items-center justify-between gap-4 cursor-pointer">
+            return `<div data-a="${escapeHTML(m.id)}" data-b="${escapeHTML(h.chapterId)}" onclick="openRealChapter(this.dataset.a, this.dataset.b)" class="manga-card rounded-xl p-3 flex items-center justify-between gap-4 cursor-pointer">
               <div class="flex items-center gap-3 min-w-0"><div class="w-11 h-16 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(m)}</div><div class="min-w-0"><h3 class="text-sm font-bold text-white truncate">${escapeHTML(loc(m.title))}</h3><p class="text-xs accent-text font-semibold">${t('chapter')} ${escapeHTML(h.chapterNumber)} • ${t('page')} ${h.page || 1}/${h.totalPages || 1}</p></div></div>
               <span class="px-3 py-1.5 rounded-lg bg-[#181b25] text-xs font-bold text-white shrink-0">${t('read')}</span></div>`;
           }).join('')}</div>` : `<div class="surface-panel rounded-2xl p-12 text-center text-sm text-zinc-400">${t('emptyHistory')}</div>`}
@@ -3829,11 +3843,11 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             ${(state.customLists || []).map(list => `
               <div class="surface-panel rounded-2xl p-5 space-y-4">
-                <div class="flex items-center justify-between"><div><h3 class="text-base font-extrabold text-white">${escapeHTML(list.name)}</h3><span class="text-xs text-zinc-400">${list.items.length} ${t('works')}</span></div><button type="button" onclick="deleteCustomList('${escapeHTML(list.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 text-xs font-bold">${t('delete')}</button></div>
+                <div class="flex items-center justify-between"><div><h3 class="text-base font-extrabold text-white">${escapeHTML(list.name)}</h3><span class="text-xs text-zinc-400">${list.items.length} ${t('works')}</span></div><button type="button" data-arg="${escapeHTML(list.id)}" onclick="deleteCustomList(this.dataset.arg)" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 text-xs font-bold">${t('delete')}</button></div>
                 <div class="grid grid-cols-3 gap-2.5">${list.items.length ? list.items.map(id => {
                   const m = all.find(x => x.id === id);
                   if (!m) return '';
-                  return `<div onclick="openDetailModal('${escapeHTML(m.id)}')" class="cursor-pointer"><div class="aspect-[5/7] rounded-lg overflow-hidden border border-white/10">${renderCoverMedia(m)}</div><p class="text-[11px] font-bold text-zinc-200 truncate mt-1 text-center">${escapeHTML(loc(m.title))}</p></div>`;
+                  return `<div data-arg="${escapeHTML(m.id)}" onclick="openDetailModal(this.dataset.arg)" class="cursor-pointer"><div class="aspect-[5/7] rounded-lg overflow-hidden border border-white/10">${renderCoverMedia(m)}</div><p class="text-[11px] font-bold text-zinc-200 truncate mt-1 text-center">${escapeHTML(loc(m.title))}</p></div>`;
                 }).join('') : '<p class="col-span-3 text-xs text-zinc-500 py-4 text-center">—</p>'}</div>
               </div>`).join('')}
           </div>
@@ -3891,13 +3905,13 @@
           return;
         }
         box.innerHTML = users.map(u => `
-          <div onclick="closeSearchModal();openPublicProfile('${escapeHTML(u.uid)}')" class="flex items-center justify-between gap-3 p-2.5 rounded-xl hover:bg-white/[0.06] cursor-pointer">
+          <div data-arg="${escapeHTML(u.uid)}" onclick="closeSearchModal();openPublicProfile(this.dataset.arg)" class="flex items-center justify-between gap-3 p-2.5 rounded-xl hover:bg-white/[0.06] cursor-pointer">
             <div class="flex items-center gap-3 min-w-0">
               ${renderAvatarBadge('w-10 h-10', 'text-sm', u.avatarUrl, u.avatarEmoji, u.avatarBg, (u.name || 'U').charAt(0))}
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5">
                   <h4 class="text-sm font-bold text-white truncate">${escapeHTML(u.name || 'SAYRØ User')}</h4>
-                  ${u.isOwner ? ownerBadgeHTML() : ''}
+                  ${isVerifiedFounderUid(u.uid) ? ownerBadgeHTML() : ''}
                 </div>
                 <p class="text-xs accent-text font-latin font-bold">${u.username ? '@' + escapeHTML(u.username) : ''}</p>
               </div>
@@ -3909,7 +3923,7 @@
       const matches = q ? getAllManga().filter(m => smartMatches(m, q)) : getAllManga().slice(0, 6);
       if (!matches.length) { box.innerHTML = `<p class="text-center text-xs text-zinc-400 py-8">${t('noResults')}</p>`; return; }
       box.innerHTML = matches.map(m => `
-        <div onclick="closeSearchModal();openDetailModal('${escapeHTML(m.id)}')" class="flex items-center gap-3 p-2.5 rounded-xl hover:bg-white/[0.06] cursor-pointer">
+        <div data-arg="${escapeHTML(m.id)}" onclick="closeSearchModal();openDetailModal(this.dataset.arg)" class="flex items-center gap-3 p-2.5 rounded-xl hover:bg-white/[0.06] cursor-pointer">
           <div class="w-10 h-14 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(m)}</div>
           <div class="min-w-0 flex-1">
             <div class="flex items-center justify-between gap-2"><h4 class="text-sm font-bold text-white truncate">${escapeHTML(loc(m.title))}</h4><span class="text-[11px] font-bold text-amber-400 font-latin">★ ${m.sayroCount ? m.sayroAvg : m.malScore}</span></div>
@@ -4154,7 +4168,6 @@
         id: scope.charAt(0) + 'c-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
         author: u ? u.name : (state.lang === 'ar' ? 'زائر سايرو' : 'SAYRØ Guest'),
         uid: u ? u.uid : 'guest',
-        isOwner: isOwnerUser(),
         avatarUrl: sanitizeURL(prof.avatarUrl || ''),
         avatarEmoji: prof.avatarEmoji || '⚡',
         avatarBg: prof.avatarBg || '#e11d48',
@@ -4210,7 +4223,6 @@
         id: 'rep-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
         author: u ? u.name : (state.lang === 'ar' ? 'زائر سايرو' : 'SAYRØ Guest'),
         uid: u ? u.uid : 'guest',
-        isOwner: isOwnerUser(),
         avatarUrl: sanitizeURL(prof.avatarUrl || ''),
         avatarEmoji: prof.avatarEmoji || '⚡',
         avatarBg: prof.avatarBg || '#e11d48',
@@ -4286,25 +4298,25 @@
                 <div class="flex items-center justify-between gap-2 text-[11px]">
                   <div class="flex items-center gap-2 min-w-0">
                     ${renderAvatarBadge('w-6 h-6', 'text-[10px]', c.avatarUrl, c.avatarEmoji || (c.author || 'U').charAt(0), c.avatarBg, (c.author || 'U').charAt(0))}
-                    <button type="button" onclick="openPublicProfile('${escapeHTML(c.uid || '')}')" class="font-bold text-white hover:underline truncate">${escapeHTML(c.author)}</button>
-                    ${c.isOwner ? ownerBadgeHTML() : ''}
+                    <button type="button" data-arg="${escapeHTML(c.uid || '')}" onclick="openPublicProfile(this.dataset.arg)" class="font-bold text-white hover:underline truncate">${escapeHTML(c.author)}</button>
+                    ${isVerifiedFounderUid(c.uid) ? ownerBadgeHTML() : ''}
                     ${c.pinned ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-bold">📌 ${state.lang === 'ar' ? 'مثبّت' : 'Pinned'}</span>` : ''}
                   </div>
                   <span class="text-zinc-500 shrink-0">${timeAgo(c.ts)}</span>
                 </div>
                 <p onclick="this.classList.add('revealed')" class="text-xs text-zinc-200 leading-relaxed ${c.spoiler ? 'spoiler-blur' : ''}" title="${c.spoiler ? escapeHTML(t('spoilerClick')) : ''}">${escapeHTML(c.text)}</p>
                 <div class="flex flex-wrap items-center gap-2.5 pt-1 text-[11px]">
-                  <button type="button" onclick="toggleCommentLike('${scope}', '${escapeHTML(targetId)}', '${escapeHTML(c.id)}', null)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border font-bold transition active:scale-90 ${liked ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f]/80 border-white/10 text-zinc-300 hover:text-white'}">♥ <span class="font-latin">${c.likes || 0}</span></button>
-                  <button type="button" onclick="toggleReplyForm('${scope}', '${escapeHTML(targetId)}', '${escapeHTML(c.id)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0a0b0f]/80 border border-white/10 text-zinc-300 hover:text-white font-bold">💬 ${t('replyBtn')}${replies.length ? ` (${replies.length})` : ''}</button>
-                  ${ownerUnlocked ? `<button type="button" onclick="togglePinComment('${scope}', '${escapeHTML(targetId)}', '${escapeHTML(c.id)}')" class="text-amber-300 hover:underline font-bold">📌</button>` : ''}
-                  ${canDel ? `<button type="button" onclick="deleteScopedComment('${scope}', '${escapeHTML(targetId)}', '${escapeHTML(c.id)}', null)" class="text-rose-400 hover:underline">${t('delete')}</button>` : ''}
+                  <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" onclick="toggleCommentLike(this.dataset.scope, this.dataset.targetId, this.dataset.cid, null)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border font-bold transition active:scale-90 ${liked ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f]/80 border-white/10 text-zinc-300 hover:text-white'}">♥ <span class="font-latin">${c.likes || 0}</span></button>
+                  <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" onclick="toggleReplyForm(this.dataset.scope, this.dataset.targetId, this.dataset.cid)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0a0b0f]/80 border border-white/10 text-zinc-300 hover:text-white font-bold">💬 ${t('replyBtn')}${replies.length ? ` (${replies.length})` : ''}</button>
+                  ${ownerUnlocked ? `<button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" onclick="togglePinComment(this.dataset.scope, this.dataset.targetId, this.dataset.cid)" class="text-amber-300 hover:underline font-bold">📌</button>` : ''}
+                  ${canDel ? `<button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" onclick="deleteScopedComment(this.dataset.scope, this.dataset.targetId, this.dataset.cid, null)" class="text-rose-400 hover:underline">${t('delete')}</button>` : ''}
                 </div>
                 ${isReplying ? `
                   <div class="pt-2 ps-3 border-s-2 border-white/15 space-y-2 animate-modal-in">
                     <textarea id="${escapeHTML(repInpId)}" rows="2" placeholder="${escapeHTML(t('writeReplyPh'))}" class="w-full bg-[#0a0b0f] border border-white/15 rounded-xl p-2.5 text-xs text-white focus:outline-none"></textarea>
                     <div class="flex items-center justify-between gap-2">
                       <label class="flex items-center gap-1.5 text-[11px] text-zinc-400 cursor-pointer"><input id="${escapeHTML(repSpId)}" type="checkbox" class="accent-rose-600" /><span>${t('spoilerLbl')}</span></label>
-                      <button type="button" onclick="submitCommentReply('${scope}', '${escapeHTML(targetId)}', '${escapeHTML(c.id)}', '${escapeHTML(repInpId)}', '${escapeHTML(repSpId)}')" class="px-3.5 py-1.5 rounded-lg accent-bg text-white text-xs font-bold">${t('sendReply')}</button>
+                      <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" data-inp-id="${escapeHTML(repInpId)}" data-sp-id="${escapeHTML(repSpId)}" onclick="submitCommentReply(this.dataset.scope, this.dataset.targetId, this.dataset.cid, this.dataset.inpId, this.dataset.spId)" class="px-3.5 py-1.5 rounded-lg accent-bg text-white text-xs font-bold">${t('sendReply')}</button>
                     </div>
                   </div>` : ''}
                 ${replies.length ? `
@@ -4323,8 +4335,8 @@
                           </div>
                           <p onclick="this.classList.add('revealed')" class="text-[11px] text-zinc-200 leading-relaxed ${r.spoiler ? 'spoiler-blur' : ''}">${escapeHTML(r.text)}</p>
                           <div class="flex items-center gap-2.5 text-[10px]">
-                            <button type="button" onclick="toggleCommentLike('${scope}', '${escapeHTML(targetId)}', '${escapeHTML(c.id)}', '${escapeHTML(r.id)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-bold ${rLiked ? 'accent-bg border-transparent text-white' : 'bg-[#12141c] border-white/10 text-zinc-400 hover:text-white'}">♥ ${r.likes || 0}</button>
-                            ${canDelR ? `<button type="button" onclick="deleteScopedComment('${scope}', '${escapeHTML(targetId)}', '${escapeHTML(c.id)}', '${escapeHTML(r.id)}')" class="text-rose-400 hover:underline">${t('delete')}</button>` : ''}
+                            <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" data-rid="${escapeHTML(r.id)}" onclick="toggleCommentLike(this.dataset.scope, this.dataset.targetId, this.dataset.cid, this.dataset.rid)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-bold ${rLiked ? 'accent-bg border-transparent text-white' : 'bg-[#12141c] border-white/10 text-zinc-400 hover:text-white'}">♥ ${r.likes || 0}</button>
+                            ${canDelR ? `<button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" data-rid="${escapeHTML(r.id)}" onclick="deleteScopedComment(this.dataset.scope, this.dataset.targetId, this.dataset.cid, this.dataset.rid)" class="text-rose-400 hover:underline">${t('delete')}</button>` : ''}
                           </div>
                         </div>`;
                     }).join('')}
@@ -4355,7 +4367,7 @@
           </div>
         </div>
         <div class="flex flex-wrap gap-1">
-          ${[1,2,3,4,5,6,7,8,9,10].map(n => `<button type="button" onclick="rateWorkSayro('${escapeHTML(mangaId)}', ${n})" class="w-8 h-8 rounded-lg text-xs font-bold font-latin border transition ${rObj.userScore === n ? 'accent-bg border-transparent text-white' : 'bg-[#12141c] border-white/10 text-zinc-300 hover:border-white/30'}">${n}</button>`).join('')}
+          ${[1,2,3,4,5,6,7,8,9,10].map(n => `<button type="button" data-work-id="${escapeHTML(mangaId)}" data-score="${n}" onclick="rateWorkSayro(this.dataset.workId, Number(this.dataset.score))" class="w-8 h-8 rounded-lg text-xs font-bold font-latin border transition ${rObj.userScore === n ? 'accent-bg border-transparent text-white' : 'bg-[#12141c] border-white/10 text-zinc-300 hover:border-white/30'}">${n}</button>`).join('')}
         </div>`;
     }
 
@@ -4369,7 +4381,7 @@
           <h4 class="text-xs sm:text-sm font-extrabold text-white flex items-center gap-2"><span>🎞️</span>${t('seasonsChain')}</h4>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             ${prevM ? `
-              <button type="button" onclick="closeAnimePlayer();openDetailModal('${escapeHTML(prevM.id)}')" class="p-3 rounded-xl bg-[#181b25] hover:bg-[#202432] border border-white/10 flex items-center gap-3 text-start active:scale-[0.98]">
+              <button type="button" data-arg="${escapeHTML(prevM.id)}" onclick="closeAnimePlayer();openDetailModal(this.dataset.arg)" class="p-3 rounded-xl bg-[#181b25] hover:bg-[#202432] border border-white/10 flex items-center gap-3 text-start active:scale-[0.98]">
                 <div class="w-11 h-16 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(prevM)}</div>
                 <div class="min-w-0 flex-1">
                   <span class="text-[10px] font-extrabold text-zinc-400 block">← ${t('prevSeason')}</span>
@@ -4378,7 +4390,7 @@
                 </div>
               </button>` : '<div></div>'}
             ${nextM ? `
-              <button type="button" onclick="closeAnimePlayer();openDetailModal('${escapeHTML(nextM.id)}')" class="p-3 rounded-xl bg-[#181b25] hover:bg-[#202432] border accent-border/40 flex items-center gap-3 text-start active:scale-[0.98]">
+              <button type="button" data-arg="${escapeHTML(nextM.id)}" onclick="closeAnimePlayer();openDetailModal(this.dataset.arg)" class="p-3 rounded-xl bg-[#181b25] hover:bg-[#202432] border accent-border/40 flex items-center gap-3 text-start active:scale-[0.98]">
                 <div class="w-11 h-16 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(nextM)}</div>
                 <div class="min-w-0 flex-1">
                   <span class="text-[10px] font-extrabold accent-text block">${t('nextSeason')} →</span>
@@ -4399,7 +4411,7 @@
         box.innerHTML = `
           <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
             <h3 class="text-sm sm:text-base font-extrabold text-white">🎬 ${t('episodes')} (${eps.length})</h3>
-            ${ownerUnlocked ? `<button type="button" onclick="closeDetailModal();openOwnerAnimeEpisodes('${escapeHTML(mangaId)}');" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 text-amber-300 text-xs font-extrabold">👑 + ${state.lang === 'ar' ? 'إضافة حلقة' : 'Add Episode'}</button>` : ''}
+            ${ownerUnlocked ? `<button type="button" data-arg="${escapeHTML(mangaId)}" onclick="closeDetailModal();openOwnerAnimeEpisodes(this.dataset.arg);" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 text-amber-300 text-xs font-extrabold">👑 + ${state.lang === 'ar' ? 'إضافة حلقة' : 'Add Episode'}</button>` : ''}
           </div>
           ${eps.length ? `
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto pe-1">
@@ -4407,7 +4419,7 @@
                 const srvCount = (ep.servers || []).length;
                 const qBadges = Array.from(new Set((ep.servers || []).flatMap(s => (s.qualities || []).map(q => q.label)))).slice(0, 2);
                 return `
-                  <button type="button" onclick="openAnimePlayer('${escapeHTML(mangaId)}', '${escapeHTML(ep.id)}')" class="p-3 rounded-xl bg-[#181b25] hover:bg-[#202432] border border-white/[0.08] hover:border-white/20 text-start flex items-center justify-between gap-2 active:scale-[0.98]">
+                  <button type="button" data-a="${escapeHTML(mangaId)}" data-b="${escapeHTML(ep.id)}" onclick="openAnimePlayer(this.dataset.a, this.dataset.b)" class="p-3 rounded-xl bg-[#181b25] hover:bg-[#202432] border border-white/[0.08] hover:border-white/20 text-start flex items-center justify-between gap-2 active:scale-[0.98]">
                     <div class="min-w-0">
                       <span class="text-xs font-extrabold text-white block truncate">▶ ${t('episode')} ${escapeHTML(ep.number)}${ep.title ? ' — ' + escapeHTML(ep.title) : ''}</span>
                       <span class="text-[10px] text-zinc-400 font-latin">${srvCount} ${t('serversLbl')}${qBadges.length ? ' • ' + escapeHTML(qBadges.join('/')) : ''}</span>
@@ -4430,7 +4442,7 @@
             <button type="button" onclick="setDetailChTab('ar')" class="px-4 py-2 rounded-xl text-xs font-bold border transition ${detailChTab === 'ar' ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300'}">${t('arChaptersTab')} (${arCh.length})</button>
             <button type="button" onclick="setDetailChTab('en')" class="px-4 py-2 rounded-xl text-xs font-bold border transition ${detailChTab === 'en' ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300'}">${t('enChaptersTab')} (${enCh.length})</button>
           </div>
-          ${activeChList.length ? `<button type="button" onclick="saveAllChaptersOffline('${escapeHTML(mangaId)}', '${detailChTab}')" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-extrabold active:scale-95">⬇️ ${state.lang === 'ar' ? 'حفظ الكل أوفلاين' : 'Save All Offline'}</button>` : ''}
+          ${activeChList.length ? `<button type="button" data-work-id="${escapeHTML(mangaId)}" data-tab="${escapeHTML(detailChTab)}" onclick="saveAllChaptersOffline(this.dataset.workId, this.dataset.tab)" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-extrabold active:scale-95">⬇️ ${state.lang === 'ar' ? 'حفظ الكل أوفلاين' : 'Save All Offline'}</button>` : ''}
         </div>
         ${detailChTab === 'en' ? `<div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-100 text-xs leading-relaxed space-y-1"><p class="font-bold">ℹ️ ${t('enRawNotice')}</p><p class="text-[11px] text-amber-200/85">${t('aiTranslatorNotice')}</p></div>` : ''}
         ${activeChList.length ? `
@@ -4439,11 +4451,11 @@
               const isOff = Boolean(state.offlineChapters && state.offlineChapters[ch.id]);
               return `
                 <div class="flex items-center gap-1.5 rounded-xl bg-[#181b25] hover:bg-[#202432] border ${isOff ? 'border-emerald-500/35' : 'border-white/[0.08]'} px-2.5 py-1.5">
-                  <button type="button" onclick="openRealChapter('${escapeHTML(mangaId)}', '${escapeHTML(ch.id)}')" class="flex-1 min-w-0 flex items-center justify-between gap-2 py-1 text-start">
+                  <button type="button" data-a="${escapeHTML(mangaId)}" data-b="${escapeHTML(ch.id)}" onclick="openRealChapter(this.dataset.a, this.dataset.b)" class="flex-1 min-w-0 flex items-center justify-between gap-2 py-1 text-start">
                     <span class="text-xs font-bold text-white truncate">${t('chapter')} ${escapeHTML(ch.number)}${ch.title ? ' — ' + escapeHTML(ch.title) : ''}</span>
                     <span class="text-[10px] px-1.5 py-0.5 rounded font-latin shrink-0 ${ch.lang === 'en' ? 'bg-amber-500/15 text-amber-300' : 'bg-emerald-500/15 text-emerald-300'}">${ch.lang === 'en' ? 'EN' : 'AR'}</span>
                   </button>
-                  <button type="button" onclick="toggleChapterOffline('${escapeHTML(mangaId)}', '${escapeHTML(ch.id)}')" title="${isOff ? (state.lang === 'ar' ? 'محفوظ أوفلاين (اضغط للإزالة)' : 'Saved offline (tap to remove)') : (state.lang === 'ar' ? 'حفظ للقراءة بدون إنترنت' : 'Save for offline reading')}" class="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 active:scale-90 transition ${isOff ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35' : 'bg-white/[0.06] hover:bg-white/15 text-zinc-300'}">${isOff ? '✓' : '⬇️'}</button>
+                  <button type="button" data-a="${escapeHTML(mangaId)}" data-b="${escapeHTML(ch.id)}" onclick="toggleChapterOffline(this.dataset.a, this.dataset.b)" title="${isOff ? (state.lang === 'ar' ? 'محفوظ أوفلاين (اضغط للإزالة)' : 'Saved offline (tap to remove)') : (state.lang === 'ar' ? 'حفظ للقراءة بدون إنترنت' : 'Save for offline reading')}" class="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 active:scale-90 transition ${isOff ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35' : 'bg-white/[0.06] hover:bg-white/15 text-zinc-300'}">${isOff ? '✓' : '⬇️'}</button>
                 </div>`;
             }).join('')}
           </div>` : `<div class="p-6 rounded-xl bg-[#0a0b0f] border border-white/[0.06] text-center text-xs text-zinc-400">${detailChTab === 'ar' ? t('noArChapters') : t('noEnChapters')}</div>`}
@@ -4472,7 +4484,7 @@
             </select>
             <input id="rec-reason-input" type="text" placeholder="${escapeHTML(t('recReasonPh'))}" class="sm:col-span-2 bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
           </div>
-          <button type="button" onclick="submitRecommendation('${escapeHTML(mangaId)}')" class="px-4 py-2 rounded-xl accent-bg text-white text-xs font-bold">${t('submitRec')}</button>
+          <button type="button" data-arg="${escapeHTML(mangaId)}" onclick="submitRecommendation(this.dataset.arg)" class="px-4 py-2 rounded-xl accent-bg text-white text-xs font-bold">${t('submitRec')}</button>
         </div>
         <div class="space-y-2.5">
           ${recs.length ? recs.map(r => {
@@ -4480,7 +4492,7 @@
             if (!tgt) return '';
             const isLiked = Boolean(state.likedRecs && state.likedRecs[r.id]);
             return `<div class="p-3.5 rounded-xl bg-[#181b25] border ${r.pinned ? 'border-amber-500/35' : 'border-white/[0.08]'} flex items-center justify-between gap-3">
-              <div onclick="openDetailModal('${escapeHTML(tgt.id)}')" class="flex items-center gap-3 min-w-0 cursor-pointer">
+              <div data-arg="${escapeHTML(tgt.id)}" onclick="openDetailModal(this.dataset.arg)" class="flex items-center gap-3 min-w-0 cursor-pointer">
                 <div class="w-10 h-14 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(tgt)}</div>
                 <div class="min-w-0">
                   <div class="flex items-center gap-1.5">
@@ -4491,7 +4503,7 @@
                   <p class="text-[10px] text-zinc-500 mt-0.5">— ${escapeHTML(r.author)}</p>
                 </div>
               </div>
-              <button type="button" onclick="upvoteRec('${escapeHTML(r.id)}')" class="px-3.5 py-1.5 rounded-full border text-xs font-extrabold shrink-0 transition active:scale-90 ${isLiked ? 'accent-bg border-transparent text-white shadow' : 'bg-[#0a0b0f] hover:bg-white/10 border-white/10 text-amber-400'}">♥ ${r.votes || 0}</button>
+              <button type="button" data-arg="${escapeHTML(r.id)}" onclick="upvoteRec(this.dataset.arg)" class="px-3.5 py-1.5 rounded-full border text-xs font-extrabold shrink-0 transition active:scale-90 ${isLiked ? 'accent-bg border-transparent text-white shadow' : 'bg-[#0a0b0f] hover:bg-white/10 border-white/10 text-amber-400'}">♥ ${r.votes || 0}</button>
             </div>`;
           }).join('') : `<p class="text-xs text-zinc-500 text-center py-3">${t('noRecsYet')}</p>`}
         </div>`;
@@ -4540,7 +4552,7 @@
           <textarea id="work-comment-input" rows="3" placeholder="${escapeHTML(t('writeCommentPh'))}" class="w-full bg-[#0a0b0f] border border-white/15 rounded-xl p-3.5 text-xs sm:text-sm text-white focus:outline-none focus:border-white/30"></textarea>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <label class="flex items-center gap-2 text-xs text-zinc-400 cursor-pointer"><input id="work-comment-spoiler" type="checkbox" class="accent-rose-600" /><span>${t('spoilerLbl')}</span></label>
-            <button type="button" onclick="postWorkComment('${escapeHTML(mangaId)}')" class="px-5 py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold active:scale-95">${t('postComment')}</button>
+            <button type="button" data-arg="${escapeHTML(mangaId)}" onclick="postWorkComment(this.dataset.arg)" class="px-5 py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold active:scale-95">${t('postComment')}</button>
           </div>
         </div>
         <div class="space-y-3">${renderCommentThreadHTML('work', mangaId, false)}</div>`;
@@ -4565,12 +4577,12 @@
                 <span class="w-2 h-2 rounded-full accent-bg"></span><span>${dLang === 'ar' ? t('toggleDescEn') : t('toggleDescAr')}</span>
               </button>
               <div class="flex items-center gap-2">
-                <button type="button" onclick="openFullCommentsPage('${escapeHTML(m.id)}')" class="px-3.5 py-1.5 rounded-xl accent-soft-bg hover:bg-white/15 border accent-border/40 text-white text-xs font-extrabold flex items-center gap-1.5 active:scale-95">
+                <button type="button" data-arg="${escapeHTML(m.id)}" onclick="openFullCommentsPage(this.dataset.arg)" class="px-3.5 py-1.5 rounded-xl accent-soft-bg hover:bg-white/15 border accent-border/40 text-white text-xs font-extrabold flex items-center gap-1.5 active:scale-95">
                   <svg class="w-3.5 h-3.5 accent-text" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
                   <span>${t('workComments')}</span>
                   <span id="detail-top-comments-count" class="px-1.5 py-0.5 rounded-full accent-bg text-[10px] font-latin text-white">${getCommentBucket('work', m.id).length}</span>
                 </button>
-                ${ownerUnlocked ? `<button type="button" onclick="ownerQuickEditWork('${escapeHTML(m.id)}')" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 text-amber-300 text-xs font-extrabold">👑 ${t('editWork')}</button>` : ''}
+                ${ownerUnlocked ? `<button type="button" data-arg="${escapeHTML(m.id)}" onclick="ownerQuickEditWork(this.dataset.arg)" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 text-amber-300 text-xs font-extrabold">👑 ${t('editWork')}</button>` : ''}
                 <button type="button" onclick="closeDetailModal()" class="w-8 h-8 rounded-lg bg-[#0a0b0f]/80 hover:bg-[#181b25] border border-white/10 text-white flex items-center justify-center text-xs">✕</button>
               </div>
             </div>
@@ -4586,7 +4598,7 @@
                 <div>
                   <h2 class="font-display text-3xl sm:text-4xl text-white">${escapeHTML(loc(m.title, dLang))}</h2>
                   <div class="flex flex-wrap items-center gap-2 mt-1">
-                    <button type="button" onclick="openCreatorWorks('${escapeHTML(loc(m.author, 'en'))}', '${escapeHTML(loc(m.author, 'ar'))}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.07] hover:bg-white/[0.15] border border-white/10 text-xs font-bold text-zinc-200 hover:text-white active:scale-95 transition">
+                    <button type="button" data-author-en="${escapeHTML(loc(m.author, 'en'))}" data-author-ar="${escapeHTML(loc(m.author, 'ar'))}" onclick="openCreatorWorks(this.dataset.authorEn, this.dataset.authorAr)" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.07] hover:bg-white/[0.15] border border-white/10 text-xs font-bold text-zinc-200 hover:text-white active:scale-95 transition">
                       <span>${isAnime ? '🏢' : '✍️'}</span>
                       <span>${escapeHTML(loc(m.author, dLang))}</span>
                       <span class="text-[10px] accent-text">↗</span>
@@ -4597,18 +4609,18 @@
                 <p class="text-xs sm:text-sm text-zinc-200 leading-relaxed">${escapeHTML(loc(m.synopsis, dLang))}</p>
                 <div class="flex flex-wrap gap-1.5">${(m.genres || []).map(g => `<span class="text-[11px] px-2.5 py-1 rounded-md bg-[#0a0b0f]/80 border border-white/[0.08] text-zinc-300">${escapeHTML(genreLabel(g))}</span>`).join('')}</div>
                 <div class="flex flex-wrap items-center gap-2 pt-1" dir="${state.lang === 'ar' ? 'rtl' : 'ltr'}">
-                  ${isAnime && animeEps.length ? `<button type="button" onclick="openAnimePlayer('${escapeHTML(m.id)}', '${escapeHTML(animeEps[0].id)}')" class="px-5 py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold active:scale-95">▶ ${t('watch')} (${t('episode')} ${animeEps[0].number})</button>` : ''}
-                  ${!isAnime && allCh.length ? `<button type="button" onclick="openRealChapter('${escapeHTML(m.id)}', '${escapeHTML(allCh[0].id)}')" class="px-5 py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold active:scale-95">${t('read')} (${t('chapter')} ${allCh[0].number})</button>` : ''}
-                  <select onchange="setLibraryStatus('${escapeHTML(m.id)}', this.value)" class="bg-[#0a0b0f] border border-white/15 rounded-xl px-3 py-2.5 text-xs font-bold text-white">
+                  ${isAnime && animeEps.length ? `<button type="button" data-a="${escapeHTML(m.id)}" data-b="${escapeHTML(animeEps[0].id)}" onclick="openAnimePlayer(this.dataset.a, this.dataset.b)" class="px-5 py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold active:scale-95">▶ ${t('watch')} (${t('episode')} ${animeEps[0].number})</button>` : ''}
+                  ${!isAnime && allCh.length ? `<button type="button" data-a="${escapeHTML(m.id)}" data-b="${escapeHTML(allCh[0].id)}" onclick="openRealChapter(this.dataset.a, this.dataset.b)" class="px-5 py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold active:scale-95">${t('read')} (${t('chapter')} ${allCh[0].number})</button>` : ''}
+                  <select data-work-id="${escapeHTML(m.id)}" onchange="setLibraryStatus(this.dataset.workId, this.value)" class="bg-[#0a0b0f] border border-white/15 rounded-xl px-3 py-2.5 text-xs font-bold text-white">
                     <option value=""${!libEntry ? ' selected' : ''}>${t('addLibrary')}</option>
                     <option value="reading"${libEntry?.status === 'reading' ? ' selected' : ''}>${t('reading')}</option>
                     <option value="plan"${libEntry?.status === 'plan' ? ' selected' : ''}>${t('plan')}</option>
                     <option value="completed"${libEntry?.status === 'completed' ? ' selected' : ''}>${t('completed')}</option>
                     <option value="favorite"${libEntry?.status === 'favorite' ? ' selected' : ''}>${t('favorite')}</option>
                   </select>
-                  <button type="button" onclick="openListPicker('${escapeHTML(m.id)}')" class="px-4 py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-xs font-bold text-white">${t('addToList')}</button>
-                  <button type="button" onclick="openQuickShareToChat('${escapeHTML(m.id)}')" class="px-3.5 py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-xs font-bold text-white flex items-center gap-1.5 active:scale-95" title="${state.lang === 'ar' ? 'إرسال العمل في الشات' : 'Share in Chat'}"><svg class="w-3.5 h-3.5 accent-text" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg><span>${state.lang === 'ar' ? 'مشاركة' : 'Share'}</span></button>
-                  <button type="button" onclick="shareWorkDirectLink('${escapeHTML(m.id)}')" class="px-3.5 py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-xs font-bold text-zinc-200 hover:text-white flex items-center gap-1.5 active:scale-95" title="${state.lang === 'ar' ? 'نسخ الرابط المباشر للعمل' : 'Copy direct link'}"><svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg><span>${state.lang === 'ar' ? 'الرابط' : 'Link'}</span></button>
+                  <button type="button" data-arg="${escapeHTML(m.id)}" onclick="openListPicker(this.dataset.arg)" class="px-4 py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-xs font-bold text-white">${t('addToList')}</button>
+                  <button type="button" data-arg="${escapeHTML(m.id)}" onclick="openQuickShareToChat(this.dataset.arg)" class="px-3.5 py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-xs font-bold text-white flex items-center gap-1.5 active:scale-95" title="${state.lang === 'ar' ? 'إرسال العمل في الشات' : 'Share in Chat'}"><svg class="w-3.5 h-3.5 accent-text" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg><span>${state.lang === 'ar' ? 'مشاركة' : 'Share'}</span></button>
+                  <button type="button" data-arg="${escapeHTML(m.id)}" onclick="shareWorkDirectLink(this.dataset.arg)" class="px-3.5 py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-xs font-bold text-zinc-200 hover:text-white flex items-center gap-1.5 active:scale-95" title="${state.lang === 'ar' ? 'نسخ الرابط المباشر للعمل' : 'Copy direct link'}"><svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg><span>${state.lang === 'ar' ? 'الرابط' : 'Link'}</span></button>
                 </div>
               </div>
             </div>
@@ -4644,7 +4656,7 @@
         <div class="flex items-center justify-between mb-4"><h3 class="text-sm font-bold text-white">${t('customLists')}</h3><button type="button" onclick="closeListPicker()" class="text-zinc-400 hover:text-white">✕</button></div>
         <div class="space-y-2">${state.customLists.map(l => {
           const ex = l.items.includes(mangaId);
-          return `<button type="button" onclick="toggleInCustomList('${escapeHTML(l.id)}', '${escapeHTML(mangaId)}')" class="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border ${ex ? 'accent-soft-bg accent-border text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-200'}"><span class="text-sm font-semibold">${escapeHTML(l.name)}</span><span class="text-xs font-bold">${ex ? '✓' : '+'}</span></button>`;
+          return `<button type="button" data-list-id="${escapeHTML(l.id)}" data-work-id="${escapeHTML(mangaId)}" onclick="toggleInCustomList(this.dataset.listId, this.dataset.workId)" class="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border ${ex ? 'accent-soft-bg accent-border text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-200'}"><span class="text-sm font-semibold">${escapeHTML(l.name)}</span><span class="text-xs font-bold">${ex ? '✓' : '+'}</span></button>`;
         }).join('')}</div>`;
     }
     function closeListPicker() { document.getElementById('list-picker-modal').classList.add('hidden'); }
@@ -4993,7 +5005,7 @@
               <div class="space-y-2 pt-2 border-t border-white/[0.08]">
                 <h4 class="text-xs font-bold text-zinc-400">${state.lang === 'ar' ? 'آخر تقييماتك في سايرو' : 'Recent SAYRØ Ratings'}</h4>
                 ${recentRated.length ? recentRated.slice(0, 5).map(({ m, score }) => `
-                  <div onclick="openDetailModal('${escapeHTML(m.id)}')" class="flex items-center justify-between p-2 rounded-xl bg-[#0a0b0f] hover:bg-white/[0.05] cursor-pointer">
+                  <div data-arg="${escapeHTML(m.id)}" onclick="openDetailModal(this.dataset.arg)" class="flex items-center justify-between p-2 rounded-xl bg-[#0a0b0f] hover:bg-white/[0.05] cursor-pointer">
                     <span class="text-xs font-bold text-white truncate">${escapeHTML(loc(m.title))}</span>
                     <span class="text-xs font-extrabold text-amber-400 font-latin">★ ${score}/10</span>
                   </div>`).join('') : `<p class="text-xs text-zinc-500">${state.lang === 'ar' ? 'قيّم أي مانجا أو أنمي ليظهر هنا ويحسّن اقتراحاتك.' : 'Rate any work to personalize your recommendations.'}</p>`}
@@ -5014,7 +5026,7 @@
               ${aHist.length ? `<div class="space-y-2">${aHist.map(h => {
                 const a = all.find(x => x.id === h.animeId);
                 if (!a) return '';
-                return `<div onclick="openAnimePlayer('${escapeHTML(a.id)}', '${escapeHTML(h.episodeId)}')" class="manga-card rounded-xl p-2.5 flex items-center justify-between gap-3 cursor-pointer">
+                return `<div data-a="${escapeHTML(a.id)}" data-b="${escapeHTML(h.episodeId)}" onclick="openAnimePlayer(this.dataset.a, this.dataset.b)" class="manga-card rounded-xl p-2.5 flex items-center justify-between gap-3 cursor-pointer">
                   <div class="flex items-center gap-3 min-w-0">
                     <div class="w-10 h-14 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(a)}</div>
                     <div class="min-w-0"><h4 class="text-xs font-bold text-white truncate">${escapeHTML(loc(a.title))}</h4><p class="text-[11px] accent-text font-semibold truncate">${t('episode')} ${escapeHTML(h.episodeNumber)}</p></div>
@@ -5032,7 +5044,7 @@
               ${mHist.length ? `<div class="space-y-2">${mHist.map(h => {
                 const m = all.find(x => x.id === h.mangaId);
                 if (!m) return '';
-                return `<div onclick="openRealChapter('${escapeHTML(m.id)}', '${escapeHTML(h.chapterId)}')" class="manga-card rounded-xl p-2.5 flex items-center justify-between gap-3 cursor-pointer">
+                return `<div data-a="${escapeHTML(m.id)}" data-b="${escapeHTML(h.chapterId)}" onclick="openRealChapter(this.dataset.a, this.dataset.b)" class="manga-card rounded-xl p-2.5 flex items-center justify-between gap-3 cursor-pointer">
                   <div class="flex items-center gap-3 min-w-0">
                     <div class="w-10 h-14 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(m)}</div>
                     <div class="min-w-0"><h4 class="text-xs font-bold text-white truncate">${escapeHTML(loc(m.title))}</h4><p class="text-[11px] accent-text font-semibold">${t('chapter')} ${escapeHTML(h.chapterNumber)} • ${h.page || 1}/${h.totalPages || 1}</p></div>
@@ -5057,12 +5069,12 @@
                 <div class="p-4 rounded-xl bg-[#0a0b0f] border border-white/[0.08] space-y-3">
                   <div class="flex items-center justify-between">
                     <div><h4 class="text-sm font-extrabold text-white">${escapeHTML(list.name)}</h4><span class="text-[11px] text-zinc-400">${list.items.length} ${t('works')}</span></div>
-                    <button type="button" onclick="deleteCustomList('${escapeHTML(list.id)}');renderProfileView();" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 text-xs font-bold">${t('delete')}</button>
+                    <button type="button" data-list-id="${escapeHTML(list.id)}" onclick="deleteCustomList(this.dataset.listId);renderProfileView();" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 text-xs font-bold">${t('delete')}</button>
                   </div>
                   <div class="grid grid-cols-3 gap-2">${list.items.length ? list.items.map(id => {
                     const m = all.find(x => x.id === id);
                     if (!m) return '';
-                    return `<div onclick="openDetailModal('${escapeHTML(m.id)}')" class="cursor-pointer"><div class="aspect-[5/7] rounded-lg overflow-hidden border border-white/10">${renderCoverMedia(m)}</div><p class="text-[10px] font-bold text-zinc-200 truncate mt-1 text-center">${escapeHTML(loc(m.title))}</p></div>`;
+                    return `<div data-arg="${escapeHTML(m.id)}" onclick="openDetailModal(this.dataset.arg)" class="cursor-pointer"><div class="aspect-[5/7] rounded-lg overflow-hidden border border-white/10">${renderCoverMedia(m)}</div><p class="text-[10px] font-bold text-zinc-200 truncate mt-1 text-center">${escapeHTML(loc(m.title))}</p></div>`;
                   }).join('') : '<p class="col-span-3 text-xs text-zinc-500 py-3 text-center">—</p>'}</div>
                 </div>`).join('')}
             </div>
@@ -5258,8 +5270,8 @@
                   <div class="flex flex-wrap items-center gap-2 mt-1.5 text-xs">
                     ${prof.username ? `<span class="font-latin font-bold accent-text">@${escapeHTML(prof.username)}</span>` : ''}
                     ${prof.isPrivate ? `<span class="px-2 py-0.5 rounded-full bg-zinc-800 border border-white/10 text-[10px] font-bold text-zinc-300">🔒 ${state.lang === 'ar' ? 'خاص' : 'Private'}</span>` : ''}
-                    <button type="button" onclick="openFollowListModal('${escapeHTML(u ? u.uid : '')}', 'followers')" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-zinc-200 font-bold active:scale-95 transition"><strong class="text-white font-latin">${getMyFollowersCount()}</strong> ${state.lang === 'ar' ? 'متابِع' : 'Followers'}</button>
-                    <button type="button" onclick="openFollowListModal('${escapeHTML(u ? u.uid : '')}', 'following')" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-zinc-200 font-bold active:scale-95 transition"><strong class="text-white font-latin">${(state.following || []).length}</strong> ${state.lang === 'ar' ? 'يتابع' : 'Following'}</button>
+                    <button type="button" data-uid="${escapeHTML(u ? u.uid : '')}" onclick="openFollowListModal(this.dataset.uid, 'followers')" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-zinc-200 font-bold active:scale-95 transition"><strong class="text-white font-latin">${getMyFollowersCount()}</strong> ${state.lang === 'ar' ? 'متابِع' : 'Followers'}</button>
+                    <button type="button" data-uid="${escapeHTML(u ? u.uid : '')}" onclick="openFollowListModal(this.dataset.uid, 'following')" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-zinc-200 font-bold active:scale-95 transition"><strong class="text-white font-latin">${(state.following || []).length}</strong> ${state.lang === 'ar' ? 'يتابع' : 'Following'}</button>
                   </div>
                   <p class="text-xs text-zinc-400 mt-1">${escapeHTML(prof.bio || (state.lang === 'ar' ? 'خصّص صورتك وخلفيتك واهتماماتك من تبويب الحساب' : 'Customize your avatar, cover, and preferences'))}</p>
                 </div>
@@ -6897,7 +6909,7 @@
           </div>
           <div class="space-y-1.5 max-h-[340px] overflow-y-auto pe-1">
             ${eps.map(e => `
-              <button type="button" onclick="openAnimePlayer('${escapeHTML(anime.id)}', '${escapeHTML(e.id)}')" class="w-full px-3 py-2.5 rounded-xl border text-start flex items-center justify-between gap-2 transition ${e.id === ep.id ? 'accent-soft-bg accent-border text-white' : 'bg-[#0a0b0f] border-white/[0.06] text-zinc-300 hover:bg-[#181b25]'}">
+              <button type="button" data-a="${escapeHTML(anime.id)}" data-b="${escapeHTML(e.id)}" onclick="openAnimePlayer(this.dataset.a, this.dataset.b)" class="w-full px-3 py-2.5 rounded-xl border text-start flex items-center justify-between gap-2 transition ${e.id === ep.id ? 'accent-soft-bg accent-border text-white' : 'bg-[#0a0b0f] border-white/[0.06] text-zinc-300 hover:bg-[#181b25]'}">
                 <span class="text-xs font-bold truncate">${e.id === ep.id ? '▶ ' : ''}${t('episode')} ${escapeHTML(e.number)}${e.title ? ' — ' + escapeHTML(e.title) : ''}</span>
                 <span class="text-[10px] font-latin text-zinc-400 shrink-0">${(e.servers || []).length} srv</span>
               </button>`).join('')}
@@ -6911,7 +6923,7 @@
           <h4 class="text-xs sm:text-sm font-extrabold text-white">${t('similarAnime')}</h4>
           <div class="grid grid-cols-2 gap-2.5">
             ${sim.map(s => `
-              <div onclick="closeAnimePlayer();openDetailModal('${escapeHTML(s.id)}')" class="cursor-pointer group space-y-1">
+              <div data-arg="${escapeHTML(s.id)}" onclick="closeAnimePlayer();openDetailModal(this.dataset.arg)" class="cursor-pointer group space-y-1">
                 <div class="aspect-[5/7] rounded-xl overflow-hidden border border-white/10">${renderCoverMedia(s)}</div>
                 <p class="text-[11px] font-bold text-zinc-200 truncate group-hover:text-white">${escapeHTML(loc(s.title))}</p>
               </div>`).join('')}
@@ -7664,10 +7676,10 @@
             </div>
 
             ${editTarget ? `
-              <form onsubmit="ownerSaveWorkEdit(event, '${escapeHTML(editTarget.id)}')" class="p-4 rounded-2xl bg-[#0a0b0f] border border-amber-500/35 space-y-3">
+              <form data-work-id="${escapeHTML(editTarget.id)}" onsubmit="ownerSaveWorkEdit(event, this.dataset.workId)" class="p-4 rounded-2xl bg-[#0a0b0f] border border-amber-500/35 space-y-3">
                 <div class="flex items-center justify-between">
                   <h4 class="text-xs sm:text-sm font-extrabold text-amber-300">✏️ ${state.lang === 'ar' ? 'تعديل:' : 'Editing:'} ${escapeHTML(loc(editTarget.title))}</h4>
-                  <button type="button" onclick="ownerStartEditWork('${escapeHTML(editTarget.id)}')" class="text-xs text-zinc-400 hover:text-white">✕</button>
+                  <button type="button" data-arg="${escapeHTML(editTarget.id)}" onclick="ownerStartEditWork(this.dataset.arg)" class="text-xs text-zinc-400 hover:text-white">✕</button>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <input id="oe-title-ar" type="text" value="${escapeHTML(loc(editTarget.title, 'ar'))}" placeholder="العنوان بالعربي" required class="bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
@@ -7724,17 +7736,17 @@
                     </div>
                   </div>
                   ${w.isDeleted ? `
-                    <button type="button" onclick="ownerRestoreWork('${escapeHTML(w.id)}')" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold">${t('restoreDeleted')}</button>
+                    <button type="button" data-arg="${escapeHTML(w.id)}" onclick="ownerRestoreWork(this.dataset.arg)" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold">${t('restoreDeleted')}</button>
                   ` : `
                     <div class="flex flex-wrap items-center gap-1.5">
-                      <select onchange="ownerQuickChangeStatus('${escapeHTML(w.id)}', this.value)" class="bg-[#12141c] border border-white/10 rounded-lg px-2 py-1 text-[11px] font-bold ${statusColorClass(w.status)}">
+                      <select data-work-id="${escapeHTML(w.id)}" onchange="ownerQuickChangeStatus(this.dataset.workId, this.value)" class="bg-[#12141c] border border-white/10 rounded-lg px-2 py-1 text-[11px] font-bold ${statusColorClass(w.status)}">
                         <option value="ongoing"${w.status === 'ongoing' ? ' selected' : ''}>${t('ongoing')}</option>
                         <option value="completed"${w.status === 'completed' ? ' selected' : ''}>${t('completedStatus')}</option>
                         <option value="hiatus"${w.status === 'hiatus' ? ' selected' : ''}>${t('hiatus')}</option>
                       </select>
-                      <button type="button" onclick="ownerStartEditWork('${escapeHTML(w.id)}')" class="px-2.5 py-1 rounded-lg bg-[#181b25] hover:bg-white/15 text-xs font-bold text-zinc-200">${t('editWork')}</button>
-                      <button type="button" onclick="ownerToggleHideWork('${escapeHTML(w.id)}')" class="px-2.5 py-1 rounded-lg bg-[#181b25] hover:bg-white/15 text-xs font-bold ${w.hidden ? 'text-emerald-300' : 'text-amber-300'}">${w.hidden ? t('showWork') : t('hideWork')}</button>
-                      <button type="button" onclick="ownerDeleteWork('${escapeHTML(w.id)}')" class="px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-xs font-bold text-rose-300">🗑</button>
+                      <button type="button" data-arg="${escapeHTML(w.id)}" onclick="ownerStartEditWork(this.dataset.arg)" class="px-2.5 py-1 rounded-lg bg-[#181b25] hover:bg-white/15 text-xs font-bold text-zinc-200">${t('editWork')}</button>
+                      <button type="button" data-arg="${escapeHTML(w.id)}" onclick="ownerToggleHideWork(this.dataset.arg)" class="px-2.5 py-1 rounded-lg bg-[#181b25] hover:bg-white/15 text-xs font-bold ${w.hidden ? 'text-emerald-300' : 'text-amber-300'}">${w.hidden ? t('showWork') : t('hideWork')}</button>
+                      <button type="button" data-arg="${escapeHTML(w.id)}" onclick="ownerDeleteWork(this.dataset.arg)" class="px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-xs font-bold text-rose-300">🗑</button>
                     </div>`}
                 </div>`).join('')}
             </div>
@@ -7761,7 +7773,7 @@
                 ${heroIds.map(id => {
                   const m = allVisible.find(x => x.id === id);
                   if (!m) return '';
-                  return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#181b25] border border-white/10 text-xs font-bold text-white">${escapeHTML(loc(m.title))}<button type="button" onclick="ownerRemoveHeroWork('${escapeHTML(id)}')" class="text-rose-400 hover:text-rose-300">✕</button></span>`;
+                  return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#181b25] border border-white/10 text-xs font-bold text-white">${escapeHTML(loc(m.title))}<button type="button" data-arg="${escapeHTML(id)}" onclick="ownerRemoveHeroWork(this.dataset.arg)" class="text-rose-400 hover:text-rose-300">✕</button></span>`;
                 }).join('')}
               </div>
             </div>
@@ -7786,11 +7798,11 @@
                         <h4 class="text-xs sm:text-sm font-extrabold text-white">${escapeHTML(loc(sh.title))} <span class="text-[10px] text-zinc-500 font-latin">(${resolved.length})</span></h4>
                       </div>
                       <div class="flex items-center gap-1">
-                        <button type="button" onclick="ownerMoveShelf('${escapeHTML(sh.id)}', -1)" ${idx === 0 ? 'disabled' : ''} class="px-2 py-1 rounded bg-[#181b25] text-xs text-zinc-300 disabled:opacity-30">↑</button>
-                        <button type="button" onclick="ownerMoveShelf('${escapeHTML(sh.id)}', 1)" ${idx === state.homeShelves.length - 1 ? 'disabled' : ''} class="px-2 py-1 rounded bg-[#181b25] text-xs text-zinc-300 disabled:opacity-30">↓</button>
-                        <button type="button" onclick="ownerToggleShelfVisible('${escapeHTML(sh.id)}')" class="px-2.5 py-1 rounded text-[11px] font-bold ${sh.visible === false ? 'bg-zinc-800 text-zinc-400' : 'bg-emerald-500/20 text-emerald-300'}">${sh.visible === false ? t('showWork') : t('hideWork')}</button>
-                        <button type="button" onclick="ownerSelectShelfToEdit('${escapeHTML(sh.id)}')" class="px-2.5 py-1 rounded bg-[#181b25] text-[11px] font-bold text-amber-300">${state.lang === 'ar' ? 'الأعمال / الاسم' : 'Edit Items'}</button>
-                        ${sh.type === 'custom' ? `<button type="button" onclick="ownerDeleteShelf('${escapeHTML(sh.id)}')" class="px-2 py-1 rounded bg-rose-500/15 text-xs text-rose-300">🗑</button>` : ''}
+                        <button type="button" data-shelf-id="${escapeHTML(sh.id)}" onclick="ownerMoveShelf(this.dataset.shelfId, -1)" ${idx === 0 ? 'disabled' : ''} class="px-2 py-1 rounded bg-[#181b25] text-xs text-zinc-300 disabled:opacity-30">↑</button>
+                        <button type="button" data-shelf-id="${escapeHTML(sh.id)}" onclick="ownerMoveShelf(this.dataset.shelfId, 1)" ${idx === state.homeShelves.length - 1 ? 'disabled' : ''} class="px-2 py-1 rounded bg-[#181b25] text-xs text-zinc-300 disabled:opacity-30">↓</button>
+                        <button type="button" data-arg="${escapeHTML(sh.id)}" onclick="ownerToggleShelfVisible(this.dataset.arg)" class="px-2.5 py-1 rounded text-[11px] font-bold ${sh.visible === false ? 'bg-zinc-800 text-zinc-400' : 'bg-emerald-500/20 text-emerald-300'}">${sh.visible === false ? t('showWork') : t('hideWork')}</button>
+                        <button type="button" data-arg="${escapeHTML(sh.id)}" onclick="ownerSelectShelfToEdit(this.dataset.arg)" class="px-2.5 py-1 rounded bg-[#181b25] text-[11px] font-bold text-amber-300">${state.lang === 'ar' ? 'الأعمال / الاسم' : 'Edit Items'}</button>
+                        ${sh.type === 'custom' ? `<button type="button" data-arg="${escapeHTML(sh.id)}" onclick="ownerDeleteShelf(this.dataset.arg)" class="px-2 py-1 rounded bg-rose-500/15 text-xs text-rose-300">🗑</button>` : ''}
                       </div>
                     </div>
                     ${isEditing ? `
@@ -7798,16 +7810,16 @@
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                           <input id="os-title-ar-${escapeHTML(sh.id)}" type="text" value="${escapeHTML(sh.title?.ar || '')}" class="bg-[#12141c] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white" />
                           <input id="os-title-en-${escapeHTML(sh.id)}" type="text" value="${escapeHTML(sh.title?.en || '')}" class="bg-[#12141c] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white" />
-                          <button type="button" onclick="ownerRenameShelf('${escapeHTML(sh.id)}')" class="py-1.5 rounded-lg bg-[#181b25] hover:bg-white/15 text-xs font-bold text-white">${state.lang === 'ar' ? 'حفظ الاسم' : 'Save Name'}</button>
+                          <button type="button" data-arg="${escapeHTML(sh.id)}" onclick="ownerRenameShelf(this.dataset.arg)" class="py-1.5 rounded-lg bg-[#181b25] hover:bg-white/15 text-xs font-bold text-white">${state.lang === 'ar' ? 'حفظ الاسم' : 'Save Name'}</button>
                         </div>
                         <div class="flex gap-2">
                           <select id="os-add-work-${escapeHTML(sh.id)}" class="flex-1 bg-[#12141c] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white">
                             ${allVisible.map(m => `<option value="${escapeHTML(m.id)}">${escapeHTML(loc(m.title))}</option>`).join('')}
                           </select>
-                          <button type="button" onclick="ownerAddWorkToShelf('${escapeHTML(sh.id)}')" class="px-3 py-1.5 rounded-lg accent-bg text-white text-xs font-bold">+ ${state.lang === 'ar' ? 'إضافة للصف' : 'Add Work'}</button>
+                          <button type="button" data-arg="${escapeHTML(sh.id)}" onclick="ownerAddWorkToShelf(this.dataset.arg)" class="px-3 py-1.5 rounded-lg accent-bg text-white text-xs font-bold">+ ${state.lang === 'ar' ? 'إضافة للصف' : 'Add Work'}</button>
                         </div>
                         <div class="flex flex-wrap gap-1.5">
-                          ${resolved.map(m => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#181b25] border border-white/10 text-[11px] font-semibold text-zinc-200">${escapeHTML(loc(m.title))}<button type="button" onclick="ownerRemoveWorkFromShelf('${escapeHTML(sh.id)}', '${escapeHTML(m.id)}')" class="text-rose-400 font-bold">✕</button></span>`).join('') || `<span class="text-xs text-zinc-500">—</span>`}
+                          ${resolved.map(m => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#181b25] border border-white/10 text-[11px] font-semibold text-zinc-200">${escapeHTML(loc(m.title))}<button type="button" data-shelf-id="${escapeHTML(sh.id)}" data-work-id="${escapeHTML(m.id)}" onclick="ownerRemoveWorkFromShelf(this.dataset.shelfId, this.dataset.workId)" class="text-rose-400 font-bold">✕</button></span>`).join('') || `<span class="text-xs text-zinc-500">—</span>`}
                         </div>
                       </div>` : ''}
                   </div>`;
@@ -7854,9 +7866,9 @@
                       <p class="text-[11px] text-zinc-400 truncate">"${escapeHTML(r.reason)}" — ${escapeHTML(r.author)} (▲ ${r.votes || 0})</p>
                     </div>
                     <div class="flex items-center gap-1.5">
-                      <button type="button" onclick="ownerToggleRecPinned('${escapeHTML(r.id)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${r.pinned ? 'bg-amber-500/20 text-amber-300' : 'bg-[#181b25] text-zinc-400'}">★</button>
-                      <button type="button" onclick="ownerToggleRecHidden('${escapeHTML(r.id)}')" class="px-2.5 py-1 rounded-lg bg-[#181b25] text-[11px] font-bold ${r.hidden ? 'text-emerald-300' : 'text-amber-300'}">${r.hidden ? t('showWork') : t('hideWork')}</button>
-                      <button type="button" onclick="ownerDeleteRec('${escapeHTML(r.id)}')" class="px-2 py-1 rounded-lg bg-rose-500/15 text-xs text-rose-300">🗑</button>
+                      <button type="button" data-arg="${escapeHTML(r.id)}" onclick="ownerToggleRecPinned(this.dataset.arg)" class="px-2.5 py-1 rounded-lg text-[11px] font-bold ${r.pinned ? 'bg-amber-500/20 text-amber-300' : 'bg-[#181b25] text-zinc-400'}">★</button>
+                      <button type="button" data-arg="${escapeHTML(r.id)}" onclick="ownerToggleRecHidden(this.dataset.arg)" class="px-2.5 py-1 rounded-lg bg-[#181b25] text-[11px] font-bold ${r.hidden ? 'text-emerald-300' : 'text-amber-300'}">${r.hidden ? t('showWork') : t('hideWork')}</button>
+                      <button type="button" data-arg="${escapeHTML(r.id)}" onclick="ownerDeleteRec(this.dataset.arg)" class="px-2 py-1 rounded-lg bg-rose-500/15 text-xs text-rose-300">🗑</button>
                     </div>
                   </div>`;
               }).join('')}
@@ -7950,8 +7962,8 @@
                     <span class="text-[10px] text-zinc-400 font-latin">${(ep.servers || []).length} ${t('serversLbl')} • ${Array.from(new Set((ep.servers || []).flatMap(s => (s.qualities || []).map(q => q.label)))).join(', ')}</span>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" onclick="ownerEditAnimeEpisode('${escapeHTML(ownerSelectedAnimeId)}', '${escapeHTML(ep.id)}')" class="px-2.5 py-1 rounded-lg bg-[#181b25] text-zinc-200 text-[11px] font-bold">${t('editWork')}</button>
-                    <button type="button" onclick="ownerDeleteAnimeEpisode('${escapeHTML(ownerSelectedAnimeId)}', '${escapeHTML(ep.id)}')" class="px-2 py-1 rounded-lg bg-rose-500/15 text-rose-300 text-xs font-bold">🗑</button>
+                    <button type="button" data-anime-id="${escapeHTML(ownerSelectedAnimeId)}" data-ep-id="${escapeHTML(ep.id)}" onclick="ownerEditAnimeEpisode(this.dataset.animeId, this.dataset.epId)" class="px-2.5 py-1 rounded-lg bg-[#181b25] text-zinc-200 text-[11px] font-bold">${t('editWork')}</button>
+                    <button type="button" data-anime-id="${escapeHTML(ownerSelectedAnimeId)}" data-ep-id="${escapeHTML(ep.id)}" onclick="ownerDeleteAnimeEpisode(this.dataset.animeId, this.dataset.epId)" class="px-2 py-1 rounded-lg bg-rose-500/15 text-rose-300 text-xs font-bold">🗑</button>
                   </div>
                 </div>`).join('') : `<p class="text-xs text-zinc-500 text-center py-3">—</p>`}
             </div>
@@ -7978,7 +7990,7 @@
             <button type="button" id="och-save-btn" onclick="saveOwnerChapter()" class="w-full py-2.5 rounded-xl accent-bg text-white text-xs font-bold">${t('saveChapterBtn')}</button>
           </div>
           <div class="space-y-1.5 max-h-48 overflow-y-auto">
-            ${allCh.map(c => `<div class="flex items-center justify-between px-3 py-2 rounded-xl bg-[#0a0b0f] border border-white/[0.06] text-xs"><span class="truncate">${escapeHTML(c.mangaId)} — Ch.${c.number} (${(c.lang || 'ar').toUpperCase()}, ${c.pageCount || (c.pages && c.pages.length) || 0}p)</span><button type="button" onclick="deleteOwnerChapter('${escapeHTML(c.id)}')" class="text-rose-400 font-bold px-2">✕</button></div>`).join('')}
+            ${allCh.map(c => `<div class="flex items-center justify-between px-3 py-2 rounded-xl bg-[#0a0b0f] border border-white/[0.06] text-xs"><span class="truncate">${escapeHTML(c.mangaId)} — Ch.${c.number} (${(c.lang || 'ar').toUpperCase()}, ${c.pageCount || (c.pages && c.pages.length) || 0}p)</span><button type="button" data-arg="${escapeHTML(c.id)}" onclick="deleteOwnerChapter(this.dataset.arg)" class="text-rose-400 font-bold px-2">✕</button></div>`).join('')}
           </div>`;
       } else if (ownerTab === 'errors') {
         const logs = (state.errorLogs || []).slice(0, 40);
@@ -8087,8 +8099,21 @@
       return Boolean(isCloudOwner());
     }
 
+    function isVerifiedFounderUid(uid) {
+      if (!uid || typeof uid !== 'string') return false;
+      if (isCloudOwner() && fb.user && fb.user.uid === uid) return true;
+      if (state.trustedOwnerUid && uid === state.trustedOwnerUid) return true;
+      return false;
+    }
+
     function ownerBadgeHTML() {
       return `<span class="owner-crown-badge">👑 ${state.lang === 'ar' ? 'المؤسس' : 'Founder'}</span>`;
+    }
+
+    function copyGroupInviteCode(code) {
+      if (!code) return;
+      navigator.clipboard?.writeText(code);
+      showToast(state.lang === 'ar' ? 'تم نسخ كود الدعوة' : 'Invite code copied');
     }
 
     async function syncChapterCloud(ch) {
@@ -8154,7 +8179,7 @@
               await idbDelete('chapters', chg.doc.id);
               changed = true;
             } else {
-              const c = chg.doc.data();
+              const c = Object.assign({}, chg.doc.data(), { id: chg.doc.id });
               if (c && c.id) {
                 await idbPut('chapters', c);
                 changed = true;
@@ -8192,9 +8217,9 @@
           const meNow = getActiveUser();
           const prevFollowersSet = new Set(meNow ? getFollowersList(meNow.uid).map(x => x.uid) : []);
           snap.forEach(d => {
-            const u = d.data();
+            const u = Object.assign({}, d.data(), { uid: d.id });
             if (u && u.uid) {
-              state.publicUsers[u.uid] = u;
+              state.publicUsers[d.id] = u;
               if (pubUsersInit && meNow && u.uid !== meNow.uid && Array.isArray(u.following) && u.following.includes(meNow.uid) && !prevFollowersSet.has(u.uid)) {
                 pushNotification({
                   id: 'notif_flw_' + u.uid + '_' + Math.floor(Date.now() / 60000),
@@ -8220,10 +8245,10 @@
         const qOpen = fb.fsMod.query(fb.fsMod.collection(fb.db, 'groups'), fb.fsMod.where('privacy', '==', 'open'));
         fb.fsMod.onSnapshot(qOpen, (snap) => {
           snap.forEach(d => {
-            const g = d.data();
+            const g = Object.assign({}, d.data(), { id: d.id });
             if (g && g.id) {
-              const prevMsgs = state.groups[g.id]?.messages || [];
-              state.groups[g.id] = Object.assign({}, g, { messages: prevMsgs.length ? prevMsgs : (g.messages || []) });
+              const prevMsgs = state.groups[d.id]?.messages || [];
+              state.groups[d.id] = Object.assign({}, g, { messages: prevMsgs.length ? prevMsgs : (g.messages || []) });
             }
           });
           saveState();
@@ -8269,7 +8294,7 @@
       el.className = 'live-msg-banner flex items-center gap-3 cursor-pointer';
       const avHTML = renderAvatarBadge('w-10 h-10', 'text-sm', senderRec?.avatarUrl, senderRec?.avatarEmoji, senderRec?.avatarBg, (senderName || 'U').charAt(0));
       el.innerHTML = `
-        <div class="${senderRec && senderRec.isOwner ? 'owner-avatar-ring rounded-full' : ''} shrink-0">${avHTML}</div>
+        <div class="${senderRec && isVerifiedFounderUid(senderRec.uid) ? 'owner-avatar-ring rounded-full' : ''} shrink-0">${avHTML}</div>
         <div class="min-w-0 flex-1 text-start">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-extrabold text-white truncate">${escapeHTML(senderName)}</span>
@@ -8362,10 +8387,10 @@
       try {
         const qDms = fb.fsMod.query(fb.fsMod.collection(fb.db, 'chats'), fb.fsMod.where('participants', 'array-contains', user.uid));
         const dmSnap = await fb.fsMod.getDocs(qDms);
-        dmSnap.forEach(d => applyIncomingDmDoc(d.data(), user, dmCloudInitialized));
+        dmSnap.forEach(d => applyIncomingDmDoc(Object.assign({}, d.data(), { id: d.id }), user, dmCloudInitialized));
         const qMyGroups = fb.fsMod.query(fb.fsMod.collection(fb.db, 'groups'), fb.fsMod.where('members', 'array-contains', user.uid));
         const grpSnap = await fb.fsMod.getDocs(qMyGroups);
-        grpSnap.forEach(d => applyIncomingGroupDoc(d.data(), user, grpCloudInitialized));
+        grpSnap.forEach(d => applyIncomingGroupDoc(Object.assign({}, d.data(), { id: d.id }), user, grpCloudInitialized));
         saveState();
         renderNavMenus();
         if (isSocialHubOpen()) {
@@ -8384,7 +8409,7 @@
         const qDms = fb.fsMod.query(fb.fsMod.collection(fb.db, 'chats'), fb.fsMod.where('participants', 'array-contains', user.uid));
         authCloudUnsubs.push(fb.fsMod.onSnapshot(qDms, (snap) => {
           const allowBanner = dmCloudInitialized;
-          snap.forEach(d => applyIncomingDmDoc(d.data(), user, allowBanner));
+          snap.forEach(d => applyIncomingDmDoc(Object.assign({}, d.data(), { id: d.id }), user, allowBanner));
           dmCloudInitialized = true;
           saveState();
           renderNavMenus();
@@ -8400,7 +8425,7 @@
         const qMyGroups = fb.fsMod.query(fb.fsMod.collection(fb.db, 'groups'), fb.fsMod.where('members', 'array-contains', user.uid));
         authCloudUnsubs.push(fb.fsMod.onSnapshot(qMyGroups, (snap) => {
           const allowBanner = grpCloudInitialized;
-          snap.forEach(d => applyIncomingGroupDoc(d.data(), user, allowBanner));
+          snap.forEach(d => applyIncomingGroupDoc(Object.assign({}, d.data(), { id: d.id }), user, allowBanner));
           grpCloudInitialized = true;
           saveState();
           renderNavMenus();
@@ -8416,7 +8441,7 @@
         try {
           authCloudUnsubs.push(fb.fsMod.onSnapshot(fb.fsMod.collection(fb.db, 'errorLogs'), (snap) => {
             const arr = [];
-            snap.forEach(d => arr.push(d.data()));
+            snap.forEach(d => arr.push(Object.assign({}, d.data(), { id: d.id })));
             arr.sort((a, b) => (b.ts || 0) - (a.ts || 0));
             state.errorLogs = arr.slice(0, 60);
             saveState();
@@ -8547,7 +8572,7 @@
           const sugs = generateUsernameSuggestions(handle, myUid);
           fbEl.innerHTML = `<div class="space-y-1.5 text-rose-400 font-semibold">
             <p>✕ ${state.lang === 'ar' ? 'هذا اليوزر مستخدم بالفعل — جرّب يوزراً آخر أو اختر اقتراحاً:' : 'Username already taken — try one of these:'}</p>
-            <div class="flex flex-wrap gap-1.5">${sugs.map(s => `<button type="button" onclick="pickSuggestedUsername('${escapeHTML(s)}')" class="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-latin text-[11px]">@${escapeHTML(s)}</button>`).join('')}</div>
+            <div class="flex flex-wrap gap-1.5">${sugs.map(s => `<button type="button" data-arg="${escapeHTML(s)}" onclick="pickSuggestedUsername(this.dataset.arg)" class="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-latin text-[11px]">@${escapeHTML(s)}</button>`).join('')}</div>
           </div>`;
         } else {
           fbEl.innerHTML = `<span class="text-emerald-400 font-bold">✓ @${escapeHTML(handle)} ${state.lang === 'ar' ? 'متاح للاستخدام' : 'is available'}</span>`;
@@ -8662,7 +8687,6 @@
         avatarBg: prof.avatarBg || '#e11d48',
         bannerUrl: sanitizeURL(prof.bannerUrl || ''),
         bannerPreset: prof.bannerPreset || 'crimson-moon',
-        isOwner: isCloudOwner(),
         isPrivate: isPriv,
         dmPrivacy: prof.dmPrivacy || 'everyone',
         favoriteGenres: isPriv ? [] : (Array.isArray(prof.favoriteGenres) ? prof.favoriteGenres.slice(0, 10) : []),
@@ -8689,7 +8713,7 @@
       if (!uid) return [];
       return Object.values(state.publicUsers || {})
         .filter(p => p && p.uid && p.uid !== uid && Array.isArray(p.following) && p.following.includes(uid))
-        .sort((a, b) => (b.isOwner ? 1 : 0) - (a.isOwner ? 1 : 0) || (b.xp || 0) - (a.xp || 0));
+        .sort((a, b) => (isVerifiedFounderUid(b.uid) ? 1 : 0) - (isVerifiedFounderUid(a.uid) ? 1 : 0) || (b.xp || 0) - (a.xp || 0));
     }
 
     function getFollowingList(uid) {
@@ -8806,20 +8830,20 @@
           const iFollow = (state.following || []).includes(person.uid);
           return `
             <div class="p-2.5 rounded-2xl bg-[#0e1017] hover:bg-[#181b25] border border-white/[0.07] flex items-center justify-between gap-2.5 transition">
-              <button type="button" onclick="closeFollowListModal();openPublicProfile('${escapeHTML(person.uid)}')" class="flex items-center gap-3 min-w-0 flex-1 text-start">
-                <div class="${person.isOwner ? 'owner-avatar-ring rounded-full' : ''}">
+              <button type="button" data-arg="${escapeHTML(person.uid)}" onclick="closeFollowListModal();openPublicProfile(this.dataset.arg)" class="flex items-center gap-3 min-w-0 flex-1 text-start">
+                <div class="${isVerifiedFounderUid(person.uid) ? 'owner-avatar-ring rounded-full' : ''}">
                   ${renderAvatarBadge('w-10 h-10', 'text-sm', person.avatarUrl, person.avatarEmoji, person.avatarBg, (person.name || 'U').charAt(0))}
                 </div>
                 <div class="min-w-0">
                   <div class="flex items-center gap-1.5">
                     <span class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHTML(person.name || 'SAYRØ User')}</span>
-                    ${person.isOwner ? ownerBadgeHTML() : ''}
+                    ${isVerifiedFounderUid(person.uid) ? ownerBadgeHTML() : ''}
                   </div>
                   ${person.username ? `<p class="text-[11px] font-latin font-bold accent-text truncate">@${escapeHTML(person.username)}</p>` : ''}
                 </div>
               </button>
               ${!isMe ? `
-                <button type="button" onclick="toggleFollowFromList('${escapeHTML(person.uid)}', '${escapeHTML(targetUid)}', '${listType}')" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold shrink-0 active:scale-95 ${iFollow ? 'bg-[#181b25] border border-white/15 text-zinc-300' : 'accent-bg text-white'}">${iFollow ? (isAr ? '✓ تتابعه' : '✓ Following') : (isAr ? '+ متابعة' : '+ Follow')}</button>
+                <button type="button" data-uid="${escapeHTML(person.uid)}" data-target-uid="${escapeHTML(targetUid)}" data-list-type="${escapeHTML(listType)}" onclick="toggleFollowFromList(this.dataset.uid, this.dataset.targetUid, this.dataset.listType)" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold shrink-0 active:scale-95 ${iFollow ? 'bg-[#181b25] border border-white/15 text-zinc-300' : 'accent-bg text-white'}">${iFollow ? (isAr ? '✓ تتابعه' : '✓ Following') : (isAr ? '+ متابعة' : '+ Follow')}</button>
               ` : `<span class="text-[10px] px-2 py-1 rounded-lg bg-white/[0.06] text-zinc-400 font-bold shrink-0">${isAr ? 'أنت' : 'You'}</span>`}
             </div>`;
         }).join('');
@@ -8870,8 +8894,8 @@
       const actionsSlot = document.getElementById('pp-header-actions');
       if (actionsSlot) {
         actionsSlot.innerHTML = `
-          <button type="button" onclick="shareUserDirectLink('${escapeHTML(uid)}')" class="px-2.5 py-1 rounded-lg bg-[#181b25] hover:bg-white/15 border border-white/10 text-[11px] font-bold text-zinc-200 hover:text-white flex items-center gap-1 active:scale-95" title="${isAr ? 'نسخ رابط الحساب' : 'Copy profile link'}"><svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg><span class="hidden sm:inline">${isAr ? 'رابط' : 'Link'}</span></button>
-          <button type="button" onclick="toggleBlockUser('${escapeHTML(uid)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border active:scale-95 ${blocked ? 'bg-rose-500/20 border-rose-500/40 text-rose-300' : 'bg-[#181b25] hover:bg-rose-500/15 border-white/10 text-zinc-400 hover:text-rose-300'}">${blocked ? (isAr ? 'إلغاء الحظر' : 'Unblock') : (isAr ? '🚫 حظر' : '🚫 Block')}</button>`;
+          <button type="button" data-arg="${escapeHTML(uid)}" onclick="shareUserDirectLink(this.dataset.arg)" class="px-2.5 py-1 rounded-lg bg-[#181b25] hover:bg-white/15 border border-white/10 text-[11px] font-bold text-zinc-200 hover:text-white flex items-center gap-1 active:scale-95" title="${isAr ? 'نسخ رابط الحساب' : 'Copy profile link'}"><svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg><span class="hidden sm:inline">${isAr ? 'رابط' : 'Link'}</span></button>
+          <button type="button" data-arg="${escapeHTML(uid)}" onclick="toggleBlockUser(this.dataset.arg)" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border active:scale-95 ${blocked ? 'bg-rose-500/20 border-rose-500/40 text-rose-300' : 'bg-[#181b25] hover:bg-rose-500/15 border-white/10 text-zinc-400 hover:text-rose-300'}">${blocked ? (isAr ? 'إلغاء الحظر' : 'Unblock') : (isAr ? '🚫 حظر' : '🚫 Block')}</button>`;
       }
 
       const isFollowing = (state.following || []).includes(uid);
@@ -8897,13 +8921,13 @@
             <div class="px-5 sm:px-7 pb-6 -mt-14 relative z-10 space-y-4">
               <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div class="flex items-end gap-4">
-                  <div class="w-22 h-22 rounded-2xl overflow-hidden flex items-center justify-center text-3xl font-extrabold text-white border-4 border-[#12141c] shadow-2xl ${target.isOwner ? 'owner-avatar-ring' : ''}" style="width:86px;height:86px;background:${escapeHTML(target.avatarBg || '#e11d48')}">
-                    ${sanitizeURL(target.avatarUrl) ? `<img src="${sanitizeURL(target.avatarUrl)}" alt="" class="w-full h-full object-cover" />` : escapeHTML(target.avatarEmoji || (target.name || 'U').charAt(0).toUpperCase())}
+                  <div class="w-22 h-22 rounded-2xl overflow-hidden flex items-center justify-center text-3xl font-extrabold text-white border-4 border-[#12141c] shadow-2xl ${isVerifiedFounderUid(target.uid) ? 'owner-avatar-ring' : ''}" style="width:86px;height:86px;background:${escapeHTML(target.avatarBg || '#e11d48')}">
+                    ${sanitizeURL(target.avatarUrl) ? `<img src="${safeAttrURL(target.avatarUrl)}" alt="" class="w-full h-full object-cover" />` : escapeHTML(target.avatarEmoji || (target.name || 'U').charAt(0).toUpperCase())}
                   </div>
                   <div class="pb-1">
                     <div class="flex flex-wrap items-center gap-2">
                       <h2 class="text-xl font-extrabold text-white">${escapeHTML(target.name)}</h2>
-                      ${target.isOwner ? ownerBadgeHTML() : ''}
+                      ${isVerifiedFounderUid(target.uid) ? ownerBadgeHTML() : ''}
                     </div>
                     <div class="flex flex-wrap items-center gap-2 mt-0.5">
                       ${target.username ? `<p class="text-xs font-latin font-bold accent-text">@${escapeHTML(target.username)}</p>` : ''}
@@ -8912,17 +8936,17 @@
                   </div>
                 </div>
                 <div class="flex items-center gap-2">
-                  ${!blocked ? `<button type="button" onclick="toggleFollowUser('${escapeHTML(uid)}')" class="px-4 py-2 rounded-xl text-xs font-extrabold active:scale-95 ${isFollowing ? 'bg-[#181b25] border border-white/15 text-zinc-200' : 'accent-bg text-white shadow'}">${isFollowing ? (isAr ? '✓ تتابعه' : '✓ Following') : (isAr ? '+ متابعة' : '+ Follow')}</button>` : ''}
-                  <button type="button" onclick="closePublicProfile();startPrivateChatWith('${escapeHTML(uid)}')" class="px-4 py-2 rounded-xl border text-xs font-extrabold active:scale-95 ${dmCheck.allowed ? 'bg-[#181b25] hover:bg-white/15 border-white/10 text-white' : 'bg-zinc-900 border-white/5 text-zinc-500'}">💬 ${isAr ? 'مراسلة' : 'Message'}</button>
+                  ${!blocked ? `<button type="button" data-arg="${escapeHTML(uid)}" onclick="toggleFollowUser(this.dataset.arg)" class="px-4 py-2 rounded-xl text-xs font-extrabold active:scale-95 ${isFollowing ? 'bg-[#181b25] border border-white/15 text-zinc-200' : 'accent-bg text-white shadow'}">${isFollowing ? (isAr ? '✓ تتابعه' : '✓ Following') : (isAr ? '+ متابعة' : '+ Follow')}</button>` : ''}
+                  <button type="button" data-arg="${escapeHTML(uid)}" onclick="closePublicProfile();startPrivateChatWith(this.dataset.arg)" class="px-4 py-2 rounded-xl border text-xs font-extrabold active:scale-95 ${dmCheck.allowed ? 'bg-[#181b25] hover:bg-white/15 border-white/10 text-white' : 'bg-zinc-900 border-white/5 text-zinc-500'}">💬 ${isAr ? 'مراسلة' : 'Message'}</button>
                 </div>
               </div>
               ${target.bio ? `<p class="text-xs sm:text-sm text-zinc-300 leading-relaxed">${escapeHTML(target.bio)}</p>` : ''}
               <div class="grid grid-cols-3 gap-2 pt-2">
-                <button type="button" onclick="openFollowListModal('${escapeHTML(uid)}', 'followers')" class="p-3 rounded-xl bg-[#0a0b0f] hover:bg-[#181b25] border border-white/[0.07] hover:border-white/20 text-center transition active:scale-95">
+                <button type="button" data-uid="${escapeHTML(uid)}" onclick="openFollowListModal(this.dataset.uid, 'followers')" class="p-3 rounded-xl bg-[#0a0b0f] hover:bg-[#181b25] border border-white/[0.07] hover:border-white/20 text-center transition active:scale-95">
                   <div class="text-base font-extrabold text-white font-latin">${countDisplay(followersCnt)}</div>
                   <div class="text-[11px] text-zinc-400">${isAr ? 'المتابِعون' : 'Followers'}</div>
                 </button>
-                <button type="button" onclick="openFollowListModal('${escapeHTML(uid)}', 'following')" class="p-3 rounded-xl bg-[#0a0b0f] hover:bg-[#181b25] border border-white/[0.07] hover:border-white/20 text-center transition active:scale-95">
+                <button type="button" data-uid="${escapeHTML(uid)}" onclick="openFollowListModal(this.dataset.uid, 'following')" class="p-3 rounded-xl bg-[#0a0b0f] hover:bg-[#181b25] border border-white/[0.07] hover:border-white/20 text-center transition active:scale-95">
                   <div class="text-base font-extrabold text-white font-latin">${countDisplay(followingCnt)}</div>
                   <div class="text-[11px] text-zinc-400">${isAr ? 'يتابع' : 'Following'}</div>
                 </button>
@@ -8934,7 +8958,7 @@
             </div>
           </div>
 
-          ${renderPublicBadgesStripHTML(target.unlockedBadges, target.isOwner)}
+          ${renderPublicBadgesStripHTML(target.unlockedBadges, isVerifiedFounderUid(target.uid))}
           ${renderTasteMatchCardHTML(target, allWorks)}
           ${target.isPrivate ? `
             <div class="surface-panel rounded-2xl p-8 text-center space-y-2.5">
@@ -8952,7 +8976,7 @@
               ${targetPubWorks.length ? `
                 <div class="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
                   ${targetPubWorks.map(({ m }) => `
-                    <div onclick="closePublicProfile();openDetailModal('${escapeHTML(m.id)}')" class="cursor-pointer group">
+                    <div data-arg="${escapeHTML(m.id)}" onclick="closePublicProfile();openDetailModal(this.dataset.arg)" class="cursor-pointer group">
                       <div class="aspect-[5/7] rounded-xl overflow-hidden border border-white/10 bg-[#151722] group-hover:border-white/30 transition">${renderCoverMedia(m)}</div>
                       <p class="text-[11px] font-bold text-zinc-200 truncate mt-1.5 text-center">${escapeHTML(loc(m.title))}</p>
                     </div>`).join('')}
@@ -9267,11 +9291,11 @@
       if (!matches.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
       box.classList.remove('hidden');
       box.innerHTML = matches.map(u => `
-        <button type="button" onclick="startPrivateChatWith('${escapeHTML(u.uid)}')" class="w-full px-3 py-2 rounded-xl hover:bg-white/[0.08] flex items-center justify-between gap-2.5 text-start transition">
+        <button type="button" data-arg="${escapeHTML(u.uid)}" onclick="startPrivateChatWith(this.dataset.arg)" class="w-full px-3 py-2 rounded-xl hover:bg-white/[0.08] flex items-center justify-between gap-2.5 text-start transition">
           <div class="flex items-center gap-2.5 min-w-0">
             ${renderAvatarBadge('w-8 h-8', 'text-xs', u.avatarUrl, u.avatarEmoji, u.avatarBg, (u.name || 'U').charAt(0))}
             <div class="min-w-0">
-              <div class="flex items-center gap-1"><span class="text-xs font-extrabold text-white truncate">${escapeHTML(u.name)}</span>${u.isOwner ? ownerBadgeHTML() : ''}</div>
+              <div class="flex items-center gap-1"><span class="text-xs font-extrabold text-white truncate">${escapeHTML(u.name)}</span>${isVerifiedFounderUid(u.uid) ? ownerBadgeHTML() : ''}</div>
               ${u.username ? `<span class="text-[10px] accent-text font-latin font-bold">@${escapeHTML(u.username)}</span>` : ''}
             </div>
           </div>
@@ -9383,7 +9407,7 @@
           const colRef = fb.fsMod.collection(fb.db, type === 'group' ? 'groups' : 'chats', roomId, 'messages');
           activeChatUnsub = fb.fsMod.onSnapshot(colRef, (snap) => {
             const msgs = [];
-            snap.forEach(d => msgs.push(d.data()));
+            snap.forEach(d => msgs.push(Object.assign({}, d.data(), { id: d.id })));
             msgs.sort((a, b) => (a.ts || 0) - (b.ts || 0));
             if (type === 'group' && state.groups[roomId]) state.groups[roomId].messages = msgs;
             else if (type === 'dm' && state.chats[roomId]) state.chats[roomId].messages = msgs;
@@ -9432,7 +9456,7 @@
       const msg = {
         id: 'm_' + now + '_' + Math.random().toString(36).slice(2, 6),
         uid: me.uid, author: me.name, username: prof.username || '',
-        isOwner: isOwnerUser(), avatarUrl: sanitizeURL(prof.avatarUrl || ''),
+        avatarUrl: sanitizeURL(prof.avatarUrl || ''),
         avatarEmoji: prof.avatarEmoji || '⚡', avatarBg: prof.avatarBg || '#e11d48',
         text, ts: now
       };
@@ -9547,11 +9571,11 @@
       const coverHTML = liveWork
         ? renderCoverMedia(liveWork)
         : (sanitizeURL(sw.coverUrl)
-          ? `<img src="${sanitizeURL(sw.coverUrl)}" alt="${escapeHTML(title)}" class="w-full h-full object-cover" />`
+          ? `<img src="${safeAttrURL(sw.coverUrl)}" alt="${escapeHTML(title)}" class="w-full h-full object-cover" />`
           : `<div class="w-full h-full bg-[#151722] flex items-center justify-center text-lg">${fmt === 'anime' ? '🎬' : '📖'}</div>`);
 
       return `
-        <button type="button" onclick="openSharedWorkFromChat('${escapeHTML(sw.id)}')" class="sh-work-card w-full flex items-stretch gap-3 p-2 text-start mb-1.5">
+        <button type="button" data-arg="${escapeHTML(sw.id)}" onclick="openSharedWorkFromChat(this.dataset.arg)" class="sh-work-card w-full flex items-stretch gap-3 p-2 text-start mb-1.5">
           <div class="w-16 sm:w-[70px] aspect-[5/7] rounded-xl overflow-hidden shrink-0 border border-white/15 bg-[#151722] shadow-md">
             ${coverHTML}
           </div>
@@ -9655,7 +9679,7 @@
         const badge = m.sayroCount ? `★ ${m.sayroAvg}` : `★ ${m.malScore}`;
         const fmtLbl = m.format === 'anime' ? (isAr ? 'أنمي' : 'Anime') : (m.format === 'manhwa' ? (isAr ? 'مانهوا' : 'Manhwa') : (isAr ? 'مانجا' : 'Manga'));
         return `
-          <button type="button" onclick="selectWorkToShare('${escapeHTML(m.id)}')" class="group text-start rounded-xl overflow-hidden bg-[#0e1017] hover:bg-[#181b25] border border-white/[0.08] hover:border-white/25 transition active:scale-95 flex flex-col">
+          <button type="button" data-arg="${escapeHTML(m.id)}" onclick="selectWorkToShare(this.dataset.arg)" class="group text-start rounded-xl overflow-hidden bg-[#0e1017] hover:bg-[#181b25] border border-white/[0.08] hover:border-white/25 transition active:scale-95 flex flex-col">
             <div class="relative aspect-[5/7] overflow-hidden bg-[#151722] w-full">
               ${renderCoverMedia(m)}
               <span class="absolute top-1.5 start-1.5 px-1.5 py-0.5 rounded bg-black/80 text-[9px] font-extrabold text-amber-400 font-latin">${escapeHTML(badge)}</span>
@@ -9704,7 +9728,7 @@
                   const pUid = c.peerUid || (c.participants || []).find(id => !me || id !== me.uid) || '';
                   const pRec = (state.publicUsers || {})[pUid];
                   const pName = (pRec && pRec.name) || c.peerName || 'DM';
-                  return `<button type="button" onclick="confirmSendSharedWork('dm', '${escapeHTML(c.id)}')" class="w-full p-2.5 rounded-xl bg-[#0e1017] hover:bg-[#181b25] border border-white/[0.08] flex items-center justify-between gap-2.5 active:scale-[0.98] transition">
+                  return `<button type="button" data-room-id="${escapeHTML(c.id)}" onclick="confirmSendSharedWork('dm', this.dataset.roomId)" class="w-full p-2.5 rounded-xl bg-[#0e1017] hover:bg-[#181b25] border border-white/[0.08] flex items-center justify-between gap-2.5 active:scale-[0.98] transition">
                     <div class="flex items-center gap-2.5 min-w-0">
                       ${renderAvatarBadge('w-9 h-9', 'text-xs', pRec?.avatarUrl, pRec?.avatarEmoji, pRec?.avatarBg, pName.charAt(0))}
                       <span class="text-xs font-extrabold text-white truncate">${escapeHTML(pName)}</span>
@@ -9713,7 +9737,7 @@
                   </button>`;
                 }).join('')}
                 ${grps.map(g => `
-                  <button type="button" onclick="confirmSendSharedWork('group', '${escapeHTML(g.id)}')" class="w-full p-2.5 rounded-xl bg-[#0e1017] hover:bg-[#181b25] border border-white/[0.08] flex items-center justify-between gap-2.5 active:scale-[0.98] transition">
+                  <button type="button" data-room-id="${escapeHTML(g.id)}" onclick="confirmSendSharedWork('group', this.dataset.roomId)" class="w-full p-2.5 rounded-xl bg-[#0e1017] hover:bg-[#181b25] border border-white/[0.08] flex items-center justify-between gap-2.5 active:scale-[0.98] transition">
                     <div class="flex items-center gap-2.5 min-w-0">
                       <span class="w-9 h-9 rounded-xl accent-soft-bg border border-white/10 flex items-center justify-center text-sm shrink-0">${g.privacy === 'private' ? '🔒' : '🌐'}</span>
                       <span class="text-xs font-extrabold text-white truncate">${escapeHTML(g.name)}</span>
@@ -9836,7 +9860,7 @@
           const sAvatarUrl = (senderRec && senderRec.avatarUrl) || m.avatarUrl;
           const sEmoji = (senderRec && senderRec.avatarEmoji) || m.avatarEmoji;
           const sBg = (senderRec && senderRec.avatarBg) || m.avatarBg;
-          const sOwner = Boolean((senderRec && senderRec.isOwner) || m.isOwner);
+          const sOwner = isVerifiedFounderUid(m.uid);
           const peerReadMsgId = (activeChatType === 'dm' && peerUid && room.lastReadMsgId) ? room.lastReadMsgId[peerUid] : '';
           const peerUnreadForPeer = (activeChatType === 'dm' && peerUid && room.unreadCounts) ? Number(room.unreadCounts[peerUid] || 0) : -1;
           const isSeen = activeChatType === 'dm' && mine && (peerReadTs >= Number(m.ts || 0) || (peerReadMsgId && peerReadMsgId === m.id) || (peerUnreadForPeer === 0 && peerReadTs > 0));
@@ -9846,12 +9870,12 @@
           return `
             <div id="sh-msg-${escapeHTML(m.id)}" class="flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'} group">
               ${!mine ? `
-                <button type="button" onclick="openPublicProfile('${escapeHTML(m.uid)}')" class="shrink-0 mb-0.5 active:scale-90 transition ${sOwner ? 'owner-avatar-ring rounded-full' : ''}">
+                <button type="button" data-arg="${escapeHTML(m.uid)}" onclick="openPublicProfile(this.dataset.arg)" class="shrink-0 mb-0.5 active:scale-90 transition ${sOwner ? 'owner-avatar-ring rounded-full' : ''}">
                   ${renderAvatarBadge('w-7 h-7', 'text-[10px]', sAvatarUrl, sEmoji, sBg, sName.charAt(0))}
                 </button>` : ''}
               <div class="max-w-[82%] sm:max-w-[72%] space-y-1">
                 ${!mine ? `
-                  <button type="button" onclick="openPublicProfile('${escapeHTML(m.uid)}')" class="flex items-center gap-1.5 px-1 text-[10px] text-zinc-400 hover:text-white transition">
+                  <button type="button" data-arg="${escapeHTML(m.uid)}" onclick="openPublicProfile(this.dataset.arg)" class="flex items-center gap-1.5 px-1 text-[10px] text-zinc-400 hover:text-white transition">
                     <span class="font-extrabold">${escapeHTML(sName)}</span>
                     ${sOwner ? ownerBadgeHTML() : ''}
                   </button>` : ''}
@@ -9859,16 +9883,16 @@
                 ${pickerOpen ? `
                   <div class="flex items-center ${mine ? 'justify-end' : 'justify-start'} animate-modal-in">
                     <div class="inline-flex items-center gap-1 px-2 py-1 rounded-full glass-sheet shadow-2xl border-white/20">
-                      ${CHAT_REACTION_EMOJIS.map(em => `<button type="button" onclick="toggleMessageReaction('${escapeHTML(m.id)}', '${em}')" class="w-8 h-8 rounded-full hover:bg-white/15 active:scale-125 text-base flex items-center justify-center transition">${em}</button>`).join('')}
+                      ${CHAT_REACTION_EMOJIS.map(em => `<button type="button" data-msg-id="${escapeHTML(m.id)}" data-emoji="${escapeHTML(em)}" onclick="toggleMessageReaction(this.dataset.msgId, this.dataset.emoji)" class="w-8 h-8 rounded-full hover:bg-white/15 active:scale-125 text-base flex items-center justify-center transition">${em}</button>`).join('')}
                       <span class="w-px h-4 bg-white/15 mx-0.5"></span>
-                      <button type="button" onclick="setChatReplyTarget('${escapeHTML(m.id)}')" class="px-2 py-1 rounded-full hover:bg-white/15 text-[11px] font-extrabold text-zinc-200">↩ ${isAr ? 'رد' : 'Reply'}</button>
+                      <button type="button" data-arg="${escapeHTML(m.id)}" onclick="setChatReplyTarget(this.dataset.arg)" class="px-2 py-1 rounded-full hover:bg-white/15 text-[11px] font-extrabold text-zinc-200">↩ ${isAr ? 'رد' : 'Reply'}</button>
                     </div>
                   </div>` : ''}
 
                 <div class="flex items-center gap-1.5 ${mine ? 'flex-row-reverse' : 'flex-row'}">
-                  <div ontouchstart="onChatBubbleTouchStart('${escapeHTML(m.id)}', event)" ontouchend="onChatBubbleTouchEnd('${escapeHTML(m.id)}', event)" ontouchmove="onChatBubbleTouchMove()" class="px-3 py-2.5 ${mine ? 'sh-bubble-mine' : 'sh-bubble-other'} min-w-[78px]">
+                  <div data-msg-id="${escapeHTML(m.id)}" ontouchstart="onChatBubbleTouchStart(this.dataset.msgId, event)" ontouchend="onChatBubbleTouchEnd(this.dataset.msgId, event)" ontouchmove="onChatBubbleTouchMove()" class="px-3 py-2.5 ${mine ? 'sh-bubble-mine' : 'sh-bubble-other'} min-w-[78px]">
                     ${m.replyTo ? `
-                      <button type="button" onclick="scrollToChatMessage('${escapeHTML(m.replyTo.id || '')}')" class="w-full text-start mb-1.5 px-2.5 py-1.5 rounded-xl border-s-2 ${mine ? 'bg-black/25 border-white/75 text-white/90' : 'bg-white/[0.05] accent-border text-zinc-300'} text-[11px] block">
+                      <button type="button" data-arg="${escapeHTML(m.replyTo.id || '')}" onclick="scrollToChatMessage(this.dataset.arg)" class="w-full text-start mb-1.5 px-2.5 py-1.5 rounded-xl border-s-2 ${mine ? 'bg-black/25 border-white/75 text-white/90' : 'bg-white/[0.05] accent-border text-zinc-300'} text-[11px] block">
                         <span class="font-extrabold block truncate text-[10px] opacity-90">${escapeHTML(m.replyTo.author || '')}</span>
                         <span class="block truncate opacity-80">${escapeHTML(m.replyTo.text || '')}</span>
                       </button>` : ''}
@@ -9883,10 +9907,10 @@
                     </div>
                   </div>
                   <div class="flex flex-col gap-1 opacity-75 sm:opacity-0 sm:group-hover:opacity-100 transition shrink-0">
-                    <button type="button" onclick="toggleReactionPicker('${escapeHTML(m.id)}')" title="${isAr ? 'تفاعل' : 'React'}" class="w-7 h-7 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/[0.08] text-zinc-400 hover:text-white flex items-center justify-center active:scale-90 transition">
+                    <button type="button" data-arg="${escapeHTML(m.id)}" onclick="toggleReactionPicker(this.dataset.arg)" title="${isAr ? 'تفاعل' : 'React'}" class="w-7 h-7 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/[0.08] text-zinc-400 hover:text-white flex items-center justify-center active:scale-90 transition">
                       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M8.5 14.5s1.3 2 3.5 2 3.5-2 3.5-2"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
                     </button>
-                    <button type="button" onclick="setChatReplyTarget('${escapeHTML(m.id)}')" title="${isAr ? 'رد' : 'Reply'}" class="w-7 h-7 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/[0.08] text-zinc-400 hover:text-white flex items-center justify-center active:scale-90 transition">
+                    <button type="button" data-arg="${escapeHTML(m.id)}" onclick="setChatReplyTarget(this.dataset.arg)" title="${isAr ? 'رد' : 'Reply'}" class="w-7 h-7 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/[0.08] text-zinc-400 hover:text-white flex items-center justify-center active:scale-90 transition">
                       <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 14L4 9l5-5"/><path stroke-linecap="round" stroke-linejoin="round" d="M4 9h10.5a5.5 5.5 0 015.5 5.5v1.5"/></svg>
                     </button>
                   </div>
@@ -9896,7 +9920,7 @@
                   <div class="flex flex-wrap items-center gap-1 px-1 ${mine ? 'justify-end' : 'justify-start'}">
                     ${reactions.map(([em, uids]) => {
                       const iReacted = Boolean(me && uids.includes(me.uid));
-                      return `<button type="button" onclick="toggleMessageReaction('${escapeHTML(m.id)}', '${em}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border active:scale-90 transition ${iReacted ? 'accent-soft-bg accent-border text-white' : 'bg-[#141722] border-white/10 text-zinc-300'}"><span>${em}</span><span class="font-latin text-[10px]">${uids.length}</span></button>`;
+                      return `<button type="button" data-msg-id="${escapeHTML(m.id)}" data-emoji="${escapeHTML(em)}" onclick="toggleMessageReaction(this.dataset.msgId, this.dataset.emoji)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border active:scale-90 transition ${iReacted ? 'accent-soft-bg accent-border text-white' : 'bg-[#141722] border-white/10 text-zinc-300'}"><span>${em}</span><span class="font-latin text-[10px]">${uids.length}</span></button>`;
                     }).join('')}
                   </div>` : ''}
               </div>
@@ -9940,14 +9964,14 @@
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${backArrow}"/></svg>
                 </button>
                 ${activeChatType === 'dm' && peerUid ? `
-                  <button type="button" onclick="openPublicProfile('${escapeHTML(peerUid)}')" class="flex items-center gap-2.5 min-w-0 flex-1 text-start group active:scale-[0.99] transition">
-                    <div class="${peerRec && peerRec.isOwner ? 'owner-avatar-ring rounded-full' : ''} shrink-0">
+                  <button type="button" data-arg="${escapeHTML(peerUid)}" onclick="openPublicProfile(this.dataset.arg)" class="flex items-center gap-2.5 min-w-0 flex-1 text-start group active:scale-[0.99] transition">
+                    <div class="${isVerifiedFounderUid(peerUid) ? 'owner-avatar-ring rounded-full' : ''} shrink-0">
                       ${renderAvatarBadge('w-10 h-10', 'text-sm', peerRec?.avatarUrl, peerRec?.avatarEmoji, peerRec?.avatarBg, (roomTitle || 'U').charAt(0))}
                     </div>
                     <div class="min-w-0 flex-1">
                       <div class="flex items-center gap-1.5">
                         <h3 class="text-sm font-extrabold text-white group-hover:underline truncate">${escapeHTML(roomTitle)}</h3>
-                        ${peerRec && peerRec.isOwner ? ownerBadgeHTML() : ''}
+                        ${isVerifiedFounderUid(peerUid) ? ownerBadgeHTML() : ''}
                       </div>
                       <p class="text-[11px] truncate flex items-center gap-1.5 ${isPeerTyping ? 'text-emerald-400 font-bold' : 'text-zinc-400'}">
                         ${isPeerTyping
@@ -9966,18 +9990,18 @@
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 ${activeChatType === 'dm' && peerUid ? `
-                  <button type="button" onclick="openPublicProfile('${escapeHTML(peerUid)}')" class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-[11px] font-bold text-zinc-200 active:scale-95">${isAr ? 'الحساب' : 'Profile'}</button>` : ''}
+                  <button type="button" data-arg="${escapeHTML(peerUid)}" onclick="openPublicProfile(this.dataset.arg)" class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-[11px] font-bold text-zinc-200 active:scale-95">${isAr ? 'الحساب' : 'Profile'}</button>` : ''}
                 ${activeChatType === 'group' ? `
-                  <button type="button" onclick="openWatchPartyPicker('${escapeHTML(activeChatId)}')" title="${isAr ? 'مشاهدة جماعية (أنمي)' : 'Watch Party'}" class="px-2 py-1.5 rounded-xl ${hasActiveWp ? 'accent-bg text-white shadow' : 'bg-violet-500/20 hover:bg-violet-500/30 border border-violet-500/35 text-violet-200'} text-[11px] font-extrabold active:scale-95 flex items-center gap-1">
+                  <button type="button" data-arg="${escapeHTML(activeChatId)}" onclick="openWatchPartyPicker(this.dataset.arg)" title="${isAr ? 'مشاهدة جماعية (أنمي)' : 'Watch Party'}" class="px-2 py-1.5 rounded-xl ${hasActiveWp ? 'accent-bg text-white shadow' : 'bg-violet-500/20 hover:bg-violet-500/30 border border-violet-500/35 text-violet-200'} text-[11px] font-extrabold active:scale-95 flex items-center gap-1">
                     <span>🎬</span><span class="hidden md:inline">${isAr ? 'مشاهدة' : 'Watch'}</span>
                   </button>
-                  <button type="button" onclick="openReadAlongPicker('${escapeHTML(activeChatId)}')" title="${isAr ? 'قراءة جماعية (مانجا)' : 'Read-Along Party'}" class="px-2 py-1.5 rounded-xl ${hasActiveRa ? 'bg-sky-500 text-white shadow' : 'bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/35 text-sky-200'} text-[11px] font-extrabold active:scale-95 flex items-center gap-1">
+                  <button type="button" data-arg="${escapeHTML(activeChatId)}" onclick="openReadAlongPicker(this.dataset.arg)" title="${isAr ? 'قراءة جماعية (مانجا)' : 'Read-Along Party'}" class="px-2 py-1.5 rounded-xl ${hasActiveRa ? 'bg-sky-500 text-white shadow' : 'bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/35 text-sky-200'} text-[11px] font-extrabold active:scale-95 flex items-center gap-1">
                     <span>📖</span><span class="hidden md:inline">${isAr ? 'قراءة' : 'Read'}</span>
                   </button>
-                  <button type="button" onclick="openGroupPollModal('${escapeHTML(activeChatId)}')" title="${isAr ? 'تصويت السهرة' : 'Create Poll'}" class="px-2 py-1.5 rounded-xl ${hasActivePoll ? 'bg-emerald-500/25 border-emerald-400/50 text-emerald-200' : 'bg-white/[0.07] hover:bg-white/15 border-white/10 text-zinc-200'} border text-[11px] font-extrabold active:scale-95">📊</button>
-                  <button type="button" onclick="openGroupTasteModal('${escapeHTML(activeChatId)}')" title="${isAr ? 'توافق ذوق المجموعة' : 'Group Taste Match'}" class="px-2 py-1.5 rounded-xl bg-white/[0.07] hover:bg-white/15 border border-white/10 text-[11px] font-extrabold text-zinc-200 active:scale-95">🤝</button>` : ''}
+                  <button type="button" data-arg="${escapeHTML(activeChatId)}" onclick="openGroupPollModal(this.dataset.arg)" title="${isAr ? 'تصويت السهرة' : 'Create Poll'}" class="px-2 py-1.5 rounded-xl ${hasActivePoll ? 'bg-emerald-500/25 border-emerald-400/50 text-emerald-200' : 'bg-white/[0.07] hover:bg-white/15 border-white/10 text-zinc-200'} border text-[11px] font-extrabold active:scale-95">📊</button>
+                  <button type="button" data-arg="${escapeHTML(activeChatId)}" onclick="openGroupTasteModal(this.dataset.arg)" title="${isAr ? 'توافق ذوق المجموعة' : 'Group Taste Match'}" class="px-2 py-1.5 rounded-xl bg-white/[0.07] hover:bg-white/15 border border-white/10 text-[11px] font-extrabold text-zinc-200 active:scale-95">🤝</button>` : ''}
                 ${activeChatType === 'group' && room.inviteCode ? `
-                  <button type="button" onclick="navigator.clipboard?.writeText('${escapeHTML(room.inviteCode)}');showToast('${isAr ? 'تم نسخ كود الدعوة' : 'Invite code copied'}')" class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-[11px] font-extrabold text-amber-300 font-latin active:scale-95">🔑 ${escapeHTML(room.inviteCode)}</button>` : ''}
+                  <button type="button" data-invite="${escapeHTML(room.inviteCode)}" onclick="copyGroupInviteCode(this.dataset.invite)" class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-[11px] font-extrabold text-amber-300 font-latin active:scale-95">🔑 ${escapeHTML(room.inviteCode)}</button>` : ''}
               </div>
             </div>
 
@@ -9989,8 +10013,8 @@
               <div class="px-3.5 py-2 bg-white/[0.03] border-b border-white/[0.06] flex items-center justify-between gap-2 text-[11px] shrink-0">
                 <span class="text-zinc-400 truncate">${isAr ? 'لا تتابع هذا المستخدم بعد' : 'You don’t follow this user yet'}</span>
                 <div class="flex items-center gap-1.5 shrink-0">
-                  <button type="button" onclick="openPublicProfile('${escapeHTML(peerUid)}')" class="px-2.5 py-1 rounded-lg bg-white/[0.07] hover:bg-white/15 text-zinc-200 font-bold">${isAr ? 'عرض الحساب' : 'Profile'}</button>
-                  <button type="button" onclick="toggleFollowUser('${escapeHTML(peerUid)}')" class="px-2.5 py-1 rounded-lg accent-bg text-white font-extrabold">+ ${isAr ? 'متابعة' : 'Follow'}</button>
+                  <button type="button" data-arg="${escapeHTML(peerUid)}" onclick="openPublicProfile(this.dataset.arg)" class="px-2.5 py-1 rounded-lg bg-white/[0.07] hover:bg-white/15 text-zinc-200 font-bold">${isAr ? 'عرض الحساب' : 'Profile'}</button>
+                  <button type="button" data-arg="${escapeHTML(peerUid)}" onclick="toggleFollowUser(this.dataset.arg)" class="px-2.5 py-1 rounded-lg accent-bg text-white font-extrabold">+ ${isAr ? 'متابعة' : 'Follow'}</button>
                 </div>
               </div>` : ''}
 
@@ -10065,8 +10089,8 @@
                 <p class="text-[11px] font-bold text-zinc-400 px-1">${isAr ? 'تواصل سريع مع من تتابعهم' : 'Quick chat with people you follow'}</p>
                 <div class="flex items-center gap-3 overflow-x-auto no-scrollbar pb-1">
                   ${followingQuick.map(u => `
-                    <button type="button" onclick="startPrivateChatWith('${escapeHTML(u.uid)}')" class="flex flex-col items-center gap-1.5 shrink-0 w-16 group active:scale-95 transition">
-                      <div class="p-0.5 rounded-full ${u.isOwner ? 'owner-avatar-ring' : 'ring-1 ring-white/15 group-hover:ring-white/40'}">
+                    <button type="button" data-arg="${escapeHTML(u.uid)}" onclick="startPrivateChatWith(this.dataset.arg)" class="flex flex-col items-center gap-1.5 shrink-0 w-16 group active:scale-95 transition">
+                      <div class="p-0.5 rounded-full ${isVerifiedFounderUid(u.uid) ? 'owner-avatar-ring' : 'ring-1 ring-white/15 group-hover:ring-white/40'}">
                         ${renderAvatarBadge('w-12 h-12', 'text-base', u.avatarUrl, u.avatarEmoji, u.avatarBg, (u.name || 'U').charAt(0))}
                       </div>
                       <span class="text-[10px] font-bold text-zinc-300 group-hover:text-white truncate w-full text-center">${escapeHTML((u.name || 'User').split(' ')[0])}</span>
@@ -10093,15 +10117,15 @@
                 const lastSeen = Boolean(lastSenderIsMe && lastTs > 0 && peerReadTs >= lastTs);
                 const unread = getChatUnreadCount(c.id);
                 return `
-                  <div onclick="openChatRoom('dm', '${escapeHTML(c.id)}')" class="w-full surface-panel ${unread > 0 ? 'border-white/25 bg-[#161926]' : 'hover:border-white/20'} rounded-2xl p-3 sm:p-3.5 flex items-center gap-3 cursor-pointer active:scale-[0.99] transition">
-                    <button type="button" onclick="event.stopPropagation();openPublicProfile('${escapeHTML(peerUid)}')" class="shrink-0 relative ${peerRec && peerRec.isOwner ? 'owner-avatar-ring rounded-full' : ''}">
+                  <div data-room-id="${escapeHTML(c.id)}" onclick="openChatRoom('dm', this.dataset.roomId)" class="w-full surface-panel ${unread > 0 ? 'border-white/25 bg-[#161926]' : 'hover:border-white/20'} rounded-2xl p-3 sm:p-3.5 flex items-center gap-3 cursor-pointer active:scale-[0.99] transition">
+                    <button type="button" data-arg="${escapeHTML(peerUid)}" onclick="event.stopPropagation();openPublicProfile(this.dataset.arg)" class="shrink-0 relative ${isVerifiedFounderUid(peerUid) ? 'owner-avatar-ring rounded-full' : ''}">
                       ${renderAvatarBadge('w-12 h-12', 'text-base', peerRec?.avatarUrl, peerRec?.avatarEmoji, peerRec?.avatarBg, peerName.charAt(0))}
                     </button>
                     <div class="min-w-0 flex-1">
                       <div class="flex items-center justify-between gap-2">
                         <div class="flex items-center gap-1.5 min-w-0">
                           <h4 class="text-sm font-extrabold text-white truncate">${escapeHTML(peerName)}</h4>
-                          ${peerRec && peerRec.isOwner ? ownerBadgeHTML() : ''}
+                          ${isVerifiedFounderUid(peerUid) ? ownerBadgeHTML() : ''}
                         </div>
                         <span class="text-[10px] ${unread > 0 ? 'accent-text font-extrabold' : 'text-zinc-500'} shrink-0">${timeAgo(c.updatedAt)}</span>
                       </div>
@@ -10141,7 +10165,7 @@
           ? 'from-amber-500/25 to-rose-500/20 border-amber-500/30 text-amber-300'
           : 'from-sky-500/25 to-violet-500/20 border-sky-500/25 text-sky-300';
         return `
-          <div onclick="joinGroupById('${escapeHTML(g.id)}')" class="surface-panel ${unread > 0 ? 'border-white/25 bg-[#161926]' : 'hover:border-white/25'} rounded-2xl p-3.5 flex items-center justify-between gap-3 cursor-pointer active:scale-[0.99] transition">
+          <div data-arg="${escapeHTML(g.id)}" onclick="joinGroupById(this.dataset.arg)" class="surface-panel ${unread > 0 ? 'border-white/25 bg-[#161926]' : 'hover:border-white/25'} rounded-2xl p-3.5 flex items-center justify-between gap-3 cursor-pointer active:scale-[0.99] transition">
             <div class="flex items-center gap-3 min-w-0 flex-1">
               <div class="w-12 h-12 rounded-2xl bg-gradient-to-br ${grad} border flex items-center justify-center text-lg font-black shrink-0">${g.privacy === 'private' ? '🔒' : '🌐'}</div>
               <div class="min-w-0 flex-1">
@@ -10476,7 +10500,7 @@
               <div class="flex flex-wrap gap-1.5">
                 ${state.userProfile.blockedUsers.map(buid => {
                   const bu = (state.publicUsers || {})[buid];
-                  return `<button type="button" onclick="toggleBlockUser('${escapeHTML(buid)}')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 border border-rose-500/30 text-[11px] font-bold text-rose-200 hover:bg-rose-500/25">✕ ${escapeHTML(bu?.name || buid.slice(0, 8))}</button>`;
+                  return `<button type="button" data-arg="${escapeHTML(buid)}" onclick="toggleBlockUser(this.dataset.arg)" class="px-2.5 py-1 rounded-lg bg-rose-500/15 border border-rose-500/30 text-[11px] font-bold text-rose-200 hover:bg-rose-500/25">✕ ${escapeHTML(bu?.name || buid.slice(0, 8))}</button>`;
                 }).join('')}
               </div>
             </div>` : ''}
@@ -10649,7 +10673,7 @@
       openGroupPollModal, closeGroupPollModal, togglePollCandidate, launchGroupPoll, voteGroupPoll, closeGroupPoll, toggleGroupPollCollapse, launchWinningPollAnime,
       setSleepTimer, cycleQuickSleepTimer,
       openScheduleModal, closeScheduleModal, setScheduleDayTab, toggleAiringReminder, ownerAddScheduleItem, ownerRemoveScheduleItem,
-      openLeaderboardModal, closeLeaderboardModal, setLeaderboardTab, openGroupTasteModal, closeGroupTasteModal, testOwnerProxyUrl
+      openLeaderboardModal, closeLeaderboardModal, setLeaderboardTab, openGroupTasteModal, closeGroupTasteModal, testOwnerProxyUrl, copyGroupInviteCode
     });
 
     // --- UNIVERSAL RIGHT-EDGE SWIPE-BACK GESTURE (Chat, Work Detail, Anime Player, Profiles, Settings) ---
@@ -11078,7 +11102,7 @@
         ${list.length ? `
           <div class="space-y-2">
             ${list.map(n => `
-              <button type="button" onclick="openNotificationTarget('${escapeHTML(n.id)}')" class="w-full text-start p-3.5 rounded-2xl border transition active:scale-[0.99] flex items-start gap-3 ${n.read ? 'bg-[#12141c]/65 border-white/[0.06] opacity-80' : 'surface-panel accent-border/40 shadow-lg'}">
+              <button type="button" data-arg="${escapeHTML(n.id)}" onclick="openNotificationTarget(this.dataset.arg)" class="w-full text-start p-3.5 rounded-2xl border transition active:scale-[0.99] flex items-start gap-3 ${n.read ? 'bg-[#12141c]/65 border-white/[0.06] opacity-80' : 'surface-panel accent-border/40 shadow-lg'}">
                 <span class="w-10 h-10 rounded-2xl ${n.read ? 'bg-white/[0.05]' : 'accent-soft-bg'} border border-white/10 flex items-center justify-center text-lg shrink-0">${escapeHTML(n.icon || '🔔')}</span>
                 <div class="min-w-0 flex-1 space-y-0.5">
                   <div class="flex items-center justify-between gap-2">
@@ -11166,7 +11190,7 @@
             </select>
           </div>
           <button type="button" onclick="launchGroupWatchParty()" class="w-full py-3 rounded-xl accent-bg text-white text-xs sm:text-sm font-extrabold shadow-lg active:scale-95">🎬 ${isAr ? 'بدء المشاهدة الجماعية الآن' : 'Start Watch Party Now'}</button>
-          ${hasLive ? `<button type="button" onclick="endGroupWatchParty('${escapeHTML(wpPickerGroupId)}');closeWatchPartyPicker();" class="w-full py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-bold">${isAr ? 'إيقاف جلسة المشاهدة الحالية' : 'End Active Watch Party'}</button>` : ''}
+          ${hasLive ? `<button type="button" data-group-id="${escapeHTML(wpPickerGroupId)}" onclick="endGroupWatchParty(this.dataset.groupId);closeWatchPartyPicker();" class="w-full py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-bold">${isAr ? 'إيقاف جلسة المشاهدة الحالية' : 'End Active Watch Party'}</button>` : ''}
         </div>`;
     }
 
@@ -11264,13 +11288,13 @@
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 shrink-0 text-[10px]">
-              ${hasNextEp && (!hostOnly || isHost) ? `<button type="button" onclick="watchPartyNextEpisode('${escapeHTML(groupId)}')" class="px-2 py-1 rounded-lg accent-bg text-white font-extrabold active:scale-95">⏭️ ${isAr ? 'التالية' : 'Next'}</button>` : ''}
-              ${srvList.length > 1 && (!hostOnly || isHost) ? `<button type="button" onclick="watchPartyCycleServer('${escapeHTML(groupId)}')" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-100 font-bold active:scale-95">🖥️ ${escapeHTML((srvList[wp.serverIdx || 0] && srvList[wp.serverIdx || 0].name) || 'S' + ((wp.serverIdx || 0) + 1))}</button>` : ''}
-              ${isHost ? `<button type="button" id="wp-hostlock-btn" onclick="toggleWatchPartyHostOnly('${escapeHTML(groupId)}')" title="${isAr ? 'قفل التحكم للمضيف فقط' : 'Host-only control'}" class="px-2 py-1 rounded-lg border font-bold active:scale-95 ${hostOnly ? 'bg-amber-500/25 border-amber-400/50 text-amber-200' : 'bg-white/10 border-white/10 text-zinc-300'}">${hostOnly ? '🔒' : '🔓'}</button>` : ''}
+              ${hasNextEp && (!hostOnly || isHost) ? `<button type="button" data-arg="${escapeHTML(groupId)}" onclick="watchPartyNextEpisode(this.dataset.arg)" class="px-2 py-1 rounded-lg accent-bg text-white font-extrabold active:scale-95">⏭️ ${isAr ? 'التالية' : 'Next'}</button>` : ''}
+              ${srvList.length > 1 && (!hostOnly || isHost) ? `<button type="button" data-arg="${escapeHTML(groupId)}" onclick="watchPartyCycleServer(this.dataset.arg)" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-100 font-bold active:scale-95">🖥️ ${escapeHTML((srvList[wp.serverIdx || 0] && srvList[wp.serverIdx || 0].name) || 'S' + ((wp.serverIdx || 0) + 1))}</button>` : ''}
+              ${isHost ? `<button type="button" id="wp-hostlock-btn" data-arg="${escapeHTML(groupId)}" onclick="toggleWatchPartyHostOnly(this.dataset.arg)" title="${isAr ? 'قفل التحكم للمضيف فقط' : 'Host-only control'}" class="px-2 py-1 rounded-lg border font-bold active:scale-95 ${hostOnly ? 'bg-amber-500/25 border-amber-400/50 text-amber-200' : 'bg-white/10 border-white/10 text-zinc-300'}">${hostOnly ? '🔒' : '🔓'}</button>` : ''}
               <button type="button" onclick="cycleQuickSleepTimer()" title="${isAr ? 'مؤقّت النوم' : 'Sleep Timer'}" class="px-2 py-1 rounded-lg border font-bold active:scale-95 ${sleepTimerEndsAt > Date.now() ? 'bg-indigo-500/30 border-indigo-400/60 text-indigo-200' : 'bg-white/10 border-white/10 text-zinc-200'}">🌙${sleepTimerEndsAt > Date.now() ? ' ' + Math.max(1, Math.ceil((sleepTimerEndsAt - Date.now()) / 60000)) + 'm' : ''}</button>
-              <button type="button" onclick="manualResyncWatchParty('${escapeHTML(groupId)}')" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold active:scale-95">🔄 ${isAr ? 'مزامنة' : 'Sync'}</button>
+              <button type="button" data-arg="${escapeHTML(groupId)}" onclick="manualResyncWatchParty(this.dataset.arg)" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold active:scale-95">🔄 ${isAr ? 'مزامنة' : 'Sync'}</button>
               <button type="button" id="wp-collapse-btn" onclick="toggleWatchPartyCollapse()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 font-bold active:scale-95">${wpCollapsed ? (isAr ? 'إظهار' : 'Show') : (isAr ? 'طيّ' : 'Hide')}</button>
-              <button type="button" onclick="endGroupWatchParty('${escapeHTML(groupId)}')" class="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 font-bold active:scale-95">✕</button>
+              <button type="button" data-arg="${escapeHTML(groupId)}" onclick="endGroupWatchParty(this.dataset.arg)" class="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 font-bold active:scale-95">✕</button>
             </div>
           </div>
           <div id="wp-video-stage" class="${wpCollapsed ? 'hidden' : ''}">
@@ -11281,7 +11305,7 @@
           <div class="px-3 py-1.5 bg-[#0b0d14] border-t border-white/[0.06] flex items-center justify-between gap-2">
             <span class="text-[10px] font-bold text-zinc-500 truncate">${isAr ? 'تفاعل حي فوق الفيديو:' : 'Live reactions:'}</span>
             <div class="flex items-center gap-1 shrink-0">
-              ${WP_LIVE_REACTIONS.map(em => `<button type="button" onclick="sendWatchPartyReaction('${escapeHTML(groupId)}', '${em}')" class="w-8 h-7 rounded-full bg-white/[0.06] hover:bg-white/15 active:scale-125 text-sm flex items-center justify-center transition">${em}</button>`).join('')}
+              ${WP_LIVE_REACTIONS.map(em => `<button type="button" data-group-id="${escapeHTML(groupId)}" data-emoji="${escapeHTML(em)}" onclick="sendWatchPartyReaction(this.dataset.groupId, this.dataset.emoji)" class="w-8 h-7 rounded-full bg-white/[0.06] hover:bg-white/15 active:scale-125 text-sm flex items-center justify-center transition">${em}</button>`).join('')}
             </div>
           </div>
         </div>`;
@@ -11750,7 +11774,7 @@
       }
       box.classList.remove('hidden');
       box.innerHTML = matches.map(w => `
-        <button type="button" onclick="submitDailyGuess('${escapeHTML(w.id)}')" class="w-full px-3 py-2 hover:bg-white/[0.08] flex items-center justify-between gap-2 text-start transition">
+        <button type="button" data-arg="${escapeHTML(w.id)}" onclick="submitDailyGuess(this.dataset.arg)" class="w-full px-3 py-2 hover:bg-white/[0.08] flex items-center justify-between gap-2 text-start transition">
           <span class="text-xs font-bold text-white truncate">${escapeHTML(loc(w.title))}</span>
           <span class="text-[10px] text-zinc-400 font-latin shrink-0">${w.format === 'anime' ? 'Anime' : (w.format === 'manhwa' ? 'Manhwa' : 'Manga')} • ${w.year}</span>
         </button>`).join('');
@@ -11873,7 +11897,7 @@ ${squares}`;
             <div class="flex items-center justify-center gap-1.5 text-lg">${(sess.guesses || []).map(id => id === sess.targetId ? '🟩' : '🟥').join('')}</div>
             <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
               <button type="button" onclick="shareDailyGuessResult()" class="px-4 py-2 rounded-xl accent-bg text-white text-xs font-extrabold active:scale-95">📋 ${isAr ? 'مشاركة نتيجتي' : 'Share Result'}</button>
-              <button type="button" onclick="closeDailyGuessModal();openDetailModal('${escapeHTML(target.id)}')" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold active:scale-95">${isAr ? 'فتح صفحة العمل' : 'Open Work'}</button>
+              <button type="button" data-arg="${escapeHTML(target.id)}" onclick="closeDailyGuessModal();openDetailModal(this.dataset.arg)" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold active:scale-95">${isAr ? 'فتح صفحة العمل' : 'Open Work'}</button>
               <button type="button" onclick="startPracticeGuessRound(false)" class="px-4 py-2 rounded-xl bg-violet-500/20 hover:bg-violet-500/30 border border-violet-500/35 text-violet-200 text-xs font-extrabold active:scale-95">🎮 ${isAr ? 'جولة عشوائية' : 'Practice Round'}</button>
             </div>
           </div>` : `
@@ -11961,7 +11985,7 @@ ${squares}`;
             ${worksWithCh.map(w => {
               const active = w.id === raPickerSelectedMangaId;
               return `
-                <button type="button" onclick="selectReadAlongManga('${escapeHTML(w.id)}')" class="p-2 rounded-xl border text-start flex items-center gap-2 transition active:scale-[0.98] ${active ? 'bg-sky-500/20 border-sky-400/60 text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300 hover:border-white/25'}">
+                <button type="button" data-arg="${escapeHTML(w.id)}" onclick="selectReadAlongManga(this.dataset.arg)" class="p-2 rounded-xl border text-start flex items-center gap-2 transition active:scale-[0.98] ${active ? 'bg-sky-500/20 border-sky-400/60 text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300 hover:border-white/25'}">
                   <div class="w-8 h-11 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(w)}</div>
                   <div class="min-w-0 flex-1">
                     <p class="text-[11px] font-extrabold truncate">${escapeHTML(loc(w.title))}</p>
@@ -11975,7 +11999,7 @@ ${squares}`;
           <label class="text-[11px] font-extrabold text-zinc-400 block">${isAr ? `2. اختر الفصل (${selWork ? escapeHTML(loc(selWork.title)) : ''}):` : '2. Choose Chapter:'}</label>
           <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto pe-1">
             ${chapters.map(ch => `
-              <button type="button" onclick="launchGroupReadAlong('${escapeHTML(raPickerGroupId)}', '${escapeHTML(raPickerSelectedMangaId)}', '${escapeHTML(ch.id)}')" class="px-3 py-2.5 rounded-xl bg-[#181b25] hover:bg-sky-600 border border-white/10 hover:border-transparent text-xs font-extrabold text-white text-start flex items-center justify-between gap-1 active:scale-95 transition">
+              <button type="button" data-group-id="${escapeHTML(raPickerGroupId)}" data-manga-id="${escapeHTML(raPickerSelectedMangaId)}" data-chapter-id="${escapeHTML(ch.id)}" onclick="launchGroupReadAlong(this.dataset.groupId, this.dataset.mangaId, this.dataset.chapterId)" class="px-3 py-2.5 rounded-xl bg-[#181b25] hover:bg-sky-600 border border-white/10 hover:border-transparent text-xs font-extrabold text-white text-start flex items-center justify-between gap-1 active:scale-95 transition">
                 <span class="truncate">📖 ${t('chapter')} ${escapeHTML(ch.number)}</span>
                 <span class="text-[9.5px] opacity-80 font-latin">${ch.lang === 'en' ? 'EN' : 'AR'}</span>
               </button>`).join('')}
@@ -12128,13 +12152,13 @@ ${squares}`;
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-1.5 shrink-0 text-[10px]">
-              <button type="button" onclick="stepReadAlongPage('${escapeHTML(groupId)}', -1)" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-extrabold active:scale-95">‹</button>
+              <button type="button" data-group-id="${escapeHTML(groupId)}" onclick="stepReadAlongPage(this.dataset.groupId, -1)" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-extrabold active:scale-95">‹</button>
               <span id="ra-page-badge" class="px-2 py-1 rounded-lg bg-sky-500/20 text-sky-200 font-extrabold font-latin">${Number(ra.page || 1)} / ${Number(ra.totalPages || 1)}</span>
-              <button type="button" onclick="stepReadAlongPage('${escapeHTML(groupId)}', 1)" class="px-2 py-1 rounded-lg accent-bg text-white font-extrabold active:scale-95">›</button>
-              ${isHost ? `<button type="button" id="ra-hostlock-btn" onclick="toggleReadAlongHostOnly('${escapeHTML(groupId)}')" class="px-2 py-1 rounded-lg border font-bold active:scale-95 ${hostOnly ? 'bg-amber-500/25 border-amber-400/50 text-amber-200' : 'bg-white/10 border-white/10 text-zinc-300'}">${hostOnly ? '🔒' : '🔓'}</button>` : ''}
+              <button type="button" data-group-id="${escapeHTML(groupId)}" onclick="stepReadAlongPage(this.dataset.groupId, 1)" class="px-2 py-1 rounded-lg accent-bg text-white font-extrabold active:scale-95">›</button>
+              ${isHost ? `<button type="button" id="ra-hostlock-btn" data-arg="${escapeHTML(groupId)}" onclick="toggleReadAlongHostOnly(this.dataset.arg)" class="px-2 py-1 rounded-lg border font-bold active:scale-95 ${hostOnly ? 'bg-amber-500/25 border-amber-400/50 text-amber-200' : 'bg-white/10 border-white/10 text-zinc-300'}">${hostOnly ? '🔒' : '🔓'}</button>` : ''}
               <button type="button" onclick="toggleReadAlongTall()" title="${isAr ? 'تكبير / تصغير' : 'Resize'}" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 font-bold active:scale-95">↕</button>
               <button type="button" id="ra-collapse-btn" onclick="toggleReadAlongCollapse()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 font-bold active:scale-95">${raCollapsed ? (isAr ? 'إظهار' : 'Show') : (isAr ? 'طيّ' : 'Hide')}</button>
-              <button type="button" onclick="endGroupReadAlong('${escapeHTML(groupId)}')" class="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 font-bold active:scale-95">✕</button>
+              <button type="button" data-arg="${escapeHTML(groupId)}" onclick="endGroupReadAlong(this.dataset.arg)" class="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 font-bold active:scale-95">✕</button>
             </div>
           </div>
           <div id="ra-page-stage" class="${raCollapsed ? 'hidden' : ''} ${raTallMode ? 'is-tall' : ''}">
@@ -12144,7 +12168,7 @@ ${squares}`;
           <div class="px-3 py-1.5 bg-[#0b0d14] border-t border-white/[0.06] flex items-center justify-between gap-2">
             <span class="text-[10px] font-bold text-zinc-500 truncate">${isAr ? 'تفاعل حي فوق الصفحة:' : 'Live panel reactions:'}</span>
             <div class="flex items-center gap-1 shrink-0">
-              ${WP_LIVE_REACTIONS.map(em => `<button type="button" onclick="sendReadAlongReaction('${escapeHTML(groupId)}', '${em}')" class="w-8 h-7 rounded-full bg-white/[0.06] hover:bg-white/15 active:scale-125 text-sm flex items-center justify-center transition">${em}</button>`).join('')}
+              ${WP_LIVE_REACTIONS.map(em => `<button type="button" data-group-id="${escapeHTML(groupId)}" data-emoji="${escapeHTML(em)}" onclick="sendReadAlongReaction(this.dataset.groupId, this.dataset.emoji)" class="w-8 h-7 rounded-full bg-white/[0.06] hover:bg-white/15 active:scale-125 text-sm flex items-center justify-center transition">${em}</button>`).join('')}
             </div>
           </div>
         </div>`;
@@ -12265,7 +12289,7 @@ ${squares}`;
               const sel = gpSelectedIds.includes(a.id);
               const epCnt = Number(a.realChaptersCount || 0);
               return `
-                <button type="button" onclick="togglePollCandidate('${escapeHTML(a.id)}')" class="p-2 rounded-xl border text-start flex items-center justify-between gap-2.5 transition active:scale-[0.99] ${sel ? 'accent-soft-bg accent-border text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300 hover:border-white/25'}">
+                <button type="button" data-arg="${escapeHTML(a.id)}" onclick="togglePollCandidate(this.dataset.arg)" class="p-2 rounded-xl border text-start flex items-center justify-between gap-2.5 transition active:scale-[0.99] ${sel ? 'accent-soft-bg accent-border text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300 hover:border-white/25'}">
                   <div class="flex items-center gap-2.5 min-w-0">
                     <div class="w-8 h-11 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(a)}</div>
                     <div class="min-w-0">
@@ -12393,9 +12417,9 @@ ${squares}`;
               </div>
             </div>
             <div class="flex items-center gap-1 shrink-0 text-[10px]">
-              ${totalVotes > 0 ? `<button type="button" onclick="launchWinningPollAnime('${escapeHTML(groupId)}')" class="px-2.5 py-1 rounded-lg accent-bg text-white font-extrabold active:scale-95">🎬 ${isAr ? 'تشغيل الفائز' : 'Play Winner'}</button>` : ''}
-              <button type="button" onclick="toggleGroupPollCollapse('${escapeHTML(groupId)}')" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 font-bold">${gpCollapsed ? (isAr ? 'فتح' : 'Open') : (isAr ? 'طيّ' : 'Hide')}</button>
-              <button type="button" onclick="closeGroupPoll('${escapeHTML(groupId)}')" class="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-300 font-bold">✕</button>
+              ${totalVotes > 0 ? `<button type="button" data-arg="${escapeHTML(groupId)}" onclick="launchWinningPollAnime(this.dataset.arg)" class="px-2.5 py-1 rounded-lg accent-bg text-white font-extrabold active:scale-95">🎬 ${isAr ? 'تشغيل الفائز' : 'Play Winner'}</button>` : ''}
+              <button type="button" data-arg="${escapeHTML(groupId)}" onclick="toggleGroupPollCollapse(this.dataset.arg)" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 font-bold">${gpCollapsed ? (isAr ? 'فتح' : 'Open') : (isAr ? 'طيّ' : 'Hide')}</button>
+              <button type="button" data-arg="${escapeHTML(groupId)}" onclick="closeGroupPoll(this.dataset.arg)" class="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-300 font-bold">✕</button>
             </div>
           </div>
           ${gpCollapsed ? '' : `
@@ -12406,7 +12430,7 @@ ${squares}`;
                 const picked = myVote === idx;
                 const leading = maxVotes > 0 && c === maxVotes;
                 return `
-                  <button type="button" onclick="voteGroupPoll('${escapeHTML(groupId)}', ${idx})" class="poll-opt-btn w-full px-3 py-2 rounded-xl border text-start flex items-center justify-between gap-2 active:scale-[0.99] ${picked ? 'border-white/40 bg-[#181c2b]' : 'border-white/10 bg-[#121521] hover:border-white/25'}">
+                  <button type="button" data-group-id="${escapeHTML(groupId)}" data-idx="${idx}" onclick="voteGroupPoll(this.dataset.groupId, Number(this.dataset.idx))" class="poll-opt-btn w-full px-3 py-2 rounded-xl border text-start flex items-center justify-between gap-2 active:scale-[0.99] ${picked ? 'border-white/40 bg-[#181c2b]' : 'border-white/10 bg-[#121521] hover:border-white/25'}">
                     <div class="poll-opt-fill ${leading ? 'accent-soft-bg' : 'bg-white/[0.06]'}" style="width:${pct}%"></div>
                     <span class="relative z-10 text-[11px] font-extrabold text-white truncate">${picked ? '✓ ' : ''}${escapeHTML(opt.title)}</span>
                     <span class="relative z-10 text-[10px] font-extrabold font-latin ${leading ? 'accent-text' : 'text-zinc-400'} shrink-0">${pct}% (${c})</span>
@@ -12632,7 +12656,7 @@ ${squares}`;
               const cd = computeReleaseCountdownLabel(item.day, item.time, isAr);
               return `
                 <div class="manga-card rounded-2xl p-3 flex items-center justify-between gap-3">
-                  <div onclick="closeScheduleModal();openDetailModal('${escapeHTML(w.id)}')" class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer">
+                  <div data-arg="${escapeHTML(w.id)}" onclick="closeScheduleModal();openDetailModal(this.dataset.arg)" class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer">
                     <div class="w-11 h-16 rounded-xl overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(w)}</div>
                     <div class="min-w-0">
                       <h4 class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHTML(loc(w.title))}</h4>
@@ -12641,8 +12665,8 @@ ${squares}`;
                     </div>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" onclick="toggleAiringReminder('${escapeHTML(w.id)}')" class="px-3 py-1.5 rounded-xl border text-[11px] font-extrabold active:scale-95 transition ${remOn ? 'bg-amber-500/20 border-amber-400/50 text-amber-200' : 'bg-[#0a0b0f] border-white/15 text-zinc-300 hover:text-white'}">${remOn ? (isAr ? '🔔 مُذكَّر' : '🔔 On') : (isAr ? '🔔 ذكّرني' : '🔔 Remind')}</button>
-                    ${isCloudOwner() ? `<button type="button" onclick="ownerRemoveScheduleItem('${escapeHTML(w.id)}')" class="w-7 h-7 rounded-lg bg-rose-500/15 text-rose-300 text-xs font-bold">✕</button>` : ''}
+                    <button type="button" data-arg="${escapeHTML(w.id)}" onclick="toggleAiringReminder(this.dataset.arg)" class="px-3 py-1.5 rounded-xl border text-[11px] font-extrabold active:scale-95 transition ${remOn ? 'bg-amber-500/20 border-amber-400/50 text-amber-200' : 'bg-[#0a0b0f] border-white/15 text-zinc-300 hover:text-white'}">${remOn ? (isAr ? '🔔 مُذكَّر' : '🔔 On') : (isAr ? '🔔 ذكّرني' : '🔔 Remind')}</button>
+                    ${isCloudOwner() ? `<button type="button" data-arg="${escapeHTML(w.id)}" onclick="ownerRemoveScheduleItem(this.dataset.arg)" class="w-7 h-7 rounded-lg bg-rose-500/15 text-rose-300 text-xs font-bold">✕</button>` : ''}
                   </div>
                 </div>`;
             }).join('')}
@@ -12708,7 +12732,6 @@ ${squares}`;
           avatarUrl: sanitizeURL(myProf.avatarUrl || ''),
           avatarEmoji: myProf.avatarEmoji || '⚡',
           avatarBg: myProf.avatarBg || '#e11d48',
-          isOwner: isOwnerUser(),
           xp: myStats.xp,
           rank: myStats.rank,
           dailyGuessStreak: Number((state.dailyGuess && state.dailyGuess.streak) || 0),
@@ -12726,7 +12749,7 @@ ${squares}`;
           .sort((a, b) => (b.sayroAvg || b.malScore || 0) - (a.sayroAvg || a.malScore || 0) || (b.sayroCount || 0) - (a.sayroCount || 0))
           .slice(0, 15);
         listHTML = topWorks.map((w, i) => `
-          <div onclick="closeLeaderboardModal();openDetailModal('${escapeHTML(w.id)}')" class="p-2.5 rounded-2xl bg-[#0e1017] hover:bg-[#161925] border border-white/[0.07] flex items-center justify-between gap-3 cursor-pointer transition">
+          <div data-arg="${escapeHTML(w.id)}" onclick="closeLeaderboardModal();openDetailModal(this.dataset.arg)" class="p-2.5 rounded-2xl bg-[#0e1017] hover:bg-[#161925] border border-white/[0.07] flex items-center justify-between gap-3 cursor-pointer transition">
             <div class="flex items-center gap-2.5 min-w-0">
               <span class="w-7 text-center text-sm font-black font-latin shrink-0 ${i < 3 ? 'text-amber-300' : 'text-zinc-500'}">${medals[i] || (i + 1)}</span>
               <div class="w-9 h-12 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(w)}</div>
@@ -12740,14 +12763,14 @@ ${squares}`;
       } else if (lbActiveTab === 'streak') {
         const ranked = allUsers.slice().sort((a, b) => Number(b.dailyGuessBest || 0) - Number(a.dailyGuessBest || 0) || Number(b.dailyGuessWins || 0) - Number(a.dailyGuessWins || 0)).slice(0, 20);
         listHTML = ranked.length ? ranked.map((u, i) => `
-          <div onclick="closeLeaderboardModal();openPublicProfile('${escapeHTML(u.uid)}')" class="p-3 rounded-2xl bg-[#0e1017] hover:bg-[#161925] border ${me && u.uid === me.uid ? 'accent-border' : 'border-white/[0.07]'} flex items-center justify-between gap-3 cursor-pointer transition">
+          <div data-arg="${escapeHTML(u.uid)}" onclick="closeLeaderboardModal();openPublicProfile(this.dataset.arg)" class="p-3 rounded-2xl bg-[#0e1017] hover:bg-[#161925] border ${me && u.uid === me.uid ? 'accent-border' : 'border-white/[0.07]'} flex items-center justify-between gap-3 cursor-pointer transition">
             <div class="flex items-center gap-2.5 min-w-0">
               <span class="w-7 text-center text-sm font-black font-latin shrink-0">${medals[i] || (i + 1)}</span>
               ${renderAvatarBadge('w-9 h-9', 'text-xs', u.avatarUrl, u.avatarEmoji, u.avatarBg, (u.name || 'U').charAt(0))}
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5">
                   <h4 class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHTML(u.name || 'SAYRØ Reader')}</h4>
-                  ${u.isOwner ? ownerBadgeHTML() : ''}
+                  ${isVerifiedFounderUid(u.uid) ? ownerBadgeHTML() : ''}
                 </div>
                 <p class="text-[10px] text-zinc-400 font-latin">${u.username ? '@' + escapeHTML(u.username) + ' • ' : ''}${Number(u.dailyGuessWins || 0)} ${isAr ? 'فوز' : 'wins'}</p>
               </div>
@@ -12757,14 +12780,14 @@ ${squares}`;
       } else {
         const ranked = allUsers.slice().sort((a, b) => Number(b.xp || 0) - Number(a.xp || 0)).slice(0, 20);
         listHTML = ranked.map((u, i) => `
-          <div onclick="closeLeaderboardModal();openPublicProfile('${escapeHTML(u.uid)}')" class="p-3 rounded-2xl bg-[#0e1017] hover:bg-[#161925] border ${me && u.uid === me.uid ? 'accent-border' : 'border-white/[0.07]'} flex items-center justify-between gap-3 cursor-pointer transition">
+          <div data-arg="${escapeHTML(u.uid)}" onclick="closeLeaderboardModal();openPublicProfile(this.dataset.arg)" class="p-3 rounded-2xl bg-[#0e1017] hover:bg-[#161925] border ${me && u.uid === me.uid ? 'accent-border' : 'border-white/[0.07]'} flex items-center justify-between gap-3 cursor-pointer transition">
             <div class="flex items-center gap-2.5 min-w-0">
               <span class="w-7 text-center text-sm font-black font-latin shrink-0">${medals[i] || (i + 1)}</span>
               ${renderAvatarBadge('w-9 h-9', 'text-xs', u.avatarUrl, u.avatarEmoji, u.avatarBg, (u.name || 'U').charAt(0))}
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5">
                   <h4 class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHTML(u.name || 'SAYRØ Reader')}</h4>
-                  ${u.isOwner ? ownerBadgeHTML() : ''}
+                  ${isVerifiedFounderUid(u.uid) ? ownerBadgeHTML() : ''}
                 </div>
                 <p class="text-[10px] text-zinc-400 truncate">${u.rank ? `${u.rank.icon || '⚡'} ${escapeHTML(u.rank[state.lang] || '')}` : ''}${u.username ? ` • @${escapeHTML(u.username)}` : ''}</p>
               </div>
@@ -12840,7 +12863,7 @@ ${squares}`;
           ${sharedWorks.length ? `
             <div class="grid grid-cols-3 gap-2">
               ${sharedWorks.map(({ w, cnt }) => `
-                <div onclick="closeGroupTasteModal();closeSocialHub();openDetailModal('${escapeHTML(w.id)}')" class="cursor-pointer group space-y-1">
+                <div data-arg="${escapeHTML(w.id)}" onclick="closeGroupTasteModal();closeSocialHub();openDetailModal(this.dataset.arg)" class="cursor-pointer group space-y-1">
                   <div class="relative aspect-[5/7] rounded-xl overflow-hidden border border-white/10">
                     ${renderCoverMedia(w)}
                     <span class="absolute top-1 end-1 px-1.5 py-0.5 rounded bg-black/80 text-[9.5px] font-extrabold text-amber-300 font-latin">${cnt} 👤</span>
@@ -13560,7 +13583,7 @@ ${squares}`;
               <span class="text-[11px] font-bold text-zinc-400 block">${isAr ? 'أعمال مشتركة بينكما:' : 'Shared Works:'}</span>
               <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
                 ${match.sharedWorks.slice(0, 6).map(w => `
-                  <button type="button" onclick="closePublicProfile();openDetailModal('${escapeHTML(w.id)}')" class="flex-none w-14 text-center group active:scale-95 transition">
+                  <button type="button" data-arg="${escapeHTML(w.id)}" onclick="closePublicProfile();openDetailModal(this.dataset.arg)" class="flex-none w-14 text-center group active:scale-95 transition">
                     <div class="aspect-[5/7] rounded-lg overflow-hidden border border-white/15 bg-[#151722] group-hover:border-white/40">${renderCoverMedia(w)}</div>
                     <span class="block text-[9px] font-bold text-zinc-300 truncate mt-1">${escapeHTML(loc(w.title))}</span>
                   </button>`).join('')}
