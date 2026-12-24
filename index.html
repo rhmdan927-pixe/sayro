@@ -2239,6 +2239,7 @@
         if (!merged.airingRemindedToday || typeof merged.airingRemindedToday !== 'object') merged.airingRemindedToday = {};
         if (typeof merged.geminiProxyUrl !== 'string' || !merged.geminiProxyUrl.trim()) merged.geminiProxyUrl = 'https://sayro-translator.rhmdan927.workers.dev';
         if ('geminiApiKey' in merged) delete merged.geminiApiKey;
+        if (merged.localUser && merged.localUser.email && String(merged.localUser.uid || '').startsWith('local-')) merged.localUser = null;
         if (merged.ownerPinHash === '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4') { merged.ownerPinHash = ''; merged.ownerPinFallback = ''; }
         if (!merged.homeShelves.some(s => s.id === 'anime-top')) {
           merged.homeShelves.splice(Math.min(5, merged.homeShelves.length), 0, { id: 'anime-top', type: 'anime', title: { ar: 'أبرز الأنميات للمشاهدة', en: 'Featured Anime' }, visible: true, pinnedIds: [], excludedIds: [] });
@@ -5195,21 +5196,42 @@
             <div class="surface-panel rounded-2xl p-5 space-y-4">
               <div class="flex items-center justify-between">
                 <h3 class="text-sm sm:text-base font-extrabold text-white">${t('accountTitle')}</h3>
-                <span class="text-[10px] px-2 py-0.5 rounded-full ${fb.ready ? 'bg-emerald-500/20 text-emerald-300' : 'bg-zinc-800 text-zinc-400'} font-bold">${fb.ready ? '☁️ Sync Ready' : 'Local'}</span>
+                <span class="text-[10px] px-2 py-0.5 rounded-full ${fb.ready ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300'} font-bold">${fb.ready ? '☁️ Sync Ready' : (state.lang === 'ar' ? 'غير متصل' : 'Offline')}</span>
               </div>
               ${u ? `
-                <div class="p-4 rounded-xl bg-[#0a0b0f] border border-white/[0.08] space-y-1.5">
-                  <p class="text-[11px] text-zinc-400">${t('signedInAs')}</p>
+                <div class="p-4 rounded-xl bg-[#0a0b0f] border border-white/[0.08] space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <p class="text-[11px] text-zinc-400">${t('signedInAs')}</p>
+                    ${fb.user && !fb.user.isAnonymous ? (fb.user.emailVerified
+                      ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-extrabold">✓ ${state.lang === 'ar' ? 'بريد موثّق' : 'Verified'}</span>`
+                      : `<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-extrabold">⚠️ ${state.lang === 'ar' ? 'بريد غير موثّق' : 'Unverified'}</span>`) : ''}
+                  </div>
                   <p class="text-base font-extrabold text-white">${escapeHTML(u.name)}</p>
                   ${u.email ? `<p class="text-xs text-zinc-400 font-latin">${escapeHTML(u.email)}</p>` : ''}
                 </div>
+                ${fb.user && !fb.user.isAnonymous && !fb.user.emailVerified ? `
+                  <div class="p-3.5 rounded-xl bg-amber-500/[0.09] border border-amber-500/30 space-y-2.5">
+                    <div class="space-y-1">
+                      <p class="text-xs font-extrabold text-amber-200">✉️ ${state.lang === 'ar' ? 'أكّد بريدك الإلكتروني لحماية حسابك' : 'Verify your email to secure your account'}</p>
+                      <p class="text-[11px] text-amber-100/80 leading-relaxed">${state.lang === 'ar' ? 'اضغط «إرسال رابط التأكيد» ثم افتح الرابط في بريدك (تحقق من البريد الوارد أو الرسائل غير المرغوب فيها Spam)، وبعدها اضغط «تحقّق الآن».' : 'Tap Send Verification Link, click the link in your email (check Inbox/Spam), then tap Check Now.'}</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                      <button type="button" onclick="sendAccountVerificationEmail()" class="py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-extrabold active:scale-95">${state.lang === 'ar' ? '✉️ إرسال رابط التأكيد' : '✉️ Send Link'}</button>
+                      <button type="button" onclick="refreshEmailVerificationStatus()" class="py-2 px-3 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/15 text-white text-xs font-extrabold active:scale-95">${state.lang === 'ar' ? '🔄 تحقّق الآن' : '🔄 Check Now'}</button>
+                    </div>
+                  </div>` : ''}
+                ${fb.user && !fb.user.isAnonymous && fb.user.email ? `
+                  <button type="button" onclick="handleForgotPassword(true)" class="w-full py-2 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-zinc-200 text-xs font-bold active:scale-95">🔑 ${state.lang === 'ar' ? 'إرسال رابط تغيير كلمة المرور إلى بريدي' : 'Send password reset link to my email'}</button>` : ''}
                 <button type="button" onclick="handleSignOut()" class="w-full py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs sm:text-sm font-bold">${t('signOut')}</button>
               ` : `
                 <form onsubmit="handleAuthSubmit(event, 'signin')" class="space-y-3">
                   <input id="auth-name-input" type="text" placeholder="${escapeHTML(t('displayNamePh'))}" class="w-full bg-[#0a0b0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white" />
                   <input id="auth-email-input" type="email" required placeholder="${escapeHTML(t('emailPh'))}" class="w-full bg-[#0a0b0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white font-latin" />
                   <input id="auth-pass-input" type="password" required minlength="6" placeholder="${escapeHTML(t('passPh'))}" class="w-full bg-[#0a0b0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white font-latin" />
-                  <div class="grid grid-cols-2 gap-2 pt-1">
+                  <div class="flex justify-end">
+                    <button type="button" onclick="handleForgotPassword(false)" class="text-[11px] font-bold accent-text hover:underline">${state.lang === 'ar' ? 'نسيت كلمة المرور؟' : 'Forgot password?'}</button>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2 pt-0.5">
                     <button type="submit" class="py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold active:scale-95">${t('loginBtn')}</button>
                     <button type="button" onclick="handleAuthSubmit(event, 'signup')" class="py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-white text-xs sm:text-sm font-bold active:scale-95">${t('createAccount')}</button>
                   </div>
@@ -5340,6 +5362,103 @@
       unlockBodyScrollIfNoneOpen();
     }
 
+    function formatAuthError(err) {
+      const code = (err && err.code) || '';
+      const isAr = state.lang === 'ar';
+      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+        return isAr ? 'البريد الإلكتروني أو كلمة المرور غير صحيحة' : 'Invalid email or password';
+      }
+      if (code === 'auth/email-already-in-use') {
+        return isAr ? 'هذا البريد مسجّل مسبقاً — جرّب تسجيل الدخول أو استعادة كلمة المرور' : 'Email already in use — sign in or reset password';
+      }
+      if (code === 'auth/weak-password') {
+        return isAr ? 'كلمة المرور ضعيفة — استخدم 6 أحرف على الأقل' : 'Password is too weak (6+ characters required)';
+      }
+      if (code === 'auth/invalid-email') {
+        return isAr ? 'صيغة البريد الإلكتروني غير صحيحة' : 'Invalid email format';
+      }
+      if (code === 'auth/too-many-requests') {
+        return isAr ? 'محاولات كثيرة متتالية — انتظر دقيقة ثم حاول مجدداً' : 'Too many attempts — please wait a minute and retry';
+      }
+      if (code === 'auth/network-request-failed') {
+        return isAr ? 'تعذر الاتصال بالإنترنت — تحقق من الشبكة وحاول مجدداً' : 'Network error — check your connection';
+      }
+      return (err && err.message) || (isAr ? 'حدث خطأ أثناء المصادقة' : 'Authentication error');
+    }
+
+    let lastVerifyEmailSentAt = 0;
+
+    async function sendAccountVerificationEmail() {
+      const isAr = state.lang === 'ar';
+      if (!fb.ready || !fb.auth || !fb.authMod || !fb.user || fb.user.isAnonymous) {
+        showToast(isAr ? 'سجّل الدخول بحسابك أولاً' : 'Sign in to your account first', 'danger');
+        return;
+      }
+      if (fb.user.emailVerified) {
+        showToast(isAr ? 'بريدك الإلكتروني موثّق بالفعل ✓' : 'Your email is already verified ✓');
+        if (currentView === 'profile') renderProfileView();
+        return;
+      }
+      const now = Date.now();
+      const waitSec = Math.ceil((60000 - (now - lastVerifyEmailSentAt)) / 1000);
+      if (waitSec > 0) {
+        showToast(isAr ? `انتظر ${waitSec} ثانية قبل إعادة الإرسال` : `Wait ${waitSec}s before resending`, 'danger');
+        return;
+      }
+      try {
+        await fb.authMod.sendEmailVerification(fb.user);
+        lastVerifyEmailSentAt = Date.now();
+        showToast(isAr ? 'تم إرسال رابط التأكيد إلى بريدك الإلكتروني (تفقد البريد الوارد أو Spam) ✉️' : 'Verification link sent! Check your Inbox or Spam ✉️');
+      } catch (err) {
+        showToast(formatAuthError(err), 'danger');
+      }
+    }
+
+    async function refreshEmailVerificationStatus() {
+      const isAr = state.lang === 'ar';
+      if (!fb.ready || !fb.auth || !fb.user || fb.user.isAnonymous) return;
+      try {
+        await fb.user.reload();
+        if (fb.auth.currentUser) fb.user = fb.auth.currentUser;
+        await fb.user.getIdToken(true);
+        updateAccountHeaderUI();
+        if (currentView === 'profile') renderProfileView();
+        if (fb.user.emailVerified) {
+          showToast(isAr ? 'تم توثيق بريدك الإلكتروني بنجاح! ✓' : 'Email verified successfully! ✓');
+        } else {
+          showToast(isAr ? 'لم يتم التأكيد بعد — افتح الرابط المرسل لبريدك ثم اضغط تحقّق الآن' : 'Not verified yet — click the link in your email first', 'danger');
+        }
+      } catch (err) {
+        showToast(formatAuthError(err), 'danger');
+      }
+    }
+
+    async function handleForgotPassword(useCurrentUserEmail = false) {
+      const isAr = state.lang === 'ar';
+      if (!fb.ready || !fb.auth || !fb.authMod) {
+        showToast(isAr ? 'خدمة الحسابات غير متاحة حالياً — تحقق من الإنترنت وحاول مجدداً' : 'Account service is currently unavailable — check your connection', 'danger');
+        return;
+      }
+      let email = '';
+      if (useCurrentUserEmail && fb.user && fb.user.email) {
+        email = fb.user.email.trim();
+      } else {
+        const inp = document.getElementById('auth-email-input');
+        email = (inp ? inp.value : '').trim();
+        if (!email) {
+          if (inp) inp.focus();
+          showToast(isAr ? 'اكتب بريدك الإلكتروني في خانة البريد بالأعلى أولاً ثم اضغط نسيت كلمة المرور' : 'Enter your email address above first, then tap Forgot password', 'danger');
+          return;
+        }
+      }
+      try {
+        await fb.authMod.sendPasswordResetEmail(fb.auth, email);
+        showToast(isAr ? 'تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك (تفقد البريد الوارد أو Spam) ✉️' : 'Password reset link sent! Check your Inbox or Spam ✉️');
+      } catch (err) {
+        showToast(formatAuthError(err), 'danger');
+      }
+    }
+
     async function handleAuthSubmit(e, mode) {
       if (e && e.preventDefault) e.preventDefault();
       const name = (document.getElementById('auth-name-input')?.value || '').trim();
@@ -5349,29 +5468,39 @@
         showToast(state.lang === 'ar' ? 'أدخل بريداً صحيحاً وكلمة مرور (6 أحرف على الأقل)' : 'Enter a valid email and 6+ char password', 'danger');
         return;
       }
-      if (fb.ready && fb.auth && fb.authMod) {
-        try {
-          if (mode === 'signup') {
-            const cred = await fb.authMod.createUserWithEmailAndPassword(fb.auth, email, pass);
-            if (name && fb.authMod.updateProfile) { try { await fb.authMod.updateProfile(cred.user, { displayName: name }); } catch {} }
-          } else {
-            await fb.authMod.signInWithEmailAndPassword(fb.auth, email, pass);
-          }
+      if (!fb.ready || !fb.auth || !fb.authMod) {
+        showToast(state.lang === 'ar'
+          ? 'تعذر الاتصال بخدمة الحسابات حالياً — تحقق من الإنترنت وحاول مجدداً'
+          : 'Account service unavailable — check your internet connection and retry', 'danger');
+        return;
+      }
+      try {
+        if (mode === 'signup') {
+          const cred = await fb.authMod.createUserWithEmailAndPassword(fb.auth, email, pass);
+          if (name && fb.authMod.updateProfile) { try { await fb.authMod.updateProfile(cred.user, { displayName: name }); } catch {} }
+          try {
+            if (fb.authMod.sendEmailVerification) {
+              await fb.authMod.sendEmailVerification(cred.user);
+              lastVerifyEmailSentAt = Date.now();
+            }
+          } catch {}
+          await syncUserCloudProfile();
+          updateAccountHeaderUI();
+          if (currentView === 'profile') renderProfileView();
+          showToast(state.lang === 'ar' ? 'تم إنشاء حسابك وإرسال رابط تأكيد البريد ✉️' : 'Account created! Verification email sent ✉️');
+          return;
+        } else {
+          await fb.authMod.signInWithEmailAndPassword(fb.auth, email, pass);
           await syncUserCloudProfile();
           updateAccountHeaderUI();
           if (currentView === 'profile') renderProfileView();
           showToast(state.lang === 'ar' ? 'تم تسجيل الدخول بنجاح' : 'Signed in successfully');
           return;
-        } catch (err) {
-          showToast(err?.message || 'Auth error', 'danger');
-          return;
         }
+      } catch (err) {
+        showToast(formatAuthError(err), 'danger');
+        return;
       }
-      state.localUser = { uid: 'local-' + fallbackHashHex(email), name: name || email.split('@')[0], email };
-      saveState();
-      updateAccountHeaderUI();
-      if (currentView === 'profile') renderProfileView();
-      showToast(state.lang === 'ar' ? 'تم حفظ حسابك بنجاح' : 'Account saved');
     }
 
     async function handleSignOut() {
@@ -10673,7 +10802,7 @@
       openGroupPollModal, closeGroupPollModal, togglePollCandidate, launchGroupPoll, voteGroupPoll, closeGroupPoll, toggleGroupPollCollapse, launchWinningPollAnime,
       setSleepTimer, cycleQuickSleepTimer,
       openScheduleModal, closeScheduleModal, setScheduleDayTab, toggleAiringReminder, ownerAddScheduleItem, ownerRemoveScheduleItem,
-      openLeaderboardModal, closeLeaderboardModal, setLeaderboardTab, openGroupTasteModal, closeGroupTasteModal, testOwnerProxyUrl, copyGroupInviteCode
+      openLeaderboardModal, closeLeaderboardModal, setLeaderboardTab, openGroupTasteModal, closeGroupTasteModal, testOwnerProxyUrl, copyGroupInviteCode, handleForgotPassword, sendAccountVerificationEmail, refreshEmailVerificationStatus
     });
 
     // --- UNIVERSAL RIGHT-EDGE SWIPE-BACK GESTURE (Chat, Work Detail, Anime Player, Profiles, Settings) ---
