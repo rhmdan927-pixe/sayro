@@ -10888,33 +10888,60 @@
 
     async function toggleMessageReaction(msgId, emoji) {
       const me = getActiveUser();
-      if (!me || !activeChatId) return;
-      const room = activeChatType === 'group' ? state.groups[activeChatId] : state.chats[activeChatId];
+      if (!me || !activeChatId || !msgId || !emoji) return;
+      const roomId = activeChatId;
+      const roomType = activeChatType;
+      const room = roomType === 'group' ? state.groups[roomId] : state.chats[roomId];
       const msg = room && Array.isArray(room.messages) ? room.messages.find(m => m.id === msgId) : null;
       if (!msg) return;
 
-      if (!msg.reactions || typeof msg.reactions !== 'object') msg.reactions = {};
-      const curList = Array.isArray(msg.reactions[emoji]) ? msg.reactions[emoji].slice() : [];
+      const prevReactions = {};
+      if (msg.reactions && typeof msg.reactions === 'object') {
+        Object.entries(msg.reactions).forEach(([k, v]) => {
+          if (Array.isArray(v) && v.length) prevReactions[k] = v.slice();
+        });
+      }
+      const nextReactions = {};
+      Object.entries(prevReactions).forEach(([k, v]) => { nextReactions[k] = v.slice(); });
+
+      const curList = Array.isArray(nextReactions[emoji]) ? nextReactions[emoji].slice() : [];
       if (curList.includes(me.uid)) {
-        msg.reactions[emoji] = curList.filter(x => x !== me.uid);
-        if (!msg.reactions[emoji].length) delete msg.reactions[emoji];
+        const filtered = curList.filter(x => x !== me.uid);
+        if (filtered.length) nextReactions[emoji] = filtered;
+        else delete nextReactions[emoji];
       } else {
         curList.push(me.uid);
-        msg.reactions[emoji] = curList;
+        nextReactions[emoji] = curList;
       }
+
+      msg.reactions = nextReactions;
       activeReactionPickerMsgId = null;
       saveState();
       renderSocialHubBody();
 
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
+        const colName = roomType === 'group' ? 'groups' : 'chats';
+        const msgRef = fb.fsMod.doc(fb.db, colName, roomId, 'messages', msgId);
         try {
-          const colName = activeChatType === 'group' ? 'groups' : 'chats';
-          await fb.fsMod.setDoc(
-            fb.fsMod.doc(fb.db, colName, activeChatId, 'messages', msgId),
-            { reactions: msg.reactions },
-            { merge: true }
+          await fb.fsMod.updateDoc(msgRef, { reactions: nextReactions });
+        } catch (err) {
+          if (err && err.code === 'not-found') {
+            try {
+              await fb.fsMod.setDoc(msgRef, Object.assign({}, msg, { reactions: nextReactions }));
+              return;
+            } catch (e2) { err = e2; }
+          }
+          msg.reactions = prevReactions;
+          saveState();
+          renderSocialHubBody();
+          logSiteError('Chat Reaction', (err && (err.code || err.message)) || 'Failed to save reaction');
+          showToast(
+            state.lang === 'ar'
+              ? 'تعذر حفظ التفاعل في السحابة (تحقق من قواعد Firestore للرسائل)'
+              : 'Failed to save reaction (check Firestore message rules)',
+            'danger'
           );
-        } catch {}
+        }
       }
     }
 
