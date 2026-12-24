@@ -3163,14 +3163,22 @@
                 saveState();
                 renderCurrentView();
               }
-            } catch {}
+              cloudProfileUid = user.uid;
+              if (!snap.exists()) syncUserCloudProfile();
+            } catch (err) {
+              logSiteError('Cloud Profile Load', (err && (err.code || err.message)) || 'Failed to load profile');
+              showToast(state.lang === 'ar' ? 'تعذر تحميل بياناتك من السحابة — حدّث الصفحة' : 'Could not load your cloud data — reload the page', 'danger');
+            }
             Object.entries(state.sayroRatings || {}).forEach(([mid, r]) => {
               if (r && r.votes) recomputeRatingFromVotes(mid, r.votes);
             });
-            backfillMyFollowEdgesCloud();
-            syncPublicUserRecord();
+            if (cloudProfileUid === user.uid) {
+              backfillMyFollowEdgesCloud();
+              syncPublicUserRecord();
+            }
             subscribeAuthenticatedCloud(user);
           } else {
+            cloudProfileUid = '';
             ownerUnlocked = false;
             clearAuthenticatedCloudSubs();
             updateOwnerQuickBadge();
@@ -3179,8 +3187,11 @@
       } catch {}
     }
 
+    let cloudProfileUid = ''; // يُضبط بعد قراءة ملف المستخدم من السحابة
+
     async function syncUserCloudProfile() {
       if (!fb.ready || !fb.user || fb.user.isAnonymous) return false;
+      if (cloudProfileUid !== fb.user.uid) return false; // لا نكتب فوق السحابة قبل قراءتها
       try {
         await fb.fsMod.setDoc(
           fb.fsMod.doc(fb.db, 'users', fb.user.uid, 'profile', 'data'),
@@ -4758,17 +4769,18 @@
     }
 
     async function syncCommentCloudUpdate(c, fields) {
-      if (!fb.ready || !fb.db || !fb.fsMod || !fb.user || fb.user.isAnonymous || !c || !c.id) return;
+      if (!fb.ready || !fb.db || !fb.fsMod || !fb.user || fb.user.isAnonymous || !c || !c.id) {
+        return { ok: false, notFound: false, err: new Error('OFFLINE_OR_UNAUTH') };
+      }
       try {
         await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'comments', String(c.id)), Object.assign({}, fields, { updatedAt: Date.now() }));
+        return { ok: true, notFound: false, err: null };
       } catch (err) {
-        if (err && err.code === 'not-found') {
-          try {
-            await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'comments', String(c.id)), Object.assign({}, c, fields, { updatedAt: Date.now() }));
-            return;
-          } catch (e2) { err = e2; }
+        const notFound = Boolean(err && err.code === 'not-found');
+        if (!notFound) {
+          logSiteError('Comment Sync', (err && (err.code || err.message)) || 'Failed to sync comment');
         }
-        logSiteError('Comment Sync', (err && (err.code || err.message)) || 'Failed to sync comment');
+        return { ok: false, notFound, err };
       }
     }
 
@@ -4958,9 +4970,7 @@
             const snap = await tx.get(ref);
             const now = Date.now();
             if (!snap.exists()) {
-              tx.set(ref, Object.assign({}, c, { updatedAt: now }));
-              syncedLikedBy = targetObj.likedBy.slice();
-              return;
+              throw new Error('COMMENT_DELETED');
             }
             const data = snap.data() || {};
             if (replyId) {
@@ -5022,6 +5032,8 @@
       }
     }
 
+    const inFlightReplyOps = new Set();
+
     async function submitCommentReply(scope, targetId, cid, inputId, spoilerId, parentReplyId = '') {
       const inp = document.getElementById(inputId);
       const sp = document.getElementById(spoilerId);
@@ -5031,6 +5043,7 @@
         showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً للرد على التعليقات' : 'Sign in first to reply', 'danger');
         return;
       }
+      if (inFlightReplyOps.has(cid)) return;
       const bucket = getCommentBucket(scope, targetId);
       const c = bucket.find(x => x.id === cid);
       if (!c) return;
@@ -5042,6 +5055,7 @@
       const replyToUid = parentReply ? (parentReply.uid || '') : (c.uid || '');
       const replyToAuthor = parentReply ? (parentReply.author || '') : (c.author || '');
 
+      const prevReplies = c.replies.map(r => Object.assign({}, r));
       const replyObj = {
         id: 'rep-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
         parentId: parentReply ? parentReply.id : null,
@@ -5063,13 +5077,52 @@
       activeReplyTarget = null;
       saveState();
       refreshCommentScope(scope, targetId);
-      await syncCommentCloudUpdate(c, { replies: c.replies });
+
+      if (fb.ready && fb.db && fb.fsMod && typeof fb.fsMod.runTransaction === 'function') {
+        inFlightReplyOps.add(cid);
+        try {
+          const ref = fb.fsMod.doc(fb.db, 'comments', String(c.id));
+          let syncedReplies = null;
+          await fb.fsMod.runTransaction(fb.db, async (tx) => {
+            const snap = await tx.get(ref);
+            if (!snap.exists()) throw new Error('COMMENT_DELETED');
+            const data = snap.data() || {};
+            const remoteReplies = Array.isArray(data.replies) ? data.replies.slice() : [];
+            remoteReplies.push(replyObj);
+            syncedReplies = remoteReplies;
+            tx.update(ref, { replies: remoteReplies, updatedAt: Date.now() });
+          });
+          if (Array.isArray(syncedReplies)) {
+            c.replies = syncedReplies;
+            saveState();
+            refreshCommentScope(scope, targetId);
+          }
+        } catch (err) {
+          const isDeleted = Boolean(err && (err.message === 'COMMENT_DELETED' || err.code === 'not-found'));
+          if (isDeleted) {
+            const idx = bucket.findIndex(x => x.id === cid);
+            if (idx >= 0) bucket.splice(idx, 1);
+            saveState();
+            refreshCommentScope(scope, targetId);
+            showToast(state.lang === 'ar' ? 'تم حذف التعليق الأصلي بالفعل' : 'The original comment was already deleted', 'danger');
+          } else {
+            c.replies = prevReplies;
+            saveState();
+            refreshCommentScope(scope, targetId);
+            logSiteError('Comment Reply', (err && (err.code || err.message)) || 'Failed to sync reply');
+            showToast(state.lang === 'ar' ? 'تعذر إرسال الرد إلى السحابة — حاول مجدداً' : 'Failed to post reply to cloud — please retry', 'danger');
+          }
+        } finally {
+          inFlightReplyOps.delete(cid);
+        }
+      }
     }
 
     async function deleteScopedComment(scope, targetId, cid, replyId) {
       pendingDeleteCommentKey = null;
       const bucket = getCommentBucket(scope, targetId);
       if (replyId) {
+        if (inFlightReplyOps.has(cid)) return;
         const c = bucket.find(x => x.id === cid);
         const targetRep = (c && Array.isArray(c.replies)) ? c.replies.find(r => r && r.id === replyId) : null;
         if (!canDeleteCommentItem(targetRep)) {
@@ -5077,6 +5130,7 @@
           return;
         }
         if (c && Array.isArray(c.replies)) {
+          const prevReplies = c.replies.map(r => Object.assign({}, r));
           const hasChildren = c.replies.some(r => r && r.parentId === replyId && !r.deleted);
           if (hasChildren) {
             targetRep.deleted = true;
@@ -5090,7 +5144,60 @@
           }
           saveState();
           refreshCommentScope(scope, targetId);
-          await syncCommentCloudUpdate(c, { replies: c.replies });
+
+          if (fb.ready && fb.db && fb.fsMod && typeof fb.fsMod.runTransaction === 'function') {
+            inFlightReplyOps.add(cid);
+            try {
+              const ref = fb.fsMod.doc(fb.db, 'comments', String(c.id));
+              let syncedReplies = null;
+              await fb.fsMod.runTransaction(fb.db, async (tx) => {
+                const snap = await tx.get(ref);
+                if (!snap.exists()) throw new Error('COMMENT_DELETED');
+                const data = snap.data() || {};
+                let remoteReplies = Array.isArray(data.replies) ? data.replies.map(r => Object.assign({}, r)) : [];
+                const rTarget = remoteReplies.find(r => r && r.id === replyId);
+                if (!rTarget) {
+                  syncedReplies = remoteReplies;
+                  return;
+                }
+                if (!canDeleteCommentItem(rTarget)) throw new Error('FORBIDDEN_DELETE');
+                const remoteHasChildren = remoteReplies.some(r => r && r.parentId === replyId && !r.deleted);
+                if (remoteHasChildren) {
+                  rTarget.deleted = true;
+                  rTarget.text = '';
+                  rTarget.spoiler = false;
+                  rTarget.likes = 0;
+                  rTarget.likedBy = [];
+                } else {
+                  remoteReplies = remoteReplies.filter(r => r && r.id !== replyId);
+                  remoteReplies = pruneDeadDeletedReplies(remoteReplies);
+                }
+                syncedReplies = remoteReplies;
+                tx.update(ref, { replies: remoteReplies, updatedAt: Date.now() });
+              });
+              if (Array.isArray(syncedReplies)) {
+                c.replies = syncedReplies;
+                saveState();
+                refreshCommentScope(scope, targetId);
+              }
+            } catch (err) {
+              const isDeleted = Boolean(err && (err.message === 'COMMENT_DELETED' || err.code === 'not-found'));
+              if (isDeleted) {
+                const idx = bucket.findIndex(x => x.id === cid);
+                if (idx >= 0) bucket.splice(idx, 1);
+                saveState();
+                refreshCommentScope(scope, targetId);
+              } else {
+                c.replies = prevReplies;
+                saveState();
+                refreshCommentScope(scope, targetId);
+                logSiteError('Delete Reply', (err && (err.code || err.message)) || 'Failed to delete reply');
+                showToast(state.lang === 'ar' ? 'تعذر حذف الرد من السحابة — حاول مجدداً' : 'Failed to delete reply from cloud', 'danger');
+              }
+            } finally {
+              inFlightReplyOps.delete(cid);
+            }
+          }
         }
       } else {
         const idx = bucket.findIndex(x => x.id === cid);
@@ -5103,19 +5210,41 @@
         saveState();
         refreshCommentScope(scope, targetId);
         if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
-          try { await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'comments', String(cid))); } catch {}
+          try {
+            await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'comments', String(cid)));
+          } catch (err) {
+            if (!err || err.code !== 'not-found') {
+              bucket.splice(Math.min(idx, bucket.length), 0, targetComment);
+              saveState();
+              refreshCommentScope(scope, targetId);
+              logSiteError('Delete Comment', (err && (err.code || err.message)) || 'Failed to delete comment');
+              showToast(state.lang === 'ar' ? 'تعذر حذف التعليق من السحابة — حاول مجدداً' : 'Failed to delete comment from cloud', 'danger');
+            }
+          }
         }
       }
     }
 
     async function togglePinComment(scope, targetId, cid) {
       if (!ownerUnlocked || !isCloudOwner()) return;
-      const c = getCommentBucket(scope, targetId).find(x => x.id === cid);
-      if (c) {
-        c.pinned = !c.pinned;
+      const bucket = getCommentBucket(scope, targetId);
+      const c = bucket.find(x => x.id === cid);
+      if (!c) return;
+      const prevPinned = Boolean(c.pinned);
+      c.pinned = !prevPinned;
+      saveState();
+      refreshCommentScope(scope, targetId);
+      const res = await syncCommentCloudUpdate(c, { pinned: Boolean(c.pinned) });
+      if (!res.ok) {
+        if (res.notFound) {
+          const idx = bucket.findIndex(x => x.id === cid);
+          if (idx >= 0) bucket.splice(idx, 1);
+        } else {
+          c.pinned = prevPinned;
+        }
         saveState();
         refreshCommentScope(scope, targetId);
-        await syncCommentCloudUpdate(c, { pinned: Boolean(c.pinned) });
+        showToast(state.lang === 'ar' ? 'تعذر تحديث تثبيت التعليق في السحابة' : 'Failed to update pinned state in cloud', 'danger');
       }
     }
 
@@ -6520,6 +6649,7 @@
         }
         syncedOk = await syncUserCloudProfile();
       }
+      if (!syncedOk && !window.confirm(isAr ? 'تعذّرت المزامنة. تسجيل الخروج الآن قد يحذف تغييرات لم تُحفظ. هل تريد المتابعة؟' : 'Sync failed. Signing out now may lose unsaved changes. Continue?')) return;
       // 2. Unsubscribe private listeners & close private overlays
       clearAuthenticatedCloudSubs();
       ownerUnlocked = false;
@@ -6532,6 +6662,7 @@
       if (fb.ready && fb.auth && fb.authMod) {
         try { await fb.authMod.signOut(fb.auth); } catch {}
       }
+      cloudProfileUid = '';
       fb.user = null;
 
       // 4. Wipe all private account data from this device
@@ -6548,6 +6679,10 @@
         : (isAr ? 'تم تسجيل الخروج ومسح بياناتك الخاصة من الجهاز (تعذرت المزامنة قبل الخروج)' : 'Signed out and cleared local private data (cloud sync could not complete)'));
     }
 
+    function hasPasswordProvider(user) {
+      return Boolean(user && Array.isArray(user.providerData) && user.providerData.some(p => p && p.providerId === 'password'));
+    }
+
     function openDeleteAccountModal() {
       if (!fb.ready || !fb.user || fb.user.isAnonymous) {
         showToast(state.lang === 'ar' ? 'سجّل الدخول بحسابك أولاً' : 'Sign in first', 'danger');
@@ -6555,6 +6690,7 @@
       }
       const isAr = state.lang === 'ar';
       const isOwnerAcct = isCloudOwner();
+      const needsPwd = hasPasswordProvider(fb.user);
       const expectedPhrase = isOwnerAcct ? OWNER_EMAIL : (isAr ? 'حذف' : 'DELETE');
       const modal = document.getElementById('delete-account-modal');
       const body = document.getElementById('delete-account-modal-body');
@@ -6568,12 +6704,17 @@
         </div>
         <div class="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-100 leading-relaxed space-y-1.5">
           <p class="font-extrabold">${isAr ? 'هذا الإجراء نهائي ولا يمكن التراجع عنه:' : 'This action is permanent and cannot be undone:'}</p>
-          <p class="text-[11px] text-rose-200/90">${isAr ? 'سيتم مسح ملفك الشخصي ومكتبتك المحفوظة في السحابة وحجز اسم المستخدم (@) وحذف حسابك من Firebase.' : 'Your profile, cloud library, @username reservation, and Firebase login will be permanently deleted.'}</p>
+          <p class="text-[11px] text-rose-200/90">${isAr ? 'سيُطلب التحقق من هويتك أولاً قبل مسح أي بيانات، ثم يُحذف ملفك الشخصي ومكتبتك واسم المستخدم (@) وتعليقاتك وتقييماتك وترشيحاتك وحساب Firebase نهائياً.' : 'You will re-authenticate first before any data is erased, then your profile, library, @username, comments, ratings, recommendations, and Firebase account will be permanently deleted.'}</p>
           ${isOwnerAcct ? `<p class="text-[11px] text-amber-300 font-extrabold pt-1">👑 ${isAr ? 'تنبيه هام: هذا هو حساب مالك المنصة! حذف الحساب سيفقدك صلاحية لوحة المالك.' : 'Warning: This is the site owner account!'}</p>` : ''}
         </div>
+        ${needsPwd ? `
+        <div class="space-y-1.5">
+          <label class="block text-xs text-zinc-300 font-bold">${isAr ? 'كلمة المرور الحالية (للتحقق قبل الحذف):' : 'Current password (required to re-authenticate):'}</label>
+          <input id="del-acct-pwd-inp" type="password" autocomplete="current-password" placeholder="••••••••" oninput="onDeleteAccountInput()" class="w-full bg-[#0a0b0f] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-400" />
+        </div>` : ''}
         <div class="space-y-2">
           <label class="block text-xs text-zinc-300 font-bold">${isAr ? `اكتب «${escapeHTML(expectedPhrase)}» للتأكيد:` : `Type "${escapeHTML(expectedPhrase)}" to confirm:`}</label>
-          <input id="del-acct-confirm-inp" type="text" autocomplete="off" placeholder="${escapeHTML(expectedPhrase)}" oninput="onDeleteAccountInput(this.value)" class="w-full bg-[#0a0b0f] border border-rose-500/35 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-400" />
+          <input id="del-acct-confirm-inp" type="text" autocomplete="off" placeholder="${escapeHTML(expectedPhrase)}" oninput="onDeleteAccountInput()" class="w-full bg-[#0a0b0f] border border-rose-500/35 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-400" />
         </div>
         <div class="grid grid-cols-2 gap-2.5 pt-1">
           <button type="button" onclick="closeDeleteAccountModal()" class="py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-white text-xs font-bold">${isAr ? 'إلغاء' : 'Cancel'}</button>
@@ -6586,10 +6727,13 @@
       unlockBodyScrollIfNoneOpen();
     }
 
-    function onDeleteAccountInput(val) {
+    function onDeleteAccountInput() {
       const isAr = state.lang === 'ar';
       const expected = isCloudOwner() ? OWNER_EMAIL : (isAr ? 'حذف' : 'DELETE');
-      const ok = String(val || '').trim().toLowerCase() === expected.toLowerCase();
+      const val = document.getElementById('del-acct-confirm-inp')?.value || '';
+      const pwdInp = document.getElementById('del-acct-pwd-inp');
+      const pwdOk = !pwdInp || String(pwdInp.value || '').length >= 6;
+      const ok = pwdOk && String(val || '').trim().toLowerCase() === expected.toLowerCase();
       const btn = document.getElementById('del-acct-confirm-btn');
       if (!btn) return;
       btn.disabled = !ok;
@@ -6602,27 +6746,108 @@
       const isAr = state.lang === 'ar';
       if (!fb.ready || !fb.auth || !fb.authMod || !fb.user || fb.user.isAnonymous) return;
       const btn = document.getElementById('del-acct-confirm-btn');
-      if (btn) { btn.disabled = true; btn.textContent = isAr ? '⏳ جاري الحذف...' : '⏳ Deleting...'; }
+      const restoreBtn = () => {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = isAr ? 'تأكيد الحذف النهائي' : 'Confirm Delete';
+        }
+      };
+      if (btn) { btn.disabled = true; btn.textContent = isAr ? '⏳ جاري التحقق...' : '⏳ Verifying...'; }
       const user = fb.user;
       const uid = user.uid;
       const handle = (state.userProfile && state.userProfile.username || '').trim().toLowerCase();
-      const lastSignInMs = Date.parse((user.metadata && user.metadata.lastSignInTime) || '') || 0;
-      if (lastSignInMs && (Date.now() - lastSignInMs) > 4.5 * 60 * 1000) {
-        showToast(isAr
-          ? 'لأمانك: سجّل الخروج ثم سجّل الدخول مرة أخرى، وبعدها اضغط حذف الحساب فوراً.'
-          : 'For security: please sign out, sign back in, then delete your account immediately.', 'danger', 8500);
-        closeDeleteAccountModal();
+
+      // STEP 1: Re-authenticate FIRST before deleting ANY cloud document!
+      // Guarantees deleteUser(user) will NOT fail with auth/requires-recent-login after data wipe.
+      try {
+        const isPwd = hasPasswordProvider(user);
+        const isGoogle = Array.isArray(user.providerData) && user.providerData.some(p => p && p.providerId === 'google.com');
+        if (isPwd && fb.authMod.EmailAuthProvider && fb.authMod.reauthenticateWithCredential) {
+          const pwd = document.getElementById('del-acct-pwd-inp')?.value || '';
+          if (pwd.length < 6) {
+            showToast(isAr ? 'أدخل كلمة المرور الحالية أولاً' : 'Enter your current password first', 'danger');
+            restoreBtn();
+            return;
+          }
+          const cred = fb.authMod.EmailAuthProvider.credential(user.email || '', pwd);
+          await fb.authMod.reauthenticateWithCredential(user, cred);
+        } else if (isGoogle && fb.authMod.GoogleAuthProvider && fb.authMod.reauthenticateWithPopup) {
+          const provider = new fb.authMod.GoogleAuthProvider();
+          await fb.authMod.reauthenticateWithPopup(user, provider);
+        } else {
+          const lastSignInMs = Date.parse((user.metadata && user.metadata.lastSignInTime) || '') || 0;
+          if (!lastSignInMs || (Date.now() - lastSignInMs) > 4 * 60 * 1000) {
+            showToast(isAr
+              ? 'لأمانك: سجّل الخروج ثم سجّل الدخول مرة أخرى، وبعدها اضغط حذف الحساب فوراً.'
+              : 'For security: please sign out, sign back in, then delete your account immediately.', 'danger', 8500);
+            closeDeleteAccountModal();
+            return;
+          }
+        }
+      } catch (reauthErr) {
+        showToast(formatAuthError(reauthErr), 'danger', 7000);
+        restoreBtn();
         return;
       }
-      // 1. Delete user's own cloud records while still authenticated
+
+      if (btn) btn.textContent = isAr ? '⏳ جاري مسح البيانات...' : '⏳ Erasing data...';
+
+      // STEP 2: Delete user's own cloud records while freshly authenticated
       try {
         const myFollowingSnap = Array.isArray(state.following) ? state.following.slice() : [];
-        await Promise.all(myFollowingSnap.map(tid => tid ? fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'publicUsers', tid, 'followers', uid)).catch(() => {}) : Promise.resolve()));
+        const cleanupTasks = [];
+
+        // Follow edges
+        myFollowingSnap.forEach(tid => {
+          if (tid) cleanupTasks.push(fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'publicUsers', tid, 'followers', uid)).catch(() => {}));
+        });
+
+        // User's own comments & recommendations
+        if (typeof fb.fsMod.query === 'function' && typeof fb.fsMod.where === 'function' && typeof fb.fsMod.getDocs === 'function') {
+          cleanupTasks.push(
+            fb.fsMod.getDocs(fb.fsMod.query(fb.fsMod.collection(fb.db, 'comments'), fb.fsMod.where('uid', '==', uid)))
+              .then(snap => Promise.all(snap.docs.map(d => fb.fsMod.deleteDoc(d.ref).catch(() => {}))))
+              .catch(() => {})
+          );
+          cleanupTasks.push(
+            fb.fsMod.getDocs(fb.fsMod.query(fb.fsMod.collection(fb.db, 'recommendations'), fb.fsMod.where('uid', '==', uid)))
+              .then(snap => Promise.all(snap.docs.map(d => fb.fsMod.deleteDoc(d.ref).catch(() => {}))))
+              .catch(() => {})
+          );
+        }
+
+        // User's own ratings votes (remove votes.{uid} cleanly)
+        if (typeof fb.fsMod.deleteField === 'function') {
+          Object.entries(state.sayroRatings || {}).forEach(([workId, r]) => {
+            if (r && (r.userScore || (r.votes && r.votes[uid]))) {
+              cleanupTasks.push(
+                fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'ratings', String(workId)), {
+                  [`votes.${uid}`]: fb.fsMod.deleteField(),
+                  updatedAt: Date.now()
+                }).catch(() => {})
+              );
+            }
+          });
+        }
+
+        // User's own messages in known chats/groups
+        Object.entries(state.chats || {}).forEach(([chatId, ch]) => {
+          (ch && Array.isArray(ch.messages) ? ch.messages : []).forEach(m => {
+            if (m && m.uid === uid && m.id) {
+              cleanupTasks.push(fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'chats', chatId, 'messages', String(m.id))).catch(() => {}));
+            }
+          });
+        });
+
+        await Promise.all(cleanupTasks);
+
+        // Username reservation, public profile, private profile
         if (handle) await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'usernames', handle)).catch(() => {});
         await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'publicUsers', uid)).catch(() => {});
         await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'users', uid, 'profile', 'data')).catch(() => {});
       } catch {}
-      // 2. Delete Firebase Auth account
+
+      // STEP 3: Delete Firebase Auth account
       try {
         await fb.authMod.deleteUser(user);
       } catch (err) {
@@ -6636,6 +6861,7 @@
         closeDeleteAccountModal();
         return;
       }
+      cloudProfileUid = '';
       clearAuthenticatedCloudSubs();
       ownerUnlocked = false;
       fb.user = null;
@@ -6643,7 +6869,7 @@
       closeDeleteAccountModal();
       updateAccountHeaderUI();
       renderCurrentView();
-      showToast(isAr ? 'تم حذف حسابك نهائياً.' : 'Your account has been permanently deleted.', undefined, 6000);
+      showToast(isAr ? 'تم حذف حسابك وبياناتك نهائياً.' : 'Your account and data have been permanently deleted.', undefined, 6000);
     }
 
     // -----------------------------------------------------------------------
@@ -11519,7 +11745,7 @@
       };
       state.publicUsers[u.uid] = rec;
       saveState();
-      if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
+      if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous && cloudProfileUid === fb.user.uid) {
         try { await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'publicUsers', u.uid), rec, { merge: true }); } catch {}
       }
     }
