@@ -1,5 +1,5 @@
-/* SAYRØ / سايرو — Smart PWA Service Worker (v40) */
-const CACHE_VERSION = 'sayro-pwa-v40';
+/* SAYRØ / سايرو — Smart PWA Service Worker (v41) */
+const CACHE_VERSION = 'sayro-pwa-v41';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -23,10 +23,21 @@ const BYPASS_HOSTS = [
   'archive.org'
 ];
 
+const STATIC_EXT_RX = /\.(?:html|css|js|json|png|jpg|jpeg|webp|svg|ico|woff2?)$/i;
+
+function isCacheableResponse(res) {
+  if (!res || !(res.ok || res.type === 'opaque')) return false;
+  const cc = (res.headers && res.headers.get('cache-control') || '').toLowerCase();
+  if (cc.includes('no-store') || cc.includes('private')) return false;
+  return true;
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_VERSION)
-      .then((cache) => cache.addAll(CORE_ASSETS).catch(() => {}))
+      .then((cache) => Promise.allSettled(
+        CORE_ASSETS.map((asset) => cache.add(asset).catch(() => {}))
+      ))
       .then(() => self.skipWaiting())
   );
 });
@@ -48,7 +59,8 @@ self.addEventListener('message', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
-  if (req.destination === 'video' || req.destination === 'audio' || req.headers.has('range')) return;
+  if (req.destination === 'video' || req.destination === 'audio') return;
+  if (req.headers.has('range') || req.headers.has('authorization')) return;
 
   let url;
   try { url = new URL(req.url); } catch { return; }
@@ -62,7 +74,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res && res.ok && res.type === 'basic') {
+          if (res && res.type === 'basic' && isCacheableResponse(res)) {
             const copy = res.clone();
             caches.open(CACHE_VERSION).then((c) => c.put('./index.html', copy)).catch(() => {});
           }
@@ -73,14 +85,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  const isSameOrigin = url.origin === self.location.origin;
+  const isSameOriginStatic = url.origin === self.location.origin && (url.pathname.endsWith('/') || STATIC_EXT_RX.test(url.pathname));
   const isStaticCDN = /fonts\.(googleapis|gstatic)\.com|cdn\.tailwindcss\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net/i.test(url.hostname);
-  if (isSameOrigin || isStaticCDN) {
+  if (isSameOriginStatic || isStaticCDN) {
     event.respondWith(
       caches.match(req).then((cached) => {
         const netFetch = fetch(req)
           .then((res) => {
-            if (res && (res.ok || res.type === 'opaque')) {
+            if (isCacheableResponse(res)) {
               const copy = res.clone();
               caches.open(CACHE_VERSION).then((c) => c.put(req, copy)).catch(() => {});
             }
