@@ -53,6 +53,8 @@
   <!-- HLS.js for smooth .m3u8 anime streaming across all browsers -->
   <script defer src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
   <!-- Google Fonts -->
+  <link rel="preconnect" href="https://archive.org" crossorigin />
+  <link rel="dns-prefetch" href="https://archive.org" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Amiri:wght@400;700&family=Cairo:wght@400;500;600;700;800;900&family=Changa:wght@500;700;800&family=Inter:wght@400;500;600;700&family=Lalezar&family=Space+Grotesk:wght@500;600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet" />
@@ -1218,6 +1220,23 @@
           <!-- Clean Native Video Stage (Identical smoothness to Watch Party) -->
           <div id="anime-stage" class="shadow-2xl border border-white/10">
             <div id="ap-video-host" class="w-full h-full"></div>
+
+            <!-- Subtle Live Buffering / Mirror Status Pill -->
+            <div id="ap-load-status" class="hidden pointer-events-none absolute top-3 start-3 z-20 px-3 py-1.5 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-[11px] font-bold text-zinc-100 flex items-center gap-2 shadow-lg">
+              <span class="w-3 h-3 rounded-full border-2 border-white/30 border-t-white animate-spin shrink-0"></span>
+              <span id="ap-load-status-txt"></span>
+            </div>
+
+            <!-- Smart Stall Recovery Overlay Bar (Appears only if stream stalls > 8s or errors) -->
+            <div id="ap-stall-bar" class="hidden absolute inset-x-3 bottom-14 z-25 glass-sheet rounded-2xl p-3 border-amber-500/35 shadow-2xl animate-modal-in">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="text-base shrink-0">⚡</span>
+                  <span id="ap-stall-msg" class="text-zinc-200 font-bold leading-snug"></span>
+                </div>
+                <div id="ap-stall-actions" class="flex flex-wrap items-center gap-1.5 shrink-0"></div>
+              </div>
+            </div>
 
             <!-- 5-Second Auto-Next Episode Countdown Overlay -->
             <div id="ap-next-countdown" class="hidden absolute inset-0 z-30 bg-black/82 backdrop-blur-md flex items-center justify-center p-4 animate-modal-in">
@@ -4237,6 +4256,9 @@
       setAppHash(`#work/${encodeURIComponent(m.id)}`);
       setDocTitle(loc(m.title));
       renderDetailModal(m);
+      if (m.format === 'anime' && typeof prefetchArchiveMirrorsForAnime === 'function') {
+        prefetchArchiveMirrorsForAnime(m.id);
+      }
     }
     let detailReturnToChat = null;
     function closeDetailModal() {
@@ -7531,8 +7553,155 @@
       speed: 1, commentsOpen: false,
       hls: null, videoEl: null,
       nextCdTimer: null, nextCdSec: 5,
-      isDirect: true
+      isDirect: true,
+      loadGen: 0,
+      stallTimer: null,
+      mirrorUrls: [],
+      mirrorIdx: 0,
+      currentRawUrl: '',
+      usingArchiveEmbed: false,
+      hasStartedPlaying: false
     };
+
+    // Fast Archive.org Direct Zero-Redirect Storage Mirror Cache (fixes iOS Safari AVPlayer 302 stall)
+    const archiveMirrorCache = {};
+    const archiveMirrorInFlight = {};
+
+    function parseArchiveDownloadParts(url) {
+      const u = sanitizeURL(url);
+      if (!u) return null;
+      const m = u.match(/^https?:\/\/(?:www\.)?archive\.org\/download\/([^/?#]+)\/(.+)$/i);
+      if (!m) return null;
+      try {
+        return { id: decodeURIComponent(m[1]).trim(), filePath: m[2] };
+      } catch {
+        return { id: m[1].trim(), filePath: m[2] };
+      }
+    }
+
+    function buildArchiveEmbedUrl(url) {
+      const parts = parseArchiveDownloadParts(url);
+      if (!parts || !parts.id) return '';
+      const cleanPath = String(parts.filePath || '').split(/[?#]/)[0];
+      return cleanPath
+        ? `https://archive.org/embed/${encodeURIComponent(parts.id)}/${cleanPath}`
+        : `https://archive.org/embed/${encodeURIComponent(parts.id)}`;
+    }
+
+    async function resolveArchiveMirrorMeta(id, timeoutMs = 2200) {
+      if (!id) return null;
+      const cached = archiveMirrorCache[id];
+      if (cached && (Date.now() - cached.ts) < 30 * 60 * 1000) return cached;
+      if (archiveMirrorInFlight[id]) {
+        return Promise.race([
+          archiveMirrorInFlight[id],
+          new Promise(res => setTimeout(() => res(null), timeoutMs))
+        ]);
+      }
+      const p = (async () => {
+        const controller = new AbortController();
+        const tId = setTimeout(() => controller.abort(), Math.max(2500, timeoutMs + 800));
+        try {
+          const res = await fetch(`https://archive.org/metadata/${encodeURIComponent(id)}`, { signal: controller.signal });
+          if (!res.ok) return null;
+          const data = await res.json();
+          const dir = typeof data?.dir === 'string' && data.dir.startsWith('/') ? data.dir.replace(/\/+$/, '') : '';
+          if (!dir) return null;
+          const rawHosts = [];
+          if (Array.isArray(data?.workable_servers)) rawHosts.push(...data.workable_servers);
+          if (data?.d1) rawHosts.push(data.d1);
+          if (data?.server) rawHosts.push(data.server);
+          if (data?.d2) rawHosts.push(data.d2);
+          const hosts = Array.from(new Set(
+            rawHosts
+              .map(h => String(h || '').trim().toLowerCase())
+              .filter(h => /^[a-z0-9.-]+\.archive\.org$/i.test(h))
+          ));
+          if (!hosts.length) return null;
+          const entry = { hosts, dir, ts: Date.now() };
+          archiveMirrorCache[id] = entry;
+          return entry;
+        } catch {
+          return null;
+        } finally {
+          clearTimeout(tId);
+          delete archiveMirrorInFlight[id];
+        }
+      })();
+      archiveMirrorInFlight[id] = p;
+      return Promise.race([
+        p,
+        new Promise(res => setTimeout(() => res(null), timeoutMs))
+      ]);
+    }
+
+    function buildArchiveCandidateUrlsFromMeta(rawUrl, meta) {
+      const parts = parseArchiveDownloadParts(rawUrl);
+      if (!parts || !meta || !meta.dir || !Array.isArray(meta.hosts) || !meta.hosts.length) return [rawUrl];
+      const list = meta.hosts.map(h => `https://${h}${meta.dir}/${parts.filePath}`);
+      if (!list.includes(rawUrl)) list.push(rawUrl);
+      return list;
+    }
+
+    function prefetchArchiveMirrorsForAnime(animeId) {
+      const eps = (state.animeEpisodes && state.animeEpisodes[animeId]) || [];
+      const seenIds = new Set();
+      eps.slice(0, 24).forEach(ep => {
+        (ep.servers || []).forEach(s => {
+          (s.qualities || []).forEach(q => {
+            const parts = parseArchiveDownloadParts(q && q.url);
+            if (parts && parts.id && !seenIds.has(parts.id) && !archiveMirrorCache[parts.id]) {
+              seenIds.add(parts.id);
+              resolveArchiveMirrorMeta(parts.id, 3500);
+            }
+          });
+        });
+      });
+    }
+
+    function setAnimeLoadStatus(text) {
+      const box = document.getElementById('ap-load-status');
+      const txt = document.getElementById('ap-load-status-txt');
+      if (!box) return;
+      if (!text) {
+        box.classList.add('hidden');
+        return;
+      }
+      if (txt) txt.textContent = text;
+      box.classList.remove('hidden');
+    }
+
+    function hideAnimeStallBar() {
+      document.getElementById('ap-stall-bar')?.classList.add('hidden');
+    }
+
+    function showAnimeStallBar(msg) {
+      const bar = document.getElementById('ap-stall-bar');
+      const msgEl = document.getElementById('ap-stall-msg');
+      const actEl = document.getElementById('ap-stall-actions');
+      if (!bar || !actEl) return;
+      const isAr = state.lang === 'ar';
+      if (msgEl) msgEl.textContent = msg || (isAr ? 'التحميل بطيء من هذا السيرفر — جرّب خياراً أسرع:' : 'Slow response from this server — try a faster option:');
+      const { ep } = getCurrentAnimeAndEp();
+      const servers = (ep && ep.servers) || [];
+      const curSrv = servers[animePlayer.serverIdx] || servers[0];
+      const qualities = (curSrv && curSrv.qualities) ? curSrv.qualities.filter(q => sanitizeURL(q.url)) : [];
+      const hasAltServerOrQual = servers.length > 1 || qualities.length > 1;
+      const isArchive = Boolean(parseArchiveDownloadParts(animePlayer.currentRawUrl));
+      const btns = [];
+      btns.push(`<button type="button" onclick="reloadAnimeSource()" class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-extrabold active:scale-95">🔄 ${isAr ? 'إعادة المحاولة' : 'Retry'}</button>`);
+      if (hasAltServerOrQual) {
+        btns.push(`<button type="button" onclick="tryNextAnimeServerOrQuality()" class="px-2.5 py-1.5 rounded-xl accent-bg text-white font-extrabold active:scale-95">⚡ ${isAr ? 'سيرفر/جودة أخرى' : 'Switch Server'}</button>`);
+      }
+      if (isArchive && !animePlayer.usingArchiveEmbed) {
+        btns.push(`<button type="button" onclick="switchAnimeToArchiveEmbed()" class="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-extrabold active:scale-95">📺 ${isAr ? 'مشغّل Archive' : 'Archive Player'}</button>`);
+      }
+      if (animePlayer.currentRawUrl) {
+        btns.push(`<button type="button" onclick="openCurrentAnimeDirect()" class="px-2.5 py-1.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/15 text-zinc-200 font-bold active:scale-95">↗ ${isAr ? 'فتح مباشر' : 'Open Direct'}</button>`);
+      }
+      actEl.innerHTML = btns.join('');
+      bar.classList.remove('hidden');
+    }
 
     function fmtTime(sec) {
       if (!isFinite(sec) || sec < 0) return '00:00';
@@ -7601,6 +7770,11 @@
     }
 
     function destroyAnimeHls() {
+      clearTimeout(animePlayer.stallTimer);
+      animePlayer.stallTimer = null;
+      animePlayer.hasStartedPlaying = false;
+      setAnimeLoadStatus('');
+      hideAnimeStallBar();
       if (animePlayer.hls) { try { animePlayer.hls.destroy(); } catch {} animePlayer.hls = null; }
       if (animePlayer.videoEl) {
         try {
@@ -7695,9 +7869,23 @@
       if (sideLbl) sideLbl.textContent = `${t('episodeComments')} (${epComCnt})`;
     }
 
-    function loadCurrentAnimeSource(resumeTime = 0) {
+    function createTunedHlsInstance() {
+      return new window.Hls({
+        enableWorker: true,
+        lowLatencyMode: false,
+        startFragPrefetch: true,
+        maxBufferLength: 20,
+        maxMaxBufferLength: 60,
+        fragLoadingTimeOut: 15000,
+        manifestLoadingTimeOut: 12000,
+        levelLoadingTimeOut: 12000
+      });
+    }
+
+    function loadCurrentAnimeSource(resumeTime = 0, opts = {}) {
       destroyAnimeHls();
       cancelNextEpisodeCountdown();
+      const gen = ++animePlayer.loadGen;
       const { anime, ep } = getCurrentAnimeAndEp();
       const host = document.getElementById('ap-video-host');
       if (!host || !ep) return;
@@ -7706,7 +7894,26 @@
       const srv = servers[animePlayer.serverIdx] || servers[0];
       const qualities = (srv && srv.qualities) ? srv.qualities.filter(q => sanitizeURL(q.url)) : [];
       const qObj = qualities[animePlayer.qualityIdx] || qualities[0];
-      const info = classifyVideoUrl(qObj ? qObj.url : '');
+      const rawUrl = qObj ? sanitizeURL(qObj.url) : '';
+      animePlayer.currentRawUrl = rawUrl;
+      animePlayer.usingArchiveEmbed = false;
+      animePlayer.mirrorUrls = rawUrl ? [rawUrl] : [];
+      animePlayer.mirrorIdx = 0;
+
+      if (opts && opts.forceArchiveEmbed) {
+        const embedUrl = buildArchiveEmbedUrl(rawUrl);
+        if (embedUrl) {
+          animePlayer.isDirect = false;
+          animePlayer.usingArchiveEmbed = true;
+          setAnimeLoadStatus('');
+          hideAnimeStallBar();
+          host.innerHTML = `<iframe src="${escapeHTML(embedUrl)}" title="${escapeHTML(anime ? loc(anime.title) : 'Archive Player')}" allowfullscreen allow="autoplay; fullscreen; picture-in-picture" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>`;
+          renderAnimePlayerChrome();
+          return;
+        }
+      }
+
+      const info = classifyVideoUrl(rawUrl);
 
       if (info.kind === 'invalid') {
         animePlayer.isDirect = false;
@@ -7727,41 +7934,117 @@
       }
 
       animePlayer.isDirect = true;
+      const isAr = state.lang === 'ar';
       const posterUrl = sanitizeURL((anime && (anime.bannerUrl || anime.coverUrl)) || '');
       const posterAttr = posterUrl ? ` poster="${escapeHTML(posterUrl)}"` : '';
-      host.innerHTML = `<video id="ap-video-el" controls playsinline webkit-playsinline preload="metadata" controlsList="nodownload"${posterAttr}></video>`;
+      host.innerHTML = `<video id="ap-video-el" autoplay controls playsinline webkit-playsinline preload="auto" controlsList="nodownload"${posterAttr}></video>`;
       const vid = document.getElementById('ap-video-el');
       animePlayer.videoEl = vid;
       vid.playbackRate = animePlayer.speed || 1;
+      setAnimeLoadStatus(isAr ? 'جاري تجهيز الحلقة...' : 'Loading episode...');
 
-      const onMeta = () => {
-        if (resumeTime > 0 && isFinite(vid.duration) && resumeTime < vid.duration - 2) {
-          try { vid.currentTime = resumeTime; } catch {}
-          vid.play().catch(() => {});
-        }
-        vid.playbackRate = animePlayer.speed || 1;
+      const startWatchdog = (ms) => {
+        clearTimeout(animePlayer.stallTimer);
+        animePlayer.stallTimer = setTimeout(() => {
+          if (animePlayer.loadGen !== gen || animePlayer.videoEl !== vid) return;
+          if (!vid.paused && vid.readyState >= 3) {
+            setAnimeLoadStatus('');
+            hideAnimeStallBar();
+            return;
+          }
+          // Try next fast Archive.org mirror automatically before bothering the user!
+          if (animePlayer.mirrorIdx + 1 < animePlayer.mirrorUrls.length) {
+            const curSec = vid.currentTime || resumeTime || 0;
+            animePlayer.mirrorIdx += 1;
+            const nextUrl = animePlayer.mirrorUrls[animePlayer.mirrorIdx];
+            setAnimeLoadStatus(isAr ? 'جاري التبديل تلقائياً لخادم أسرع...' : 'Switching to faster mirror...');
+            attachDirectUrl(nextUrl, curSec);
+            return;
+          }
+          setAnimeLoadStatus('');
+          showAnimeStallBar(isAr
+            ? 'السيرفر يستغرق وقتاً أطول من المعتاد — يمكنك التبديل للمشغّل البديل أو إعادة المحاولة:'
+            : 'Server is responding slowly — try switching player or retrying:');
+        }, ms);
       };
 
-      if (info.kind === 'hls') {
-        if (vid.canPlayType('application/vnd.apple.mpegurl')) {
-          vid.src = info.src;
-          vid.addEventListener('loadedmetadata', onMeta, { once: true });
-        } else if (window.Hls && window.Hls.isSupported()) {
-          const hls = new window.Hls();
-          animePlayer.hls = hls;
-          hls.loadSource(info.src);
-          hls.attachMedia(vid);
-          hls.on(window.Hls.Events.MANIFEST_PARSED, onMeta);
+      const attachDirectUrl = (streamUrl, seekSec) => {
+        if (animePlayer.loadGen !== gen || animePlayer.videoEl !== vid) return;
+        if (animePlayer.hls) { try { animePlayer.hls.destroy(); } catch {} animePlayer.hls = null; }
+        hideAnimeStallBar();
+
+        const onMeta = () => {
+          if (animePlayer.loadGen !== gen || animePlayer.videoEl !== vid) return;
+          if (seekSec > 0 && isFinite(vid.duration) && seekSec < vid.duration - 2) {
+            try { vid.currentTime = seekSec; } catch {}
+          }
+          vid.playbackRate = animePlayer.speed || 1;
+          vid.play().catch(() => {});
+        };
+
+        if (info.kind === 'hls') {
+          if (vid.canPlayType('application/vnd.apple.mpegurl')) {
+            vid.src = streamUrl;
+            vid.addEventListener('loadedmetadata', onMeta, { once: true });
+            vid.play().catch(() => {});
+          } else if (window.Hls && window.Hls.isSupported()) {
+            const hls = createTunedHlsInstance();
+            animePlayer.hls = hls;
+            hls.loadSource(streamUrl);
+            hls.attachMedia(vid);
+            hls.on(window.Hls.Events.MANIFEST_PARSED, onMeta);
+            let hlsNetRetries = 0;
+            hls.on(window.Hls.Events.ERROR, (_, errData) => {
+              if (!errData || !errData.fatal || animePlayer.loadGen !== gen) return;
+              if (errData.type === window.Hls.ErrorTypes.NETWORK_ERROR && hlsNetRetries < 2) {
+                hlsNetRetries++;
+                hls.startLoad();
+              } else if (errData.type === window.Hls.ErrorTypes.MEDIA_ERROR) {
+                hls.recoverMediaError();
+              } else {
+                setAnimeLoadStatus('');
+                showAnimeStallBar(isAr ? 'توقف البث — جرّب إعادة المحاولة أو سيرفراً آخر:' : 'Stream interrupted — retry or switch server:');
+              }
+            });
+          } else {
+            vid.src = streamUrl;
+            vid.addEventListener('loadedmetadata', onMeta, { once: true });
+            vid.play().catch(() => {});
+          }
         } else {
-          vid.src = info.src;
+          vid.src = streamUrl;
           vid.addEventListener('loadedmetadata', onMeta, { once: true });
+          vid.play().catch(() => {});
         }
-      } else {
-        vid.src = info.src;
-        vid.addEventListener('loadedmetadata', onMeta, { once: true });
-      }
+        startWatchdog(8500);
+      };
 
       let lastSavedSec = 0;
+      vid.addEventListener('canplay', () => {
+        if (animePlayer.loadGen !== gen) return;
+        clearTimeout(animePlayer.stallTimer);
+        setAnimeLoadStatus('');
+        hideAnimeStallBar();
+      });
+      vid.addEventListener('playing', () => {
+        if (animePlayer.loadGen !== gen) return;
+        animePlayer.hasStartedPlaying = true;
+        clearTimeout(animePlayer.stallTimer);
+        setAnimeLoadStatus('');
+        hideAnimeStallBar();
+      });
+      vid.addEventListener('waiting', () => {
+        if (animePlayer.loadGen !== gen) return;
+        setAnimeLoadStatus(isAr ? 'جاري التحميل...' : 'Buffering...');
+        startWatchdog(9000);
+      });
+      vid.addEventListener('stalled', () => {
+        if (animePlayer.loadGen !== gen) return;
+        if (!animePlayer.hasStartedPlaying || vid.readyState < 3) {
+          setAnimeLoadStatus(isAr ? 'جاري الاتصال بالخادم...' : 'Connecting to server...');
+          startWatchdog(8000);
+        }
+      });
       vid.addEventListener('timeupdate', () => {
         if (Math.abs((vid.currentTime || 0) - lastSavedSec) >= 6) {
           lastSavedSec = vid.currentTime || 0;
@@ -7774,9 +8057,71 @@
         }
       });
       vid.addEventListener('error', () => {
-        if (!animePlayer.videoEl) return;
-        showToast(state.lang === 'ar' ? 'تعذر تشغيل هذا السيرفر — جرّب سيرفراً أو جودة أخرى بالأسفل' : 'Server playback error — switch server below', 'danger');
+        if (animePlayer.loadGen !== gen || !animePlayer.videoEl) return;
+        clearTimeout(animePlayer.stallTimer);
+        if (animePlayer.mirrorIdx + 1 < animePlayer.mirrorUrls.length) {
+          const curSec = vid.currentTime || resumeTime || 0;
+          animePlayer.mirrorIdx += 1;
+          setAnimeLoadStatus(isAr ? 'جاري التبديل لخادم بديل...' : 'Trying backup mirror...');
+          attachDirectUrl(animePlayer.mirrorUrls[animePlayer.mirrorIdx], curSec);
+          return;
+        }
+        setAnimeLoadStatus('');
+        showAnimeStallBar(isAr ? 'تعذر تشغيل هذا الرابط مباشرة — جرّب المشغّل البديل أو سيرفراً آخر:' : 'Direct playback failed — try alternate player or server:');
       });
+
+      // Zero-Redirect Fast Path for Archive.org links!
+      const arParts = parseArchiveDownloadParts(info.src);
+      if (arParts && arParts.id) {
+        const cachedMeta = archiveMirrorCache[arParts.id];
+        if (cachedMeta && (Date.now() - cachedMeta.ts) < 30 * 60 * 1000) {
+          animePlayer.mirrorUrls = buildArchiveCandidateUrlsFromMeta(info.src, cachedMeta);
+          animePlayer.mirrorIdx = 0;
+          attachDirectUrl(animePlayer.mirrorUrls[0], resumeTime);
+        } else {
+          setAnimeLoadStatus(isAr ? 'جاري اختيار أسرع خادم من Archive.org...' : 'Selecting fastest Archive.org mirror...');
+          resolveArchiveMirrorMeta(arParts.id, 1800).then((meta) => {
+            if (animePlayer.loadGen !== gen || animePlayer.videoEl !== vid) return;
+            animePlayer.mirrorUrls = buildArchiveCandidateUrlsFromMeta(info.src, meta);
+            animePlayer.mirrorIdx = 0;
+            attachDirectUrl(animePlayer.mirrorUrls[0], resumeTime);
+          });
+        }
+      } else {
+        attachDirectUrl(info.src, resumeTime);
+      }
+    }
+
+    function reloadAnimeSource() {
+      const resume = animePlayer.videoEl ? (animePlayer.videoEl.currentTime || 0) : 0;
+      loadCurrentAnimeSource(resume, { forceArchiveEmbed: false });
+      renderAnimePlayerChrome();
+    }
+
+    function switchAnimeToArchiveEmbed() {
+      if (!parseArchiveDownloadParts(animePlayer.currentRawUrl)) return;
+      loadCurrentAnimeSource(0, { forceArchiveEmbed: true });
+    }
+
+    function tryNextAnimeServerOrQuality() {
+      const { ep } = getCurrentAnimeAndEp();
+      if (!ep) return;
+      const servers = ep.servers || [];
+      const curSrv = servers[animePlayer.serverIdx] || servers[0];
+      const qualities = (curSrv && curSrv.qualities) ? curSrv.qualities.filter(q => sanitizeURL(q.url)) : [];
+      if (qualities.length > 1) {
+        switchAnimeQuality((animePlayer.qualityIdx + 1) % qualities.length);
+      } else if (servers.length > 1) {
+        switchAnimeServer((animePlayer.serverIdx + 1) % servers.length);
+      } else {
+        reloadAnimeSource();
+      }
+    }
+
+    function openCurrentAnimeDirect() {
+      const targetUrl = (animePlayer.mirrorUrls && animePlayer.mirrorUrls[animePlayer.mirrorIdx]) || animePlayer.currentRawUrl;
+      const safe = sanitizeURL(targetUrl);
+      if (safe) window.open(safe, '_blank', 'noopener,noreferrer');
     }
 
     function setAnimeSpeed(sp) {
@@ -7922,7 +8267,11 @@
               <button type="button" onclick="prevAnimeEpisode()" ${epIdx <= 0 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl bg-[#181b25] hover:bg-white/15 text-xs font-bold text-white disabled:opacity-35">${t('prevCh')}</button>
               <button type="button" onclick="nextAnimeEpisode()" ${epIdx < 0 || epIdx >= eps.length - 1 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl accent-bg text-xs font-bold text-white disabled:opacity-35">${t('nextCh')}</button>
             </div>
-            <span class="px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/10 text-[11px] font-bold text-zinc-300 font-latin">${escapeHTML((qualities[animePlayer.qualityIdx] || qualities[0])?.label || 'HD')} • ${animePlayer.speed || 1}x</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" onclick="reloadAnimeSource()" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/15 border border-white/10 text-[11px] font-bold text-zinc-200 active:scale-95">🔄 ${state.lang === 'ar' ? 'تحديث' : 'Reload'}</button>
+              ${parseArchiveDownloadParts(animePlayer.currentRawUrl) ? `<button type="button" onclick="${animePlayer.usingArchiveEmbed ? 'reloadAnimeSource()' : 'switchAnimeToArchiveEmbed()'}" class="px-2.5 py-1 rounded-lg ${animePlayer.usingArchiveEmbed ? 'accent-bg text-white border-transparent' : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/35 text-amber-200'} border text-[11px] font-extrabold active:scale-95">📺 ${animePlayer.usingArchiveEmbed ? (state.lang === 'ar' ? 'المشغّل المباشر' : 'Direct Player') : (state.lang === 'ar' ? 'مشغّل Archive' : 'Archive Player')}</button>` : ''}
+              <span class="px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/10 text-[11px] font-bold text-zinc-300 font-latin">${escapeHTML((qualities[animePlayer.qualityIdx] || qualities[0])?.label || 'HD')} • ${animePlayer.speed || 1}x</span>
+            </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div class="space-y-1.5">
@@ -12824,6 +13173,7 @@
       toggleTranslatorStyleDrawer, dismissAiNotice,
       openAnimePlayer, closeAnimePlayer, setAnimeSpeed, toggleAnimeAutoNextPref, toggleAnimePlayerSettings,
       switchAnimeServer, switchAnimeQuality, prevAnimeEpisode, nextAnimeEpisode,
+      reloadAnimeSource, switchAnimeToArchiveEmbed, tryNextAnimeServerOrQuality, openCurrentAnimeDirect,
       toggleEpisodeCommentsDrawer, postEpisodeComment,
       ownerSelectAnimeForEps, ownerAddAnimeServerRow, ownerRemoveAnimeServerRow, ownerAddAnimeQualityRow, ownerRemoveAnimeQualityRow,
       ownerAutoFetchEpisodeTitle, ownerSaveAnimeEpisode, ownerEditAnimeEpisode, ownerDeleteAnimeEpisode,
@@ -13741,27 +14091,44 @@
         return;
       }
 
-      mount.innerHTML = `<video id="wp-video-el" controls playsinline webkit-playsinline preload="metadata" controlsList="nodownload"></video>`;
+      mount.innerHTML = `<video id="wp-video-el" controls playsinline webkit-playsinline preload="auto" controlsList="nodownload"></video>`;
       const vid = document.getElementById('wp-video-el');
       wpVideoEl = vid;
 
       const onReady = () => syncWatchPartyRemoteState(wp);
-      if (info.kind === 'hls') {
-        if (vid.canPlayType('application/vnd.apple.mpegurl')) {
-          vid.src = info.src;
-          vid.addEventListener('loadedmetadata', onReady, { once: true });
-        } else if (window.Hls && window.Hls.isSupported()) {
-          wpHlsInstance = new window.Hls();
-          wpHlsInstance.loadSource(info.src);
-          wpHlsInstance.attachMedia(vid);
-          wpHlsInstance.on(window.Hls.Events.MANIFEST_PARSED, onReady);
+      const attachWpStream = (streamUrl) => {
+        if (wpVideoEl !== vid) return;
+        if (info.kind === 'hls') {
+          if (vid.canPlayType('application/vnd.apple.mpegurl')) {
+            vid.src = streamUrl;
+            vid.addEventListener('loadedmetadata', onReady, { once: true });
+          } else if (window.Hls && window.Hls.isSupported()) {
+            wpHlsInstance = createTunedHlsInstance();
+            wpHlsInstance.loadSource(streamUrl);
+            wpHlsInstance.attachMedia(vid);
+            wpHlsInstance.on(window.Hls.Events.MANIFEST_PARSED, onReady);
+          } else {
+            vid.src = streamUrl;
+            vid.addEventListener('loadedmetadata', onReady, { once: true });
+          }
         } else {
-          vid.src = info.src;
+          vid.src = streamUrl;
           vid.addEventListener('loadedmetadata', onReady, { once: true });
         }
+      };
+
+      const wpAr = parseArchiveDownloadParts(info.src);
+      if (wpAr && wpAr.id) {
+        const cachedWp = archiveMirrorCache[wpAr.id];
+        if (cachedWp && (Date.now() - cachedWp.ts) < 30 * 60 * 1000) {
+          attachWpStream(buildArchiveCandidateUrlsFromMeta(info.src, cachedWp)[0]);
+        } else {
+          resolveArchiveMirrorMeta(wpAr.id, 1800).then((meta) => {
+            attachWpStream(buildArchiveCandidateUrlsFromMeta(info.src, meta)[0]);
+          });
+        }
       } else {
-        vid.src = info.src;
-        vid.addEventListener('loadedmetadata', onReady, { once: true });
+        attachWpStream(info.src);
       }
 
       const broadcastSync = (playingState) => {

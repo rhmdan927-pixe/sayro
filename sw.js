@@ -1,5 +1,5 @@
-/* SAYRØ / سايرو — Smart PWA Service Worker (v37) */
-const CACHE_VERSION = 'sayro-pwa-v37';
+/* SAYRØ / سايرو — Smart PWA Service Worker (v38) */
+const CACHE_VERSION = 'sayro-pwa-v38';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -48,6 +48,7 @@ self.addEventListener('message', (event) => {
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
+  if (req.destination === 'video' || req.destination === 'audio' || req.headers.has('range')) return;
 
   let url;
   try { url = new URL(req.url); } catch { return; }
