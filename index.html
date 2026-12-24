@@ -790,6 +790,53 @@
       transition: filter 0.45s var(--ease), transform 0.45s var(--ease);
     }
 
+    /* Manga Read-Along Synced Stage inside Group Chat */
+    #ra-page-stage {
+      position: relative;
+      width: 100%;
+      max-height: 44vh;
+      background: #06070a;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      transition: max-height 0.25s var(--ease);
+    }
+    #ra-page-stage.is-tall {
+      max-height: 64vh;
+    }
+    #ra-page-stage img {
+      max-width: 100%;
+      width: auto;
+      height: auto;
+      display: block;
+      object-fit: contain;
+      user-select: none;
+    }
+    #ra-reactions-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 15;
+    }
+
+    /* Group Poll Option Bar */
+    .poll-opt-btn {
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.2s ease, transform 0.15s ease;
+    }
+    .poll-opt-fill {
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: 0;
+      transition: width 0.35s var(--ease);
+      pointer-events: none;
+    }
+
     /* Universal Safeguard: .hidden ALWAYS wins over any custom ID/class display rule */
     .hidden { display: none !important; }
 
@@ -1321,6 +1368,81 @@
         <button type="button" onclick="closeWatchPartyPicker()" class="w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/15 text-zinc-300 hover:text-white flex items-center justify-center text-xs shrink-0">✕</button>
       </div>
       <div id="wp-picker-body" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-3.5"></div>
+    </div>
+  </div>
+
+  <!-- ============================ MANGA READ-ALONG PICKER MODAL ============================ -->
+  <div id="read-along-picker-modal" class="hidden fixed inset-0 z-[90] flex items-end sm:items-center justify-center sm:p-4 bg-black/84 backdrop-blur-sm">
+    <div onclick="closeReadAlongPicker()" class="absolute inset-0"></div>
+    <div class="relative w-full sm:max-w-md max-h-[86vh] surface-panel rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl border-white/15 flex flex-col animate-modal-in z-10">
+      <div class="px-4 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0 bg-[#0e1017]">
+        <div class="min-w-0">
+          <h3 id="ra-picker-title" class="text-sm font-extrabold text-white truncate">📖 قراءة جماعية (Read-Along)</h3>
+          <p id="ra-picker-sub" class="text-[11px] text-zinc-400 truncate">اختر المانجا والفصل لتصفح الصفحات لحظياً مع المجموعة</p>
+        </div>
+        <button type="button" onclick="closeReadAlongPicker()" class="w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/15 text-zinc-300 hover:text-white flex items-center justify-center text-xs shrink-0">✕</button>
+      </div>
+      <div id="ra-picker-body" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-3.5"></div>
+    </div>
+  </div>
+
+  <!-- ============================ GROUP WATCH PARTY POLL CREATOR MODAL ============================ -->
+  <div id="group-poll-modal" class="hidden fixed inset-0 z-[90] flex items-end sm:items-center justify-center sm:p-4 bg-black/84 backdrop-blur-sm">
+    <div onclick="closeGroupPollModal()" class="absolute inset-0"></div>
+    <div class="relative w-full sm:max-w-md max-h-[88vh] surface-panel rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl border-white/15 flex flex-col animate-modal-in z-10">
+      <div class="px-4 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0 bg-[#0e1017]">
+        <div class="min-w-0">
+          <h3 id="gp-modal-title" class="text-sm font-extrabold text-white truncate">📊 تصويت السهرة الجماعي</h3>
+          <p id="gp-modal-sub" class="text-[11px] text-zinc-400 truncate">اختر 2 إلى 4 أنميات للتصويت وتشغيل الفائز بضغطة واحدة</p>
+        </div>
+        <button type="button" onclick="closeGroupPollModal()" class="w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/15 text-zinc-300 hover:text-white flex items-center justify-center text-xs shrink-0">✕</button>
+      </div>
+      <div id="gp-modal-body" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-3.5"></div>
+    </div>
+  </div>
+
+  <!-- ============================ GROUP TASTE COMPARISON MODAL ============================ -->
+  <div id="group-taste-modal" class="hidden fixed inset-0 z-[90] flex items-end sm:items-center justify-center sm:p-4 bg-black/84 backdrop-blur-sm">
+    <div onclick="closeGroupTasteModal()" class="absolute inset-0"></div>
+    <div class="relative w-full sm:max-w-md max-h-[86vh] surface-panel rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl border-white/15 flex flex-col animate-modal-in z-10">
+      <div class="px-4 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0 bg-[#0e1017]">
+        <div class="min-w-0">
+          <h3 id="gt-modal-title" class="text-sm font-extrabold text-white truncate">🤝 توافق ذوق المجموعة</h3>
+          <p id="gt-modal-sub" class="text-[11px] text-zinc-400 truncate">أكثر التصنيفات والأعمال المشتركة بين أعضاء المجموعة</p>
+        </div>
+        <button type="button" onclick="closeGroupTasteModal()" class="w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/15 text-zinc-300 hover:text-white flex items-center justify-center text-xs shrink-0">✕</button>
+      </div>
+      <div id="gt-modal-body" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-3.5"></div>
+    </div>
+  </div>
+
+  <!-- ============================ WEEKLY AIRING SCHEDULE & REMINDERS MODAL ============================ -->
+  <div id="schedule-modal" class="hidden fixed inset-0 z-[91] flex items-end sm:items-center justify-center sm:p-4 bg-black/86 backdrop-blur-md">
+    <div onclick="closeScheduleModal()" class="absolute inset-0"></div>
+    <div class="relative w-full sm:max-w-2xl max-h-[90vh] surface-panel rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl border-white/15 flex flex-col animate-modal-in z-10">
+      <div class="px-4 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0 bg-[#0e1017]">
+        <div class="min-w-0">
+          <h3 id="sch-modal-title" class="text-sm sm:text-base font-extrabold text-white truncate">📅 جدول الإصدارات الأسبوعي</h3>
+          <p id="sch-modal-sub" class="text-[11px] text-zinc-400 truncate">تابع مواعيد الحلقات والفصول وفعّل التذكير التلقائي</p>
+        </div>
+        <button type="button" onclick="closeScheduleModal()" class="w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/15 text-zinc-300 hover:text-white flex items-center justify-center text-xs shrink-0">✕</button>
+      </div>
+      <div id="schedule-modal-body" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- ============================ SAYRØ COMMUNITY LEADERBOARD MODAL ============================ -->
+  <div id="leaderboard-modal" class="hidden fixed inset-0 z-[91] flex items-end sm:items-center justify-center sm:p-4 bg-black/86 backdrop-blur-md">
+    <div onclick="closeLeaderboardModal()" class="absolute inset-0"></div>
+    <div class="relative w-full sm:max-w-xl max-h-[90vh] surface-panel rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl border-white/15 flex flex-col animate-modal-in z-10">
+      <div class="px-4 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0 bg-[#0e1017]">
+        <div class="min-w-0">
+          <h3 id="lb-modal-title" class="text-sm sm:text-base font-extrabold text-white truncate">🏆 لوحة متصدري سايرو</h3>
+          <p id="lb-modal-sub" class="text-[11px] text-zinc-400 truncate">أعلى نقاط XP • ملوك التحدي اليومي • الأعلى تقييماً</p>
+        </div>
+        <button type="button" onclick="closeLeaderboardModal()" class="w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/15 text-zinc-300 hover:text-white flex items-center justify-center text-xs shrink-0">✕</button>
+      </div>
+      <div id="leaderboard-modal-body" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-3.5"></div>
     </div>
   </div>
 
@@ -1996,6 +2118,7 @@
       ownerPinHash: DEFAULT_PIN_SHA256,
       ownerPinFallback: DEFAULT_PIN_FALLBACK,
       geminiApiKey: '',
+      geminiProxyUrl: '',
       geminiModel: 'gemini-2.5-flash',
       translateSfx: true,
       bubbleFontFamily: 'Tajawal',
@@ -2035,6 +2158,9 @@
       watchPartiesHosted: 0,
       nightOwlUnlocked: false,
       dailyGuess: { streak: 0, bestStreak: 0, wins: 0, history: {} },
+      airingSchedule: null,
+      airingReminders: {},
+      airingRemindedToday: {},
       ownerAlertWebhook: '',
       catalogOverrides: {},
       deletedWorkIds: [],
@@ -2102,6 +2228,9 @@
         if (!merged.dailyGuess.history || typeof merged.dailyGuess.history !== 'object') merged.dailyGuess.history = {};
         merged.watchPartiesHosted = Number(merged.watchPartiesHosted || 0);
         merged.nightOwlUnlocked = Boolean(merged.nightOwlUnlocked);
+        if (!merged.airingReminders || typeof merged.airingReminders !== 'object') merged.airingReminders = {};
+        if (!merged.airingRemindedToday || typeof merged.airingRemindedToday !== 'object') merged.airingRemindedToday = {};
+        if (typeof merged.geminiProxyUrl !== 'string') merged.geminiProxyUrl = '';
         if (!merged.homeShelves.some(s => s.id === 'anime-top')) {
           merged.homeShelves.splice(Math.min(5, merged.homeShelves.length), 0, { id: 'anime-top', type: 'anime', title: { ar: 'أبرز الأنميات للمشاهدة', en: 'Featured Anime' }, visible: true, pinnedIds: [], excludedIds: [] });
         }
@@ -2116,6 +2245,8 @@
         try {
           Object.values(state.chats || {}).forEach(c => { if (Array.isArray(c.messages) && c.messages.length > 40) c.messages = c.messages.slice(-40); });
           Object.values(state.groups || {}).forEach(g => { if (Array.isArray(g.messages) && g.messages.length > 40) g.messages = g.messages.slice(-40); });
+          if (Array.isArray(state.errorLogs) && state.errorLogs.length > 20) state.errorLogs = state.errorLogs.slice(0, 20);
+          if (Array.isArray(state.notifications) && state.notifications.length > 35) state.notifications = state.notifications.slice(0, 35);
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch {}
       }
@@ -2446,6 +2577,12 @@
         if (typeof data.showSmartBecauseShelf === 'boolean') {
           state.showSmartBecauseShelf = data.showSmartBecauseShelf;
         }
+        if (typeof data.geminiProxyUrl === 'string') {
+          state.geminiProxyUrl = sanitizeURL(data.geminiProxyUrl);
+        }
+        if (Array.isArray(data.airingSchedule)) {
+          state.airingSchedule = data.airingSchedule.slice();
+        }
         if (Array.isArray(data.customWorks)) {
           customWorks = data.customWorks.slice();
         }
@@ -2502,6 +2639,8 @@
             showSmartBecauseShelf: state.showSmartBecauseShelf !== false,
             customWorks: Array.isArray(customWorks) ? customWorks : [],
             animeEpisodes: state.animeEpisodes || {},
+            geminiProxyUrl: sanitizeURL(state.geminiProxyUrl || ''),
+            airingSchedule: Array.isArray(state.airingSchedule) ? state.airingSchedule : null,
             updatedAt: Date.now()
           },
           { merge: true }
@@ -2636,6 +2775,7 @@
                 }
                 if (d.watchPartiesHosted) state.watchPartiesHosted = Math.max(Number(state.watchPartiesHosted || 0), Number(d.watchPartiesHosted || 0));
                 if (d.nightOwlUnlocked) state.nightOwlUnlocked = true;
+                if (d.airingReminders && typeof d.airingReminders === 'object') state.airingReminders = Object.assign({}, state.airingReminders, d.airingReminders);
                 if (Array.isArray(d.notifications) && d.notifications.length) {
                   const nMap = new Map((state.notifications || []).map(n => [n.id, n]));
                   d.notifications.forEach(n => { if (n && n.id) nMap.set(n.id, n); });
@@ -2670,7 +2810,7 @@
       try {
         await fb.fsMod.setDoc(
           fb.fsMod.doc(fb.db, 'users', fb.user.uid, 'profile', 'data'),
-          { library: state.library, customLists: state.customLists, notifications: (state.notifications || []).slice(0, 50), dailyGuess: state.dailyGuess || { streak: 0, bestStreak: 0, wins: 0, history: {} }, watchPartiesHosted: Number(state.watchPartiesHosted || 0), nightOwlUnlocked: Boolean(state.nightOwlUnlocked), userProfile: state.userProfile || {}, following: state.following || [], chatLastRead: state.chatLastRead || {}, chatLastReadMsgId: state.chatLastReadMsgId || {}, history: (state.history || []).slice(0, 25), animeHistory: (state.animeHistory || []).slice(0, 25), likedRecs: state.likedRecs || {}, likedComments: state.likedComments || {}, updatedAt: Date.now() },
+          { library: state.library, customLists: state.customLists, notifications: (state.notifications || []).slice(0, 50), dailyGuess: state.dailyGuess || { streak: 0, bestStreak: 0, wins: 0, history: {} }, watchPartiesHosted: Number(state.watchPartiesHosted || 0), nightOwlUnlocked: Boolean(state.nightOwlUnlocked), airingReminders: state.airingReminders || {}, userProfile: state.userProfile || {}, following: state.following || [], chatLastRead: state.chatLastRead || {}, chatLastReadMsgId: state.chatLastReadMsgId || {}, history: (state.history || []).slice(0, 25), animeHistory: (state.animeHistory || []).slice(0, 25), likedRecs: state.likedRecs || {}, likedComments: state.likedComments || {}, updatedAt: Date.now() },
           { merge: true }
         );
       } catch {}
@@ -3288,6 +3428,7 @@
           ${formatSwitcherHTML}
           ${heroHTML}
           ${renderDailyGuessHomeCardHTML()}
+          ${renderHomeQuickCommunityStripHTML()}
           ${continueHTML}
           ${savedWorks.length ? renderNetflixShelf('saved', t('savedShelf'), savedWorks) : ''}
           ${smartBecauseHTML}
@@ -3783,7 +3924,7 @@
     ];
     const ALL_OVERLAY_IDS = STANDALONE_SCREEN_IDS.concat([
       'follow-list-modal', 'share-work-modal', 'taste-card-modal',
-      'pwa-install-modal', 'owner-modal', 'quick-upload-modal', 'watch-party-picker-modal', 'daily-guess-modal'
+      'pwa-install-modal', 'owner-modal', 'quick-upload-modal', 'watch-party-picker-modal', 'daily-guess-modal', 'read-along-picker-modal', 'group-poll-modal', 'group-taste-modal', 'schedule-modal', 'leaderboard-modal'
     ]);
 
     function syncBaseShellVisibility() {
@@ -5415,6 +5556,30 @@
     }
 
     async function callGeminiTranslate(base64Jpeg) {
+      const proxyUrl = sanitizeURL((state.geminiProxyUrl || '').trim());
+      if (proxyUrl) {
+        try {
+          const pRes = await fetch(proxyUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              base64Jpeg,
+              model: (state.geminiModel || 'gemini-2.5-flash').trim(),
+              translateSfx: state.translateSfx !== false
+            })
+          });
+          if (pRes.ok) {
+            const pj = await pRes.json();
+            if (Array.isArray(pj)) return pj;
+            if (pj && Array.isArray(pj.items)) return pj.items;
+          } else if (pRes.status === 429) {
+            throw new Error('QUOTA_EXCEEDED');
+          }
+        } catch (pErr) {
+          if (pErr && pErr.message === 'QUOTA_EXCEEDED') throw pErr;
+          if (!(state.geminiApiKey || '').trim()) throw new Error('TRANSLATE_FAILED');
+        }
+      }
       const apiKey = (state.geminiApiKey || '').trim();
       if (!apiKey) throw new Error('MISSING_API_KEY');
 
@@ -6742,6 +6907,15 @@
             <input type="checkbox" ${autoNext ? 'checked' : ''} onchange="toggleAnimeAutoNextPref(this.checked)" class="accent-rose-600" />
             <span>${state.lang === 'ar' ? 'تشغيل الحلقة التالية تلقائياً بعد النهاية' : 'Auto-play next episode'}</span>
           </label>
+        </div>
+        <div class="pt-2.5 border-t border-white/[0.08] space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] text-zinc-400 font-bold">🌙 ${state.lang === 'ar' ? 'مؤقّت النوم (إيقاف تلقائي)' : 'Sleep Timer'}</span>
+            <span class="text-[11px] accent-text font-extrabold font-latin">${getSleepTimerStatusLabel(state.lang === 'ar')}</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${[0, 15, 30, 45, 60].map(m => `<button type="button" onclick="setSleepTimer(${m})" class="px-2.5 py-1 rounded-lg border font-bold font-latin active:scale-95 ${m === 0 && sleepTimerEndsAt <= Date.now() ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300 hover:text-white'}">${m === 0 ? (state.lang === 'ar' ? 'إيقاف' : 'Off') : (m + 'm')}</button>`).join('')}
+          </div>
         </div>`;
     }
 
@@ -7248,11 +7422,16 @@
     function saveOwnerGeminiSettings() {
       const k = (document.getElementById('owner-gemini-key')?.value || '').trim();
       const m = document.getElementById('owner-gemini-model')?.value || 'gemini-2.5-flash';
+      const pUrl = sanitizeURL((document.getElementById('owner-gemini-proxy')?.value || '').trim());
       state.geminiApiKey = k;
       state.geminiModel = m;
+      state.geminiProxyUrl = pUrl;
       state.geminiEndpointMode = /^AQ\./i.test(k) ? 'vertex' : 'aistudio';
       saveState();
-      showToast(k ? (state.lang === 'ar' ? 'تم حفظ مفتاح وإعدادات الترجمة' : 'Gemini API settings saved') : (state.lang === 'ar' ? 'تم مسح المفتاح' : 'API key cleared'));
+      scheduleOwnerCatalogSync();
+      showToast(pUrl
+        ? (state.lang === 'ar' ? '🛡️ تم حفظ رابط Cloudflare Worker ومزامنته لجميع الزوار' : '🛡️ Cloudflare Worker URL saved & synced to all visitors')
+        : (k ? (state.lang === 'ar' ? 'تم حفظ مفتاح وإعدادات الترجمة' : 'Gemini API settings saved') : (state.lang === 'ar' ? 'تم مسح الإعدادات' : 'Settings cleared')));
     }
 
     async function testOwnerGeminiKey() {
@@ -8055,9 +8234,14 @@
                   ${Array.from(new Set([state.geminiModel || 'gemini-2.5-flash', ...(state.discoveredGeminiModels || []), ...DEFAULT_GEMINI_MODELS].filter(Boolean))).map(m => `<option value="${escapeHTML(m)}"${(state.geminiModel || 'gemini-2.5-flash') === m ? ' selected' : ''}>${escapeHTML(m)}</option>`).join('')}
                 </select>
               </div>
+              <div class="pt-2 border-t border-white/[0.06] space-y-1.5">
+                <label class="text-[11px] font-extrabold text-emerald-300 block">🛡️ ${state.lang === 'ar' ? 'وسيط Cloudflare Worker الآمن (اختياري — يُخفي مفتاحك ويعمل لكل الزوار تلقائياً)' : 'Cloudflare Worker Proxy URL (hides your API key & works for all visitors)'}</label>
+                <input id="owner-gemini-proxy" type="url" value="${escapeHTML(state.geminiProxyUrl || '')}" placeholder="https://sayro-translator.yourname.workers.dev" class="w-full bg-[#12141c] border border-emerald-500/25 rounded-xl px-3 py-2 text-xs text-white font-latin" />
+              </div>
               <div class="flex flex-wrap items-center gap-2">
-                <button type="button" onclick="saveOwnerGeminiSettings()" class="px-4 py-2 rounded-xl accent-bg text-white text-xs font-bold">${state.lang === 'ar' ? 'حفظ المفتاح' : 'Save Key'}</button>
-                <button type="button" onclick="testOwnerGeminiKey()" class="px-4 py-2 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-xs font-bold text-white">${state.lang === 'ar' ? 'حفظ واختبار الاتصال' : 'Save & Test Key'}</button>
+                <button type="button" onclick="saveOwnerGeminiSettings()" class="px-4 py-2 rounded-xl accent-bg text-white text-xs font-bold">${state.lang === 'ar' ? 'حفظ ومزامنة' : 'Save & Sync'}</button>
+                <button type="button" onclick="testOwnerGeminiKey()" class="px-4 py-2 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-xs font-bold text-white">${state.lang === 'ar' ? 'اختبار المفتاح' : 'Test Key'}</button>
+                <button type="button" onclick="testOwnerProxyUrl()" class="px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold">${state.lang === 'ar' ? 'اختبار Worker' : 'Test Worker'}</button>
                 <span id="owner-gemini-test-out" class="text-[11px] font-bold text-zinc-300"></span>
               </div>
             </div>
@@ -8700,6 +8884,9 @@
         xp: stats.xp,
         rank: stats.rank,
         unlockedBadges: computeUserBadges().filter(b => b.unlocked).map(b => b.id),
+        dailyGuessStreak: Number((state.dailyGuess && state.dailyGuess.streak) || 0),
+        dailyGuessBest: Number((state.dailyGuess && state.dailyGuess.bestStreak) || 0),
+        dailyGuessWins: Number((state.dailyGuess && state.dailyGuess.wins) || 0),
         following: state.following || [],
         updatedAt: Date.now()
       };
@@ -9839,13 +10026,20 @@
         const peerTypingTs = (activeChatType === 'dm' && peerUid && room.typing) ? Number(room.typing[peerUid] || 0) : 0;
         const isPeerTyping = Boolean(peerTypingTs && (Date.now() - peerTypingTs) < 6500);
         const hasActiveWp = Boolean(activeChatType === 'group' && room.watchParty && room.watchParty.active);
+        const hasActiveRa = Boolean(activeChatType === 'group' && !hasActiveWp && room.readAlong && room.readAlong.active);
+        const hasActivePoll = Boolean(activeChatType === 'group' && room.activePoll && room.activePoll.active);
         const replyBanner = (chatReplyTarget && chatReplyTarget.roomId === activeChatId) ? chatReplyTarget : null;
 
-        // Preserve Watch Party video shell if active for the same episode so chat updates never reload video!
+        // Preserve Watch Party OR Read-Along shell so chat/poll updates NEVER reload media!
         const existingWpMount = document.getElementById('wp-theater-shell');
         const existingWpKey = existingWpMount ? existingWpMount.dataset.wpKey : '';
         const nextWpKey = hasActiveWp ? `${activeChatId}:${room.watchParty.animeId}:${room.watchParty.episodeId}:${room.watchParty.serverIdx || 0}:${room.watchParty.qualityIdx || 0}` : '';
         const keepWpAlive = Boolean(hasActiveWp && existingWpMount && existingWpKey === nextWpKey);
+
+        const existingRaMount = document.getElementById('ra-theater-shell');
+        const existingRaKey = existingRaMount ? existingRaMount.dataset.raKey : '';
+        const nextRaKey = hasActiveRa ? `${activeChatId}:${room.readAlong.mangaId}:${room.readAlong.chapterId}` : '';
+        const keepRaAlive = Boolean(hasActiveRa && existingRaMount && existingRaKey === nextRaKey);
 
         const renderMessagesMarkup = () => msgs.length ? msgs.map(m => {
           const mine = Boolean(me && m.uid === me.uid);
@@ -9931,12 +10125,15 @@
             <p class="text-xs text-zinc-400 max-w-xs">${isAr ? 'اضغط مطولاً أو على ☺ للتفاعل، واسحب أو اضغط ↩ للرد السريع.' : 'Tap ☺ to react or ↩ to reply to any message.'}</p>
           </div>`;
 
-        if (keepWpAlive && document.getElementById('sh-msgs-scroll')) {
+        if ((keepWpAlive || keepRaAlive) && document.getElementById('sh-msgs-scroll')) {
           const scrollBox = document.getElementById('sh-msgs-scroll');
           scrollBox.innerHTML = renderMessagesMarkup();
           const rbSlot = document.getElementById('sh-reply-banner-slot');
           if (rbSlot) rbSlot.innerHTML = renderChatReplyBannerHTML(replyBanner, isAr);
-          syncWatchPartyRemoteState(room.watchParty);
+          const pollSlot = document.getElementById('sh-group-poll-slot');
+          if (pollSlot) pollSlot.innerHTML = hasActivePoll ? renderGroupPollCardHTML(activeChatId, room.activePoll, isAr) : '';
+          if (keepWpAlive) syncWatchPartyRemoteState(room.watchParty);
+          if (keepRaAlive) syncReadAlongRemoteState(activeChatId, room.readAlong);
           requestAnimationFrame(() => {
             if (wasNearBottom) scrollBox.scrollTop = scrollBox.scrollHeight;
             else scrollBox.scrollTop = savedScrollTop;
@@ -9983,15 +10180,22 @@
                 ${activeChatType === 'dm' && peerUid ? `
                   <button type="button" onclick="openPublicProfile('${escapeHTML(peerUid)}')" class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-[11px] font-bold text-zinc-200 active:scale-95">${isAr ? 'الحساب' : 'Profile'}</button>` : ''}
                 ${activeChatType === 'group' ? `
-                  <button type="button" onclick="openWatchPartyPicker('${escapeHTML(activeChatId)}')" class="px-2.5 py-1.5 rounded-xl ${hasActiveWp ? 'accent-bg text-white shadow' : 'bg-violet-500/20 hover:bg-violet-500/30 border border-violet-500/35 text-violet-200'} text-[11px] font-extrabold active:scale-95 flex items-center gap-1">
-                    <span>🎬</span><span class="hidden sm:inline">${isAr ? 'مشاهدة جماعية' : 'Watch Party'}</span>
-                  </button>` : ''}
+                  <button type="button" onclick="openWatchPartyPicker('${escapeHTML(activeChatId)}')" title="${isAr ? 'مشاهدة جماعية (أنمي)' : 'Watch Party'}" class="px-2 py-1.5 rounded-xl ${hasActiveWp ? 'accent-bg text-white shadow' : 'bg-violet-500/20 hover:bg-violet-500/30 border border-violet-500/35 text-violet-200'} text-[11px] font-extrabold active:scale-95 flex items-center gap-1">
+                    <span>🎬</span><span class="hidden md:inline">${isAr ? 'مشاهدة' : 'Watch'}</span>
+                  </button>
+                  <button type="button" onclick="openReadAlongPicker('${escapeHTML(activeChatId)}')" title="${isAr ? 'قراءة جماعية (مانجا)' : 'Read-Along Party'}" class="px-2 py-1.5 rounded-xl ${hasActiveRa ? 'bg-sky-500 text-white shadow' : 'bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/35 text-sky-200'} text-[11px] font-extrabold active:scale-95 flex items-center gap-1">
+                    <span>📖</span><span class="hidden md:inline">${isAr ? 'قراءة' : 'Read'}</span>
+                  </button>
+                  <button type="button" onclick="openGroupPollModal('${escapeHTML(activeChatId)}')" title="${isAr ? 'تصويت السهرة' : 'Create Poll'}" class="px-2 py-1.5 rounded-xl ${hasActivePoll ? 'bg-emerald-500/25 border-emerald-400/50 text-emerald-200' : 'bg-white/[0.07] hover:bg-white/15 border-white/10 text-zinc-200'} border text-[11px] font-extrabold active:scale-95">📊</button>
+                  <button type="button" onclick="openGroupTasteModal('${escapeHTML(activeChatId)}')" title="${isAr ? 'توافق ذوق المجموعة' : 'Group Taste Match'}" class="px-2 py-1.5 rounded-xl bg-white/[0.07] hover:bg-white/15 border border-white/10 text-[11px] font-extrabold text-zinc-200 active:scale-95">🤝</button>` : ''}
                 ${activeChatType === 'group' && room.inviteCode ? `
                   <button type="button" onclick="navigator.clipboard?.writeText('${escapeHTML(room.inviteCode)}');showToast('${isAr ? 'تم نسخ كود الدعوة' : 'Invite code copied'}')" class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-[11px] font-extrabold text-amber-300 font-latin active:scale-95">🔑 ${escapeHTML(room.inviteCode)}</button>` : ''}
               </div>
             </div>
 
             ${hasActiveWp ? renderWatchPartyTheaterShellHTML(activeChatId, room.watchParty, nextWpKey, isAr) : ''}
+            ${hasActiveRa ? renderReadAlongTheaterShellHTML(activeChatId, room.readAlong, nextRaKey, isAr) : ''}
+            <div id="sh-group-poll-slot" class="shrink-0">${hasActivePoll ? renderGroupPollCardHTML(activeChatId, room.activePoll, isAr) : ''}</div>
 
             ${notFollowingPeer ? `
               <div class="px-3.5 py-2 bg-white/[0.03] border-b border-white/[0.06] flex items-center justify-between gap-2 text-[11px] shrink-0">
@@ -10024,6 +10228,8 @@
 
         if (hasActiveWp) {
           mountWatchPartyVideo(activeChatId, room.watchParty);
+        } else if (hasActiveRa) {
+          mountReadAlongChapter(activeChatId, room.readAlong);
         }
 
         const newInp = document.getElementById('sh-msg-inp');
@@ -10155,6 +10361,7 @@
                   <h4 class="text-sm font-extrabold text-white truncate">${escapeHTML(g.name)}</h4>
                   <span class="px-1.5 py-0.5 rounded-md bg-white/[0.06] text-[10px] font-bold text-zinc-400 font-latin shrink-0">${(g.members || []).length} 👤</span>
                   ${g.watchParty && g.watchParty.active ? `<span class="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[9.5px] font-extrabold inline-flex items-center gap-1 shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>${isAr ? 'مشاهدة مباشرة' : 'Live Watch'}</span>` : ''}
+                  ${g.readAlong && g.readAlong.active ? `<span class="px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-500/40 text-sky-300 text-[9.5px] font-extrabold inline-flex items-center gap-1 shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse"></span>${isAr ? 'قراءة جماعية' : 'Read-Along'}</span>` : ''}
                 </div>
                 <p class="text-xs text-zinc-400 truncate mt-0.5">${g.lastMessage ? escapeHTML(g.lastMessage) : (g.desc ? escapeHTML(g.desc) : (isAr ? 'مجموعة نقاش في سايرو' : 'SAYRØ discussion group'))}</p>
               </div>
@@ -10403,6 +10610,41 @@
           <span class="text-zinc-400 text-lg font-bold">${chev}</span>
         </button>
 
+        <!-- Weekly Airing Schedule & Sleep Timer & Leaderboard -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" onclick="closeProfileSettingsMenu();openScheduleModal()" class="surface-panel hover:border-white/25 rounded-2xl p-3.5 flex items-center gap-2.5 text-start active:scale-[0.98] transition">
+            <span class="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-500/30 text-sky-300 flex items-center justify-center text-base shrink-0">📅</span>
+            <div class="min-w-0">
+              <p class="text-xs font-extrabold text-white truncate">${isAr ? 'جدول الإصدارات' : 'Airing Schedule'}</p>
+              <p class="text-[10px] text-zinc-400 truncate">${isAr ? 'مواعيد وتذكير' : 'Weekly & Alerts'}</p>
+            </div>
+          </button>
+          <button type="button" onclick="closeProfileSettingsMenu();openLeaderboardModal()" class="surface-panel hover:border-white/25 rounded-2xl p-3.5 flex items-center gap-2.5 text-start active:scale-[0.98] transition">
+            <span class="w-9 h-9 rounded-xl bg-violet-500/15 border border-violet-500/30 text-violet-300 flex items-center justify-center text-base shrink-0">🏆</span>
+            <div class="min-w-0">
+              <p class="text-xs font-extrabold text-white truncate">${isAr ? 'المتصدرون' : 'Leaderboard'}</p>
+              <p class="text-[10px] text-zinc-400 truncate">${isAr ? 'XP وتحدي اليوم' : 'Top XP & Streaks'}</p>
+            </div>
+          </button>
+        </div>
+
+        <!-- Sleep Timer Control -->
+        <div class="surface-panel rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 flex items-center justify-center text-base shrink-0">🌙</span>
+              <div class="min-w-0">
+                <p class="text-xs sm:text-sm font-extrabold text-white truncate">${isAr ? 'مؤقّت النوم الذكي (Sleep Timer)' : 'Smart Sleep Timer'}</p>
+                <p id="ps-sleep-status" class="text-[11px] text-zinc-400 truncate">${getSleepTimerStatusLabel(isAr)}</p>
+              </div>
+            </div>
+            ${sleepTimerEndsAt > Date.now() ? `<button type="button" onclick="setSleepTimer(0)" class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-[11px] font-bold shrink-0">${isAr ? 'إلغاء' : 'Off'}</button>` : ''}
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${[15, 30, 45, 60, 90].map(m => `<button type="button" onclick="setSleepTimer(${m})" class="px-3 py-1.5 rounded-xl bg-[#0a0b0f] hover:bg-white/10 border border-white/10 text-xs font-bold font-latin text-zinc-200 active:scale-95">${m}m</button>`).join('')}
+          </div>
+        </div>
+
         <!-- Install SAYRØ as Mobile/Desktop App (PWA) -->
         <button type="button" onclick="openPwaInstallModal()" class="w-full surface-panel hover:border-white/25 rounded-2xl p-4 flex items-center justify-between gap-3 text-start active:scale-[0.99] transition">
           <div class="flex items-center gap-3.5 min-w-0">
@@ -10614,7 +10856,12 @@
       openWatchPartyPicker, closeWatchPartyPicker, selectWatchPartyAnime, launchGroupWatchParty, endGroupWatchParty, toggleWatchPartyCollapse, manualResyncWatchParty,
       sendWatchPartyReaction, toggleWatchPartyHostOnly, watchPartyNextEpisode, watchPartyCycleServer,
       toggleChapterOffline, saveAllChaptersOffline, removeOfflineChapter, clearAllOfflineChapters,
-      openDailyGuessModal, closeDailyGuessModal, startPracticeGuessRound, onDailyGuessSearch, submitDailyGuess, shareDailyGuessResult
+      openDailyGuessModal, closeDailyGuessModal, startPracticeGuessRound, onDailyGuessSearch, submitDailyGuess, shareDailyGuessResult,
+      openReadAlongPicker, closeReadAlongPicker, selectReadAlongManga, launchGroupReadAlong, endGroupReadAlong, toggleReadAlongCollapse, toggleReadAlongTall, toggleReadAlongHostOnly, stepReadAlongPage, sendReadAlongReaction,
+      openGroupPollModal, closeGroupPollModal, togglePollCandidate, launchGroupPoll, voteGroupPoll, closeGroupPoll, toggleGroupPollCollapse, launchWinningPollAnime,
+      setSleepTimer, cycleQuickSleepTimer,
+      openScheduleModal, closeScheduleModal, setScheduleDayTab, toggleAiringReminder, ownerAddScheduleItem, ownerRemoveScheduleItem,
+      openLeaderboardModal, closeLeaderboardModal, setLeaderboardTab, openGroupTasteModal, closeGroupTasteModal, testOwnerProxyUrl
     });
 
     // --- UNIVERSAL RIGHT-EDGE SWIPE-BACK GESTURE (Chat, Work Detail, Anime Player, Profiles, Settings) ---
@@ -10632,6 +10879,11 @@
         const isAr = state.lang === 'ar';
         if (isOpen('chapter-comments-drawer')) return { label: isAr ? 'رجوع' : 'Back', fn: toggleChapterCommentsDrawer };
         if (isOpen('episode-comments-drawer')) return { label: isAr ? 'رجوع' : 'Back', fn: toggleEpisodeCommentsDrawer };
+        if (isOpen('read-along-picker-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeReadAlongPicker };
+        if (isOpen('group-poll-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeGroupPollModal };
+        if (isOpen('group-taste-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeGroupTasteModal };
+        if (isOpen('schedule-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeScheduleModal };
+        if (isOpen('leaderboard-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeLeaderboardModal };
         if (isOpen('daily-guess-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeDailyGuessModal };
         if (isOpen('watch-party-picker-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeWatchPartyPicker };
         if (isOpen('taste-card-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeTasteCardModal };
@@ -10748,6 +11000,11 @@
         if (isVis('account-modal')) { closeAccountModal(); return; }
         if (isVis('chapter-comments-drawer')) { toggleChapterCommentsDrawer(); return; }
         if (isVis('episode-comments-drawer')) { toggleEpisodeCommentsDrawer(); return; }
+        if (isVis('read-along-picker-modal')) { closeReadAlongPicker(); return; }
+        if (isVis('group-poll-modal')) { closeGroupPollModal(); return; }
+        if (isVis('group-taste-modal')) { closeGroupTasteModal(); return; }
+        if (isVis('schedule-modal')) { closeScheduleModal(); return; }
+        if (isVis('leaderboard-modal')) { closeLeaderboardModal(); return; }
         if (isVis('daily-guess-modal')) { closeDailyGuessModal(); return; }
         if (isVis('watch-party-picker-modal')) { closeWatchPartyPicker(); return; }
         if (isVis('taste-card-modal')) { closeTasteCardModal(); return; }
@@ -11155,6 +11412,9 @@
       if (state.groups[groupId]) state.groups[groupId].watchParty = wpObj;
       saveState();
       closeWatchPartyPicker();
+      if (state.groups[groupId] && state.groups[groupId].readAlong && state.groups[groupId].readAlong.active) {
+        await pushReadAlongState(groupId, { active: false, updatedAt: Date.now() });
+      }
       await pushWatchPartyState(groupId, wpObj);
       await sendSocialMessage(null, {
         roomType: 'group',
@@ -11219,6 +11479,7 @@
               ${hasNextEp && (!hostOnly || isHost) ? `<button type="button" onclick="watchPartyNextEpisode('${escapeHTML(groupId)}')" class="px-2 py-1 rounded-lg accent-bg text-white font-extrabold active:scale-95">⏭️ ${isAr ? 'التالية' : 'Next'}</button>` : ''}
               ${srvList.length > 1 && (!hostOnly || isHost) ? `<button type="button" onclick="watchPartyCycleServer('${escapeHTML(groupId)}')" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-100 font-bold active:scale-95">🖥️ ${escapeHTML((srvList[wp.serverIdx || 0] && srvList[wp.serverIdx || 0].name) || 'S' + ((wp.serverIdx || 0) + 1))}</button>` : ''}
               ${isHost ? `<button type="button" id="wp-hostlock-btn" onclick="toggleWatchPartyHostOnly('${escapeHTML(groupId)}')" title="${isAr ? 'قفل التحكم للمضيف فقط' : 'Host-only control'}" class="px-2 py-1 rounded-lg border font-bold active:scale-95 ${hostOnly ? 'bg-amber-500/25 border-amber-400/50 text-amber-200' : 'bg-white/10 border-white/10 text-zinc-300'}">${hostOnly ? '🔒' : '🔓'}</button>` : ''}
+              <button type="button" onclick="cycleQuickSleepTimer()" title="${isAr ? 'مؤقّت النوم' : 'Sleep Timer'}" class="px-2 py-1 rounded-lg border font-bold active:scale-95 ${sleepTimerEndsAt > Date.now() ? 'bg-indigo-500/30 border-indigo-400/60 text-indigo-200' : 'bg-white/10 border-white/10 text-zinc-200'}">🌙${sleepTimerEndsAt > Date.now() ? ' ' + Math.max(1, Math.ceil((sleepTimerEndsAt - Date.now()) / 60000)) + 'm' : ''}</button>
               <button type="button" onclick="manualResyncWatchParty('${escapeHTML(groupId)}')" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold active:scale-95">🔄 ${isAr ? 'مزامنة' : 'Sync'}</button>
               <button type="button" id="wp-collapse-btn" onclick="toggleWatchPartyCollapse()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 font-bold active:scale-95">${wpCollapsed ? (isAr ? 'إظهار' : 'Show') : (isAr ? 'طيّ' : 'Hide')}</button>
               <button type="button" onclick="endGroupWatchParty('${escapeHTML(groupId)}')" class="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 font-bold active:scale-95">✕</button>
@@ -11845,6 +12106,1015 @@ ${squares}`;
               </div>`;
             }).join('')}
           </div>` : ''}`;
+    }
+
+    // -----------------------------------------------------------------------
+    // 24. MANGA READ-ALONG PARTY, GROUP POLLS, SLEEP TIMER, AIRING SCHEDULE & LEADERBOARD
+    // -----------------------------------------------------------------------
+
+    // ---- A. MANGA READ-ALONG PARTY (Anti-Spam Throttled, Host-Locked by Default, Zero-Reload) ----
+    let raPickerGroupId = null;
+    let raPickerSelectedMangaId = '';
+    let raCollapsed = false;
+    let raTallMode = false;
+    let raLoadedChapterKey = '';
+    let raLoadedPages = [];
+    let raLastPushTs = 0;
+    let raLastShownReactionId = '';
+
+    async function openReadAlongPicker(groupId) {
+      raPickerGroupId = groupId;
+      raPickerSelectedMangaId = '';
+      document.getElementById('read-along-picker-modal')?.classList.remove('hidden');
+      lockBodyScroll();
+      await renderReadAlongPickerBody();
+    }
+
+    function closeReadAlongPicker() {
+      document.getElementById('read-along-picker-modal')?.classList.add('hidden');
+      unlockBodyScrollIfNoneOpen();
+    }
+
+    async function selectReadAlongManga(mangaId) {
+      raPickerSelectedMangaId = mangaId;
+      await renderReadAlongPickerBody();
+    }
+
+    async function renderReadAlongPickerBody() {
+      const body = document.getElementById('ra-picker-body');
+      if (!body) return;
+      const isAr = state.lang === 'ar';
+      const tEl = document.getElementById('ra-picker-title');
+      const sEl = document.getElementById('ra-picker-sub');
+      if (tEl) tEl.textContent = isAr ? '📖 قراءة جماعية (Read-Along)' : '📖 Manga Read-Along Party';
+      if (sEl) sEl.textContent = isAr ? 'اختر العمل والفصل لقراءته وتقليب صفحاته مع المجموعة لحظياً' : 'Pick a manga & chapter to flip pages together live';
+
+      const worksWithCh = getAllManga().filter(w => w.format !== 'anime' && Number(w.realChaptersCount || 0) > 0);
+      if (!worksWithCh.length) {
+        body.innerHTML = `
+          <div class="py-10 text-center space-y-2.5">
+            <div class="w-14 h-14 mx-auto rounded-3xl bg-sky-500/10 border border-sky-500/25 flex items-center justify-center text-2xl">📖</div>
+            <p class="text-sm font-extrabold text-white">${isAr ? 'لا توجد فصول مرفوعة متاحة بعد' : 'No chapters uploaded yet'}</p>
+            <p class="text-xs text-zinc-400 max-w-xs mx-auto leading-relaxed">${isAr ? 'ارفع فصلاً لأي مانجا أو مانهوا من لوحة المالك لتبدأ قراءة جماعية مع أصدقائك.' : 'Upload a chapter from Owner CMS to start a group Read-Along.'}</p>
+          </div>`;
+        return;
+      }
+
+      if (!raPickerSelectedMangaId || !worksWithCh.some(w => w.id === raPickerSelectedMangaId)) {
+        raPickerSelectedMangaId = worksWithCh[0].id;
+      }
+      const chapters = await idbGetChaptersByManga(raPickerSelectedMangaId);
+      const selWork = worksWithCh.find(w => w.id === raPickerSelectedMangaId);
+
+      body.innerHTML = `
+        <div class="space-y-2">
+          <label class="text-[11px] font-extrabold text-zinc-400 block">${isAr ? '1. اختر المانجا أو المانهوا:' : '1. Choose Manga / Manhwa:'}</label>
+          <div class="grid grid-cols-2 gap-2 max-h-44 overflow-y-auto pe-1">
+            ${worksWithCh.map(w => {
+              const active = w.id === raPickerSelectedMangaId;
+              return `
+                <button type="button" onclick="selectReadAlongManga('${escapeHTML(w.id)}')" class="p-2 rounded-xl border text-start flex items-center gap-2 transition active:scale-[0.98] ${active ? 'bg-sky-500/20 border-sky-400/60 text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300 hover:border-white/25'}">
+                  <div class="w-8 h-11 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(w)}</div>
+                  <div class="min-w-0 flex-1">
+                    <p class="text-[11px] font-extrabold truncate">${escapeHTML(loc(w.title))}</p>
+                    <p class="text-[10px] text-zinc-400 font-latin">${w.realChaptersCount} ${t('chapters')}</p>
+                  </div>
+                </button>`;
+            }).join('')}
+          </div>
+        </div>
+        <div class="space-y-2 pt-2 border-t border-white/[0.08]">
+          <label class="text-[11px] font-extrabold text-zinc-400 block">${isAr ? `2. اختر الفصل (${selWork ? escapeHTML(loc(selWork.title)) : ''}):` : '2. Choose Chapter:'}</label>
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto pe-1">
+            ${chapters.map(ch => `
+              <button type="button" onclick="launchGroupReadAlong('${escapeHTML(raPickerGroupId)}', '${escapeHTML(raPickerSelectedMangaId)}', '${escapeHTML(ch.id)}')" class="px-3 py-2.5 rounded-xl bg-[#181b25] hover:bg-sky-600 border border-white/10 hover:border-transparent text-xs font-extrabold text-white text-start flex items-center justify-between gap-1 active:scale-95 transition">
+                <span class="truncate">📖 ${t('chapter')} ${escapeHTML(ch.number)}</span>
+                <span class="text-[9.5px] opacity-80 font-latin">${ch.lang === 'en' ? 'EN' : 'AR'}</span>
+              </button>`).join('')}
+          </div>
+        </div>`;
+    }
+
+    async function pushReadAlongState(groupId, raObj) {
+      if (!groupId) return;
+      if (state.groups[groupId]) state.groups[groupId].readAlong = raObj;
+      saveState();
+      if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
+        try {
+          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groups', groupId), { readAlong: raObj, updatedAt: Date.now() }, { merge: true });
+        } catch {}
+      }
+    }
+
+    async function launchGroupReadAlong(groupId, mangaId, chapterId) {
+      const me = getActiveUser();
+      if (!me) { showToast(state.lang === 'ar' ? 'سجّل الدخول أولاً' : 'Sign in first', 'danger'); return; }
+      const work = getAllManga().find(w => w.id === mangaId);
+      const chapters = await idbGetChaptersByManga(mangaId);
+      const ch = chapters.find(c => c.id === chapterId);
+      if (!work || !ch) return;
+
+      // Mutually exclusive: close any active video Watch Party first so mobile layout stays clean
+      if (state.groups[groupId] && state.groups[groupId].watchParty && state.groups[groupId].watchParty.active) {
+        destroyWatchPartyMedia();
+        await pushWatchPartyState(groupId, { active: false, updatedAt: Date.now() });
+      }
+
+      const totalPages = (ch.pages && ch.pages.length) ? ch.pages.length : Number(ch.pagesCount || 1);
+      const raObj = {
+        active: true,
+        mangaId,
+        mangaTitle: loc(work.title),
+        chapterId: ch.id,
+        chapterNumber: ch.number,
+        page: 1,
+        totalPages,
+        hostUid: me.uid,
+        hostName: me.name,
+        hostOnly: true, // Default ON to prevent multi-user page race conditions!
+        updatedAt: Date.now()
+      };
+      raCollapsed = false;
+      closeReadAlongPicker();
+      await pushReadAlongState(groupId, raObj);
+      await sendSocialMessage(null, {
+        roomType: 'group',
+        roomId: groupId,
+        text: state.lang === 'ar'
+          ? `📖 بدأ قراءة جماعية: ${loc(work.title)} — الفصل ${ch.number}`
+          : `📖 Started Read-Along: ${loc(work.title)} — Chapter ${ch.number}`
+      });
+      renderSocialHubBody();
+    }
+
+    async function endGroupReadAlong(groupId) {
+      raLoadedChapterKey = '';
+      raLoadedPages = [];
+      await pushReadAlongState(groupId, { active: false, updatedAt: Date.now() });
+      if (isSocialHubOpen()) renderSocialHubBody();
+      showToast(state.lang === 'ar' ? 'تم إنهاء جلسة القراءة الجماعية' : 'Read-Along ended');
+    }
+
+    function toggleReadAlongCollapse() {
+      raCollapsed = !raCollapsed;
+      document.getElementById('ra-page-stage')?.classList.toggle('hidden', raCollapsed);
+      const btn = document.getElementById('ra-collapse-btn');
+      if (btn) btn.textContent = raCollapsed ? (state.lang === 'ar' ? 'إظهار' : 'Show') : (state.lang === 'ar' ? 'طيّ' : 'Hide');
+    }
+
+    function toggleReadAlongTall() {
+      raTallMode = !raTallMode;
+      document.getElementById('ra-page-stage')?.classList.toggle('is-tall', raTallMode);
+    }
+
+    async function toggleReadAlongHostOnly(groupId) {
+      const me = getActiveUser();
+      const g = state.groups[groupId];
+      if (!g || !g.readAlong || !g.readAlong.active || !me || g.readAlong.hostUid !== me.uid) return;
+      const nextLock = !g.readAlong.hostOnly;
+      const nextRa = Object.assign({}, g.readAlong, { hostOnly: nextLock, updatedAt: Date.now() });
+      await pushReadAlongState(groupId, nextRa);
+      syncReadAlongRemoteState(groupId, nextRa);
+      showToast(nextLock
+        ? (state.lang === 'ar' ? '🔒 تقليب الصفحات محصور بالمضيف فقط' : '🔒 Host-only page control enabled')
+        : (state.lang === 'ar' ? '🔓 يمكن لجميع الأعضاء تقليب الصفحات' : '🔓 Everyone can flip pages'));
+    }
+
+    async function stepReadAlongPage(groupId, delta) {
+      const g = state.groups[groupId];
+      const me = getActiveUser();
+      if (!g || !g.readAlong || !g.readAlong.active) return;
+      if (g.readAlong.hostOnly && (!me || g.readAlong.hostUid !== me.uid)) {
+        showToast(state.lang === 'ar' ? '🔒 المضيف فقط يقلب الصفحات حالياً' : '🔒 Host-only page control is ON', 'danger');
+        return;
+      }
+      const now = Date.now();
+      if (now - raLastPushTs < 350) return; // Anti-spam Firestore throttle
+      raLastPushTs = now;
+      const total = Math.max(1, raLoadedPages.length || Number(g.readAlong.totalPages || 1));
+      const nextPg = Math.max(1, Math.min(total, Number(g.readAlong.page || 1) + delta));
+      if (nextPg === Number(g.readAlong.page || 1)) return;
+      const nextRa = Object.assign({}, g.readAlong, { page: nextPg, totalPages: total, updatedAt: now });
+      syncReadAlongRemoteState(groupId, nextRa);
+      await pushReadAlongState(groupId, nextRa);
+    }
+
+    function spawnFloatingRaReaction(emoji, senderName) {
+      const layer = document.getElementById('ra-reactions-layer');
+      if (!layer || !emoji) return;
+      for (let i = 0; i < 2; i++) {
+        const pill = document.createElement('div');
+        pill.className = 'wp-float-pill';
+        pill.style.left = (12 + Math.floor(Math.random() * 72)) + '%';
+        pill.style.animationDelay = (i * 0.16) + 's';
+        pill.innerHTML = `<span class="text-base leading-none">${escapeHTML(emoji)}</span>${i === 0 && senderName ? `<span class="max-w-[76px] truncate opacity-90">${escapeHTML(senderName)}</span>` : ''}`;
+        layer.appendChild(pill);
+        setTimeout(() => pill.remove(), 2600);
+      }
+    }
+
+    async function sendReadAlongReaction(groupId, emoji) {
+      const me = getActiveUser();
+      const g = state.groups[groupId];
+      if (!g || !g.readAlong || !g.readAlong.active) return;
+      const sender = me ? me.name : 'SAYRØ';
+      const rObj = { id: 'rar_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), emoji, sender, ts: Date.now() };
+      raLastShownReactionId = rObj.id;
+      spawnFloatingRaReaction(emoji, sender);
+      const nextRa = Object.assign({}, g.readAlong, { lastReaction: rObj });
+      await pushReadAlongState(groupId, nextRa);
+    }
+
+    function renderReadAlongTheaterShellHTML(groupId, ra, raKey, isAr) {
+      const me = getActiveUser();
+      const isHost = Boolean(me && ra && ra.hostUid === me.uid);
+      const hostOnly = Boolean(ra.hostOnly);
+      return `
+        <div id="ra-theater-shell" data-ra-key="${escapeHTML(raKey)}" class="shrink-0 border-b border-white/15 bg-[#07080d]">
+          <div class="px-3 py-2 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-sky-600/20 via-[#12141c] to-violet-600/20 border-b border-white/[0.08]">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse shrink-0"></span>
+              <div class="min-w-0">
+                <p class="text-[11px] font-extrabold text-white truncate">📖 ${escapeHTML(ra.mangaTitle || 'Read-Along')} — ${t('chapter')} ${escapeHTML(ra.chapterNumber || 1)}</p>
+                <p id="ra-sync-status" class="text-[10px] text-zinc-400 truncate">${isAr ? `بواسطة ${escapeHTML(ra.hostName || '')} • ${hostOnly ? '🔒 تحكم المضيف' : 'متزامن'}` : `Hosted by ${escapeHTML(ra.hostName || '')} • ${hostOnly ? '🔒 Host Control' : 'Synced'}`}</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0 text-[10px]">
+              <button type="button" onclick="stepReadAlongPage('${escapeHTML(groupId)}', -1)" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-extrabold active:scale-95">‹</button>
+              <span id="ra-page-badge" class="px-2 py-1 rounded-lg bg-sky-500/20 text-sky-200 font-extrabold font-latin">${Number(ra.page || 1)} / ${Number(ra.totalPages || 1)}</span>
+              <button type="button" onclick="stepReadAlongPage('${escapeHTML(groupId)}', 1)" class="px-2 py-1 rounded-lg accent-bg text-white font-extrabold active:scale-95">›</button>
+              ${isHost ? `<button type="button" id="ra-hostlock-btn" onclick="toggleReadAlongHostOnly('${escapeHTML(groupId)}')" class="px-2 py-1 rounded-lg border font-bold active:scale-95 ${hostOnly ? 'bg-amber-500/25 border-amber-400/50 text-amber-200' : 'bg-white/10 border-white/10 text-zinc-300'}">${hostOnly ? '🔒' : '🔓'}</button>` : ''}
+              <button type="button" onclick="toggleReadAlongTall()" title="${isAr ? 'تكبير / تصغير' : 'Resize'}" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 font-bold active:scale-95">↕</button>
+              <button type="button" id="ra-collapse-btn" onclick="toggleReadAlongCollapse()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 font-bold active:scale-95">${raCollapsed ? (isAr ? 'إظهار' : 'Show') : (isAr ? 'طيّ' : 'Hide')}</button>
+              <button type="button" onclick="endGroupReadAlong('${escapeHTML(groupId)}')" class="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 font-bold active:scale-95">✕</button>
+            </div>
+          </div>
+          <div id="ra-page-stage" class="${raCollapsed ? 'hidden' : ''} ${raTallMode ? 'is-tall' : ''}">
+            <div id="ra-page-mount" class="w-full min-h-[170px] flex items-center justify-center p-2"></div>
+            <div id="ra-reactions-layer"></div>
+          </div>
+          <div class="px-3 py-1.5 bg-[#0b0d14] border-t border-white/[0.06] flex items-center justify-between gap-2">
+            <span class="text-[10px] font-bold text-zinc-500 truncate">${isAr ? 'تفاعل حي فوق الصفحة:' : 'Live panel reactions:'}</span>
+            <div class="flex items-center gap-1 shrink-0">
+              ${WP_LIVE_REACTIONS.map(em => `<button type="button" onclick="sendReadAlongReaction('${escapeHTML(groupId)}', '${em}')" class="w-8 h-7 rounded-full bg-white/[0.06] hover:bg-white/15 active:scale-125 text-sm flex items-center justify-center transition">${em}</button>`).join('')}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    async function mountReadAlongChapter(groupId, ra) {
+      const mount = document.getElementById('ra-page-mount');
+      if (!mount || !ra || !ra.active) return;
+      const key = `${ra.mangaId}:${ra.chapterId}`;
+      if (raLoadedChapterKey !== key || !raLoadedPages.length) {
+        mount.innerHTML = `<div class="py-8 flex flex-col items-center gap-2 text-xs text-zinc-400"><div class="w-6 h-6 rounded-full border-2 border-white/20 border-t-sky-400 animate-spin"></div><span>${state.lang === 'ar' ? 'جاري تحميل صفحات الفصل...' : 'Loading chapter pages...'}</span></div>`;
+        const chapters = await idbGetChaptersByManga(ra.mangaId);
+        let ch = chapters.find(c => c.id === ra.chapterId);
+        if (ch && ch.chunked && (!ch.pages || !ch.pages.length)) {
+          const loaded = await fetchCloudChapterPages(ch.id);
+          if (loaded.length) {
+            ch = Object.assign({}, ch, { pages: loaded });
+            await idbPut('chapters', ch);
+          }
+        } else if (!ch) {
+          const loaded = await fetchCloudChapterPages(ra.chapterId);
+          if (loaded.length) ch = { id: ra.chapterId, mangaId: ra.mangaId, number: ra.chapterNumber, pages: loaded };
+        }
+        raLoadedPages = (ch && Array.isArray(ch.pages)) ? ch.pages : [];
+        raLoadedChapterKey = key;
+      }
+      renderReadAlongCurrentPage(ra);
+    }
+
+    function renderReadAlongCurrentPage(ra) {
+      const mount = document.getElementById('ra-page-mount');
+      if (!mount) return;
+      if (!raLoadedPages.length) {
+        mount.innerHTML = `<div class="py-8 px-4 text-center text-xs text-zinc-400">${state.lang === 'ar' ? 'تعذر تحميل صفحات هذا الفصل — تأكد من رفعه سحابياً' : 'Chapter pages unavailable locally or in cloud'}</div>`;
+        return;
+      }
+      const pg = Math.max(1, Math.min(raLoadedPages.length, Number(ra.page || 1)));
+      const src = sanitizeURL(raLoadedPages[pg - 1]);
+      const existingImg = document.getElementById('ra-active-img');
+      if (existingImg && existingImg.dataset.pg === String(pg)) return; // Zero flicker!
+      mount.innerHTML = src
+        ? `<img id="ra-active-img" data-pg="${pg}" src="${src}" alt="Page ${pg}" class="rounded-lg shadow-2xl" />`
+        : `<div class="py-8 text-xs text-zinc-500">Page ${pg}</div>`;
+      const stage = document.getElementById('ra-page-stage');
+      if (stage) stage.scrollTop = 0;
+      const badge = document.getElementById('ra-page-badge');
+      if (badge) badge.textContent = `${pg} / ${raLoadedPages.length}`;
+    }
+
+    function syncReadAlongRemoteState(groupId, ra) {
+      if (!ra || !ra.active) return;
+      if (ra.lastReaction && ra.lastReaction.id && ra.lastReaction.id !== raLastShownReactionId && (Date.now() - Number(ra.lastReaction.ts || 0)) < 9000) {
+        raLastShownReactionId = ra.lastReaction.id;
+        spawnFloatingRaReaction(ra.lastReaction.emoji, ra.lastReaction.sender || '');
+      }
+      const statusEl = document.getElementById('ra-sync-status');
+      if (statusEl) {
+        statusEl.textContent = state.lang === 'ar'
+          ? `بواسطة ${ra.hostName || ''} • ${ra.hostOnly ? '🔒 تحكم المضيف' : 'متزامن'}`
+          : `Hosted by ${ra.hostName || ''} • ${ra.hostOnly ? '🔒 Host Control' : 'Synced'}`;
+      }
+      const lockBtn = document.getElementById('ra-hostlock-btn');
+      if (lockBtn) lockBtn.textContent = ra.hostOnly ? '🔒' : '🔓';
+      renderReadAlongCurrentPage(ra);
+    }
+
+    // ---- B. GROUP WATCH PARTY POLL (1-Vote-Per-UID Anti-Stuffing + 1-Click Launch Winner) ----
+    let gpModalGroupId = null;
+    let gpSelectedIds = [];
+    let gpCollapsed = false;
+
+    function openGroupPollModal(groupId) {
+      gpModalGroupId = groupId;
+      gpSelectedIds = [];
+      document.getElementById('group-poll-modal')?.classList.remove('hidden');
+      lockBodyScroll();
+      renderGroupPollModal();
+    }
+
+    function closeGroupPollModal() {
+      document.getElementById('group-poll-modal')?.classList.add('hidden');
+      unlockBodyScrollIfNoneOpen();
+    }
+
+    function togglePollCandidate(animeId) {
+      if (gpSelectedIds.includes(animeId)) {
+        gpSelectedIds = gpSelectedIds.filter(x => x !== animeId);
+      } else {
+        if (gpSelectedIds.length >= 4) {
+          showToast(state.lang === 'ar' ? 'الحد الأقصى 4 خيارات للتصويت' : 'Max 4 poll options', 'danger');
+          return;
+        }
+        gpSelectedIds.push(animeId);
+      }
+      renderGroupPollModal();
+    }
+
+    function renderGroupPollModal() {
+      const body = document.getElementById('gp-modal-body');
+      if (!body) return;
+      const isAr = state.lang === 'ar';
+      const animes = getAllManga()
+        .filter(w => w.format === 'anime')
+        .sort((a, b) => (b.realChaptersCount > 0 ? 1 : 0) - (a.realChaptersCount > 0 ? 1 : 0) || (b.pop || 0) - (a.pop || 0));
+
+      body.innerHTML = `
+        <div class="space-y-2">
+          <label class="text-[11px] font-extrabold text-zinc-400 block">${isAr ? 'عنوان التصويت:' : 'Poll Question:'}</label>
+          <input id="gp-question-inp" type="text" maxlength="90" value="${isAr ? 'وش نتابع الليلة في المشاهدة الجماعية؟ 🍿' : 'What should we watch tonight? 🍿'}" class="w-full bg-[#0a0b0f] border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none" />
+        </div>
+        <div class="space-y-2">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-extrabold text-zinc-400">${isAr ? 'اختر 2 إلى 4 أنميات:' : 'Pick 2–4 Anime:'}</span>
+            <span class="accent-text font-extrabold font-latin">${gpSelectedIds.length} / 4</span>
+          </div>
+          <div class="grid grid-cols-1 gap-1.5 max-h-60 overflow-y-auto pe-1">
+            ${animes.map(a => {
+              const sel = gpSelectedIds.includes(a.id);
+              const epCnt = Number(a.realChaptersCount || 0);
+              return `
+                <button type="button" onclick="togglePollCandidate('${escapeHTML(a.id)}')" class="p-2 rounded-xl border text-start flex items-center justify-between gap-2.5 transition active:scale-[0.99] ${sel ? 'accent-soft-bg accent-border text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300 hover:border-white/25'}">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-8 h-11 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(a)}</div>
+                    <div class="min-w-0">
+                      <p class="text-xs font-extrabold truncate">${escapeHTML(loc(a.title))}</p>
+                      <p class="text-[10px] ${epCnt > 0 ? 'text-emerald-400 font-bold' : 'text-zinc-500'} font-latin">${epCnt > 0 ? `✓ ${epCnt} ${t('episodes')}` : (isAr ? 'بدون حلقات مرفوعة' : 'No episodes yet')}</p>
+                    </div>
+                  </div>
+                  <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${sel ? 'accent-bg text-white' : 'bg-white/[0.06] text-zinc-500'}">${sel ? '✓' : '+'}</span>
+                </button>`;
+            }).join('')}
+          </div>
+        </div>
+        <button type="button" onclick="launchGroupPoll()" ${gpSelectedIds.length < 2 ? 'disabled' : ''} class="w-full py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-extrabold active:scale-95 disabled:opacity-40">📊 ${isAr ? 'نشر التصويت في المجموعة' : 'Post Poll in Group'}</button>`;
+    }
+
+    async function pushGroupPollState(groupId, pollObj) {
+      if (!groupId) return;
+      if (state.groups[groupId]) state.groups[groupId].activePoll = pollObj;
+      saveState();
+      if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
+        try {
+          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groups', groupId), { activePoll: pollObj, updatedAt: Date.now() }, { merge: true });
+        } catch {}
+      }
+    }
+
+    async function launchGroupPoll() {
+      const me = getActiveUser();
+      if (!me || !gpModalGroupId || gpSelectedIds.length < 2) return;
+      const qTxt = (document.getElementById('gp-question-inp')?.value || '').trim() || (state.lang === 'ar' ? 'تصويت السهرة 🍿' : 'Watch Party Poll 🍿');
+      const all = getAllManga();
+      const options = gpSelectedIds.map(id => {
+        const w = all.find(x => x.id === id);
+        return { animeId: id, title: w ? loc(w.title) : id };
+      });
+      const pollObj = {
+        active: true,
+        id: 'poll_' + Date.now(),
+        question: qTxt,
+        options,
+        votes: {},
+        creatorUid: me.uid,
+        creatorName: me.name,
+        createdAt: Date.now()
+      };
+      gpCollapsed = false;
+      const gId = gpModalGroupId;
+      closeGroupPollModal();
+      await pushGroupPollState(gId, pollObj);
+      await sendSocialMessage(null, {
+        roomType: 'group',
+        roomId: gId,
+        text: `📊 ${qTxt}`
+      });
+      if (isSocialHubOpen()) renderSocialHubBody();
+    }
+
+    async function voteGroupPoll(groupId, optionIdx) {
+      const me = getActiveUser();
+      const g = state.groups[groupId];
+      if (!me || !g || !g.activePoll || !g.activePoll.active) return;
+      const votes = Object.assign({}, g.activePoll.votes || {});
+      votes[me.uid] = Number(optionIdx); // Strictly 1 vote per UID!
+      const nextPoll = Object.assign({}, g.activePoll, { votes });
+      await pushGroupPollState(groupId, nextPoll);
+      const slot = document.getElementById('sh-group-poll-slot');
+      if (slot) slot.innerHTML = renderGroupPollCardHTML(groupId, nextPoll, state.lang === 'ar');
+    }
+
+    async function closeGroupPoll(groupId) {
+      await pushGroupPollState(groupId, { active: false, updatedAt: Date.now() });
+      const slot = document.getElementById('sh-group-poll-slot');
+      if (slot) slot.innerHTML = '';
+    }
+
+    function toggleGroupPollCollapse(groupId) {
+      gpCollapsed = !gpCollapsed;
+      const g = state.groups[groupId];
+      const slot = document.getElementById('sh-group-poll-slot');
+      if (slot && g && g.activePoll) slot.innerHTML = renderGroupPollCardHTML(groupId, g.activePoll, state.lang === 'ar');
+    }
+
+    async function launchWinningPollAnime(groupId) {
+      const g = state.groups[groupId];
+      if (!g || !g.activePoll || !g.activePoll.active) return;
+      const opts = g.activePoll.options || [];
+      const votes = g.activePoll.votes || {};
+      const counts = opts.map((_, i) => Object.values(votes).filter(v => Number(v) === i).length);
+      let winIdx = 0;
+      for (let i = 1; i < counts.length; i++) { if (counts[i] > counts[winIdx]) winIdx = i; }
+      const winner = opts[winIdx];
+      if (!winner) return;
+      const eps = ((state.animeEpisodes && state.animeEpisodes[winner.animeId]) || []).slice().sort((a, b) => Number(a.number) - Number(b.number));
+      if (!eps.length) {
+        showToast(state.lang === 'ar' ? `الفائز «${winner.title}» لا يحتوي على حلقات مرفوعة بعد` : `Winner "${winner.title}" has no episodes uploaded yet`, 'danger');
+        return;
+      }
+      await closeGroupPoll(groupId);
+      if (eps.length === 1) {
+        await launchGroupWatchParty(groupId, winner.animeId, eps[0].id);
+      } else {
+        openWatchPartyPicker(groupId);
+        selectWatchPartyAnime(winner.animeId);
+      }
+    }
+
+    function renderGroupPollCardHTML(groupId, poll, isAr) {
+      if (!poll || !poll.active) return '';
+      const me = getActiveUser();
+      const myVote = (me && poll.votes && poll.votes[me.uid] !== undefined) ? Number(poll.votes[me.uid]) : -1;
+      const opts = Array.isArray(poll.options) ? poll.options : [];
+      const allVotes = Object.values(poll.votes || {});
+      const totalVotes = allVotes.length;
+      const counts = opts.map((_, i) => allVotes.filter(v => Number(v) === i).length);
+      const maxVotes = Math.max(0, ...counts);
+
+      return `
+        <div class="px-3 py-2.5 bg-[#0e111b] border-b border-white/10 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-sm shrink-0">📊</span>
+              <div class="min-w-0">
+                <p class="text-[11.5px] font-extrabold text-white truncate">${escapeHTML(poll.question || '')}</p>
+                <p class="text-[10px] text-zinc-400 font-latin">${totalVotes} ${isAr ? 'صوت' : 'votes'} • ${escapeHTML(poll.creatorName || '')}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 shrink-0 text-[10px]">
+              ${totalVotes > 0 ? `<button type="button" onclick="launchWinningPollAnime('${escapeHTML(groupId)}')" class="px-2.5 py-1 rounded-lg accent-bg text-white font-extrabold active:scale-95">🎬 ${isAr ? 'تشغيل الفائز' : 'Play Winner'}</button>` : ''}
+              <button type="button" onclick="toggleGroupPollCollapse('${escapeHTML(groupId)}')" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 font-bold">${gpCollapsed ? (isAr ? 'فتح' : 'Open') : (isAr ? 'طيّ' : 'Hide')}</button>
+              <button type="button" onclick="closeGroupPoll('${escapeHTML(groupId)}')" class="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-300 font-bold">✕</button>
+            </div>
+          </div>
+          ${gpCollapsed ? '' : `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              ${opts.map((opt, idx) => {
+                const c = counts[idx] || 0;
+                const pct = totalVotes ? Math.round((c / totalVotes) * 100) : 0;
+                const picked = myVote === idx;
+                const leading = maxVotes > 0 && c === maxVotes;
+                return `
+                  <button type="button" onclick="voteGroupPoll('${escapeHTML(groupId)}', ${idx})" class="poll-opt-btn w-full px-3 py-2 rounded-xl border text-start flex items-center justify-between gap-2 active:scale-[0.99] ${picked ? 'border-white/40 bg-[#181c2b]' : 'border-white/10 bg-[#121521] hover:border-white/25'}">
+                    <div class="poll-opt-fill ${leading ? 'accent-soft-bg' : 'bg-white/[0.06]'}" style="width:${pct}%"></div>
+                    <span class="relative z-10 text-[11px] font-extrabold text-white truncate">${picked ? '✓ ' : ''}${escapeHTML(opt.title)}</span>
+                    <span class="relative z-10 text-[10px] font-extrabold font-latin ${leading ? 'accent-text' : 'text-zinc-400'} shrink-0">${pct}% (${c})</span>
+                  </button>`;
+              }).join('')}
+            </div>`}
+        </div>`;
+    }
+
+    // ---- C. SMART SLEEP TIMER (Drift-Free Timestamp, Pauses Both Anime & Watch Party) ----
+    let sleepTimerEndsAt = 0;
+    let sleepTimerInterval = null;
+
+    function getSleepTimerStatusLabel(isAr) {
+      if (sleepTimerEndsAt <= Date.now()) return isAr ? 'غير مفعّل' : 'Off';
+      const remSec = Math.max(0, Math.ceil((sleepTimerEndsAt - Date.now()) / 1000));
+      const m = Math.floor(remSec / 60);
+      const s = remSec % 60;
+      const clock = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      return isAr ? `سيتوقف التشغيل خلال ${clock}` : `Pausing playback in ${clock}`;
+    }
+
+    function setSleepTimer(minutes) {
+      clearInterval(sleepTimerInterval);
+      sleepTimerInterval = null;
+      const mins = Number(minutes) || 0;
+      if (mins <= 0) {
+        sleepTimerEndsAt = 0;
+        showToast(state.lang === 'ar' ? 'تم إلغاء مؤقّت النوم' : 'Sleep timer cancelled');
+      } else {
+        sleepTimerEndsAt = Date.now() + mins * 60 * 1000;
+        showToast(state.lang === 'ar' ? `🌙 تم ضبط مؤقّت النوم على ${mins} دقيقة` : `🌙 Sleep timer set for ${mins} min`);
+        sleepTimerInterval = setInterval(checkSleepTimerTick, 1000);
+      }
+      const psEl = document.getElementById('ps-sleep-status');
+      if (psEl) psEl.textContent = getSleepTimerStatusLabel(state.lang === 'ar');
+      if (!document.getElementById('ap-settings-panel')?.classList.contains('hidden')) renderAnimePlayerSettingsPanel();
+      if (!document.getElementById('profile-settings-overlay')?.classList.contains('hidden')) renderProfileSettingsMenu();
+    }
+
+    function cycleQuickSleepTimer() {
+      const remMin = sleepTimerEndsAt > Date.now() ? Math.ceil((sleepTimerEndsAt - Date.now()) / 60000) : 0;
+      if (remMin <= 0) setSleepTimer(30);
+      else if (remMin <= 30) setSleepTimer(60);
+      else setSleepTimer(0);
+      if (isSocialHubOpen() && activeChatType === 'group') renderSocialHubBody();
+    }
+
+    function checkSleepTimerTick() {
+      if (sleepTimerEndsAt <= 0) { clearInterval(sleepTimerInterval); sleepTimerInterval = null; return; }
+      const psEl = document.getElementById('ps-sleep-status');
+      if (psEl) psEl.textContent = getSleepTimerStatusLabel(state.lang === 'ar');
+      if (Date.now() >= sleepTimerEndsAt) {
+        sleepTimerEndsAt = 0;
+        clearInterval(sleepTimerInterval);
+        sleepTimerInterval = null;
+        try { if (animePlayer.videoEl && !animePlayer.videoEl.paused) animePlayer.videoEl.pause(); } catch {}
+        try { if (wpVideoEl && !wpVideoEl.paused) wpVideoEl.pause(); } catch {}
+        cancelNextEpisodeCountdown();
+        showToast(state.lang === 'ar' ? '🌙 انتهى مؤقّت النوم — تم إيقاف التشغيل تلقائياً. تصبح على خير!' : '🌙 Sleep timer finished — playback paused.');
+        if (!document.getElementById('ap-settings-panel')?.classList.contains('hidden')) renderAnimePlayerSettingsPanel();
+        if (!document.getElementById('profile-settings-overlay')?.classList.contains('hidden')) renderProfileSettingsMenu();
+      }
+    }
+
+    // ---- D. WEEKLY AIRING SCHEDULE & RELEASE REMINDERS ----
+    const DEFAULT_AIRING_SCHEDULE = [
+      { workId: 'one-piece', day: 0, time: '09:00', noteAr: 'فصل جديد أسبوعياً', noteEn: 'Weekly new chapter' },
+      { workId: 'chainsaw-man', day: 2, time: '18:00', noteAr: 'فصل جديد الثلاثاء', noteEn: 'Tuesday release' },
+      { workId: 'omniscient-reader', day: 3, time: '17:00', noteAr: 'فصل مانهوا أسبوعي', noteEn: 'Weekly Manhwa update' },
+      { workId: 'anime-solo-s2', day: 6, time: '19:30', noteAr: 'حلقة السبت', noteEn: 'Saturday episode' },
+      { workId: 'tower-of-god', day: 1, time: '16:00', noteAr: 'فصل الاثنين', noteEn: 'Monday update' },
+      { workId: 'eleceed', day: 2, time: '16:00', noteAr: 'فصل الثلاثاء', noteEn: 'Tuesday update' },
+      { workId: 'tbate', day: 5, time: '20:00', noteAr: 'فصل الجمعة', noteEn: 'Friday release' },
+      { workId: 'kingdom', day: 4, time: '15:00', noteAr: 'فصل الخميس', noteEn: 'Thursday chapter' }
+    ];
+
+    const WEEK_DAYS_META = [
+      { d: 6, ar: 'السبت', en: 'Sat' },
+      { d: 0, ar: 'الأحد', en: 'Sun' },
+      { d: 1, ar: 'الاثنين', en: 'Mon' },
+      { d: 2, ar: 'الثلاثاء', en: 'Tue' },
+      { d: 3, ar: 'الأربعاء', en: 'Wed' },
+      { d: 4, ar: 'الخميس', en: 'Thu' },
+      { d: 5, ar: 'الجمعة', en: 'Fri' }
+    ];
+
+    let selectedScheduleDay = new Date().getDay();
+
+    function getActiveAiringSchedule() {
+      return (Array.isArray(state.airingSchedule) && state.airingSchedule.length)
+        ? state.airingSchedule
+        : DEFAULT_AIRING_SCHEDULE;
+    }
+
+    function computeReleaseCountdownLabel(dayNum, timeStr, isAr) {
+      const now = new Date();
+      const [hh, mm] = String(timeStr || '18:00').split(':').map(n => Number(n) || 0);
+      const target = new Date(now);
+      let diffDays = (Number(dayNum) - now.getDay() + 7) % 7;
+      target.setDate(now.getDate() + diffDays);
+      target.setHours(hh, mm, 0, 0);
+      if (target.getTime() <= now.getTime()) {
+        if (diffDays === 0) return isAr ? '🔥 صدر اليوم!' : '🔥 Out Today!';
+        target.setDate(target.getDate() + 7);
+      }
+      const diffMs = target.getTime() - now.getTime();
+      const d = Math.floor(diffMs / 86400000);
+      const h = Math.floor((diffMs % 86400000) / 3600000);
+      const m = Math.floor((diffMs % 3600000) / 60000);
+      if (d === 0 && h === 0) return isAr ? `بعد ${m} د` : `in ${m}m`;
+      if (d === 0) return isAr ? `بعد ${h} س ${m} د` : `in ${h}h ${m}m`;
+      return isAr ? `بعد ${d} ي ${h} س` : `in ${d}d ${h}h`;
+    }
+
+    function openScheduleModal() {
+      selectedScheduleDay = new Date().getDay();
+      document.getElementById('schedule-modal')?.classList.remove('hidden');
+      lockBodyScroll();
+      renderScheduleModal();
+    }
+
+    function closeScheduleModal() {
+      document.getElementById('schedule-modal')?.classList.add('hidden');
+      unlockBodyScrollIfNoneOpen();
+    }
+
+    function setScheduleDayTab(dayNum) {
+      selectedScheduleDay = Number(dayNum);
+      renderScheduleModal();
+    }
+
+    function toggleAiringReminder(workId) {
+      if (!state.airingReminders) state.airingReminders = {};
+      if (state.airingReminders[workId]) {
+        delete state.airingReminders[workId];
+        showToast(state.lang === 'ar' ? 'تم إلغاء التذكير' : 'Reminder removed');
+      } else {
+        state.airingReminders[workId] = true;
+        showToast(state.lang === 'ar' ? '🔔 سيتم تذكيرك فور يوم صدور الحلقة/الفصل' : '🔔 Release reminder enabled');
+      }
+      saveState(); syncUserCloudProfile();
+      renderScheduleModal();
+    }
+
+    function checkDailyAiringReminders() {
+      const todayKey = getTodayKey();
+      const todayDay = new Date().getDay();
+      const list = getActiveAiringSchedule().filter(item => Number(item.day) === todayDay);
+      const all = getAllManga();
+      if (!state.airingRemindedToday) state.airingRemindedToday = {};
+      list.forEach(item => {
+        if (!state.airingReminders || !state.airingReminders[item.workId]) return;
+        const dedupeKey = `${todayKey}_${item.workId}`;
+        if (state.airingRemindedToday[dedupeKey]) return;
+        const w = all.find(x => x.id === item.workId);
+        if (!w) return;
+        state.airingRemindedToday[dedupeKey] = true;
+        pushNotification({
+          id: 'notif_rem_' + dedupeKey,
+          kind: 'release',
+          icon: '🔔',
+          titleAr: `موعد صدور اليوم: ${loc(w.title, 'ar')}`,
+          titleEn: `Releasing Today: ${loc(w.title, 'en')}`,
+          bodyAr: `${item.noteAr || 'إصدار أسبوعي جديد'} • الساعة ${item.time || '18:00'}`,
+          bodyEn: `${item.noteEn || 'Weekly release'} • at ${item.time || '18:00'}`,
+          workId: w.id
+        });
+      });
+    }
+
+    function ownerAddScheduleItem() {
+      if (!isCloudOwner()) return;
+      const wId = document.getElementById('sch-owner-work')?.value;
+      const day = Number(document.getElementById('sch-owner-day')?.value);
+      const time = (document.getElementById('sch-owner-time')?.value || '18:00').trim();
+      if (!wId) return;
+      const cur = getActiveAiringSchedule().filter(x => x.workId !== wId);
+      cur.push({ workId: wId, day, time, noteAr: 'تحديث أسبوعي', noteEn: 'Weekly update' });
+      state.airingSchedule = cur;
+      saveState(); scheduleOwnerCatalogSync();
+      renderScheduleModal();
+      showToast(state.lang === 'ar' ? '✓ تمت الإضافة لجدول الإصدارات ومزامنتها' : '✓ Added to schedule & synced');
+    }
+
+    function ownerRemoveScheduleItem(workId) {
+      if (!isCloudOwner()) return;
+      state.airingSchedule = getActiveAiringSchedule().filter(x => x.workId !== workId);
+      saveState(); scheduleOwnerCatalogSync();
+      renderScheduleModal();
+    }
+
+    function renderScheduleModal() {
+      const body = document.getElementById('schedule-modal-body');
+      if (!body) return;
+      const isAr = state.lang === 'ar';
+      const todayDay = new Date().getDay();
+      const all = getAllManga();
+      const schedule = getActiveAiringSchedule();
+      const dayItems = schedule.filter(x => Number(x.day) === selectedScheduleDay);
+
+      body.innerHTML = `
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+          ${WEEK_DAYS_META.map(dm => {
+            const active = dm.d === selectedScheduleDay;
+            const isToday = dm.d === todayDay;
+            const cnt = schedule.filter(x => Number(x.day) === dm.d).length;
+            return `
+              <button type="button" onclick="setScheduleDayTab(${dm.d})" class="px-3 py-2 rounded-xl text-xs font-extrabold border shrink-0 transition active:scale-95 ${active ? 'accent-bg border-transparent text-white shadow' : 'bg-[#0a0b0f] border-white/10 text-zinc-300 hover:border-white/25'}">
+                <span>${isAr ? dm.ar : dm.en}</span>
+                ${isToday ? '<span class="ms-1 text-[9px] px-1 rounded bg-white/20">•</span>' : ''}
+                ${cnt ? `<span class="ms-1 text-[10px] opacity-80 font-latin">(${cnt})</span>` : ''}
+              </button>`;
+          }).join('')}
+        </div>
+
+        ${dayItems.length ? `
+          <div class="space-y-2.5">
+            ${dayItems.map(item => {
+              const w = all.find(x => x.id === item.workId);
+              if (!w) return '';
+              const remOn = Boolean(state.airingReminders && state.airingReminders[w.id]);
+              const cd = computeReleaseCountdownLabel(item.day, item.time, isAr);
+              return `
+                <div class="manga-card rounded-2xl p-3 flex items-center justify-between gap-3">
+                  <div onclick="closeScheduleModal();openDetailModal('${escapeHTML(w.id)}')" class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer">
+                    <div class="w-11 h-16 rounded-xl overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(w)}</div>
+                    <div class="min-w-0">
+                      <h4 class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHTML(loc(w.title))}</h4>
+                      <p class="text-[11px] text-zinc-400 truncate mt-0.5">${escapeHTML(isAr ? (item.noteAr || 'إصدار أسبوعي') : (item.noteEn || 'Weekly release'))} • <span class="font-latin text-zinc-300">${escapeHTML(item.time || '18:00')}</span></p>
+                      <span class="inline-block mt-1 px-2 py-0.5 rounded-md accent-soft-bg accent-text text-[10px] font-extrabold">${escapeHTML(cd)}</span>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="toggleAiringReminder('${escapeHTML(w.id)}')" class="px-3 py-1.5 rounded-xl border text-[11px] font-extrabold active:scale-95 transition ${remOn ? 'bg-amber-500/20 border-amber-400/50 text-amber-200' : 'bg-[#0a0b0f] border-white/15 text-zinc-300 hover:text-white'}">${remOn ? (isAr ? '🔔 مُذكَّر' : '🔔 On') : (isAr ? '🔔 ذكّرني' : '🔔 Remind')}</button>
+                    ${isCloudOwner() ? `<button type="button" onclick="ownerRemoveScheduleItem('${escapeHTML(w.id)}')" class="w-7 h-7 rounded-lg bg-rose-500/15 text-rose-300 text-xs font-bold">✕</button>` : ''}
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>` : `
+          <div class="surface-panel rounded-2xl p-10 text-center space-y-2">
+            <p class="text-2xl">🌙</p>
+            <p class="text-xs font-bold text-zinc-300">${isAr ? 'لا توجد إصدارات مجدولة في هذا اليوم حالياً' : 'No scheduled releases on this day'}</p>
+          </div>`}
+
+        ${isCloudOwner() ? `
+          <div class="p-3.5 rounded-2xl bg-[#0a0b0f] border border-amber-500/25 space-y-2.5">
+            <p class="text-[11px] font-extrabold text-amber-300">👑 ${isAr ? 'إضافة عمل إلى جدول الإصدارات (يتزامن للجميع):' : 'Owner: Add work to schedule:'}</p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <select id="sch-owner-work" class="bg-[#12141c] border border-white/10 rounded-xl px-2.5 py-2 text-xs text-white">
+                ${all.map(w => `<option value="${escapeHTML(w.id)}">${escapeHTML(loc(w.title))}</option>`).join('')}
+              </select>
+              <select id="sch-owner-day" class="bg-[#12141c] border border-white/10 rounded-xl px-2.5 py-2 text-xs text-white">
+                ${WEEK_DAYS_META.map(dm => `<option value="${dm.d}"${dm.d === selectedScheduleDay ? ' selected' : ''}>${isAr ? dm.ar : dm.en}</option>`).join('')}
+              </select>
+              <div class="flex gap-1.5">
+                <input id="sch-owner-time" type="time" value="19:00" class="flex-1 bg-[#12141c] border border-white/10 rounded-xl px-2 py-2 text-xs text-white font-latin" />
+                <button type="button" onclick="ownerAddScheduleItem()" class="px-3 py-2 rounded-xl accent-bg text-white text-xs font-extrabold shrink-0">+</button>
+              </div>
+            </div>
+          </div>` : ''}`;
+    }
+
+    // ---- E. SAYRØ LEADERBOARD & GROUP TASTE COMPARISON ----
+    let lbActiveTab = 'xp'; // 'xp' | 'streak' | 'works'
+
+    function openLeaderboardModal(tab = 'xp') {
+      lbActiveTab = tab;
+      document.getElementById('leaderboard-modal')?.classList.remove('hidden');
+      lockBodyScroll();
+      renderLeaderboardModal();
+    }
+
+    function closeLeaderboardModal() {
+      document.getElementById('leaderboard-modal')?.classList.add('hidden');
+      unlockBodyScrollIfNoneOpen();
+    }
+
+    function setLeaderboardTab(tab) {
+      lbActiveTab = tab;
+      renderLeaderboardModal();
+    }
+
+    function renderLeaderboardModal() {
+      const body = document.getElementById('leaderboard-modal-body');
+      if (!body) return;
+      const isAr = state.lang === 'ar';
+      const me = getActiveUser();
+      const myStats = getUserStats();
+      const myProf = state.userProfile || {};
+
+      // Merge synced publicUsers with active user's fresh local stats
+      const usersMap = new Map(Object.entries(state.publicUsers || {}).map(([k, v]) => [k, Object.assign({}, v)]));
+      if (me && me.uid) {
+        usersMap.set(me.uid, Object.assign({}, usersMap.get(me.uid) || {}, {
+          uid: me.uid,
+          name: me.name,
+          username: myProf.username || '',
+          avatarUrl: sanitizeURL(myProf.avatarUrl || ''),
+          avatarEmoji: myProf.avatarEmoji || '⚡',
+          avatarBg: myProf.avatarBg || '#e11d48',
+          isOwner: isOwnerUser(),
+          xp: myStats.xp,
+          rank: myStats.rank,
+          dailyGuessStreak: Number((state.dailyGuess && state.dailyGuess.streak) || 0),
+          dailyGuessBest: Number((state.dailyGuess && state.dailyGuess.bestStreak) || 0),
+          dailyGuessWins: Number((state.dailyGuess && state.dailyGuess.wins) || 0)
+        }));
+      }
+      const allUsers = Array.from(usersMap.values());
+      const medals = ['🥇', '🥈', '🥉'];
+
+      let listHTML = '';
+      if (lbActiveTab === 'works') {
+        const topWorks = getAllManga()
+          .slice()
+          .sort((a, b) => (b.sayroAvg || b.malScore || 0) - (a.sayroAvg || a.malScore || 0) || (b.sayroCount || 0) - (a.sayroCount || 0))
+          .slice(0, 15);
+        listHTML = topWorks.map((w, i) => `
+          <div onclick="closeLeaderboardModal();openDetailModal('${escapeHTML(w.id)}')" class="p-2.5 rounded-2xl bg-[#0e1017] hover:bg-[#161925] border border-white/[0.07] flex items-center justify-between gap-3 cursor-pointer transition">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-7 text-center text-sm font-black font-latin shrink-0 ${i < 3 ? 'text-amber-300' : 'text-zinc-500'}">${medals[i] || (i + 1)}</span>
+              <div class="w-9 h-12 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(w)}</div>
+              <div class="min-w-0">
+                <h4 class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHTML(loc(w.title))}</h4>
+                <p class="text-[10px] text-zinc-400 truncate">${w.format === 'anime' ? (isAr ? 'أنمي' : 'Anime') : (w.format === 'manhwa' ? (isAr ? 'مانهوا' : 'Manhwa') : (isAr ? 'مانجا' : 'Manga'))} • ${w.sayroCount ? `${w.sayroCount} ${t('voters')}` : 'MAL'}</p>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-black font-latin shrink-0">★ ${w.sayroCount ? w.sayroAvg : w.malScore}</span>
+          </div>`).join('');
+      } else if (lbActiveTab === 'streak') {
+        const ranked = allUsers.slice().sort((a, b) => Number(b.dailyGuessBest || 0) - Number(a.dailyGuessBest || 0) || Number(b.dailyGuessWins || 0) - Number(a.dailyGuessWins || 0)).slice(0, 20);
+        listHTML = ranked.length ? ranked.map((u, i) => `
+          <div onclick="closeLeaderboardModal();openPublicProfile('${escapeHTML(u.uid)}')" class="p-3 rounded-2xl bg-[#0e1017] hover:bg-[#161925] border ${me && u.uid === me.uid ? 'accent-border' : 'border-white/[0.07]'} flex items-center justify-between gap-3 cursor-pointer transition">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-7 text-center text-sm font-black font-latin shrink-0">${medals[i] || (i + 1)}</span>
+              ${renderAvatarBadge('w-9 h-9', 'text-xs', u.avatarUrl, u.avatarEmoji, u.avatarBg, (u.name || 'U').charAt(0))}
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <h4 class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHTML(u.name || 'SAYRØ Reader')}</h4>
+                  ${u.isOwner ? ownerBadgeHTML() : ''}
+                </div>
+                <p class="text-[10px] text-zinc-400 font-latin">${u.username ? '@' + escapeHTML(u.username) + ' • ' : ''}${Number(u.dailyGuessWins || 0)} ${isAr ? 'فوز' : 'wins'}</p>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-black font-latin shrink-0">🔥 ${Number(u.dailyGuessBest || 0)}</span>
+          </div>`).join('') : `<p class="text-xs text-zinc-500 text-center py-8">${isAr ? 'العب تحدي اليوم لتتصدر القائمة!' : 'Play Daily Guess to claim #1!'}</p>`;
+      } else {
+        const ranked = allUsers.slice().sort((a, b) => Number(b.xp || 0) - Number(a.xp || 0)).slice(0, 20);
+        listHTML = ranked.map((u, i) => `
+          <div onclick="closeLeaderboardModal();openPublicProfile('${escapeHTML(u.uid)}')" class="p-3 rounded-2xl bg-[#0e1017] hover:bg-[#161925] border ${me && u.uid === me.uid ? 'accent-border' : 'border-white/[0.07]'} flex items-center justify-between gap-3 cursor-pointer transition">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-7 text-center text-sm font-black font-latin shrink-0">${medals[i] || (i + 1)}</span>
+              ${renderAvatarBadge('w-9 h-9', 'text-xs', u.avatarUrl, u.avatarEmoji, u.avatarBg, (u.name || 'U').charAt(0))}
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <h4 class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHTML(u.name || 'SAYRØ Reader')}</h4>
+                  ${u.isOwner ? ownerBadgeHTML() : ''}
+                </div>
+                <p class="text-[10px] text-zinc-400 truncate">${u.rank ? `${u.rank.icon || '⚡'} ${escapeHTML(u.rank[state.lang] || '')}` : ''}${u.username ? ` • @${escapeHTML(u.username)}` : ''}</p>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-xl accent-soft-bg accent-text text-xs font-black font-latin shrink-0">${Number(u.xp || 0)} XP</span>
+          </div>`).join('');
+      }
+
+      body.innerHTML = `
+        <div class="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#0a0b0f] border border-white/10">
+          <button type="button" onclick="setLeaderboardTab('xp')" class="py-2 rounded-xl text-[11px] font-extrabold transition ${lbActiveTab === 'xp' ? 'accent-bg text-white shadow' : 'text-zinc-400 hover:text-white'}">⚡ ${isAr ? 'أعلى XP' : 'Top XP'}</button>
+          <button type="button" onclick="setLeaderboardTab('streak')" class="py-2 rounded-xl text-[11px] font-extrabold transition ${lbActiveTab === 'streak' ? 'accent-bg text-white shadow' : 'text-zinc-400 hover:text-white'}">🎯 ${isAr ? 'تحدي اليوم' : 'Streaks'}</button>
+          <button type="button" onclick="setLeaderboardTab('works')" class="py-2 rounded-xl text-[11px] font-extrabold transition ${lbActiveTab === 'works' ? 'accent-bg text-white shadow' : 'text-zinc-400 hover:text-white'}">⭐ ${isAr ? 'الأعمال' : 'Top Works'}</button>
+        </div>
+        <div class="space-y-2">${listHTML}</div>`;
+    }
+
+    function openGroupTasteModal(groupId) {
+      const g = state.groups[groupId];
+      if (!g) return;
+      document.getElementById('group-taste-modal')?.classList.remove('hidden');
+      lockBodyScroll();
+      const body = document.getElementById('gt-modal-body');
+      if (!body) return;
+      const isAr = state.lang === 'ar';
+      const allWorks = getAllManga();
+      const members = Array.from(new Set((g.members || []).concat(g.ownerUid ? [g.ownerUid] : [])));
+      const genreCounts = {};
+      const workCounts = {};
+      let publicMembersCount = 0;
+
+      members.forEach(uid => {
+        const rec = (state.publicUsers || {})[uid];
+        if (!rec || rec.isPrivate) return; // Strictly respect Private Accounts!
+        publicMembersCount++;
+        (rec.favoriteGenres || []).forEach(gk => { genreCounts[gk] = (genreCounts[gk] || 0) + 1; });
+        (rec.publicLibrary || []).forEach(ent => {
+          if (ent && ent.id) workCounts[ent.id] = (workCounts[ent.id] || 0) + 1;
+        });
+      });
+
+      const topGenres = Object.entries(genreCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      const sharedWorks = Object.entries(workCounts)
+        .filter(([, cnt]) => cnt >= Math.min(2, Math.max(1, publicMembersCount)))
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(([id, cnt]) => ({ w: allWorks.find(x => x.id === id), cnt }))
+        .filter(x => x.w);
+
+      const harmonyPct = publicMembersCount < 2
+        ? (publicMembersCount === 1 ? 100 : 0)
+        : Math.min(99, Math.round(52 + (topGenres[0] ? (topGenres[0][1] / publicMembersCount) * 32 : 0) + Math.min(15, sharedWorks.length * 4)));
+
+      body.innerHTML = `
+        <div class="p-4 rounded-2xl bg-gradient-to-br from-rose-500/15 via-[#12141c] to-violet-500/15 border border-white/10 flex items-center justify-between gap-3">
+          <div>
+            <p class="text-[11px] font-bold text-zinc-400">${escapeHTML(g.name)} (${members.length} 👤)</p>
+            <h4 class="text-base font-extrabold text-white mt-0.5">${isAr ? 'انسجام ذوق المجموعة' : 'Group Taste Harmony'}</h4>
+            <p class="text-[10px] text-zinc-400 mt-0.5">${isAr ? 'يُحسب فقط من الحسابات العامة احتراماً للخصوصية' : 'Computed from public profiles only'}</p>
+          </div>
+          <div class="w-16 h-16 rounded-2xl accent-soft-bg border accent-border/40 flex flex-col items-center justify-center shrink-0">
+            <span class="text-xl font-black accent-text font-latin">${harmonyPct}%</span>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <h5 class="text-xs font-extrabold text-zinc-300">🔥 ${isAr ? 'التصنيفات المفضلة للمجموعة:' : 'Group Top Genres:'}</h5>
+          ${topGenres.length ? `<div class="flex flex-wrap gap-1.5">${topGenres.map(([gk, cnt]) => `<span class="px-3 py-1 rounded-full bg-white/[0.06] border border-white/10 text-xs font-bold text-white">${escapeHTML(genreLabel(gk))} <span class="accent-text font-latin ms-1">(${cnt})</span></span>`).join('')}</div>` : `<p class="text-xs text-zinc-500">${isAr ? 'لا توجد تصنيفات عامة كافية بعد.' : 'Not enough public genre data yet.'}</p>`}
+        </div>
+
+        <div class="space-y-2">
+          <h5 class="text-xs font-extrabold text-zinc-300">📚 ${isAr ? 'أعمال مشتركة بين الأعضاء:' : 'Shared Works Among Members:'}</h5>
+          ${sharedWorks.length ? `
+            <div class="grid grid-cols-3 gap-2">
+              ${sharedWorks.map(({ w, cnt }) => `
+                <div onclick="closeGroupTasteModal();closeSocialHub();openDetailModal('${escapeHTML(w.id)}')" class="cursor-pointer group space-y-1">
+                  <div class="relative aspect-[5/7] rounded-xl overflow-hidden border border-white/10">
+                    ${renderCoverMedia(w)}
+                    <span class="absolute top-1 end-1 px-1.5 py-0.5 rounded bg-black/80 text-[9.5px] font-extrabold text-amber-300 font-latin">${cnt} 👤</span>
+                  </div>
+                  <p class="text-[10px] font-bold text-zinc-200 truncate text-center">${escapeHTML(loc(w.title))}</p>
+                </div>`).join('')}
+            </div>` : `<p class="text-xs text-zinc-500">${isAr ? 'أضيفوا أعمالكم المفضلة لمكتباتكم لتظهر المشتركات هنا!' : 'Add works to your libraries to discover shared picks!'}</p>`}
+        </div>`;
+    }
+
+    function closeGroupTasteModal() {
+      document.getElementById('group-taste-modal')?.classList.add('hidden');
+      unlockBodyScrollIfNoneOpen();
+    }
+
+    function renderHomeQuickCommunityStripHTML() {
+      const isAr = state.lang === 'ar';
+      const todayCount = getActiveAiringSchedule().filter(x => Number(x.day) === new Date().getDay()).length;
+      return `
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" onclick="openScheduleModal()" class="surface-panel hover:border-white/25 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-start active:scale-[0.98] transition">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-500/30 text-sky-300 flex items-center justify-center text-sm shrink-0">📅</span>
+              <div class="min-w-0">
+                <p class="text-xs font-extrabold text-white truncate">${isAr ? 'جدول الإصدارات' : 'Airing Schedule'}</p>
+                <p class="text-[10px] text-zinc-400 truncate">${todayCount ? (isAr ? `${todayCount} إصدار اليوم` : `${todayCount} out today`) : (isAr ? 'المواعيد الأسبوعية' : 'Weekly calendar')}</p>
+              </div>
+            </div>
+            <span class="text-zinc-500 text-xs shrink-0">↗</span>
+          </button>
+          <button type="button" onclick="openLeaderboardModal('xp')" class="surface-panel hover:border-white/25 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-start active:scale-[0.98] transition">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-8 h-8 rounded-xl bg-violet-500/15 border border-violet-500/30 text-violet-300 flex items-center justify-center text-sm shrink-0">🏆</span>
+              <div class="min-w-0">
+                <p class="text-xs font-extrabold text-white truncate">${isAr ? 'لوحة المتصدرين' : 'Leaderboard'}</p>
+                <p class="text-[10px] text-zinc-400 truncate">${isAr ? 'نجوم XP والتحدي' : 'Top XP & Streaks'}</p>
+              </div>
+            </div>
+            <span class="text-zinc-500 text-xs shrink-0">↗</span>
+          </button>
+        </div>`;
+    }
+
+    async function testOwnerProxyUrl() {
+      saveOwnerGeminiSettings();
+      const pUrl = sanitizeURL((state.geminiProxyUrl || '').trim());
+      const out = document.getElementById('owner-gemini-test-out');
+      if (!pUrl) {
+        if (out) out.textContent = state.lang === 'ar' ? '❌ أدخل رابط Cloudflare Worker أولاً' : '❌ Enter Worker URL first';
+        return;
+      }
+      if (out) out.textContent = state.lang === 'ar' ? '⏳ جاري اختبار اتصال Worker...' : '⏳ Testing Worker...';
+      try {
+        const res = await fetch(pUrl, { method: 'GET' });
+        if (res.ok) {
+          if (out) out.textContent = state.lang === 'ar' ? '✅ الوسيط متصل وشغّال بنجاح! مفتاحك محمي بالكامل 🛡️' : '✅ Worker online & secured! 🛡️';
+        } else {
+          if (out) out.textContent = `⚠️ HTTP ${res.status}`;
+        }
+      } catch {
+        if (out) out.textContent = state.lang === 'ar' ? '❌ تعذر الاتصال بالوسيط — تحقق من الرابط و CORS' : '❌ Failed to reach Worker — check URL & CORS';
+      }
     }
 
     // -----------------------------------------------------------------------
@@ -12856,6 +14126,7 @@ ${squares}`;
 
       window.addEventListener('hashchange', () => {
         handleDeepLinkHash(location.hash);
+    setTimeout(checkDailyAiringReminders, 1200);
       });
 
       if ('serviceWorker' in navigator && /^https?:/i.test(location.protocol)) {
