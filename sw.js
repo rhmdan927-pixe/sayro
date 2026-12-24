@@ -1,5 +1,5 @@
-/* SAYRØ / سايرو — Smart PWA Service Worker (v35) */
-const CACHE_VERSION = 'sayro-pwa-v35';
+/* SAYRØ / سايرو — Smart PWA Service Worker (v36) */
+const CACHE_VERSION = 'sayro-pwa-v36';
 const CORE_ASSETS = [
   './',
   './index.html',
