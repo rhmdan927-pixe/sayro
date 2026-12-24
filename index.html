@@ -1542,12 +1542,24 @@
     function sanitizeURL(url) {
       if (!url || typeof url !== 'string') return '';
       const trimmed = url.trim();
-      if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(trimmed)) return trimmed;
+      if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) return trimmed;
       try {
         const parsed = new URL(trimmed);
-        if (parsed.protocol === 'https:' || parsed.protocol === 'http:' || parsed.protocol === 'blob:') return parsed.href;
+        if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+          if (/["'<>`\s]/.test(parsed.href)) return '';
+          return parsed.href;
+        }
+        if (parsed.protocol === 'blob:') {
+          if (!/^blob:https?:\/\/[A-Za-z0-9._~:/?#\[\]@!$&()*+,;=%-]+$/i.test(trimmed)) return '';
+          if (typeof location !== 'undefined' && location.origin && location.origin !== 'null' && !trimmed.startsWith('blob:' + location.origin + '/')) return '';
+          return trimmed;
+        }
       } catch (e) { return ''; }
       return '';
+    }
+
+    function safeAttrURL(url) {
+      return escapeHTML(sanitizeURL(url));
     }
 
     function fallbackHashHex(str) {
@@ -2480,7 +2492,7 @@
           <p class="text-[10px] text-zinc-500 truncate pt-1.5 border-t border-white/[0.06]">${escapeHTML(loc(manga.author))}</p>
         </div>`;
       if (safeUrl) {
-        return `<img data-cover-id="${escapeHTML(manga.id)}" src="${safeUrl}" alt="${titleText}" loading="lazy" class="w-full h-full object-cover" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';" /><div style="display:none" class="w-full h-full">${fallbackHTML}</div>`;
+        return `<img data-cover-id="${escapeHTML(manga.id)}" src="${escapeHTML(safeUrl)}" alt="${titleText}" loading="lazy" class="w-full h-full object-cover" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';" /><div style="display:none" class="w-full h-full">${fallbackHTML}</div>`;
       }
       return `<img data-cover-id="${escapeHTML(manga.id)}" src="" alt="${titleText}" loading="lazy" style="display:none" class="w-full h-full object-cover" onload="this.style.display='block';if(this.nextElementSibling)this.nextElementSibling.style.display='none';" /><div class="w-full h-full">${fallbackHTML}</div>`;
     }
@@ -2922,7 +2934,7 @@
     function renderAvatarBadge(sizeCls, textCls, customUrl, emoji, bg, fallbackChar) {
       const safeImg = sanitizeURL(customUrl);
       if (safeImg) {
-        return `<img src="${safeImg}" alt="" class="${sizeCls} rounded-full object-cover ring-1 ring-white/25 shrink-0" />`;
+        return `<img src="${escapeHTML(safeImg)}" alt="" class="${sizeCls} rounded-full object-cover ring-1 ring-white/25 shrink-0" />`;
       }
       return `<span class="${sizeCls} rounded-full flex items-center justify-center ${textCls} text-white font-extrabold ring-1 ring-white/25 shrink-0" style="background:${escapeHTML(bg || '#e11d48')}">${escapeHTML(emoji || fallbackChar || '⚡')}</span>`;
     }
@@ -3252,7 +3264,7 @@
                 <button type="button" onclick="dismissHomeGreeting()" aria-label="Close" class="absolute top-2.5 end-2.5 w-7 h-7 rounded-full bg-white/[0.06] hover:bg-white/[0.15] border border-white/10 text-zinc-400 hover:text-white flex items-center justify-center text-xs active:scale-90 transition">✕</button>
                 <div class="flex items-center gap-3 min-w-0">
                   <button type="button" onclick="switchView('profile')" class="w-11 h-11 rounded-2xl shrink-0 overflow-hidden flex items-center justify-center text-lg font-extrabold text-white ring-2 ring-white/15 shadow-lg active:scale-95 ${isOwnerUser() ? 'owner-avatar-ring' : ''}" style="background:${escapeHTML(prof.avatarBg || '#e11d48')}">
-                    ${sanitizeURL(prof.avatarUrl) ? `<img src="${sanitizeURL(prof.avatarUrl)}" alt="" class="w-full h-full object-cover" />` : escapeHTML(u ? (prof.avatarEmoji || (u.name || 'U').charAt(0).toUpperCase()) : '✨')}
+                    ${sanitizeURL(prof.avatarUrl) ? `<img src="${safeAttrURL(prof.avatarUrl)}" alt="" class="w-full h-full object-cover" />` : escapeHTML(u ? (prof.avatarEmoji || (u.name || 'U').charAt(0).toUpperCase()) : '✨')}
                   </button>
                   <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
@@ -3353,7 +3365,7 @@
                 const inLib = Boolean(state.library[m.id]);
                 return `
                   <div class="hero-slide py-6 px-4 sm:py-9 sm:px-14 pb-12 sm:pb-12 flex items-center">
-                    <img data-banner-id="${escapeHTML(m.id)}" src="${bgUrl}" alt="" style="${bgUrl ? '' : 'display:none'}" class="absolute inset-0 w-full h-full object-cover opacity-30 scale-105 blur-[10px] brightness-50 pointer-events-none" />
+                    <img data-banner-id="${escapeHTML(m.id)}" src="${escapeHTML(bgUrl)}" alt="" style="${bgUrl ? '' : 'display:none'}" class="absolute inset-0 w-full h-full object-cover opacity-30 scale-105 blur-[10px] brightness-50 pointer-events-none" />
                     <div class="absolute inset-0 bg-gradient-to-t from-[#0a0b0f] via-[#0a0b0f]/75 to-[#0a0b0f]/40 pointer-events-none"></div>
                     <div class="relative z-10 w-full max-w-full flex flex-col md:flex-row items-center md:items-center justify-between gap-5 sm:gap-8">
                       <div onclick="openDetailModal('${escapeHTML(m.id)}')" class="w-[128px] sm:w-[152px] md:w-[196px] aspect-[2/3] shrink-0 rounded-xl overflow-hidden border border-white/15 shadow-2xl cursor-pointer md:order-2">
@@ -3483,7 +3495,7 @@
               const eps = (state.animeEpisodes && state.animeEpisodes[a.id]) || [];
               return `
                 <div class="hero-slide py-6 px-4 sm:py-9 sm:px-14 pb-12 sm:pb-12 flex items-center">
-                  <img data-banner-id="${escapeHTML(a.id)}" src="${bgUrl}" alt="" style="${bgUrl ? '' : 'display:none'}" class="absolute inset-0 w-full h-full object-cover opacity-30 scale-105 blur-[10px] brightness-50 pointer-events-none" />
+                  <img data-banner-id="${escapeHTML(a.id)}" src="${escapeHTML(bgUrl)}" alt="" style="${bgUrl ? '' : 'display:none'}" class="absolute inset-0 w-full h-full object-cover opacity-30 scale-105 blur-[10px] brightness-50 pointer-events-none" />
                   <div class="absolute inset-0 bg-gradient-to-t from-[#0a0b0f] via-[#0a0b0f]/75 to-[#0a0b0f]/40 pointer-events-none"></div>
                   <div class="relative z-10 w-full max-w-full flex flex-col md:flex-row items-center justify-between gap-5 sm:gap-8">
                     <div onclick="openDetailModal('${escapeHTML(a.id)}')" class="w-[128px] sm:w-[152px] md:w-[196px] aspect-[2/3] shrink-0 rounded-xl overflow-hidden border border-white/15 shadow-2xl cursor-pointer md:order-2">
@@ -4549,7 +4561,7 @@
 
       document.getElementById('detail-modal-body').innerHTML = `
         <div class="relative p-5 sm:p-8 overflow-hidden">
-          ${backdropUrl ? `<img src="${backdropUrl}" alt="" class="absolute inset-0 w-full h-full object-cover opacity-15 blur-sm pointer-events-none" />` : ''}
+          ${backdropUrl ? `<img src="${escapeHTML(backdropUrl)}" alt="" class="absolute inset-0 w-full h-full object-cover opacity-15 blur-sm pointer-events-none" />` : ''}
           <div class="absolute inset-0 bg-gradient-to-t from-[#12141c] via-[#12141c]/85 to-[#12141c]/55 pointer-events-none"></div>
           <div class="relative z-10">
             <div class="flex items-center justify-between mb-5">
@@ -5234,7 +5246,7 @@
               <div class="flex items-end gap-4 min-w-0">
                 <div class="relative shrink-0">
                   <div class="w-22 h-22 sm:w-24 sm:h-24 rounded-2xl overflow-hidden flex items-center justify-center text-3xl font-extrabold text-white border-4 border-[#12141c] shadow-2xl" style="width:88px;height:88px;background:${escapeHTML(prof.avatarBg || '#e11d48')}">
-                    ${sanitizeURL(prof.avatarUrl) ? `<img src="${sanitizeURL(prof.avatarUrl)}" alt="" class="w-full h-full object-cover" />` : escapeHTML(prof.avatarEmoji || (u ? (u.name || 'U').charAt(0).toUpperCase() : '✨'))}
+                    ${sanitizeURL(prof.avatarUrl) ? `<img src="${safeAttrURL(prof.avatarUrl)}" alt="" class="w-full h-full object-cover" />` : escapeHTML(prof.avatarEmoji || (u ? (u.name || 'U').charAt(0).toUpperCase() : '✨'))}
                   </div>
                   <label class="absolute -bottom-1.5 -end-1.5 w-8 h-8 rounded-full accent-bg border-2 border-[#12141c] text-white flex items-center justify-center text-xs cursor-pointer shadow-lg active:scale-90" title="${escapeHTML(t('uploadAvatar'))}">
                     📷
@@ -5558,13 +5570,25 @@
     async function callGeminiTranslate(base64Jpeg) {
       const proxyUrl = sanitizeURL((state.geminiProxyUrl || 'https://sayro-translator.rhmdan927.workers.dev').trim());
       if (proxyUrl) {
+        if (!fb.ready || !fb.user || fb.user.isAnonymous) {
+          throw new Error('AUTH_REQUIRED');
+        }
+        let idToken = '';
+        try {
+          idToken = await fb.user.getIdToken();
+        } catch {
+          throw new Error('AUTH_REQUIRED');
+        }
         try {
           const pRes = await fetch(proxyUrl, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + idToken
+            },
             body: JSON.stringify({
               base64Jpeg,
-              model: (state.geminiModel || 'gemini-2.5-flash').trim(),
+              model: (state.geminiModel || 'gemini-3.5-flash-lite').trim(),
               translateSfx: state.translateSfx !== false
             })
           });
@@ -5573,6 +5597,9 @@
             if (Array.isArray(pj)) return pj;
             if (pj && Array.isArray(pj.items)) return pj.items;
             return [];
+          }
+          if (pRes.status === 401) {
+            throw new Error('AUTH_REQUIRED');
           }
           if (pRes.status === 429) {
             throw new Error('QUOTA_EXCEEDED');
@@ -5584,7 +5611,7 @@
           } catch {}
           throw new Error('WORKER_ERR:' + (detail || ('HTTP ' + pRes.status)));
         } catch (pErr) {
-          if (pErr && (pErr.message === 'QUOTA_EXCEEDED' || String(pErr.message).startsWith('WORKER_ERR:'))) throw pErr;
+          if (pErr && (pErr.message === 'AUTH_REQUIRED' || pErr.message === 'QUOTA_EXCEEDED' || String(pErr.message).startsWith('WORKER_ERR:'))) throw pErr;
           if (!(state.geminiApiKey || '').trim()) {
             throw new Error('WORKER_ERR:' + (pErr && pErr.message ? pErr.message : 'Network error'));
           }
@@ -5897,7 +5924,8 @@
         showToast(items.length ? t('translateSuccess') : t('translateNoBubbles'));
       } catch (err) {
         const code = err && err.message ? err.message : '';
-        if (code === 'MISSING_API_KEY') { showToast(t('missingApiKey'), 'danger'); promptGeminiApiKey(); }
+        if (code === 'AUTH_REQUIRED') { showToast(state.lang === 'ar' ? 'سجّل دخولك في سايرو أولاً لاستخدام الترجمة الذكية' : 'Please sign in to SAYRØ to use AI Translation', 'danger'); }
+        else if (code === 'MISSING_API_KEY') { showToast(t('missingApiKey'), 'danger'); promptGeminiApiKey(); }
         else if (code === 'INVALID_API_KEY') showToast(t('invalidApiKey'), 'danger');
         else if (code === 'QUOTA_EXCEEDED') { startAiCooldown(60); showToast(t('quotaApiKey'), 'danger'); }
         else if (code === 'CORS_BLOCKED') showToast(t('corsError'), 'danger');
@@ -6317,7 +6345,7 @@
           <div class="manga-page-stage" data-page-num="${pageNum}"
             onmousedown="onPagePointerDown(${pageNum}, event)" onmouseup="onPagePointerUp(${pageNum}, event)" onmouseleave="onPagePointerCancel(${pageNum})"
             ontouchstart="onPagePointerDown(${pageNum}, event)" ontouchend="onPagePointerUp(${pageNum}, event)" ontouchcancel="onPagePointerCancel(${pageNum})">
-            <img src="${sanitizeURL(src)}" alt="Page ${pageNum}" onload="drawOverlayCanvas(${pageNum})" class="w-full h-auto block" />
+            <img src="${safeAttrURL(src)}" alt="Page ${pageNum}" onload="drawOverlayCanvas(${pageNum})" class="w-full h-auto block" />
             ${readerState.chapterLang === 'en' ? `<canvas id="overlay-canvas-${pageNum}" class="overlay-canvas"></canvas>` : ''}
             <div id="page-scan-${pageNum}" class="hidden absolute inset-0 bg-black/40 flex items-center justify-center z-20">
               <div class="scan-line"></div>
