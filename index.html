@@ -472,7 +472,7 @@
       overflow: hidden;
       user-select: none;
       -webkit-user-select: none;
-      touch-action: manipulation;
+      touch-action: pan-y;
     }
     #anime-stage:fullscreen { border-radius: 0; width: 100vw; height: 100vh; aspect-ratio: auto; }
     #anime-stage video, #anime-stage iframe { width: 100%; height: 100%; object-fit: contain; background: #000; border: 0; }
@@ -707,21 +707,123 @@
       #ap-skip-intro-btn { bottom: 82px; inset-inline-end: 20px; padding: 9px 17px; }
     }
 
-    /* PWA Standalone Mode Safe-Area Polish (iPhone Notch / Dynamic Island) */
+    /* True Standalone Screen Isolation (Zero background page bleed / scroll-through on iOS) */
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bot: env(safe-area-inset-bottom, 0px);
+    }
     @media (display-mode: standalone) {
-      #main-header {
-        padding-top: env(safe-area-inset-top, 0px);
+      :root {
+        --safe-top: max(env(safe-area-inset-top, 50px), 50px);
       }
-      #social-hub-overlay #sh-main-topbar,
-      #public-profile-overlay > .surface-header,
-      #profile-settings-overlay > .surface-header,
-      #full-comments-overlay > .surface-header,
-      #creator-works-overlay > .surface-header {
-        padding-top: env(safe-area-inset-top, 0px);
-      }
-      #detail-modal > div {
-        padding-top: env(safe-area-inset-top, 0px);
-      }
+    }
+    html.sayro-locked, body.sayro-locked {
+      overflow: hidden !important;
+      height: 100% !important;
+      overscroll-behavior: none !important;
+    }
+    .sayro-shell-hidden {
+      display: none !important;
+    }
+
+    /* Universal iPhone Dynamic Island & Top-Blur Safe-Area Clearance */
+    #main-header {
+      padding-top: var(--safe-top);
+    }
+    #reader-top-hud {
+      top: calc(var(--safe-top) + 10px) !important;
+    }
+    #reader-floating-back {
+      top: calc(var(--safe-top) + 10px) !important;
+    }
+    #reader-scroll-area {
+      padding-top: calc(var(--safe-top) + 84px) !important;
+      padding-bottom: calc(var(--safe-bot) + 92px) !important;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+    #reader-scroll-area.is-zoomed {
+      overflow: auto !important;
+      touch-action: pan-x pan-y !important;
+    }
+    #anime-player-overlay {
+      padding-top: calc(var(--safe-top) + 6px);
+      padding-bottom: calc(var(--safe-bot) + 28px);
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+    }
+    #anime-player-overlay .ap-topbar {
+      top: 6px;
+    }
+    #social-hub-overlay {
+      top: 0px !important;
+      bottom: 0px;
+      height: var(--sh-vvh, 100dvh);
+      overscroll-behavior: contain;
+    }
+    #social-hub-overlay #sh-main-topbar,
+    #sh-room-header,
+    #public-profile-overlay > .surface-header,
+    #profile-settings-overlay > .surface-header,
+    #full-comments-overlay > .surface-header,
+    #creator-works-overlay > .surface-header {
+      padding-top: calc(var(--safe-top) + 6px);
+    }
+    #detail-modal, #public-profile-overlay, #profile-settings-overlay, #full-comments-overlay, #creator-works-overlay, #owner-modal {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+    }
+    #detail-modal > div {
+      padding-top: calc(var(--safe-top) + 4px);
+    }
+    #owner-modal > div {
+      padding-top: calc(var(--safe-top) + 16px) !important;
+    }
+    #toast-container, #live-msg-banner-wrap {
+      top: calc(var(--safe-top) + 12px) !important;
+    }
+    #sh-msgs-scroll {
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+    }
+
+    /* Smooth Reader Floating Zoom Pill */
+    #reader-zoom-pill {
+      position: fixed;
+      bottom: calc(var(--safe-bot) + 74px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 84;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 9999px;
+      background: rgba(14, 16, 24, 0.9);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+      font-size: 11px;
+      font-weight: 800;
+      color: #ffffff;
+    }
+
+    /* Anime Stage Pre-Play Cover */
+    #ap-preplay-cover {
+      position: absolute;
+      inset: 0;
+      z-index: 24;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: radial-gradient(circle at center, rgba(10,11,16,0.45) 0%, rgba(6,7,10,0.88) 100%);
+      cursor: pointer;
+      transition: opacity 0.28s ease;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -979,10 +1081,19 @@
     </div>
 
     <!-- Reader Scroll Viewport -->
-    <div id="reader-scroll-area" class="flex-1 overflow-y-auto pt-16 pb-20 px-0 sm:px-4" onscroll="handleReaderScroll()">
-      <div id="reader-pages-container" class="mx-auto transition-all duration-200 flex flex-col items-center" style="max-width: 94%;"></div>
+    <div id="reader-scroll-area" dir="ltr" class="flex-1 overflow-y-auto overflow-x-hidden px-0 sm:px-4" onscroll="handleReaderScroll()">
+      <div id="reader-pages-container" class="mx-auto flex flex-col items-center" style="width: 94%; max-width: 94%;"></div>
       <!-- End-of-Chapter Dedicated Comments Section -->
-      <div id="reader-end-comments" class="max-w-3xl mx-auto px-3 sm:px-4 pt-8 pb-10"></div>
+      <div id="reader-end-comments" dir="auto" class="max-w-3xl mx-auto px-3 sm:px-4 pt-8 pb-10"></div>
+    </div>
+
+    <!-- Floating Pinch-Zoom Indicator & Quick Reset Pill -->
+    <div id="reader-zoom-pill" class="hidden">
+      <button type="button" onclick="stepReaderPinchZoom(-0.4)" class="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center font-latin text-xs">−</button>
+      <span id="reader-zoom-pill-val" class="font-latin accent-text min-w-[42px] text-center">100%</span>
+      <button type="button" onclick="stepReaderPinchZoom(0.4)" class="w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center font-latin text-xs">+</button>
+      <span class="w-px h-3.5 bg-white/15"></span>
+      <button type="button" id="reader-zoom-reset-btn" onclick="resetReaderPinchZoom()" class="text-[11px] text-zinc-200 hover:text-white px-1">إعادة</button>
     </div>
 
     <!-- Slide-Over Chapter Comments Drawer -->
@@ -1012,7 +1123,7 @@
   <div id="anime-player-overlay" class="hidden fixed inset-0 z-[76] bg-[#06070a] overflow-y-auto">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 sm:py-5 space-y-5">
       <!-- Top Bar -->
-      <div class="surface-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 sticky top-2 z-30 shadow-2xl">
+      <div class="ap-topbar surface-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 sticky top-2 z-30 shadow-2xl">
         <div class="flex items-center gap-2.5 min-w-0">
           <button type="button" id="ap-exit-btn" onclick="closeAnimePlayer()" class="px-3 py-1.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-white text-xs font-bold active:scale-95 flex items-center gap-1.5 shrink-0"></button>
           <div class="min-w-0">
@@ -1039,6 +1150,17 @@
             <div id="ap-video-host" class="w-full h-full"></div>
             <div id="ap-speed-pill" class="hidden">2.0x</div>
             <div id="ap-gesture-layer" class="absolute inset-0 z-10"></div>
+
+            <!-- Clean Pre-Play Cover (Hides all player controls until playback actually starts!) -->
+            <div id="ap-preplay-cover" onclick="startAnimePlaybackNow(event)" class="hidden">
+              <img id="ap-preplay-bg" src="" alt="" class="hidden absolute inset-0 w-full h-full object-cover opacity-35 blur-[2px] pointer-events-none" />
+              <div class="relative z-10 flex flex-col items-center gap-3">
+                <span class="w-16 h-16 sm:w-20 sm:h-20 rounded-full accent-bg/95 hover:scale-105 active:scale-95 transition flex items-center justify-center text-white shadow-2xl ring-4 ring-white/20">
+                  <svg class="w-8 h-8 sm:w-9 sm:h-9 translate-x-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                </span>
+                <span id="ap-preplay-lbl" class="px-3.5 py-1 rounded-full bg-black/70 border border-white/15 text-xs font-extrabold text-white">تشغيل الحلقة</span>
+              </div>
+            </div>
 
             <!-- Custom Modern YouTube-Style Controls Overlay -->
             <div id="ap-controls" class="ap-controls hidden p-3 sm:p-4">
@@ -2132,7 +2254,7 @@
     const readerState = {
       mangaId: null, chapterId: null, chapterNumber: 1, chapterLang: 'ar',
       chaptersList: [], pages: [], page: 1, totalPages: 0,
-      mode: 'vertical', hudVisible: true, width: 94, brightness: 100,
+      mode: 'vertical', hudVisible: true, width: 94, zoom: 1, brightness: 100,
       translatorActive: false, autoTranslate: false, showOriginal: false,
       commentsDrawerOpen: false
     };
@@ -2486,13 +2608,21 @@
         if (!cfg || !cfg.apiKey || !cfg.projectId) return;
 
         const [{ initializeApp }, authMod, fsMod] = await Promise.all([
-          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
-          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
-          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js')
+          import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'),
+          import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js'),
+          import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js')
         ]);
         const app = initializeApp(cfg);
         fb.auth = authMod.getAuth(app);
-        fb.db = fsMod.getFirestore(app);
+        // Official iOS Safari / PWA fix: prevent Firestore WebChannel internal assertion (ID: ca9)
+        try {
+          fb.db = fsMod.initializeFirestore(app, {
+            experimentalAutoDetectLongPolling: true,
+            useFetchStreams: false
+          });
+        } catch {
+          fb.db = fsMod.getFirestore(app);
+        }
         fb.authMod = authMod;
         fb.fsMod = fsMod;
         fb.appId = appId;
@@ -3612,26 +3742,46 @@
     // -----------------------------------------------------------------------
     // 12. WORK DETAIL MODAL (Separate SAYRØ Rating, Strict AR/EN Chapters, Similar, Recs, Comments)
     // -----------------------------------------------------------------------
+    const STANDALONE_SCREEN_IDS = [
+      'detail-modal', 'reader-overlay', 'anime-player-overlay',
+      'full-comments-overlay', 'creator-works-overlay', 'public-profile-overlay',
+      'social-hub-overlay', 'profile-settings-overlay'
+    ];
+    const ALL_OVERLAY_IDS = STANDALONE_SCREEN_IDS.concat([
+      'follow-list-modal', 'share-work-modal', 'taste-card-modal',
+      'pwa-install-modal', 'owner-modal', 'quick-upload-modal'
+    ]);
+
+    function syncBaseShellVisibility() {
+      const hasStandalone = STANDALONE_SCREEN_IDS.some(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+      });
+      ['main-header', 'app-content', 'main-footer'].forEach(id => {
+        document.getElementById(id)?.classList.toggle('sayro-shell-hidden', hasStandalone);
+      });
+    }
+
     function lockBodyScroll() {
-      if (isBodyScrollLocked) return;
-      lockedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
-      document.body.style.position = 'fixed';
-      document.body.style.top = `-${lockedScrollY}px`;
-      document.body.style.left = '0';
-      document.body.style.right = '0';
-      document.body.style.width = '100%';
-      document.body.style.overflow = 'hidden';
-      isBodyScrollLocked = true;
+      if (!isBodyScrollLocked) {
+        lockedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+        document.documentElement.classList.add('sayro-locked');
+        document.body.classList.add('sayro-locked');
+        isBodyScrollLocked = true;
+      }
+      syncBaseShellVisibility();
     }
 
     function unlockBodyScrollIfNoneOpen() {
-      const ids = ['detail-modal', 'reader-overlay', 'anime-player-overlay', 'full-comments-overlay', 'creator-works-overlay', 'public-profile-overlay', 'follow-list-modal', 'share-work-modal', 'taste-card-modal', 'pwa-install-modal', 'social-hub-overlay', 'profile-settings-overlay', 'owner-modal', 'quick-upload-modal'];
-      const anyOpen = ids.some(id => {
+      syncBaseShellVisibility();
+      const anyOpen = ALL_OVERLAY_IDS.some(id => {
         const el = document.getElementById(id);
         return el && !el.classList.contains('hidden');
       });
       if (anyOpen) return;
       if (isBodyScrollLocked) {
+        document.documentElement.classList.remove('sayro-locked');
+        document.body.classList.remove('sayro-locked');
         document.body.style.position = '';
         document.body.style.top = '';
         document.body.style.left = '';
@@ -3639,7 +3789,7 @@
         document.body.style.width = '';
         document.body.style.overflow = '';
         isBodyScrollLocked = false;
-        window.scrollTo(0, lockedScrollY);
+        requestAnimationFrame(() => window.scrollTo(0, lockedScrollY));
       } else {
         document.body.style.overflow = '';
       }
@@ -5566,7 +5716,7 @@
       Object.assign(readerState, {
         mangaId, chapterId, chapterNumber, chapterLang: chapterLang || 'ar',
         chaptersList: chaptersList || [], pages: pages || [], page: 1, totalPages: (pages || []).length,
-        mode: prefMode, hudVisible: true,
+        mode: prefMode, hudVisible: true, zoom: 1,
         translatorActive: false, autoTranslate: false, showOriginal: false, commentsDrawerOpen: false
       });
       document.getElementById('ios-floating-dock')?.classList.add('dock-hidden');
@@ -5667,14 +5817,27 @@
 
     let lastTouchEventTs = 0;
     let _readerSwipeStartY = null;
+    let _readerPinching = false;
+    let _readerPinchStartDist = 0;
+    let _readerPinchStartZoom = 1;
+    let _readerLastTapTs = 0;
+    let _readerLastTapX = 0;
+    let _readerLastTapY = 0;
+    let _readerSingleTapTimer = null;
 
     function isInteractiveReaderTarget(target) {
-      return Boolean(target && target.closest('button, input, select, textarea, a, .page-divider-strip, #reader-end-comments'));
+      return Boolean(target && target.closest('button, input, select, textarea, a, .page-divider-strip, #reader-end-comments, #reader-zoom-pill'));
     }
 
     function onPagePointerDown(p, e) {
       if (isInteractiveReaderTarget(e && e.target)) return;
       const isTouch = e && e.type && e.type.startsWith('touch');
+      if (isTouch && e.touches && e.touches.length >= 2) {
+        clearTimeout(peekTimer);
+        clearTimeout(_readerSingleTapTimer);
+        _readerPinching = true;
+        return;
+      }
       if (!isTouch && Date.now() - lastTouchEventTs < 500) return;
       if (isTouch) lastTouchEventTs = Date.now();
 
@@ -5684,16 +5847,28 @@
       pageSwipeStartX = pt ? pt.clientX : null;
       _readerSwipeStartY = pt ? pt.clientY : null;
 
-      peekTimer = setTimeout(() => {
-        isPeeking = true;
-        const c = document.getElementById('overlay-canvas-' + p);
-        if (c && !readerState.showOriginal) c.classList.add('peeking');
-      }, 280);
+      if (readerState.chapterLang === 'en' && readerState.translatorActive) {
+        peekTimer = setTimeout(() => {
+          if (_readerPinching) return;
+          isPeeking = true;
+          const c = document.getElementById('overlay-canvas-' + p);
+          if (c && !readerState.showOriginal) c.classList.add('peeking');
+        }, 320);
+      }
     }
 
     function onPagePointerUp(p, e) {
       if (isInteractiveReaderTarget(e && e.target)) return;
       const isTouch = e && e.type && e.type.startsWith('touch');
+      if (_readerPinching) {
+        if (!isTouch || !e.touches || e.touches.length === 0) {
+          setTimeout(() => { _readerPinching = false; }, 140);
+        }
+        clearTimeout(peekTimer);
+        pageSwipeStartX = null;
+        _readerSwipeStartY = null;
+        return;
+      }
       if (!isTouch && Date.now() - lastTouchEventTs < 500) return;
       if (isTouch) lastTouchEventTs = Date.now();
 
@@ -5712,7 +5887,24 @@
       const dy = (pt && _readerSwipeStartY !== null) ? (pt.clientY - _readerSwipeStartY) : 0;
       const moved = Math.abs(dx) > 12 || Math.abs(dy) > 12;
 
-      if (readerState.mode === 'page' && pt) {
+      // Double-tap anywhere on a manga page toggles 2.1x Zoom <-> 1.0x Normal!
+      if (!moved && pt) {
+        const now = Date.now();
+        if (now - _readerLastTapTs < 300 && Math.hypot(pt.clientX - _readerLastTapX, pt.clientY - _readerLastTapY) < 42) {
+          clearTimeout(_readerSingleTapTimer);
+          _readerLastTapTs = 0;
+          pageSwipeStartX = null;
+          _readerSwipeStartY = null;
+          readerState.zoom = (readerState.zoom || 1) > 1.15 ? 1 : 2.1;
+          applyReaderZoomLayout(pt.clientX, pt.clientY);
+          return;
+        }
+        _readerLastTapTs = now;
+        _readerLastTapX = pt.clientX;
+        _readerLastTapY = pt.clientY;
+      }
+
+      if (readerState.mode === 'page' && (readerState.zoom || 1) <= 1.05 && pt) {
         const isRtl = document.documentElement.dir === 'rtl';
         if (pageSwipeStartX !== null && Math.abs(dx) > 40 && Math.abs(dy) < 90) {
           pageSwipeStartX = null;
@@ -5722,16 +5914,27 @@
           return;
         }
         if (!moved) {
-          pageSwipeStartX = null;
-          _readerSwipeStartY = null;
-          const ratioX = pt.clientX / Math.max(1, window.innerWidth);
-          if (ratioX <= 0.28) { isRtl ? nextPage() : prevPage(); return; }
-          if (ratioX >= 0.72) { isRtl ? prevPage() : nextPage(); return; }
+          const rx = pt.clientX / Math.max(1, window.innerWidth);
+          if (rx <= 0.28 || rx >= 0.72) {
+            pageSwipeStartX = null;
+            _readerSwipeStartY = null;
+            clearTimeout(_readerSingleTapTimer);
+            _readerSingleTapTimer = setTimeout(() => {
+              if (rx <= 0.28) isRtl ? nextPage() : prevPage();
+              else isRtl ? prevPage() : nextPage();
+            }, 220);
+            return;
+          }
         }
       }
       pageSwipeStartX = null;
       _readerSwipeStartY = null;
-      if (!moved) setReaderHudVisible(!readerState.hudVisible);
+      if (!moved) {
+        clearTimeout(_readerSingleTapTimer);
+        _readerSingleTapTimer = setTimeout(() => {
+          setReaderHudVisible(!readerState.hudVisible);
+        }, 230);
+      }
     }
 
     function onPagePointerCancel(p) {
@@ -5767,6 +5970,10 @@
 
       if (overlay) {
         overlay.addEventListener('touchstart', (e) => {
+          if ((e.touches && e.touches.length >= 2) || (readerState.zoom || 1) > 1.05) {
+            edgeExitSide = null;
+            return;
+          }
           const tPt = e.touches && e.touches[0];
           if (!tPt) return;
           const vw = window.innerWidth || 375;
@@ -5822,13 +6029,38 @@
         overlay.addEventListener('touchcancel', resetEdgeExitPill, { passive: true });
       }
 
+      area.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches.length === 2) {
+          _readerPinching = true;
+          clearTimeout(peekTimer);
+          clearTimeout(_readerSingleTapTimer);
+          const t1 = e.touches[0], t2 = e.touches[1];
+          _readerPinchStartDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY) || 1;
+          _readerPinchStartZoom = readerState.zoom || 1;
+        }
+      }, { passive: true });
+
       area.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches.length === 2) {
+          if (e.cancelable) e.preventDefault();
+          _readerPinching = true;
+          const t1 = e.touches[0], t2 = e.touches[1];
+          const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+          const midX = (t1.clientX + t2.clientX) / 2;
+          const midY = (t1.clientY + t2.clientY) / 2;
+          if (_readerPinchStartDist > 0) {
+            const nextZ = Math.max(1, Math.min(3.5, _readerPinchStartZoom * (dist / _readerPinchStartDist)));
+            readerState.zoom = Math.round(nextZ * 100) / 100;
+            applyReaderZoomLayout(midX, midY);
+          }
+          return;
+        }
         const tPt = e.touches && e.touches[0];
         if (!tPt) return;
         const moveX = pageSwipeStartX !== null && Math.abs(tPt.clientX - pageSwipeStartX) > 12;
         const moveY = _readerSwipeStartY !== null && Math.abs(tPt.clientY - _readerSwipeStartY) > 12;
         if (moveX || moveY) clearTimeout(peekTimer);
-      }, { passive: true });
+      }, { passive: false });
       area.addEventListener('touchstart', (e) => {
         if (!e.target.closest('.manga-page-stage')) onPagePointerDown(readerState.page, e);
       }, { passive: true });
@@ -5909,7 +6141,7 @@
         document.getElementById('reader-page-indicator').textContent = `${p} / ${readerState.totalPages}`;
         document.getElementById('reader-progress-bar').style.width = Math.round((p / Math.max(1, readerState.totalPages)) * 100) + '%';
       }
-      box.style.maxWidth = readerState.width + '%';
+      applyReaderZoomLayout();
       applyReaderVisualFilter();
     }
 
@@ -6005,6 +6237,9 @@
       document.getElementById('chapter-comments-drawer')?.classList.add('hidden');
       document.getElementById('reader-settings-panel')?.classList.add('hidden');
       document.getElementById('reader-translator-bar')?.classList.add('hidden');
+      readerState.zoom = 1;
+      document.getElementById('reader-zoom-pill')?.classList.add('hidden');
+      document.getElementById('reader-scroll-area')?.classList.remove('is-zoomed');
       document.getElementById('reader-overlay')?.classList.add('hidden');
       document.getElementById('ios-floating-dock')?.classList.remove('dock-hidden');
       unlockBodyScrollIfNoneOpen();
@@ -6016,7 +6251,72 @@
       if (readerState.mode === 'page') showToast(t('pageModeHint'));
     }
     function toggleReaderSettings() { document.getElementById('reader-settings-panel').classList.toggle('hidden'); }
-    function updateReaderWidth(v) { readerState.width = Number(v); document.getElementById('reader-width-val').textContent = v + '%'; document.getElementById('reader-pages-container').style.maxWidth = v + '%'; }
+    function applyReaderZoomLayout(focusClientX = null, focusClientY = null) {
+      const area = document.getElementById('reader-scroll-area');
+      const box = document.getElementById('reader-pages-container');
+      const pill = document.getElementById('reader-zoom-pill');
+      const pillVal = document.getElementById('reader-zoom-pill-val');
+      const resetBtn = document.getElementById('reader-zoom-reset-btn');
+      if (!area || !box) return;
+
+      const z = Math.max(1, Math.min(3.5, Number(readerState.zoom) || 1));
+      readerState.zoom = z;
+
+      // Capture focal point in content coordinates BEFORE resizing
+      let relX = 0.5, relY = 0.5, prevW = box.offsetWidth || 1, prevH = box.offsetHeight || 1;
+      const rect = area.getBoundingClientRect();
+      const fx = focusClientX !== null ? (focusClientX - rect.left) : rect.width / 2;
+      const fy = focusClientY !== null ? (focusClientY - rect.top) : rect.height / 2;
+      if (prevW > 0 && prevH > 0) {
+        relX = (area.scrollLeft + fx) / Math.max(1, area.scrollWidth);
+        relY = (area.scrollTop + fy) / Math.max(1, area.scrollHeight);
+      }
+
+      const basePct = readerState.width || 94;
+      const effPct = Math.round(basePct * z * 10) / 10;
+      if (z > 1.02) {
+        box.style.width = effPct + '%';
+        box.style.maxWidth = 'none';
+        box.style.marginLeft = '0';
+        box.style.marginRight = '0';
+        area.classList.add('is-zoomed');
+      } else {
+        box.style.width = basePct + '%';
+        box.style.maxWidth = basePct + '%';
+        box.style.marginLeft = 'auto';
+        box.style.marginRight = 'auto';
+        area.classList.remove('is-zoomed');
+        area.scrollLeft = 0;
+      }
+
+      // Restore focal point smoothly
+      if (z > 1.02) {
+        const nextLeft = relX * area.scrollWidth - fx;
+        const nextTop = relY * area.scrollHeight - fy;
+        area.scrollLeft = Math.max(0, nextLeft);
+        area.scrollTop = Math.max(0, nextTop);
+      }
+
+      if (pill) pill.classList.toggle('hidden', z <= 1.04);
+      if (pillVal) pillVal.textContent = Math.round(z * 100) + '%';
+      if (resetBtn) resetBtn.textContent = state.lang === 'ar' ? 'إعادة' : 'Reset';
+    }
+
+    function stepReaderPinchZoom(delta) {
+      readerState.zoom = Math.max(1, Math.min(3.5, Math.round(((readerState.zoom || 1) + delta) * 10) / 10));
+      applyReaderZoomLayout();
+    }
+
+    function resetReaderPinchZoom() {
+      readerState.zoom = 1;
+      applyReaderZoomLayout();
+    }
+
+    function updateReaderWidth(v) {
+      readerState.width = Number(v);
+      document.getElementById('reader-width-val').textContent = v + '%';
+      applyReaderZoomLayout();
+    }
     const READER_TINTS = [
       { id: 'none', ar: 'قياسي', en: 'Normal', icon: '☀️', build: (b) => `brightness(${b}%)` },
       { id: 'warm', ar: 'دافئ', en: 'Warm', icon: '🌅', build: (b) => `brightness(${b}%) sepia(26%) saturate(112%)` },
@@ -6103,7 +6403,7 @@
       nextCdTimer: null, nextCdSec: 5,
       lastPaused: null, lastMuted: null, lastSpeedLbl: null, lastTimeLbl: '',
       isScrubbing: false, scrubRatio: 0, previewVid: null, previewSeekTimer: null,
-      isDirect: true, introSkipped: false
+      isDirect: true, introSkipped: false, hasStarted: false
     };
 
     function getSeekStep() {
@@ -6134,11 +6434,12 @@
       if (secEl) secEl.textContent = `+${sec}s`;
       const shouldShow = Boolean(
         animePlayer.isDirect &&
+        animePlayer.hasStarted &&
         !animePlayer.locked &&
         !animePlayer.introSkipped &&
         vid &&
         dur >= 120 &&
-        cur >= 0 &&
+        cur >= 3 &&
         cur <= 270
       );
       btn.classList.toggle('hidden', !shouldShow);
@@ -6289,6 +6590,8 @@
 
       if (info.kind === 'invalid') {
         animePlayer.isDirect = false;
+        document.getElementById('ap-preplay-cover')?.classList.add('hidden');
+        document.getElementById('ap-skip-intro-btn')?.classList.add('hidden');
         controls?.classList.add('hidden');
         gesture?.classList.add('hidden');
         host.innerHTML = `<div class="w-full h-full flex flex-col items-center justify-center p-6 text-center space-y-2 text-zinc-400"><span class="text-3xl">⚠️</span><p class="text-xs font-bold text-white">${state.lang === 'ar' ? 'الرابط غير صالح أو السيرفر فارغ — جرّب سيرفراً آخر بالأسفل' : 'Invalid source — try another server below'}</p></div>`;
@@ -6299,13 +6602,35 @@
         animePlayer.isDirect = false;
         controls?.classList.add('hidden');
         gesture?.classList.add('hidden');
+        document.getElementById('ap-preplay-cover')?.classList.add('hidden');
         document.getElementById('ap-skip-intro-btn')?.classList.add('hidden');
         host.innerHTML = `<iframe src="${escapeHTML(info.src)}" allowfullscreen allow="autoplay; fullscreen; picture-in-picture" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"></iframe>`;
         return;
       }
 
       animePlayer.isDirect = true;
+      animePlayer.hasStarted = resumeTime > 0;
+      const preplay = document.getElementById('ap-preplay-cover');
+      const preplayBg = document.getElementById('ap-preplay-bg');
+      const preplayLbl = document.getElementById('ap-preplay-lbl');
+      const { anime: curAnimeObj } = getCurrentAnimeAndEp();
+      if (preplayBg) {
+        const posterUrl = sanitizeURL((curAnimeObj && (curAnimeObj.bannerUrl || curAnimeObj.coverUrl)) || '');
+        if (posterUrl) { preplayBg.src = posterUrl; preplayBg.classList.remove('hidden'); }
+        else preplayBg.classList.add('hidden');
+      }
+      if (preplayLbl) preplayLbl.textContent = state.lang === 'ar' ? `تشغيل الحلقة ${ep.number}` : `Play Episode ${ep.number}`;
+
+      // Keep ALL controls hidden smoothly until playback actually begins!
       controls?.classList.remove('hidden');
+      if (!animePlayer.hasStarted) {
+        controls?.classList.add('ap-hidden');
+        animePlayer.controlsVisible = false;
+        preplay?.classList.remove('hidden');
+      } else {
+        preplay?.classList.add('hidden');
+      }
+      document.getElementById('ap-skip-intro-btn')?.classList.add('hidden');
       gesture?.classList.remove('hidden');
       host.innerHTML = `<video id="ap-video-el" playsinline webkit-playsinline preload="metadata"></video>`;
       const vid = document.getElementById('ap-video-el');
@@ -6315,9 +6640,9 @@
       const onMeta = () => {
         if (resumeTime > 0 && isFinite(vid.duration) && resumeTime < vid.duration - 2) {
           try { vid.currentTime = resumeTime; } catch {}
+          vid.play().catch(() => {});
         }
         vid.playbackRate = animePlayer.speed || 1;
-        vid.play().catch(() => {});
         syncAnimeControlUI();
       };
 
@@ -6349,6 +6674,14 @@
         }
       });
       vid.addEventListener('progress', syncAnimeControlUI);
+      vid.addEventListener('playing', () => {
+        if (!animePlayer.hasStarted) {
+          animePlayer.hasStarted = true;
+          document.getElementById('ap-preplay-cover')?.classList.add('hidden');
+          showAnimeControlsTemporarily();
+        }
+        syncAnimeControlUI();
+      });
       vid.addEventListener('play', syncAnimeControlUI);
       vid.addEventListener('pause', syncAnimeControlUI);
       vid.addEventListener('ended', () => {
@@ -6527,8 +6860,19 @@
       wrap.addEventListener('touchcancel', endScrub, { passive: true });
     }
 
+    function startAnimePlaybackNow(e) {
+      if (e) e.stopPropagation();
+      const vid = animePlayer.videoEl;
+      if (!vid) return;
+      animePlayer.hasStarted = true;
+      document.getElementById('ap-preplay-cover')?.classList.add('hidden');
+      vid.play().catch(() => {});
+      syncAnimeControlUI();
+      showAnimeControlsTemporarily();
+    }
+
     function showAnimeControlsTemporarily() {
-      if (animePlayer.locked || !animePlayer.isDirect) return;
+      if (animePlayer.locked || !animePlayer.isDirect || !animePlayer.hasStarted) return;
       animePlayer.controlsVisible = true;
       document.getElementById('ap-controls')?.classList.remove('ap-hidden');
       clearTimeout(animePlayer.hideTimer);
@@ -6705,7 +7049,7 @@
       const layer = document.getElementById('anime-stage');
       if (!layer || layer.dataset.bound) return;
       layer.dataset.bound = '1';
-      const isInteractive = (target) => Boolean(target && target.closest('button, input, select, a, .ap-progress-wrap, #ap-next-countdown, #ap-unlock-pill, #ap-skip-intro-btn'));
+      const isInteractive = (target) => Boolean(target && target.closest('button, input, select, a, .ap-progress-wrap, #ap-next-countdown, #ap-unlock-pill, #ap-skip-intro-btn, #ap-preplay-cover'));
 
       let downTs = 0;
       const startBoost = () => {
@@ -9126,15 +9470,17 @@
       const overlay = document.getElementById('social-hub-overlay');
       if (!overlay || overlay.classList.contains('hidden')) return;
       const vv = window.visualViewport;
-      if (vv) {
+      overlay.style.setProperty('--sh-vvt', '0px');
+      if (vv && (window.innerHeight - vv.height) > 95) {
         overlay.style.setProperty('--sh-vvh', Math.round(vv.height) + 'px');
-        overlay.style.setProperty('--sh-vvt', Math.round(vv.offsetTop) + 'px');
+        window.scrollTo(0, 0);
       } else {
-        overlay.style.setProperty('--sh-vvh', window.innerHeight + 'px');
-        overlay.style.setProperty('--sh-vvt', '0px');
+        overlay.style.setProperty('--sh-vvh', '100dvh');
       }
       const sc = document.getElementById('sh-msgs-scroll');
-      if (sc) requestAnimationFrame(() => { sc.scrollTop = sc.scrollHeight; });
+      if (sc && document.activeElement && document.activeElement.id === 'sh-msg-inp') {
+        requestAnimationFrame(() => { sc.scrollTop = sc.scrollHeight; });
+      }
     }
 
     (() => {
@@ -9813,7 +10159,7 @@
         body.innerHTML = `
           <div class="flex-1 min-h-0 flex flex-col bg-[#0a0b0f] sm:border-x sm:border-white/[0.07]">
             <!-- Dedicated Rich Chat Header -->
-            <div class="px-3 sm:px-4 py-2.5 border-b border-white/[0.08] bg-[#10121a]/95 backdrop-blur-xl flex items-center justify-between gap-2 shrink-0">
+            <div id="sh-room-header" class="px-3 sm:px-4 py-2.5 border-b border-white/[0.08] bg-[#10121a]/95 backdrop-blur-xl flex items-center justify-between gap-2 shrink-0">
               <div class="flex items-center gap-2.5 min-w-0 flex-1">
                 <button type="button" onclick="exitSocialChatRoom()" aria-label="${escapeHTML(t('back'))}" class="w-9 h-9 rounded-full bg-white/[0.07] hover:bg-white/15 border border-white/10 text-white flex items-center justify-center shrink-0 active:scale-90">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${backArrow}"/></svg>
@@ -10138,27 +10484,47 @@
       }
     }
 
+    const recentErrorDedupeMap = new Map();
+    let lastErrorToastAt = 0;
+
     async function logSiteError(type, message, source = '', line = 0) {
+      const msgStr = String(message || '').trim();
+      if (!msgStr) return;
+      // Ignore transient third-party/SDK internal assertions & cross-origin script noise
+      if (/INTERNAL ASSERTION FAILED|Unexpected state \(ID:\s*ca9\)|ResizeObserver|Script error\.?$|AbortError|Loading chunk/i.test(msgStr)) {
+        return;
+      }
+      // Deduplicate identical errors within 60 seconds so one hiccup never floods logs
+      const dedupeKey = `${type}:${msgStr.slice(0, 100)}`;
+      const now = Date.now();
+      if (recentErrorDedupeMap.has(dedupeKey) && (now - recentErrorDedupeMap.get(dedupeKey)) < 60000) {
+        return;
+      }
+      recentErrorDedupeMap.set(dedupeKey, now);
+
       const entry = {
-        id: 'err_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        id: 'err_' + now + '_' + Math.random().toString(36).slice(2, 5),
         type: String(type || 'Error'),
-        message: String(message || '').slice(0, 300),
+        message: msgStr.slice(0, 300),
         source: String(source || '').slice(0, 160),
         line: Number(line) || 0,
         view: currentView || 'home',
         ua: (navigator.userAgent || '').slice(0, 100),
-        ts: Date.now()
+        ts: now
       };
       if (!Array.isArray(state.errorLogs)) state.errorLogs = [];
       state.errorLogs.unshift(entry);
-      state.errorLogs = state.errorLogs.slice(0, 60);
+      state.errorLogs = state.errorLogs.slice(0, 40);
       saveState();
       updateOwnerErrorBadge();
 
-      if (isOwnerUser()) {
+      if (isOwnerUser() && (now - lastErrorToastAt) > 12000) {
+        lastErrorToastAt = now;
         showToast(`🚨 ${state.lang === 'ar' ? 'تنبيه خطأ بالموقع:' : 'Site Error:'} ${entry.message.slice(0, 60)}`, 'danger');
       }
-      if (fb.ready && fb.db && fb.fsMod) {
+      // Never recursively write Firestore SDK errors back into Firestore
+      const isFirestoreErr = /firestore|firebase|snapshot/i.test(type + ' ' + msgStr);
+      if (!isFirestoreErr && fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
         try { await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'errorLogs', entry.id), entry); } catch {}
       }
       if (state.ownerAlertWebhook && sanitizeURL(state.ownerAlertWebhook)) {
@@ -10178,12 +10544,26 @@
       showToast(state.lang === 'ar' ? 'تم حفظ رابط التنبيهات التلقائية' : 'Alert webhook saved');
     }
 
-    function clearOwnerErrorLogs() {
+    async function clearOwnerErrorLogs() {
+      const idsToDelete = (state.errorLogs || []).map(e => e && e.id).filter(Boolean);
       state.errorLogs = [];
       saveState();
       updateOwnerErrorBadge();
       renderOwnerModal();
-      showToast(state.lang === 'ar' ? 'تم مسح سجل الأخطاء' : 'Error logs cleared');
+      // Also permanently wipe old logs from Firestore so onSnapshot never restores them!
+      if (fb.ready && fb.db && fb.fsMod && isCloudOwner()) {
+        try {
+          const snap = await fb.fsMod.getDocs(fb.fsMod.collection(fb.db, 'errorLogs'));
+          const deletes = [];
+          snap.forEach(d => deletes.push(fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'errorLogs', d.id)).catch(() => {})));
+          await Promise.all(deletes);
+        } catch {
+          for (const eid of idsToDelete) {
+            try { await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'errorLogs', eid)); } catch {}
+          }
+        }
+      }
+      showToast(state.lang === 'ar' ? 'تم مسح سجل الأخطاء نهائياً ✅' : 'Error logs permanently cleared ✅');
     }
 
     function emailOwnerErrorReport() {
@@ -10449,6 +10829,7 @@
       openPwaInstallModal, closePwaInstallModal, triggerNativePwaInstall, applyPwaUpdate,
       shareWorkDirectLink, shareUserDirectLink, shareMyProfileLink,
       setReaderTint, skipAnimeIntro, setAnimeSkipIntroSec,
+      startAnimePlaybackNow, stepReaderPinchZoom, resetReaderPinchZoom,
       openTasteCardModal, closeTasteCardModal, setTasteCardFormat, setTasteCardAccent, downloadTasteCard, shareTasteCard
     });
 
