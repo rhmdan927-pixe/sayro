@@ -2609,6 +2609,10 @@
       return Boolean(em && em === OWNER_EMAIL.toLowerCase() && fb.user && fb.user.emailVerified === true);
     }
 
+    function isAuthenticatedMember() {
+      return Boolean(fb.ready && fb.user && !fb.user.isAnonymous);
+    }
+
     function applyCloudCatalogDoc(data) {
       if (!data || typeof data !== 'object') return;
       isApplyingCloudSnapshot = true;
@@ -2887,14 +2891,17 @@
     }
 
     async function syncUserCloudProfile() {
-      if (!fb.ready || !fb.user || fb.user.isAnonymous) return;
+      if (!fb.ready || !fb.user || fb.user.isAnonymous) return false;
       try {
         await fb.fsMod.setDoc(
           fb.fsMod.doc(fb.db, 'users', fb.user.uid, 'profile', 'data'),
           { library: state.library, customLists: state.customLists, notifications: (state.notifications || []).slice(0, 50), dailyGuess: state.dailyGuess || { streak: 0, bestStreak: 0, wins: 0, history: {} }, watchPartiesHosted: Number(state.watchPartiesHosted || 0), nightOwlUnlocked: Boolean(state.nightOwlUnlocked), airingReminders: state.airingReminders || {}, userProfile: state.userProfile || {}, following: state.following || [], chatLastRead: state.chatLastRead || {}, chatLastReadMsgId: state.chatLastReadMsgId || {}, history: (state.history || []).slice(0, 25), animeHistory: (state.animeHistory || []).slice(0, 25), likedRecs: state.likedRecs || {}, likedComments: state.likedComments || {}, updatedAt: Date.now() },
           { merge: true }
         );
-      } catch {}
+        return true;
+      } catch {
+        return false;
+      }
     }
 
 
@@ -4211,13 +4218,17 @@
     }
 
     function submitRecommendation(mangaId) {
+      if (!isAuthenticatedMember()) {
+        showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً لإضافة ترشيح للمجتمع' : 'Sign in first to post a recommendation', 'danger');
+        return;
+      }
       const targetId = document.getElementById('rec-target-select')?.value;
       const reason = document.getElementById('rec-reason-input')?.value.trim();
       if (!targetId || !reason) return;
       const u = getActiveUser();
       const newRec = {
         id: 'rec-' + Date.now(), sourceId: mangaId, targetId,
-        uid: u ? u.uid : 'guest',
+        uid: fb.user.uid,
         author: u ? u.name : (state.lang === 'ar' ? 'قارئ سايرو' : 'SAYRØ Reader'),
         reason, votes: 1, ts: Date.now()
       };
@@ -4240,6 +4251,10 @@
     }
 
     function upvoteRec(recId) {
+      if (!isAuthenticatedMember()) {
+        showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً للإعجاب بالترشيحات' : 'Sign in first to like recommendations', 'danger');
+        return;
+      }
       const r = state.recommendations.find(x => x.id === recId);
       if (!r) return;
       if (!state.likedRecs) state.likedRecs = {};
@@ -4334,7 +4349,7 @@
       const sp = document.getElementById(spoilerId);
       const text = (inp ? inp.value.trim() : '').slice(0, 1000);
       if (!text) return;
-      if (!fb.user || fb.user.isAnonymous) {
+      if (!isAuthenticatedMember()) {
         showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً لنشر تعليقك مع المجتمع' : 'Sign in first to post comments', 'danger');
         return;
       }
@@ -4384,7 +4399,21 @@
 
     let pendingDeleteCommentKey = null;
 
+    function canDeleteCommentItem(item) {
+      if (!item || item.deleted) return false;
+      if (!isAuthenticatedMember()) return false;
+      if (ownerUnlocked && isCloudOwner()) return true;
+      return Boolean(item.uid && item.uid !== 'guest' && fb.user.uid === item.uid);
+    }
+
     function requestDeleteComment(scope, targetId, cid, replyId) {
+      const bucket = getCommentBucket(scope, targetId);
+      const c = bucket.find(x => x.id === cid);
+      const targetItem = replyId ? (c && Array.isArray(c.replies) ? c.replies.find(r => r && r.id === replyId) : null) : c;
+      if (!canDeleteCommentItem(targetItem)) {
+        showToast(state.lang === 'ar' ? 'لا تملك صلاحية حذف هذا التعليق' : 'You do not have permission to delete this comment', 'danger');
+        return;
+      }
       const key = `${scope}:${targetId}:${cid}:${replyId || ''}`;
       pendingDeleteCommentKey = (pendingDeleteCommentKey === key) ? null : key;
       refreshCommentScope(scope, targetId);
@@ -4458,7 +4487,7 @@
     }
 
     async function toggleCommentLike(scope, targetId, cid, replyId) {
-      if (!fb.user || fb.user.isAnonymous) {
+      if (!isAuthenticatedMember()) {
         showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً للتفاعل مع التعليقات' : 'Sign in first to like comments', 'danger');
         return;
       }
@@ -4489,6 +4518,10 @@
     }
 
     function toggleReplyForm(scope, targetId, cid, parentReplyId = '') {
+      if (!isAuthenticatedMember()) {
+        showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً للرد على التعليقات' : 'Sign in first to reply', 'danger');
+        return;
+      }
       const pid = parentReplyId ? String(parentReplyId) : '';
       const key = `${scope}:${targetId}:${cid}:${pid}`;
       activeReplyTarget = (activeReplyTarget === key) ? null : key;
@@ -4505,7 +4538,7 @@
       const sp = document.getElementById(spoilerId);
       const text = (inp ? inp.value.trim() : '').slice(0, 800);
       if (!text) return;
-      if (!fb.user || fb.user.isAnonymous) {
+      if (!isAuthenticatedMember()) {
         showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً للرد على التعليقات' : 'Sign in first to reply', 'danger');
         return;
       }
@@ -4549,17 +4582,19 @@
       const bucket = getCommentBucket(scope, targetId);
       if (replyId) {
         const c = bucket.find(x => x.id === cid);
+        const targetRep = (c && Array.isArray(c.replies)) ? c.replies.find(r => r && r.id === replyId) : null;
+        if (!canDeleteCommentItem(targetRep)) {
+          showToast(state.lang === 'ar' ? 'لا تملك صلاحية حذف هذا الرد' : 'You do not have permission to delete this reply', 'danger');
+          return;
+        }
         if (c && Array.isArray(c.replies)) {
           const hasChildren = c.replies.some(r => r && r.parentId === replyId && !r.deleted);
           if (hasChildren) {
-            const targetRep = c.replies.find(r => r && r.id === replyId);
-            if (targetRep) {
-              targetRep.deleted = true;
-              targetRep.text = '';
-              targetRep.spoiler = false;
-              targetRep.likes = 0;
-              targetRep.likedBy = [];
-            }
+            targetRep.deleted = true;
+            targetRep.text = '';
+            targetRep.spoiler = false;
+            targetRep.likes = 0;
+            targetRep.likedBy = [];
           } else {
             c.replies = c.replies.filter(r => r && r.id !== replyId);
             c.replies = pruneDeadDeletedReplies(c.replies);
@@ -4570,7 +4605,12 @@
         }
       } else {
         const idx = bucket.findIndex(x => x.id === cid);
-        if (idx >= 0) bucket.splice(idx, 1);
+        const targetComment = idx >= 0 ? bucket[idx] : null;
+        if (!canDeleteCommentItem(targetComment)) {
+          showToast(state.lang === 'ar' ? 'لا تملك صلاحية حذف هذا التعليق' : 'You do not have permission to delete this comment', 'danger');
+          return;
+        }
+        bucket.splice(idx, 1);
         saveState();
         refreshCommentScope(scope, targetId);
         if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
@@ -4630,8 +4670,9 @@
         const rDomId = `cmt-${scope}-${c.id}-${r.id}`;
         const parentDomId = r.parentId ? `cmt-${scope}-${c.id}-${r.parentId}` : `cmt-${scope}-${c.id}`;
         const replyToLabel = r.replyToAuthor || (r.parentId ? '' : c.author) || '';
-        const rLiked = Boolean((u && Array.isArray(r.likedBy) && r.likedBy.includes(u.uid)) || (state.likedComments && state.likedComments[`${c.id}__${r.id}`]));
-        const canDelR = !r.deleted && (ownerUnlocked || (u && u.uid === r.uid) || r.uid === 'guest');
+        const authUid = isAuthenticatedMember() ? fb.user.uid : '';
+        const rLiked = Boolean(authUid && ((Array.isArray(r.likedBy) && r.likedBy.includes(authUid)) || (state.likedComments && state.likedComments[`${c.id}__${r.id}`])));
+        const canDelR = canDeleteCommentItem(r);
         const replyKey = `${scope}:${targetId}:${c.id}:${r.id}`;
         const isReplyingHere = activeReplyTarget === replyKey;
         const delKey = `${scope}:${targetId}:${c.id}:${r.id}`;
@@ -4693,13 +4734,14 @@
         <div class="space-y-3">
           ${list.map(c => {
             const rootDomId = `cmt-${scope}-${c.id}`;
-            const liked = Boolean((u && Array.isArray(c.likedBy) && c.likedBy.includes(u.uid)) || (state.likedComments && state.likedComments[c.id]));
+            const authUid = isAuthenticatedMember() ? fb.user.uid : '';
+            const liked = Boolean(authUid && ((Array.isArray(c.likedBy) && c.likedBy.includes(authUid)) || (state.likedComments && state.likedComments[c.id])));
             const replies = Array.isArray(c.replies) ? c.replies : [];
             const activeRepliesCount = replies.filter(r => r && !r.deleted).length;
             const { roots: replyRoots } = buildReplyTree(replies);
             const replyKey = `${scope}:${targetId}:${c.id}:`;
             const isReplying = activeReplyTarget === replyKey;
-            const canDel = ownerUnlocked || (u && u.uid === c.uid) || c.uid === 'guest';
+            const canDel = canDeleteCommentItem(c);
             const delKey = `${scope}:${targetId}:${c.id}:`;
             const isConfirmDel = pendingDeleteCommentKey === delKey;
             return `
@@ -5922,17 +5964,92 @@
       }
     }
 
+    function clearPrivateLocalUserData() {
+      // Stop any active chat stream and private UI overlays
+      if (activeChatUnsub) { try { activeChatUnsub(); } catch {} activeChatUnsub = null; }
+      activeChatId = null;
+      activeChatType = null;
+      activeReplyTarget = null;
+      pendingDeleteCommentKey = null;
+      dmCloudInitialized = false;
+      grpCloudInitialized = false;
+      notifiedIncomingMsgIds.clear();
+      const bannerWrap = document.getElementById('live-msg-banner-wrap');
+      if (bannerWrap) bannerWrap.innerHTML = '';
+
+      // Wipe all private user state while keeping public catalog/display preferences
+      state.localUser = null;
+      state.userProfile = structuredClone(defaultState.userProfile);
+      state.library = {};
+      state.history = [];
+      state.animeHistory = [];
+      state.customLists = structuredClone(defaultState.customLists);
+      state.following = [];
+      state.chats = {};
+      const openGroupsOnly = {};
+      Object.entries(state.groups || {}).forEach(([gid, g]) => {
+        if (g && g.privacy === 'open') {
+          openGroupsOnly[gid] = Object.assign({}, g, { messages: [] });
+        }
+      });
+      state.groups = openGroupsOnly;
+      state.chatLastRead = {};
+      state.chatLastReadMsgId = {};
+      state.notifications = [];
+      state.likedComments = {};
+      state.likedRecs = {};
+      state.dailyGuess = structuredClone(defaultState.dailyGuess);
+      state.watchPartiesHosted = 0;
+      state.nightOwlUnlocked = false;
+      state.airingReminders = {};
+      state.airingRemindedToday = {};
+      state.errorLogs = [];
+      state.ownerAlertWebhook = '';
+      Object.values(state.sayroRatings || {}).forEach(r => {
+        if (r && typeof r === 'object') r.userScore = null;
+      });
+      saveState();
+      updateNotificationBadge();
+      updateOwnerQuickBadge();
+    }
+
     async function handleSignOut() {
+      const isAr = state.lang === 'ar';
+      let syncedOk = true;
+      // 1. Sync user's latest private data (and owner catalog if owner) to cloud BEFORE clearing local device
+      if (fb.ready && fb.user && !fb.user.isAnonymous) {
+        if (isCloudOwner()) {
+          clearTimeout(ownerCloudSyncTimer);
+          try { await syncOwnerCatalogCloud(); } catch {}
+        }
+        syncedOk = await syncUserCloudProfile();
+      }
+      // 2. Unsubscribe private listeners & close private overlays
       clearAuthenticatedCloudSubs();
       ownerUnlocked = false;
+      if (!document.getElementById('social-hub-overlay')?.classList.contains('hidden')) closeSocialHub();
+      if (!document.getElementById('notifications-overlay')?.classList.contains('hidden')) closeNotificationsCenter();
+      if (!document.getElementById('owner-modal')?.classList.contains('hidden')) closeOwnerModal();
+      if (!document.getElementById('profile-settings-overlay')?.classList.contains('hidden')) closeProfileSettingsMenu();
+
+      // 3. Sign out from Firebase Auth
       if (fb.ready && fb.auth && fb.authMod) {
         try { await fb.authMod.signOut(fb.auth); } catch {}
       }
-      state.localUser = null;
-      saveState();
+      fb.user = null;
+
+      // 4. Wipe all private account data from this device
+      clearPrivateLocalUserData();
       updateAccountHeaderUI();
-      if (currentView === 'profile') renderProfileView();
-      showToast(t('signOut'));
+      renderCurrentView();
+      if (currentDetailId && !document.getElementById('detail-modal')?.classList.contains('hidden')) {
+        updateDetailRatingBox(currentDetailId);
+        updateDetailRecsBox(currentDetailId);
+        updateDetailCommentsBox(currentDetailId);
+      }
+      showToast(syncedOk
+        ? (isAr ? 'تمت المزامنة وتسجيل الخروج ومسح بياناتك الخاصة من هذا الجهاز بأمان 🔒' : 'Synced, signed out, and cleared private data from this device 🔒')
+        : (isAr ? 'تم تسجيل الخروج ومسح بياناتك الخاصة من الجهاز (تعذرت المزامنة قبل الخروج)' : 'Signed out and cleared local private data (cloud sync could not complete)'));
     }
 
     function openDeleteAccountModal() {
@@ -6023,16 +6140,11 @@
       }
       clearAuthenticatedCloudSubs();
       ownerUnlocked = false;
-      state.localUser = null;
-      state.library = {};
-      state.following = [];
-      state.chats = {};
-      state.notifications = [];
-      state.userProfile = structuredClone(defaultState.userProfile);
-      saveState();
+      fb.user = null;
+      clearPrivateLocalUserData();
       closeDeleteAccountModal();
       updateAccountHeaderUI();
-      if (currentView === 'profile') renderProfileView();
+      renderCurrentView();
       showToast(isAr ? 'تم حذف حسابك نهائياً.' : 'Your account has been permanently deleted.', undefined, 6000);
     }
 
