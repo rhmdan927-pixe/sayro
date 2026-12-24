@@ -676,6 +676,37 @@
       transform: scale(0.98);
     }
 
+    /* Skip Intro Floating Button in Anime Player */
+    #ap-skip-intro-btn {
+      position: absolute;
+      bottom: 72px;
+      inset-inline-end: 14px;
+      z-index: 26;
+      background: rgba(14, 16, 24, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+      color: #ffffff;
+      border-radius: 9999px;
+      padding: 8px 15px;
+      font-size: 12px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: opacity 0.22s ease, transform 0.2s var(--ease), background-color 0.18s ease, border-color 0.18s ease;
+    }
+    #ap-skip-intro-btn:hover {
+      background: var(--accent);
+      border-color: rgba(255, 255, 255, 0.42);
+      transform: translateY(-1px);
+    }
+    #ap-skip-intro-btn:active { transform: scale(0.94); }
+    @media (min-width: 640px) {
+      #ap-skip-intro-btn { bottom: 82px; inset-inline-end: 20px; padding: 9px 17px; }
+    }
+
     /* PWA Standalone Mode Safe-Area Polish (iPhone Notch / Dynamic Island) */
     @media (display-mode: standalone) {
       #main-header {
@@ -937,6 +968,13 @@
           </div>
           <input id="reader-brightness-slider" type="range" min="45" max="110" value="100" oninput="updateReaderBrightness(this.value)" class="w-full sayro-range" />
         </div>
+        <div class="pt-2.5 border-t border-white/[0.08]">
+          <div class="flex items-center justify-between text-xs mb-2">
+            <span id="rdr-tint-lbl" class="text-zinc-300 font-semibold">راحة العين (فلتر القراءة)</span>
+            <span id="rdr-tint-active-lbl" class="text-[11px] accent-text font-bold"></span>
+          </div>
+          <div id="rdr-tint-pills" class="grid grid-cols-4 gap-1.5 text-[11px]"></div>
+        </div>
       </div>
     </div>
 
@@ -1083,6 +1121,13 @@
                 </div>
               </div>
             </div>
+
+            <!-- Floating Skip Intro (+85s) Button -->
+            <button type="button" id="ap-skip-intro-btn" onclick="skipAnimeIntro(event)" class="hidden">
+              <span id="ap-skip-intro-lbl">تخطي المقدمة</span>
+              <span id="ap-skip-intro-sec" class="px-1.5 py-0.5 rounded-full bg-white/15 text-[10px] font-latin">+85s</span>
+              <svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6zM20 6h2v12h-2z"/></svg>
+            </button>
 
             <!-- Locked Screen Unlock Pill -->
             <button type="button" id="ap-unlock-pill" onclick="toggleAnimeScreenLock(event)" class="hidden absolute top-3 end-3 z-30 px-3.5 py-1.5 rounded-full bg-black/80 border border-white/25 text-white text-xs font-bold inline-flex items-center gap-1.5">
@@ -1239,6 +1284,44 @@
 
   <!-- ============================ LIVE INCOMING MESSAGE BANNER ============================ -->
   <div id="live-msg-banner-wrap"></div>
+
+  <!-- ============================ SAYRØ TASTE FLEX CARD MODAL ============================ -->
+  <div id="taste-card-modal" class="hidden fixed inset-0 z-[92] flex items-end sm:items-center justify-center sm:p-4 bg-black/86 backdrop-blur-md">
+    <div onclick="closeTasteCardModal()" class="absolute inset-0"></div>
+    <div class="relative w-full sm:max-w-lg max-h-[92vh] surface-panel rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl border-white/15 flex flex-col animate-modal-in z-10">
+      <div class="px-4 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0 bg-[#0e1017]">
+        <div class="min-w-0">
+          <h3 id="tc-modal-title" class="text-sm font-extrabold text-white truncate">✨ بطاقة ذوقي في سايرو</h3>
+          <p id="tc-modal-sub" class="text-[11px] text-zinc-400 truncate">جاهزة للحفظ والمشاركة في الستوري وتيك توك</p>
+        </div>
+        <button type="button" onclick="closeTasteCardModal()" class="w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/15 text-zinc-300 hover:text-white flex items-center justify-center text-xs shrink-0">✕</button>
+      </div>
+      <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="inline-flex items-center p-1 rounded-xl bg-[#0a0b0f] border border-white/10 gap-1">
+            <button type="button" id="tc-ratio-post" onclick="setTasteCardFormat('post')" class="px-3 py-1.5 rounded-lg text-[11px] font-extrabold accent-bg text-white">بوست (4:5)</button>
+            <button type="button" id="tc-ratio-story" onclick="setTasteCardFormat('story')" class="px-3 py-1.5 rounded-lg text-[11px] font-extrabold text-zinc-400 hover:text-white">ستوري (9:16)</button>
+          </div>
+          <div id="tc-accent-dots" class="flex items-center gap-1.5"></div>
+        </div>
+        <div class="relative rounded-2xl overflow-hidden border border-white/10 bg-[#07080c] flex items-center justify-center min-h-[260px]">
+          <div id="tc-loading" class="hidden absolute inset-0 bg-black/65 backdrop-blur-sm flex flex-col items-center justify-center gap-2 z-10">
+            <div class="w-7 h-7 rounded-full border-2 border-white/20 border-t-white animate-spin"></div>
+            <span id="tc-loading-lbl" class="text-xs font-bold text-zinc-200">جاري تصميم بطاقتك...</span>
+          </div>
+          <canvas id="taste-card-canvas" class="max-w-full max-h-[54vh] w-auto h-auto block shadow-2xl"></canvas>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button type="button" id="tc-download-btn" onclick="downloadTasteCard()" class="py-3 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/15 text-white text-xs sm:text-sm font-extrabold active:scale-95 flex items-center justify-center gap-1.5">
+            <span>⬇️</span><span id="tc-download-lbl">حفظ الصورة</span>
+          </button>
+          <button type="button" id="tc-share-btn" onclick="shareTasteCard()" class="py-3 rounded-xl accent-bg text-white text-xs sm:text-sm font-extrabold shadow-lg active:scale-95 flex items-center justify-center gap-1.5">
+            <span>🚀</span><span id="tc-share-lbl">مشاركة الآن</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- ============================ PWA INSTALL APP MODAL ============================ -->
   <div id="pwa-install-modal" class="hidden fixed inset-0 z-[91] flex items-end sm:items-center justify-center sm:p-4 bg-black/82 backdrop-blur-sm">
@@ -1864,6 +1947,7 @@
       bubbleFontFamily: 'Tajawal',
       bubbleFontScale: 100,
       bubbleWhiteningPad: 6,
+      readerTint: 'none',
       localUser: null,
       userProfile: {
         displayName: '',
@@ -1876,6 +1960,7 @@
         favoriteGenres: ['mystery', 'psychological', 'action'],
         defaultReaderMode: 'vertical',
         playerSeekSec: 10,
+        playerSkipIntroSec: 85,
         playerDefaultSpeed: 1,
         playerAutoNext: true,
         username: '',
@@ -3540,7 +3625,7 @@
     }
 
     function unlockBodyScrollIfNoneOpen() {
-      const ids = ['detail-modal', 'reader-overlay', 'anime-player-overlay', 'full-comments-overlay', 'creator-works-overlay', 'public-profile-overlay', 'follow-list-modal', 'share-work-modal', 'pwa-install-modal', 'social-hub-overlay', 'profile-settings-overlay', 'owner-modal', 'quick-upload-modal'];
+      const ids = ['detail-modal', 'reader-overlay', 'anime-player-overlay', 'full-comments-overlay', 'creator-works-overlay', 'public-profile-overlay', 'follow-list-modal', 'share-work-modal', 'taste-card-modal', 'pwa-install-modal', 'social-hub-overlay', 'profile-settings-overlay', 'owner-modal', 'quick-upload-modal'];
       const anyOpen = ids.some(id => {
         const el = document.getElementById(id);
         return el && !el.classList.contains('hidden');
@@ -4789,6 +4874,7 @@
             <div class="h-32 sm:h-40 relative" style="${getBannerStyleCSS(prof)}">
               <div class="absolute inset-0 bg-gradient-to-t from-[#12141c] via-[#12141c]/35 to-transparent"></div>
               <div class="absolute top-3 end-3 flex items-center gap-2 z-10">
+                <button type="button" onclick="openTasteCardModal()" class="px-3 py-1.5 rounded-full accent-bg hover:brightness-110 border border-white/20 text-[11px] font-extrabold text-white flex items-center gap-1.5 shadow-lg active:scale-95" title="${state.lang === 'ar' ? 'توليد بطاقة ذوقي القابلة للمشاركة' : 'Generate shareable SAYRØ Taste Card'}"><span>✨</span><span>${state.lang === 'ar' ? 'بطاقة ذوقي' : 'Taste Card'}</span></button>
                 ${u ? `<button type="button" onclick="shareMyProfileLink()" class="px-3 py-1.5 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/15 text-[11px] font-bold text-white flex items-center gap-1.5 active:scale-95" title="${state.lang === 'ar' ? 'مشاركة رابط حسابي المباشر' : 'Share my profile link'}"><svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg><span class="hidden sm:inline">${state.lang === 'ar' ? 'رابط حسابي' : 'Share Profile'}</span></button>` : ''}
                 <label class="px-3 py-1.5 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/15 text-[11px] font-bold text-white cursor-pointer flex items-center gap-1.5 active:scale-95">
                   <span>🖼️</span><span class="hidden sm:inline">${state.lang === 'ar' ? 'تغيير الخلفية' : 'Change Cover'}</span>
@@ -5541,6 +5627,7 @@
       document.getElementById('rdr-next-ch').textContent = t('nextCh');
       document.getElementById('rdr-zoom-lbl').textContent = t('zoom');
       document.getElementById('rdr-bright-lbl').textContent = t('brightness');
+      renderReaderTintPills();
       document.getElementById('rdr-sfx-checkbox').checked = state.translateSfx !== false;
       document.getElementById('reader-fontscale-val').textContent = (state.bubbleFontScale || 100) + '%';
       document.getElementById('reader-fontfamily-select').value = state.bubbleFontFamily || 'Tajawal';
@@ -5823,7 +5910,7 @@
         document.getElementById('reader-progress-bar').style.width = Math.round((p / Math.max(1, readerState.totalPages)) * 100) + '%';
       }
       box.style.maxWidth = readerState.width + '%';
-      box.style.filter = `brightness(${readerState.brightness}%)`;
+      applyReaderVisualFilter();
     }
 
     function toggleTranslatorStyleDrawer() {
@@ -5930,7 +6017,49 @@
     }
     function toggleReaderSettings() { document.getElementById('reader-settings-panel').classList.toggle('hidden'); }
     function updateReaderWidth(v) { readerState.width = Number(v); document.getElementById('reader-width-val').textContent = v + '%'; document.getElementById('reader-pages-container').style.maxWidth = v + '%'; }
-    function updateReaderBrightness(v) { readerState.brightness = Number(v); document.getElementById('reader-brightness-val').textContent = v + '%'; document.getElementById('reader-pages-container').style.filter = `brightness(${v}%)`; }
+    const READER_TINTS = [
+      { id: 'none', ar: 'قياسي', en: 'Normal', icon: '☀️', build: (b) => `brightness(${b}%)` },
+      { id: 'warm', ar: 'دافئ', en: 'Warm', icon: '🌅', build: (b) => `brightness(${b}%) sepia(26%) saturate(112%)` },
+      { id: 'sepia', ar: 'سيبيا', en: 'Sepia', icon: '📜', build: (b) => `brightness(${b}%) sepia(48%) contrast(96%)` },
+      { id: 'night', ar: 'ليلي', en: 'Night', icon: '🌙', build: (b) => `brightness(${Math.min(b, 84)}%) sepia(32%) contrast(90%)` }
+    ];
+
+    function applyReaderVisualFilter() {
+      const box = document.getElementById('reader-pages-container');
+      const tintId = state.readerTint || 'none';
+      const tint = READER_TINTS.find(x => x.id === tintId) || READER_TINTS[0];
+      if (box) box.style.filter = tint.build(readerState.brightness || 100);
+      renderReaderTintPills();
+    }
+
+    function renderReaderTintPills() {
+      const wrap = document.getElementById('rdr-tint-pills');
+      const lbl = document.getElementById('rdr-tint-lbl');
+      const activeLbl = document.getElementById('rdr-tint-active-lbl');
+      const isAr = state.lang === 'ar';
+      if (lbl) lbl.textContent = isAr ? 'راحة العين (فلتر القراءة)' : 'Eye Comfort Filter';
+      const curId = state.readerTint || 'none';
+      const cur = READER_TINTS.find(x => x.id === curId) || READER_TINTS[0];
+      if (activeLbl) activeLbl.textContent = `${cur.icon} ${cur[isAr ? 'ar' : 'en']}`;
+      if (!wrap) return;
+      wrap.innerHTML = READER_TINTS.map(opt => {
+        const active = opt.id === curId;
+        return `<button type="button" onclick="setReaderTint('${opt.id}')" class="py-1.5 px-1 rounded-xl border font-bold text-center transition active:scale-95 ${active ? 'accent-bg border-transparent text-white shadow' : 'bg-[#0a0b0f] border-white/10 text-zinc-300 hover:border-white/25'}"><span class="block text-xs">${opt.icon}</span><span class="block text-[10px] mt-0.5">${escapeHTML(opt[isAr ? 'ar' : 'en'])}</span></button>`;
+      }).join('');
+    }
+
+    function setReaderTint(tintId) {
+      if (!READER_TINTS.some(x => x.id === tintId)) return;
+      state.readerTint = tintId;
+      saveState();
+      applyReaderVisualFilter();
+    }
+
+    function updateReaderBrightness(v) {
+      readerState.brightness = Number(v);
+      document.getElementById('reader-brightness-val').textContent = v + '%';
+      applyReaderVisualFilter();
+    }
     function updateBubbleFontScale(v) { state.bubbleFontScale = Math.max(65, Math.min(140, Number(v) || 100)); saveState(); document.getElementById('reader-fontscale-val').textContent = state.bubbleFontScale + '%'; redrawAllTranslatedCanvases(); }
     function stepBubbleFontScale(d) { updateBubbleFontScale((state.bubbleFontScale || 100) + d); }
     function updateBubbleFontFamily(f) { state.bubbleFontFamily = f; saveState(); redrawAllTranslatedCanvases(); }
@@ -5974,11 +6103,58 @@
       nextCdTimer: null, nextCdSec: 5,
       lastPaused: null, lastMuted: null, lastSpeedLbl: null, lastTimeLbl: '',
       isScrubbing: false, scrubRatio: 0, previewVid: null, previewSeekTimer: null,
-      isDirect: true
+      isDirect: true, introSkipped: false
     };
 
     function getSeekStep() {
       return Number((state.userProfile && state.userProfile.playerSeekSec) || 10);
+    }
+    function getSkipIntroSec() {
+      return Number((state.userProfile && state.userProfile.playerSkipIntroSec) || 85);
+    }
+    function setAnimeSkipIntroSec(sec) {
+      if (!state.userProfile) state.userProfile = structuredClone(defaultState.userProfile);
+      state.userProfile.playerSkipIntroSec = Number(sec) || 85;
+      saveState(); syncUserCloudProfile();
+      updateSkipIntroButtonUI();
+      renderAnimePlayerSettingsPanel();
+      showToast(state.lang === 'ar' ? `تخطي المقدمة: +${sec} ثانية` : `Skip Intro: +${sec}s`);
+    }
+    function updateSkipIntroButtonUI() {
+      const btn = document.getElementById('ap-skip-intro-btn');
+      if (!btn) return;
+      const vid = animePlayer.videoEl;
+      const dur = (vid && isFinite(vid.duration)) ? vid.duration : 0;
+      const cur = vid ? (vid.currentTime || 0) : 0;
+      if (cur < 4 && animePlayer.introSkipped) animePlayer.introSkipped = false;
+      const sec = getSkipIntroSec();
+      const lbl = document.getElementById('ap-skip-intro-lbl');
+      const secEl = document.getElementById('ap-skip-intro-sec');
+      if (lbl) lbl.textContent = state.lang === 'ar' ? 'تخطي المقدمة' : 'Skip Intro';
+      if (secEl) secEl.textContent = `+${sec}s`;
+      const shouldShow = Boolean(
+        animePlayer.isDirect &&
+        !animePlayer.locked &&
+        !animePlayer.introSkipped &&
+        vid &&
+        dur >= 120 &&
+        cur >= 0 &&
+        cur <= 270
+      );
+      btn.classList.toggle('hidden', !shouldShow);
+    }
+    function skipAnimeIntro(e) {
+      if (e) e.stopPropagation();
+      const vid = animePlayer.videoEl;
+      if (!vid) return;
+      const sec = getSkipIntroSec();
+      const dur = isFinite(vid.duration) ? vid.duration : 99999;
+      vid.currentTime = Math.min(Math.max(0, dur - 3), (vid.currentTime || 0) + sec);
+      animePlayer.introSkipped = true;
+      updateSkipIntroButtonUI();
+      triggerSeekBurst('right', sec);
+      syncAnimeControlUI();
+      showToast(state.lang === 'ar' ? `تم تخطي المقدمة (+${sec} ثانية) ⏭️` : `Skipped Intro (+${sec}s) ⏭️`);
     }
 
     function fmtTime(sec) {
@@ -6033,6 +6209,7 @@
       animePlayer.speed = Number((state.userProfile && state.userProfile.playerDefaultSpeed) || 1);
       animePlayer.locked = false;
       animePlayer.commentsOpen = false;
+      animePlayer.introSkipped = false;
       document.getElementById('episode-comments-drawer')?.classList.add('hidden');
       document.getElementById('ap-settings-panel')?.classList.add('hidden');
 
@@ -6122,6 +6299,7 @@
         animePlayer.isDirect = false;
         controls?.classList.add('hidden');
         gesture?.classList.add('hidden');
+        document.getElementById('ap-skip-intro-btn')?.classList.add('hidden');
         host.innerHTML = `<iframe src="${escapeHTML(info.src)}" allowfullscreen allow="autoplay; fullscreen; picture-in-picture" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"></iframe>`;
         return;
       }
@@ -6261,6 +6439,7 @@
         const spBtn = document.getElementById('ap-speed-cycle-btn');
         if (spBtn) spBtn.textContent = spTxt;
       }
+      updateSkipIntroButtonUI();
     }
 
     function bindAnimeScrubber() {
@@ -6450,6 +6629,7 @@
       animePlayer.locked = !animePlayer.locked;
       document.getElementById('ap-controls')?.classList.toggle('ap-hidden', animePlayer.locked);
       document.getElementById('ap-unlock-pill')?.classList.toggle('hidden', !animePlayer.locked);
+      updateSkipIntroButtonUI();
       if (!animePlayer.locked) showAnimeControlsTemporarily();
     }
 
@@ -6506,6 +6686,12 @@
             </div>
           </div>
         </div>
+        <div class="space-y-1.5 pt-2 border-t border-white/[0.08]">
+          <span class="text-[11px] text-zinc-400 font-bold block">⏭️ ${state.lang === 'ar' ? 'مدة زر «تخطي المقدمة»' : 'Skip Intro Jump Duration'}</span>
+          <div class="flex flex-wrap gap-1.5">
+            ${[60, 85, 90, 105].map(s => `<button type="button" onclick="setAnimeSkipIntroSec(${s})" class="px-3 py-1.5 rounded-xl font-bold font-latin border ${getSkipIntroSec() === s ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300'}">+${s}s</button>`).join('')}
+          </div>
+        </div>
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.08]">
           <p class="text-[11px] text-zinc-400">💡 ${t('playerGesturesHint')}</p>
           <label class="inline-flex items-center gap-2 cursor-pointer text-zinc-200 font-bold">
@@ -6519,7 +6705,7 @@
       const layer = document.getElementById('anime-stage');
       if (!layer || layer.dataset.bound) return;
       layer.dataset.bound = '1';
-      const isInteractive = (target) => Boolean(target && target.closest('button, input, select, a, .ap-progress-wrap, #ap-next-countdown, #ap-unlock-pill'));
+      const isInteractive = (target) => Boolean(target && target.closest('button, input, select, a, .ap-progress-wrap, #ap-next-countdown, #ap-unlock-pill, #ap-skip-intro-btn'));
 
       let downTs = 0;
       const startBoost = () => {
@@ -8483,11 +8669,15 @@
       const prof = state.userProfile || {};
       const stats = getUserStats();
       const isPriv = Boolean(prof.isPrivate);
-      // Real data-level privacy: wipe publicLibrary when Private Account is ON
+      // Real data-level privacy: wipe publicLibrary & ratings when Private Account is ON
       const publicLib = isPriv ? [] : Object.entries(state.library || {})
         .sort((a, b) => (b[1]?.addedAt || 0) - (a[1]?.addedAt || 0))
-        .slice(0, 12)
+        .slice(0, 24)
         .map(([id, v]) => ({ id, status: v?.status || 'reading' }));
+      const publicRatings = isPriv ? [] : Object.entries(state.sayroRatings || {})
+        .filter(([, r]) => r && r.userScore)
+        .slice(0, 20)
+        .map(([id, r]) => ({ id, score: Number(r.userScore) }));
 
       const rec = {
         uid: u.uid,
@@ -8502,6 +8692,8 @@
         isOwner: isCloudOwner(),
         isPrivate: isPriv,
         dmPrivacy: prof.dmPrivacy || 'everyone',
+        favoriteGenres: isPriv ? [] : (Array.isArray(prof.favoriteGenres) ? prof.favoriteGenres.slice(0, 10) : []),
+        publicRatings,
         publicLibrary: publicLib,
         usernameChangedAt: Number(prof.usernameChangedAt || 0),
         xp: stats.xp,
@@ -8765,6 +8957,7 @@
             </div>
           </div>
 
+          ${renderTasteMatchCardHTML(target, allWorks)}
           ${target.isPrivate ? `
             <div class="surface-panel rounded-2xl p-8 text-center space-y-2.5">
               <div class="w-12 h-12 mx-auto rounded-2xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-2xl">🔒</div>
@@ -10254,7 +10447,9 @@
       openShareWorkPicker, openQuickShareToChat, closeShareWorkPicker, setShareWorkFilter,
       onShareWorkSearch, selectWorkToShare, clearSelectedShareWork, confirmSendSharedWork, openSharedWorkFromChat,
       openPwaInstallModal, closePwaInstallModal, triggerNativePwaInstall, applyPwaUpdate,
-      shareWorkDirectLink, shareUserDirectLink, shareMyProfileLink
+      shareWorkDirectLink, shareUserDirectLink, shareMyProfileLink,
+      setReaderTint, skipAnimeIntro, setAnimeSkipIntroSec,
+      openTasteCardModal, closeTasteCardModal, setTasteCardFormat, setTasteCardAccent, downloadTasteCard, shareTasteCard
     });
 
     // --- UNIVERSAL RIGHT-EDGE SWIPE-BACK GESTURE (Chat, Work Detail, Anime Player, Profiles, Settings) ---
@@ -10270,6 +10465,7 @@
         };
         if (isOpen('reader-overlay')) return null;
         const isAr = state.lang === 'ar';
+        if (isOpen('taste-card-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeTasteCardModal };
         if (isOpen('pwa-install-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closePwaInstallModal };
         if (isOpen('share-work-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeShareWorkPicker };
         if (isOpen('follow-list-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeFollowListModal };
@@ -10377,6 +10573,7 @@
       else if (e.key === 'Escape') {
         closeSearchModal(); closeListPicker(); closeDetailModal(); closeOwnerModal(); closeQuickUploadModal(); closeAccountModal();
         if (readerOpen) closeReader();
+        if (!document.getElementById('taste-card-modal')?.classList.contains('hidden')) { closeTasteCardModal(); return; }
         if (!document.getElementById('pwa-install-modal')?.classList.contains('hidden')) { closePwaInstallModal(); return; }
         if (!document.getElementById('share-work-modal')?.classList.contains('hidden')) { closeShareWorkPicker(); return; }
         if (!document.getElementById('follow-list-modal')?.classList.contains('hidden')) { closeFollowListModal(); return; }
@@ -10388,6 +10585,664 @@
         if (!document.getElementById('anime-player-overlay')?.classList.contains('hidden')) closeAnimePlayer();
       }
     });
+
+    // -----------------------------------------------------------------------
+    // 21. SAYRØ TASTE FLEX CARD (CANVAS GENERATOR) & TASTE MATCH % ENGINE
+    // -----------------------------------------------------------------------
+    let tasteCardFormat = 'post'; // 'post' (1080x1350) | 'story' (1080x1920)
+    let tasteCardTheme = null;
+
+    const CARD_PALETTES = {
+      crimson: { main: '#e11d48', bright: '#fb7185', glow: 'rgba(225,29,72,0.34)', soft: 'rgba(225,29,72,0.16)' },
+      violet:  { main: '#8b5cf6', bright: '#a78bfa', glow: 'rgba(139,92,246,0.34)', soft: 'rgba(139,92,246,0.16)' },
+      amber:   { main: '#f59e0b', bright: '#fbbf24', glow: 'rgba(245,158,11,0.34)', soft: 'rgba(245,158,11,0.16)' },
+      emerald: { main: '#10b981', bright: '#34d399', glow: 'rgba(16,185,129,0.34)', soft: 'rgba(16,185,129,0.16)' },
+      cyan:    { main: '#06b6d4', bright: '#22d3ee', glow: 'rgba(6,182,212,0.34)', soft: 'rgba(6,182,212,0.16)' }
+    };
+
+    function getTop4TasteWorks() {
+      const all = getAllManga();
+      const lib = state.library || {};
+      const ratings = state.sayroRatings || {};
+      const scored = Object.entries(lib).map(([id, entry]) => {
+        const m = all.find(w => w.id === id);
+        if (!m) return null;
+        const stW = entry.status === 'favorite' ? 120 : (entry.status === 'completed' ? 80 : (entry.status === 'reading' ? 60 : 40));
+        const rW = (ratings[id] && ratings[id].userScore) ? ratings[id].userScore * 8 : 0;
+        return { m, score: stW + rW + (m.pop || 0) * 0.1 };
+      }).filter(Boolean).sort((a, b) => b.score - a.score).map(x => x.m);
+
+      // Also include highly rated works not in library
+      Object.entries(ratings).forEach(([id, r]) => {
+        if (!r || !r.userScore || scored.some(x => x.id === id)) return;
+        const m = all.find(w => w.id === id);
+        if (m) scored.push(m);
+      });
+
+      // Fallback to personalized top works so the card is ALWAYS visually stunning
+      if (scored.length < 4) {
+        const recs = getPersonalizedForYouWorks(all, 10);
+        for (const r of recs) {
+          if (scored.length >= 4) break;
+          if (!scored.some(x => x.id === r.id)) scored.push(r);
+        }
+      }
+      return scored.slice(0, 4);
+    }
+
+    function loadCanvasImageSafe(url, timeoutMs = 3600) {
+      return new Promise((resolve) => {
+        const safe = sanitizeURL(url);
+        if (!safe) { resolve(null); return; }
+        let settled = false;
+        const img = new Image();
+        const isLocal = /^data:|^blob:/i.test(safe);
+        if (!isLocal) img.crossOrigin = 'anonymous';
+        const timer = setTimeout(() => { if (!settled) { settled = true; resolve(null); } }, timeoutMs);
+        img.onload = () => {
+          if (settled) return;
+          settled = true; clearTimeout(timer);
+          // Verify pixel access doesn't taint canvas
+          try {
+            const tc = document.createElement('canvas');
+            tc.width = 2; tc.height = 2;
+            const tctx = tc.getContext('2d');
+            tctx.drawImage(img, 0, 0, 2, 2);
+            tctx.getImageData(0, 0, 1, 1);
+            resolve(img);
+          } catch {
+            resolve(null);
+          }
+        };
+        img.onerror = () => { if (!settled) { settled = true; clearTimeout(timer); resolve(null); } };
+        img.src = safe;
+      });
+    }
+
+    function drawRoundedRectPath(ctx, x, y, w, h, r) {
+      const rad = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rad, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rad);
+      ctx.arcTo(x + w, y + h, x, y + h, rad);
+      ctx.arcTo(x, y + h, x, y, rad);
+      ctx.arcTo(x, y, x + w, y, rad);
+      ctx.closePath();
+    }
+
+    function drawCoverImageCropped(ctx, img, x, y, w, h) {
+      const iw = img.naturalWidth || img.width || 1;
+      const ih = img.naturalHeight || img.height || 1;
+      const scale = Math.max(w / iw, h / ih);
+      const sw = w / scale;
+      const sh = h / scale;
+      const sx = (iw - sw) / 2;
+      const sy = (ih - sh) / 2;
+      ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+    }
+
+    function truncateCanvasText(ctx, text, maxW) {
+      let s = String(text || '');
+      if (ctx.measureText(s).width <= maxW) return s;
+      while (s.length > 1 && ctx.measureText(s + '…').width > maxW) s = s.slice(0, -1);
+      return s + '…';
+    }
+
+    function openTasteCardModal() {
+      const modal = document.getElementById('taste-card-modal');
+      if (!modal) return;
+      tasteCardTheme = state.theme || 'crimson';
+      const isAr = state.lang === 'ar';
+      const tEl = document.getElementById('tc-modal-title');
+      const sEl = document.getElementById('tc-modal-sub');
+      const rp = document.getElementById('tc-ratio-post');
+      const rs = document.getElementById('tc-ratio-story');
+      const dl = document.getElementById('tc-download-lbl');
+      const sh = document.getElementById('tc-share-lbl');
+      const ld = document.getElementById('tc-loading-lbl');
+      if (tEl) tEl.textContent = isAr ? '✨ بطاقة ذوقي في سايرو' : '✨ My SAYRØ Taste Card';
+      if (sEl) sEl.textContent = isAr ? 'جاهزة للحفظ والمشاركة في الستوري وتيك توك' : 'Ready to save & share on Stories or TikTok';
+      if (rp) rp.textContent = isAr ? 'بوست (4:5)' : 'Post (4:5)';
+      if (rs) rs.textContent = isAr ? 'ستوري (9:16)' : 'Story (9:16)';
+      if (dl) dl.textContent = isAr ? 'حفظ الصورة' : 'Save PNG';
+      if (sh) sh.textContent = isAr ? 'مشاركة الآن' : 'Share Now';
+      if (ld) ld.textContent = isAr ? 'جاري تصميم بطاقتك...' : 'Rendering your card...';
+      renderTasteCardControls();
+      modal.classList.remove('hidden');
+      lockBodyScroll();
+      renderTasteFlexCard();
+    }
+
+    function closeTasteCardModal() {
+      document.getElementById('taste-card-modal')?.classList.add('hidden');
+      unlockBodyScrollIfNoneOpen();
+    }
+
+    function setTasteCardFormat(fmt) {
+      tasteCardFormat = fmt === 'story' ? 'story' : 'post';
+      renderTasteCardControls();
+      renderTasteFlexCard();
+    }
+
+    function setTasteCardAccent(th) {
+      if (!CARD_PALETTES[th]) return;
+      tasteCardTheme = th;
+      renderTasteCardControls();
+      renderTasteFlexCard();
+    }
+
+    function renderTasteCardControls() {
+      const rp = document.getElementById('tc-ratio-post');
+      const rs = document.getElementById('tc-ratio-story');
+      if (rp) rp.className = `px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition ${tasteCardFormat === 'post' ? 'accent-bg text-white' : 'text-zinc-400 hover:text-white'}`;
+      if (rs) rs.className = `px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition ${tasteCardFormat === 'story' ? 'accent-bg text-white' : 'text-zinc-400 hover:text-white'}`;
+      const dots = document.getElementById('tc-accent-dots');
+      if (dots) {
+        dots.innerHTML = Object.entries(CARD_PALETTES).map(([k, p]) =>
+          `<button type="button" onclick="setTasteCardAccent('${k}')" class="w-5 h-5 rounded-full transition ${tasteCardTheme === k ? 'ring-2 ring-white scale-110' : 'opacity-65 hover:opacity-100'}" style="background:${p.main}" title="${k}"></button>`
+        ).join('');
+      }
+    }
+
+    async function renderTasteFlexCard() {
+      const canvas = document.getElementById('taste-card-canvas');
+      const loader = document.getElementById('tc-loading');
+      if (!canvas) return;
+      loader?.classList.remove('hidden');
+
+      const isAr = state.lang === 'ar';
+      const isStory = tasteCardFormat === 'story';
+      const W = 1080;
+      const H = isStory ? 1920 : 1350;
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+
+      const pal = CARD_PALETTES[tasteCardTheme || state.theme || 'crimson'] || CARD_PALETTES.crimson;
+      const u = getActiveUser();
+      const prof = state.userProfile || {};
+      const stats = getUserStats();
+      const top4 = getTop4TasteWorks();
+      const animeWatchCnt = (state.animeHistory || []).length;
+
+      // Load avatar + 4 covers in parallel safely
+      const [avatarImg, ...coverImgs] = await Promise.all([
+        prof.avatarUrl ? loadCanvasImageSafe(prof.avatarUrl, 2500) : Promise.resolve(null),
+        ...top4.map(w => loadCanvasImageSafe(w.coverUrl, 3600))
+      ]);
+
+      // 1. Background obsidian + ambient glows + subtle grid
+      ctx.fillStyle = '#0a0b0f';
+      ctx.fillRect(0, 0, W, H);
+
+      const gTop = ctx.createRadialGradient(W * 0.85, H * 0.08, 20, W * 0.85, H * 0.08, W * 0.72);
+      gTop.addColorStop(0, pal.glow);
+      gTop.addColorStop(1, 'rgba(10,11,15,0)');
+      ctx.fillStyle = gTop;
+      ctx.fillRect(0, 0, W, H);
+
+      const gBot = ctx.createRadialGradient(W * 0.14, H * 0.92, 20, W * 0.14, H * 0.92, W * 0.65);
+      gBot.addColorStop(0, pal.soft);
+      gBot.addColorStop(1, 'rgba(10,11,15,0)');
+      ctx.fillStyle = gBot;
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle architectural dot grid
+      ctx.fillStyle = 'rgba(255,255,255,0.035)';
+      for (let gx = 40; gx < W; gx += 44) {
+        for (let gy = 40; gy < H; gy += 44) {
+          ctx.fillRect(gx, gy, 2, 2);
+        }
+      }
+
+      // Outer subtle editorial frame
+      drawRoundedRectPath(ctx, 28, 28, W - 56, H - 56, 36);
+      ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      const padX = 64;
+      let cursorY = isStory ? 96 : 68;
+
+      // 2. Top Brand Header: SAYRØ | سايرو + Badge
+      // Left: Brand Icon + SAYRØ
+      ctx.save();
+      drawRoundedRectPath(ctx, padX, cursorY, 64, 64, 18);
+      ctx.fillStyle = '#151824';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(padX + 32, cursorY + 32, 16, 0, Math.PI * 2);
+      ctx.strokeStyle = '#f4f4f5';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(padX + 14, cursorY + 50);
+      ctx.lineTo(padX + 50, cursorY + 14);
+      ctx.strokeStyle = pal.bright;
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      ctx.direction = 'ltr';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 32px "Space Grotesk", sans-serif';
+      ctx.fillStyle = '#f4f4f5';
+      ctx.fillText('SAYRØ', padX + 82, cursorY + 33);
+
+      // Right: Tag Pill
+      const tagText = isAr ? 'ذوقي في سايرو ✨' : 'MY SAYRØ TASTE ✨';
+      ctx.direction = isAr ? 'rtl' : 'ltr';
+      ctx.font = '800 24px "Cairo", "Tajawal", sans-serif';
+      const tagW = Math.min(340, ctx.measureText(tagText).width + 48);
+      drawRoundedRectPath(ctx, W - padX - tagW, cursorY + 8, tagW, 48, 24);
+      ctx.fillStyle = pal.soft;
+      ctx.fill();
+      ctx.strokeStyle = pal.main;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.fillText(tagText, W - padX - tagW / 2, cursorY + 33);
+      ctx.restore();
+
+      cursorY += isStory ? 116 : 92;
+
+      // 3. Profile Identity Glass Panel
+      const profH = isStory ? 248 : 206;
+      drawRoundedRectPath(ctx, padX, cursorY, W - padX * 2, profH, 28);
+      ctx.fillStyle = 'rgba(20, 23, 33, 0.86)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.11)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      const avSize = isStory ? 128 : 110;
+      const avX = isAr ? (W - padX - 32 - avSize) : (padX + 32);
+      const avY = cursorY + (profH - avSize) / 2;
+
+      ctx.save();
+      drawRoundedRectPath(ctx, avX, avY, avSize, avSize, 28);
+      ctx.clip();
+      if (avatarImg) {
+        drawCoverImageCropped(ctx, avatarImg, avX, avY, avSize, avSize);
+      } else {
+        ctx.fillStyle = prof.avatarBg || pal.main;
+        ctx.fillRect(avX, avY, avSize, avSize);
+        ctx.font = `700 ${Math.round(avSize * 0.48)}px "Cairo", sans-serif`;
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(prof.avatarEmoji || (u ? (u.name || 'S').charAt(0).toUpperCase() : '⚡'), avX + avSize / 2, avY + avSize / 2 + 4);
+      }
+      ctx.restore();
+      drawRoundedRectPath(ctx, avX, avY, avSize, avSize, 28);
+      ctx.strokeStyle = isOwnerUser() ? '#f59e0b' : 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      const textStartX = isAr ? (avX - 28) : (avX + avSize + 28);
+      const textMaxW = W - padX * 2 - avSize - 92;
+      const displayName = u ? u.name : (isAr ? 'قارئ سايرو' : 'SAYRØ Reader');
+      const handleStr = prof.username ? `@${prof.username}` : 'SAYRØ Member';
+
+      ctx.save();
+      ctx.direction = isAr ? 'rtl' : 'ltr';
+      ctx.textAlign = isAr ? 'right' : 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = `900 ${isStory ? 44 : 38}px "Cairo", "Tajawal", sans-serif`;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(truncateCanvasText(ctx, displayName, textMaxW), textStartX, avY + 28);
+
+      ctx.direction = 'ltr';
+      ctx.font = '700 22px "Space Grotesk", sans-serif';
+      ctx.fillStyle = pal.bright;
+      ctx.fillText(truncateCanvasText(ctx, handleStr, textMaxW), textStartX, avY + (isStory ? 74 : 66));
+
+      ctx.direction = isAr ? 'rtl' : 'ltr';
+      const rankLine = `${stats.rank.icon} ${stats.rank[state.lang]}  •  ${stats.xp} XP`;
+      ctx.font = '700 22px "Cairo", sans-serif';
+      ctx.fillStyle = '#d4d4d8';
+      ctx.fillText(rankLine, textStartX, avY + (isStory ? 114 : 102));
+      ctx.restore();
+
+      cursorY += profH + (isStory ? 28 : 20);
+
+      // 4. Compact 3-Column Stats Strip
+      const statH = isStory ? 96 : 82;
+      const statGap = 16;
+      const statW = (W - padX * 2 - statGap * 2) / 3;
+      const statCards = [
+        { val: String(stats.totalLib), lbl: isAr ? 'في مكتبتي' : 'In Library', col: '#ffffff' },
+        { val: String(stats.histCnt + animeWatchCnt), lbl: isAr ? 'فصول وحلقات' : 'Read & Watched', col: pal.bright },
+        { val: String(stats.ratedCnt), lbl: isAr ? 'تقييماتي' : 'Rated Works', col: '#fbbf24' }
+      ];
+      statCards.forEach((sc, idx) => {
+        const sx = padX + idx * (statW + statGap);
+        drawRoundedRectPath(ctx, sx, cursorY, statW, statH, 20);
+        ctx.fillStyle = 'rgba(18, 20, 28, 0.82)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 32px "Space Grotesk", sans-serif';
+        ctx.fillStyle = sc.col;
+        ctx.fillText(sc.val, sx + statW / 2, cursorY + statH * 0.38);
+
+        ctx.direction = isAr ? 'rtl' : 'ltr';
+        ctx.font = '700 18px "Cairo", sans-serif';
+        ctx.fillStyle = '#a1a1aa';
+        ctx.fillText(sc.lbl, sx + statW / 2, cursorY + statH * 0.74);
+      });
+
+      cursorY += statH + (isStory ? 44 : 28);
+
+      // 5. Section Title: Top 4 Works
+      ctx.save();
+      ctx.direction = isAr ? 'rtl' : 'ltr';
+      ctx.textAlign = isAr ? 'right' : 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = '800 28px "Cairo", "Tajawal", sans-serif';
+      ctx.fillStyle = '#ffffff';
+      const secTitle = isAr ? 'أفضل 4 أعمال في مكتبتي' : 'TOP 4 WORKS IN MY LIBRARY';
+      ctx.fillText(secTitle, isAr ? W - padX : padX, cursorY + 14);
+      ctx.restore();
+      cursorY += isStory ? 54 : 44;
+
+      // 6. 2x2 Poster Showcase Grid
+      const gridGap = 24;
+      const gridW = W - padX * 2;
+      const cellW = (gridW - gridGap) / 2;
+      const cellH = isStory ? 430 : 286;
+
+      for (let i = 0; i < 4; i++) {
+        const work = top4[i];
+        if (!work) continue;
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        const cx = padX + col * (cellW + gridGap);
+        const cy = cursorY + row * (cellH + gridGap);
+        const img = coverImgs[i];
+
+        ctx.save();
+        drawRoundedRectPath(ctx, cx, cy, cellW, cellH, 24);
+        ctx.clip();
+
+        if (img) {
+          drawCoverImageCropped(ctx, img, cx, cy, cellW, cellH);
+        } else {
+          // Editorial Fallback Poster (zero blank / CORS safe)
+          const fg = ctx.createLinearGradient(cx, cy, cx + cellW, cy + cellH);
+          fg.addColorStop(0, '#1d2233');
+          fg.addColorStop(1, '#0e1018');
+          ctx.fillStyle = fg;
+          ctx.fillRect(cx, cy, cellW, cellH);
+          ctx.fillStyle = pal.main;
+          ctx.fillRect(cx + 26, cy + 28, 42, 6);
+          ctx.font = '700 18px "Space Grotesk", sans-serif';
+          ctx.fillStyle = 'rgba(255,255,255,0.28)';
+          ctx.textAlign = 'left';
+          ctx.fillText(String(work.year || 'SAYRØ'), cx + 26, cy + 62);
+        }
+
+        // Rich bottom readability scrim
+        const scrim = ctx.createLinearGradient(cx, cy + cellH * 0.35, cx, cy + cellH);
+        scrim.addColorStop(0, 'rgba(10,11,15,0)');
+        scrim.addColorStop(0.6, 'rgba(10,11,15,0.74)');
+        scrim.addColorStop(1, 'rgba(10,11,15,0.96)');
+        ctx.fillStyle = scrim;
+        ctx.fillRect(cx, cy, cellW, cellH);
+
+        // Top Rank # Badge
+        drawRoundedRectPath(ctx, cx + 16, cy + 16, 48, 36, 12);
+        ctx.fillStyle = 'rgba(10,11,15,0.82)';
+        ctx.fill();
+        ctx.font = '800 20px "Space Grotesk", sans-serif';
+        ctx.fillStyle = pal.bright;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('#' + (i + 1), cx + 40, cy + 35);
+
+        // Score Pill (User score if rated, else SAYRØ/MAL)
+        const uScore = state.sayroRatings && state.sayroRatings[work.id] && state.sayroRatings[work.id].userScore;
+        const scoreStr = '★ ' + (uScore || work.sayroAvg || work.malScore || '9.0');
+        ctx.font = '700 19px "Space Grotesk", sans-serif';
+        const sw = ctx.measureText(scoreStr).width + 26;
+        drawRoundedRectPath(ctx, cx + cellW - sw - 16, cy + 16, sw, 36, 12);
+        ctx.fillStyle = 'rgba(10,11,15,0.82)';
+        ctx.fill();
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillText(scoreStr, cx + cellW - sw / 2 - 16, cy + 35);
+
+        // Work Title & Format at bottom
+        const fmtLbl = work.format === 'anime' ? (isAr ? 'أنمي' : 'ANIME') : (work.format === 'manhwa' ? (isAr ? 'مانهوا' : 'MANHWA') : (isAr ? 'مانجا' : 'MANGA'));
+        ctx.direction = isAr ? 'rtl' : 'ltr';
+        ctx.textAlign = isAr ? 'right' : 'left';
+        ctx.font = '800 26px "Cairo", "Tajawal", sans-serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(truncateCanvasText(ctx, loc(work.title), cellW - 40), isAr ? cx + cellW - 20 : cx + 20, cy + cellH - 52);
+
+        ctx.font = '700 18px "Cairo", sans-serif';
+        ctx.fillStyle = '#a1a1aa';
+        ctx.fillText(`${fmtLbl} • ${work.year || ''}`, isAr ? cx + cellW - 20 : cx + 20, cy + cellH - 22);
+        ctx.restore();
+
+        // Card crisp border
+        drawRoundedRectPath(ctx, cx, cy, cellW, cellH, 24);
+        ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      cursorY += cellH * 2 + gridGap + (isStory ? 44 : 26);
+
+      // 7. Favorite Genres Pills Row
+      const genres = (prof.favoriteGenres && prof.favoriteGenres.length ? prof.favoriteGenres : ['mystery', 'action', 'psychological']).slice(0, 5);
+      ctx.save();
+      ctx.direction = isAr ? 'rtl' : 'ltr';
+      ctx.font = '700 21px "Cairo", sans-serif';
+      const pillData = genres.map(g => {
+        const lbl = genreLabel(g);
+        return { lbl, w: ctx.measureText(lbl).width + 38 };
+      });
+      const pGap = 12;
+      const totalPW = pillData.reduce((a, b) => a + b.w, 0) + pGap * Math.max(0, pillData.length - 1);
+      let px = (W - Math.min(totalPW, W - padX * 2)) / 2;
+      for (const p of pillData) {
+        if (px + p.w > W - padX + 10) break;
+        drawRoundedRectPath(ctx, px, cursorY, p.w, 44, 22);
+        ctx.fillStyle = 'rgba(255,255,255,0.06)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = '#e4e4e7';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(p.lbl, px + p.w / 2, cursorY + 23);
+        px += p.w + pGap;
+      }
+      ctx.restore();
+
+      // 8. Bottom Watermark Footer
+      const footY = H - 64;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(padX, footY - 28);
+      ctx.lineTo(W - padX, footY - 28);
+      ctx.stroke();
+
+      ctx.direction = 'ltr';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 20px "Space Grotesk", sans-serif';
+      ctx.fillStyle = '#71717a';
+      ctx.fillText('ANIME • MANGA • MANHWA', padX, footY);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = pal.bright;
+      ctx.fillText('rhmdan927-pixe.github.io/sayro', W - padX, footY);
+      ctx.restore();
+
+      loader?.classList.add('hidden');
+    }
+
+    function downloadTasteCard() {
+      const canvas = document.getElementById('taste-card-canvas');
+      if (!canvas) return;
+      try {
+        const link = document.createElement('a');
+        link.download = `sayro-taste-${tasteCardFormat}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast(state.lang === 'ar' ? 'تم حفظ بطاقة ذوقك بجودة عالية ✨' : 'Taste Card saved ✨');
+      } catch {
+        showToast(state.lang === 'ar' ? 'تعذر حفظ الصورة — حاول مجدداً' : 'Failed to save image', 'danger');
+      }
+    }
+
+    async function shareTasteCard() {
+      const canvas = document.getElementById('taste-card-canvas');
+      if (!canvas) return;
+      const isAr = state.lang === 'ar';
+      try {
+        const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+        if (blob && navigator.canShare && navigator.share) {
+          const file = new File([blob], `sayro-taste-${tasteCardFormat}.png`, { type: 'image/png' });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              files: [file],
+              title: isAr ? 'ذوقي في سايرو / SAYRØ' : 'My SAYRØ Taste Card',
+              text: isAr ? 'هذا ذوقي في الأنمي والمانجا على منصة سايرو! 🔥' : 'Check out my anime & manga taste on SAYRØ! 🔥'
+            });
+            return;
+          }
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+      downloadTasteCard();
+    }
+
+    // ---- TASTE MATCH % ENGINE (PUBLIC PROFILE) ----
+    function computeTasteMatch(target, allWorks) {
+      if (!target || target.isPrivate) return { isPrivate: true };
+      const myLibIds = Object.keys(state.library || {});
+      const targetLibIds = Array.isArray(target.publicLibrary) ? target.publicLibrary.map(x => x.id).filter(Boolean) : [];
+      const myFavGenres = new Set((state.userProfile && state.userProfile.favoriteGenres) || []);
+      const tgtFavGenres = new Set(Array.isArray(target.favoriteGenres) ? target.favoriteGenres : []);
+
+      // Infer genres from libraries too for richer matching
+      const myAllGenres = new Set(myFavGenres);
+      const tgtAllGenres = new Set(tgtFavGenres);
+      const workById = new Map(allWorks.map(w => [w.id, w]));
+
+      myLibIds.forEach(id => { const w = workById.get(id); if (w && w.genres) w.genres.forEach(g => myAllGenres.add(g)); });
+      targetLibIds.forEach(id => { const w = workById.get(id); if (w && w.genres) w.genres.forEach(g => tgtAllGenres.add(g)); });
+
+      if (!myAllGenres.size && !myLibIds.length) return { insufficient: true };
+      if (!tgtAllGenres.size && !targetLibIds.length) return { insufficient: true };
+
+      const targetLibSet = new Set(targetLibIds);
+      const sharedWorkIds = myLibIds.filter(id => targetLibSet.has(id));
+      const sharedWorks = sharedWorkIds.map(id => workById.get(id)).filter(Boolean);
+
+      const sharedGenres = Array.from(myAllGenres).filter(g => tgtAllGenres.has(g));
+      const genreUnion = new Set([...myAllGenres, ...tgtAllGenres]).size || 1;
+      const genreRatio = sharedGenres.length / genreUnion;
+
+      const libUnion = new Set([...myLibIds, ...targetLibIds]).size;
+      const libRatio = libUnion > 0 ? (sharedWorkIds.length / Math.min(Math.max(1, myLibIds.length), Math.max(1, targetLibIds.length))) : 0;
+
+      // Rating proximity bonus on shared rated works
+      let ratingBonus = 0;
+      const tgtRatingsMap = new Map((Array.isArray(target.publicRatings) ? target.publicRatings : []).map(r => [r.id, r.score]));
+      let sharedRatedCount = 0;
+      let ratingSimSum = 0;
+      Object.entries(state.sayroRatings || {}).forEach(([id, r]) => {
+        if (r && r.userScore && tgtRatingsMap.has(id)) {
+          sharedRatedCount++;
+          const diff = Math.abs(Number(r.userScore) - Number(tgtRatingsMap.get(id)));
+          ratingSimSum += Math.max(0, 1 - diff / 9);
+        }
+      });
+      if (sharedRatedCount > 0) ratingBonus = (ratingSimSum / sharedRatedCount) * 14;
+
+      // Blend: genre harmony + shared library overlap + rating closeness
+      let rawPct = 18 + genreRatio * 54 + Math.min(1, libRatio) * 28 + ratingBonus;
+      if (sharedWorks.length >= 3) rawPct += 6;
+      const pct = Math.max(12, Math.min(99, Math.round(rawPct)));
+
+      return { pct, sharedWorks, sharedGenres };
+    }
+
+    function renderTasteMatchCardHTML(target, allWorks) {
+      const isAr = state.lang === 'ar';
+      const match = computeTasteMatch(target, allWorks);
+      if (match.isPrivate || match.insufficient) return '';
+
+      let tierLbl = isAr ? 'أذواق متنوعة 🎭' : 'Different Vibes 🎭';
+      let barGrad = 'from-zinc-500 to-slate-400';
+      let pctCls = 'text-zinc-300';
+      if (match.pct >= 82) {
+        tierLbl = isAr ? 'توأم ذوق 🔥' : 'Taste Twin 🔥';
+        barGrad = 'from-rose-500 via-pink-500 to-amber-400';
+        pctCls = 'text-rose-400';
+      } else if (match.pct >= 62) {
+        tierLbl = isAr ? 'توافق عالي ✨' : 'High Match ✨';
+        barGrad = 'from-emerald-400 to-cyan-400';
+        pctCls = 'text-emerald-400';
+      } else if (match.pct >= 40) {
+        tierLbl = isAr ? 'ذوق متقارب 👍' : 'Similar Taste 👍';
+        barGrad = 'from-violet-500 to-sky-400';
+        pctCls = 'text-sky-400';
+      }
+
+      return `
+        <div class="surface-panel rounded-2xl p-4 sm:p-5 space-y-3.5">
+          <div class="flex items-center justify-between gap-3">
+            <div class="space-y-0.5 min-w-0">
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-extrabold text-white">${isAr ? 'توافق الذوق بينكما' : 'Taste Compatibility'}</h3>
+                <span class="px-2 py-0.5 rounded-full bg-white/[0.07] border border-white/10 text-[10px] font-extrabold text-zinc-200">${tierLbl}</span>
+              </div>
+              <p class="text-[11px] text-zinc-400">${match.sharedWorks.length
+                ? (isAr ? `تشتركان في ${match.sharedWorks.length} عمل و${match.sharedGenres.length} تصنيفات` : `${match.sharedWorks.length} shared works & ${match.sharedGenres.length} shared genres`)
+                : (isAr ? `توافق محسوب من تصنيفاتكما المفضلة (${match.sharedGenres.length} تصنيفات مشتركة)` : `Based on ${match.sharedGenres.length} shared favorite genres`)}</p>
+            </div>
+            <div class="text-2xl sm:text-3xl font-black font-latin ${pctCls} shrink-0">${match.pct}%</div>
+          </div>
+
+          <div class="h-2.5 rounded-full bg-[#0a0b0f] border border-white/10 overflow-hidden">
+            <div class="h-full rounded-full bg-gradient-to-r ${barGrad} transition-all duration-500" style="width:${match.pct}%"></div>
+          </div>
+
+          ${match.sharedGenres.length ? `
+            <div class="flex flex-wrap gap-1.5">
+              ${match.sharedGenres.slice(0, 6).map(g => `<span class="px-2.5 py-0.5 rounded-full bg-white/[0.05] border border-white/10 text-[10px] font-bold text-zinc-300">${escapeHTML(genreLabel(g))}</span>`).join('')}
+            </div>` : ''}
+
+          ${match.sharedWorks.length ? `
+            <div class="pt-2 border-t border-white/[0.07] space-y-2">
+              <span class="text-[11px] font-bold text-zinc-400 block">${isAr ? 'أعمال مشتركة بينكما:' : 'Shared Works:'}</span>
+              <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                ${match.sharedWorks.slice(0, 6).map(w => `
+                  <button type="button" onclick="closePublicProfile();openDetailModal('${escapeHTML(w.id)}')" class="flex-none w-14 text-center group active:scale-95 transition">
+                    <div class="aspect-[5/7] rounded-lg overflow-hidden border border-white/15 bg-[#151722] group-hover:border-white/40">${renderCoverMedia(w)}</div>
+                    <span class="block text-[9px] font-bold text-zinc-300 truncate mt-1">${escapeHTML(loc(w.title))}</span>
+                  </button>`).join('')}
+              </div>
+            </div>` : ''}
+        </div>`;
+    }
 
     // -----------------------------------------------------------------------
     // 20. PWA INSTALLER, SERVICE WORKER UPDATER & DEEP LINKING ENGINE
