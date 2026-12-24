@@ -1,5 +1,5 @@
-/* SAYRØ / سايرو — Smart PWA Service Worker (v22) */
-const CACHE_VERSION = 'sayro-pwa-v22';
+/* SAYRØ / سايرو — Smart PWA Service Worker (v23) */
+const CACHE_VERSION = 'sayro-pwa-v23';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -17,6 +17,7 @@ const BYPASS_HOSTS = [
   'firebasestorage.googleapis.com',
   'generativelanguage.googleapis.com',
   'aiplatform.googleapis.com',
+  'workers.dev',
   'graphql.anilist.co',
   'api.jikan.moe'
 ];

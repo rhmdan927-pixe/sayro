@@ -2118,7 +2118,7 @@
       ownerPinHash: DEFAULT_PIN_SHA256,
       ownerPinFallback: DEFAULT_PIN_FALLBACK,
       geminiApiKey: '',
-      geminiProxyUrl: '',
+      geminiProxyUrl: 'https://sayro-translator.rhmdan927.workers.dev',
       geminiModel: 'gemini-2.5-flash',
       translateSfx: true,
       bubbleFontFamily: 'Tajawal',
@@ -2230,7 +2230,7 @@
         merged.nightOwlUnlocked = Boolean(merged.nightOwlUnlocked);
         if (!merged.airingReminders || typeof merged.airingReminders !== 'object') merged.airingReminders = {};
         if (!merged.airingRemindedToday || typeof merged.airingRemindedToday !== 'object') merged.airingRemindedToday = {};
-        if (typeof merged.geminiProxyUrl !== 'string') merged.geminiProxyUrl = '';
+        if (typeof merged.geminiProxyUrl !== 'string' || !merged.geminiProxyUrl.trim()) merged.geminiProxyUrl = 'https://sayro-translator.rhmdan927.workers.dev';
         if (!merged.homeShelves.some(s => s.id === 'anime-top')) {
           merged.homeShelves.splice(Math.min(5, merged.homeShelves.length), 0, { id: 'anime-top', type: 'anime', title: { ar: 'أبرز الأنميات للمشاهدة', en: 'Featured Anime' }, visible: true, pinnedIds: [], excludedIds: [] });
         }
@@ -2577,7 +2577,7 @@
         if (typeof data.showSmartBecauseShelf === 'boolean') {
           state.showSmartBecauseShelf = data.showSmartBecauseShelf;
         }
-        if (typeof data.geminiProxyUrl === 'string') {
+        if (typeof data.geminiProxyUrl === 'string' && data.geminiProxyUrl.trim()) {
           state.geminiProxyUrl = sanitizeURL(data.geminiProxyUrl);
         }
         if (Array.isArray(data.airingSchedule)) {
@@ -5556,7 +5556,7 @@
     }
 
     async function callGeminiTranslate(base64Jpeg) {
-      const proxyUrl = sanitizeURL((state.geminiProxyUrl || '').trim());
+      const proxyUrl = sanitizeURL((state.geminiProxyUrl || 'https://sayro-translator.rhmdan927.workers.dev').trim());
       if (proxyUrl) {
         try {
           const pRes = await fetch(proxyUrl, {
@@ -5572,12 +5572,22 @@
             const pj = await pRes.json();
             if (Array.isArray(pj)) return pj;
             if (pj && Array.isArray(pj.items)) return pj.items;
-          } else if (pRes.status === 429) {
+            return [];
+          }
+          if (pRes.status === 429) {
             throw new Error('QUOTA_EXCEEDED');
           }
+          let detail = '';
+          try {
+            const ej = await pRes.json();
+            detail = (ej && ej.error) ? String(ej.error) : '';
+          } catch {}
+          throw new Error('WORKER_ERR:' + (detail || ('HTTP ' + pRes.status)));
         } catch (pErr) {
-          if (pErr && pErr.message === 'QUOTA_EXCEEDED') throw pErr;
-          if (!(state.geminiApiKey || '').trim()) throw new Error('TRANSLATE_FAILED');
+          if (pErr && (pErr.message === 'QUOTA_EXCEEDED' || String(pErr.message).startsWith('WORKER_ERR:'))) throw pErr;
+          if (!(state.geminiApiKey || '').trim()) {
+            throw new Error('WORKER_ERR:' + (pErr && pErr.message ? pErr.message : 'Network error'));
+          }
         }
       }
       const apiKey = (state.geminiApiKey || '').trim();
@@ -5876,7 +5886,8 @@
 
       try {
         const entry = await preparePageCanvas(imgSrc, key);
-        const base64 = entry.canvas.toDataURL('image/jpeg', 0.86).split(',')[1];
+        let base64 = entry.canvas.toDataURL('image/jpeg', 0.86).split(',')[1];
+        if (base64.length > 3500000) base64 = entry.canvas.toDataURL('image/jpeg', 0.72).split(',')[1];
         const items = await callGeminiTranslate(base64);
         items.forEach(it => { if (Array.isArray(it.box_2d) && it.box_2d.length === 4) it.sampled = samplePerimeterBg(entry, it.box_2d); });
         translationCache[key] = items;
@@ -5890,6 +5901,7 @@
         else if (code === 'INVALID_API_KEY') showToast(t('invalidApiKey'), 'danger');
         else if (code === 'QUOTA_EXCEEDED') { startAiCooldown(60); showToast(t('quotaApiKey'), 'danger'); }
         else if (code === 'CORS_BLOCKED') showToast(t('corsError'), 'danger');
+        else if (code.startsWith('WORKER_ERR:')) showToast((state.lang === 'ar' ? 'خطأ الوسيط: ' : 'Worker error: ') + code.slice(11), 'danger');
         else showToast(t('translateFail'), 'danger');
       } finally {
         inFlightPages.delete(key);
@@ -13108,7 +13120,13 @@ ${squares}`;
       try {
         const res = await fetch(pUrl, { method: 'GET' });
         if (res.ok) {
-          if (out) out.textContent = state.lang === 'ar' ? '✅ الوسيط متصل وشغّال بنجاح! مفتاحك محمي بالكامل 🛡️' : '✅ Worker online & secured! 🛡️';
+          let info = null;
+          try { info = await res.json(); } catch {}
+          if (info && info.secured === false) {
+            if (out) out.textContent = state.lang === 'ar' ? '⚠️ الوسيط متصل لكن مفتاح GEMINI_API_KEY غير مضاف في Secrets بـ Cloudflare' : '⚠️ Worker online, but GEMINI_API_KEY secret is missing in Cloudflare';
+          } else {
+            if (out) out.textContent = state.lang === 'ar' ? '✅ الوسيط متصل ومفتاحك السري مفعّل ومحمي بالكامل 🛡️' : '✅ Worker online & API key secured! 🛡️';
+          }
         } else {
           if (out) out.textContent = `⚠️ HTTP ${res.status}`;
         }
