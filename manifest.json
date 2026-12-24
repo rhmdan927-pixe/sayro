@@ -1,87 +1,27 @@
 {
-  "id": "/sayro/",
-  "name": "سايرو / SAYRØ — الأنمي والمانجا والمانهوا",
-  "short_name": "SAYRØ | سايرو",
-  "description": "منصة عربية وإنجليزية لقراءة المانجا والمانهوا ومشاهدة الأنمي مع قارئ عمودي سلس، مشغل فيديو داخلي، ترجمة ذكية، ومجتمع قراء.",
-  "start_url": "./?source=pwa",
+  "name": "SAYRØ",
+  "short_name": "SAYRØ",
+  "description": "سايرو / SAYRØ — الأنمي والمانجا والمانهوا",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "display_override": [
-    "standalone",
-    "minimal-ui"
-  ],
+  "background_color": "#06070c",
+  "theme_color": "#06070c",
   "orientation": "any",
   "dir": "rtl",
   "lang": "ar",
-  "background_color": "#0a0b0f",
-  "theme_color": "#0a0b0f",
-  "categories": [
-    "entertainment",
-    "books",
-    "social"
-  ],
   "icons": [
     {
       "src": "./icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
       "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
-    }
-  ],
-  "shortcuts": [
-    {
-      "name": "الأنمي / Anime",
-      "short_name": "الأنمي",
-      "url": "./#anime",
-      "icons": [
-        {
-          "src": "./icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
-      "name": "الشات والمجموعات",
-      "short_name": "الشات",
-      "url": "./#chat",
-      "icons": [
-        {
-          "src": "./icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
-      "name": "مكتبتي / Library",
-      "short_name": "مكتبتي",
-      "url": "./#library",
-      "icons": [
-        {
-          "src": "./icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
-      "name": "تصفح متقدم / Browse",
-      "short_name": "تصفح",
-      "url": "./#browse",
-      "icons": [
-        {
-          "src": "./icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
     }
   ]
 }

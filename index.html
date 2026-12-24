@@ -455,7 +455,7 @@
     .tr-pill:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
     .tr-pill.is-on { background: var(--accent); border-color: transparent; color: #fff; box-shadow: 0 4px 16px var(--accent-soft); }
 
-    /* Anime Internal Video Player (Clean Native Video Stage — Matches Watch Party Smoothness) */
+    /* Anime Internal Video Player (Clean Native Video Stage + Edge-to-Edge Cinema Mode) */
     #anime-stage {
       position: relative;
       width: 100%;
@@ -464,6 +464,7 @@
       border-radius: 16px;
       overflow: hidden;
       touch-action: pan-y;
+      transition: border-radius 0.2s ease;
     }
     #anime-stage video, #anime-stage iframe {
       width: 100%;
@@ -472,6 +473,257 @@
       background: #000;
       border: 0;
       display: block;
+    }
+    /* Edge-to-Edge Cinema Mode (Fixes Android Chrome stuck Fullscreen API banner in landscape!) */
+    #anime-stage.ap-cinema-full {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      height: 100dvh !important;
+      aspect-ratio: auto !important;
+      border-radius: 0 !important;
+      border: 0 !important;
+      z-index: 999 !important;
+      margin: 0 !important;
+      background: #000 !important;
+    }
+    #anime-stage.ap-cinema-full #ap-cinema-exit-btn {
+      display: flex !important;
+    }
+    #ap-cinema-exit-btn {
+      display: none;
+      position: absolute;
+      top: max(12px, env(safe-area-inset-top, 12px));
+      inset-inline-end: max(14px, env(safe-area-inset-right, 14px));
+      z-index: 35;
+      padding: 7px 13px;
+      border-radius: 9999px;
+      background: rgba(10, 11, 16, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      align-items: center;
+      gap: 6px;
+      transition: opacity 0.28s ease, transform 0.2s ease;
+    }
+    #ap-cinema-exit-btn.is-dim {
+      opacity: 0.22;
+    }
+    #ap-cinema-enter-btn {
+      position: absolute;
+      top: 10px;
+      inset-inline-end: 10px;
+      z-index: 22;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(10, 11, 16, 0.68);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #fff;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.2s ease, transform 0.16s ease;
+    }
+    #anime-stage.ap-android-cinema-ready #ap-cinema-enter-btn {
+      display: flex;
+    }
+    #anime-stage.ap-cinema-full #ap-cinema-enter-btn {
+      display: none !important;
+    }
+
+    /* Cinematic Animated SAYRØ Launch Splash Screen (Paints at 0ms before JS hydrates) */
+    #sayro-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #06070c;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+      opacity: 1;
+      transition: opacity 0.58s cubic-bezier(0.22, 1, 0.36, 1), transform 0.58s cubic-bezier(0.22, 1, 0.36, 1), filter 0.58s ease;
+    }
+    #sayro-splash.is-leaving {
+      opacity: 0;
+      transform: scale(1.035);
+      filter: blur(6px);
+      pointer-events: none;
+    }
+    #sayro-splash.is-gone {
+      display: none !important;
+    }
+    .sp-aura {
+      position: absolute;
+      width: 340px;
+      height: 340px;
+      border-radius: 9999px;
+      background: radial-gradient(circle, rgba(225, 29, 72, 0.24) 0%, rgba(225, 29, 72, 0.06) 44%, transparent 72%);
+      filter: blur(26px);
+      opacity: 0;
+      transform: scale(0.72);
+      animation: spAuraIn 1.8s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
+      pointer-events: none;
+    }
+    .sp-emblem-card {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      border-radius: 30px;
+      background: linear-gradient(155deg, rgba(28, 32, 46, 0.92) 0%, rgba(12, 14, 21, 0.98) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transform: scale(0.86) translateY(8px);
+      animation: spCardIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.05s forwards, spCardPulse 0.65s ease-out 1.24s forwards;
+    }
+    .sp-svg {
+      width: 72px;
+      height: 72px;
+      overflow: visible;
+    }
+    .sp-circle {
+      stroke: #f4f4f5;
+      stroke-width: 5.5;
+      stroke-linecap: round;
+      fill: none;
+      stroke-dasharray: 214;
+      stroke-dashoffset: 214;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+      filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.28));
+      animation: spDrawCircle 0.82s cubic-bezier(0.32, 0.72, 0, 1) 0.18s forwards;
+    }
+    .sp-slash-glow {
+      stroke: var(--accent-hover, #f43f5e);
+      stroke-width: 11;
+      stroke-linecap: round;
+      opacity: 0;
+      filter: blur(6px);
+      stroke-dasharray: 108;
+      stroke-dashoffset: 108;
+      animation: spDrawSlashGlow 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.84s forwards;
+    }
+    .sp-slash {
+      stroke: var(--accent-hover, #f43f5e);
+      stroke-width: 6.2;
+      stroke-linecap: round;
+      stroke-dasharray: 108;
+      stroke-dashoffset: 108;
+      filter: drop-shadow(0 0 10px rgba(244, 63, 94, 0.65));
+      animation: spDrawSlash 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.84s forwards;
+    }
+    .sp-wordmark {
+      margin-top: 24px;
+      direction: ltr;
+      unicode-bidi: isolate;
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      opacity: 0;
+      transform: translateY(14px);
+      animation: spWordIn 0.62s cubic-bezier(0.22, 1, 0.36, 1) 1.05s forwards;
+    }
+    .sp-en {
+      font-family: 'Space Grotesk', system-ui, sans-serif;
+      font-weight: 700;
+      font-size: 24px;
+      letter-spacing: 0.24em;
+      color: #f4f4f5;
+    }
+    .sp-en-o { color: var(--accent-hover, #f43f5e); }
+    .sp-sep {
+      width: 1px;
+      height: 20px;
+      background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+    }
+    .sp-ar {
+      font-family: 'Lalezar', 'Cairo', system-ui, sans-serif;
+      font-size: 32px;
+      line-height: 1;
+      color: #ffffff;
+      padding-top: 2px;
+    }
+    .sp-bar-wrap {
+      margin-top: 22px;
+      width: 132px;
+      height: 2.5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      opacity: 0;
+      animation: spFadeSimple 0.4s ease 1.15s forwards;
+    }
+    .sp-bar-fill {
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, var(--accent-hover, #f43f5e), #ffffff, var(--accent-hover, #f43f5e), transparent);
+      transform: translateX(-100%);
+      animation: spBarGlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) 1.18s infinite;
+    }
+    .sp-sound-pill {
+      position: absolute;
+      bottom: max(28px, calc(env(safe-area-inset-bottom, 0px) + 20px));
+      padding: 6px 14px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: rgba(244, 244, 245, 0.72);
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      opacity: 0;
+      animation: spFadeSimple 0.45s ease 0.45s forwards;
+    }
+    @keyframes spAuraIn {
+      0% { opacity: 0; transform: scale(0.72); }
+      65% { opacity: 1; transform: scale(1.08); }
+      100% { opacity: 0.82; transform: scale(1); }
+    }
+    @keyframes spCardIn {
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    @keyframes spCardPulse {
+      0% { box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), 0 0 0 0 rgba(244, 63, 94, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16); }
+      50% { box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), 0 0 38px 6px rgba(244, 63, 94, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24); }
+      100% { box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), 0 0 22px 2px rgba(244, 63, 94, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.16); }
+    }
+    @keyframes spDrawCircle {
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes spDrawSlash {
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes spDrawSlashGlow {
+      0% { stroke-dashoffset: 108; opacity: 0; }
+      35% { opacity: 0.75; }
+      100% { stroke-dashoffset: 0; opacity: 0.42; }
+    }
+    @keyframes spWordIn {
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes spFadeSimple {
+      to { opacity: 1; }
+    }
+    @keyframes spBarGlide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
     }
 
     /* Pro Social Hub & iOS Safari VisualViewport Keyboard Fix */
@@ -903,6 +1155,27 @@
   </style>
 </head>
 <body data-theme="crimson" class="text-zinc-100 antialiased pb-28">
+  <!-- ============================ CINEMATIC ANIMATED SPLASH SCREEN ============================ -->
+  <div id="sayro-splash" onclick="unlockAndPlaySayroSplashSound()" aria-hidden="true">
+    <div class="sp-aura"></div>
+    <div class="sp-emblem-card">
+      <svg class="sp-svg" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+        <circle class="sp-circle" cx="50" cy="50" r="34" />
+        <line class="sp-slash-glow" x1="16" y1="84" x2="84" y2="16" />
+        <line class="sp-slash" x1="16" y1="84" x2="84" y2="16" />
+      </svg>
+    </div>
+    <div class="sp-wordmark">
+      <span class="sp-en">SAYR<span class="sp-en-o">Ø</span></span>
+      <span class="sp-sep"></span>
+      <span class="sp-ar" dir="rtl">سايرو</span>
+    </div>
+    <div class="sp-bar-wrap"><div class="sp-bar-fill"></div></div>
+    <button type="button" id="sp-sound-pill" class="sp-sound-pill" onclick="event.stopPropagation();unlockAndPlaySayroSplashSound()">
+      <span>🔊</span><span id="sp-sound-lbl">صوت الانترو</span>
+    </button>
+  </div>
+
   <a href="#app-content" class="skip-link">تخطّي إلى المحتوى الرئيسي / Skip to content</a>
 
   <!-- ============================ HEADER ============================ -->
@@ -1220,6 +1493,15 @@
           <!-- Clean Native Video Stage (Identical smoothness to Watch Party) -->
           <div id="anime-stage" class="shadow-2xl border border-white/10">
             <div id="ap-video-host" class="w-full h-full"></div>
+
+            <!-- Clean Cinema Fullscreen Enter/Exit Controls (Zero Android Fullscreen API Banner!) -->
+            <button type="button" id="ap-cinema-enter-btn" onclick="enterAnimeCinemaMode()" aria-label="ملء الشاشة السينمائي / Cinema Fullscreen" title="ملء الشاشة">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/></svg>
+            </button>
+            <button type="button" id="ap-cinema-exit-btn" onclick="exitAnimeCinemaMode()" aria-label="خروج من ملء الشاشة / Exit Fullscreen">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
+              <span id="ap-cinema-exit-lbl">تصغير</span>
+            </button>
 
             <!-- Subtle Live Buffering / Mirror Status Pill -->
             <div id="ap-load-status" class="hidden pointer-events-none absolute top-3 start-3 z-20 px-3 py-1.5 rounded-full bg-black/75 backdrop-blur-md border border-white/15 text-[11px] font-bold text-zinc-100 flex items-center gap-2 shadow-lg">
@@ -7548,6 +7830,9 @@
     // -----------------------------------------------------------------------
     // 16B. INTERNAL ANIME VIDEO PLAYER (2x Long-Press, Double-Tap Seek, Multi-Server, Multi-Quality, Episode Comments)
     // -----------------------------------------------------------------------
+    const isAndroidBrowser = /Android/i.test(navigator.userAgent || '');
+    const isIOSBrowser = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
     const animePlayer = {
       animeId: null, episodeId: null, serverIdx: 0, qualityIdx: 0,
       speed: 1, commentsOpen: false,
@@ -7560,10 +7845,14 @@
       mirrorIdx: 0,
       currentRawUrl: '',
       usingArchiveEmbed: false,
-      hasStartedPlaying: false
+      usingFastStream: false,
+      fastStreamUrl: '',
+      hasStartedPlaying: false,
+      cinemaFull: false,
+      cinemaDimTimer: null
     };
 
-    // Fast Archive.org Direct Zero-Redirect Storage Mirror Cache (fixes iOS Safari AVPlayer 302 stall)
+    // Fast Archive.org Direct Storage + Fast-Start Derivative Cache (fixes iOS Safari AVPlayer stall!)
     const archiveMirrorCache = {};
     const archiveMirrorInFlight = {};
 
@@ -7588,7 +7877,7 @@
         : `https://archive.org/embed/${encodeURIComponent(parts.id)}`;
     }
 
-    async function resolveArchiveMirrorMeta(id, timeoutMs = 2200) {
+    async function resolveArchiveMirrorMeta(id, timeoutMs = 2600) {
       if (!id) return null;
       const cached = archiveMirrorCache[id];
       if (cached && (Date.now() - cached.ts) < 30 * 60 * 1000) return cached;
@@ -7600,7 +7889,7 @@
       }
       const p = (async () => {
         const controller = new AbortController();
-        const tId = setTimeout(() => controller.abort(), Math.max(2500, timeoutMs + 800));
+        const tId = setTimeout(() => controller.abort(), Math.max(3000, timeoutMs + 900));
         try {
           const res = await fetch(`https://archive.org/metadata/${encodeURIComponent(id)}`, { signal: controller.signal });
           if (!res.ok) return null;
@@ -7618,7 +7907,24 @@
               .filter(h => /^[a-z0-9.-]+\.archive\.org$/i.test(h))
           ));
           if (!hosts.length) return null;
-          const entry = { hosts, dir, ts: Date.now() };
+
+          // Detect Archive.org web-optimized H.264 faststart derivatives (.ia.mp4 / h.264 derived)
+          const fastDerivatives = {};
+          const files = Array.isArray(data?.files) ? data.files : [];
+          files.forEach(f => {
+            if (!f || !f.name) return;
+            const name = String(f.name);
+            const src = String(f.source || '').toLowerCase();
+            const orig = String(f.original || '').trim();
+            const fmt = String(f.format || '').toLowerCase();
+            if (src === 'derivative' && /\.mp4$/i.test(name) && (fmt.includes('h.264') || fmt.includes('mpeg4') || /\.ia\.mp4$/i.test(name))) {
+              if (orig) fastDerivatives[orig.toLowerCase()] = name;
+              const baseGuess = name.replace(/\.ia\.mp4$/i, '.mp4').toLowerCase();
+              if (!fastDerivatives[baseGuess]) fastDerivatives[baseGuess] = name;
+            }
+          });
+
+          const entry = { hosts, dir, fastDerivatives, ts: Date.now() };
           archiveMirrorCache[id] = entry;
           return entry;
         } catch {
@@ -7635,11 +7941,29 @@
       ]);
     }
 
-    function buildArchiveCandidateUrlsFromMeta(rawUrl, meta) {
+    function getArchiveFastDerivativeUrl(rawUrl, meta) {
+      const parts = parseArchiveDownloadParts(rawUrl);
+      if (!parts || !meta || !meta.dir || !meta.hosts?.length || !meta.fastDerivatives) return '';
+      let decodedFile = parts.filePath.split(/[?#]/)[0];
+      try { decodedFile = decodeURIComponent(decodedFile); } catch {}
+      const matchName = meta.fastDerivatives[decodedFile.toLowerCase()];
+      if (!matchName || matchName.toLowerCase() === decodedFile.toLowerCase()) return '';
+      const encPath = matchName.split('/').map(s => encodeURIComponent(s)).join('/');
+      return `https://${meta.hosts[0]}${meta.dir}/${encPath}`;
+    }
+
+    function buildArchiveCandidateUrlsFromMeta(rawUrl, meta, preferFastDerivative = false) {
       const parts = parseArchiveDownloadParts(rawUrl);
       if (!parts || !meta || !meta.dir || !Array.isArray(meta.hosts) || !meta.hosts.length) return [rawUrl];
-      const list = meta.hosts.map(h => `https://${h}${meta.dir}/${parts.filePath}`);
+      const list = [];
+      const fastUrl = getArchiveFastDerivativeUrl(rawUrl, meta);
+      if (preferFastDerivative && fastUrl) list.push(fastUrl);
+      meta.hosts.forEach(h => {
+        const u = `https://${h}${meta.dir}/${parts.filePath}`;
+        if (!list.includes(u)) list.push(u);
+      });
       if (!list.includes(rawUrl)) list.push(rawUrl);
+      if (!preferFastDerivative && fastUrl && !list.includes(fastUrl)) list.push(fastUrl);
       return list;
     }
 
@@ -7689,12 +8013,15 @@
       const hasAltServerOrQual = servers.length > 1 || qualities.length > 1;
       const isArchive = Boolean(parseArchiveDownloadParts(animePlayer.currentRawUrl));
       const btns = [];
-      btns.push(`<button type="button" onclick="reloadAnimeSource()" class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-extrabold active:scale-95">🔄 ${isAr ? 'إعادة المحاولة' : 'Retry'}</button>`);
-      if (hasAltServerOrQual) {
-        btns.push(`<button type="button" onclick="tryNextAnimeServerOrQuality()" class="px-2.5 py-1.5 rounded-xl accent-bg text-white font-extrabold active:scale-95">⚡ ${isAr ? 'سيرفر/جودة أخرى' : 'Switch Server'}</button>`);
+      if (animePlayer.fastStreamUrl && !animePlayer.usingFastStream) {
+        btns.push(`<button type="button" onclick="switchAnimeToFastStream()" class="px-2.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold active:scale-95">⚡ ${isAr ? 'بث سريع (iOS)' : 'Fast Stream'}</button>`);
       }
       if (isArchive && !animePlayer.usingArchiveEmbed) {
         btns.push(`<button type="button" onclick="switchAnimeToArchiveEmbed()" class="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-extrabold active:scale-95">📺 ${isAr ? 'مشغّل Archive' : 'Archive Player'}</button>`);
+      }
+      btns.push(`<button type="button" onclick="reloadAnimeSource()" class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-extrabold active:scale-95">🔄 ${isAr ? 'إعادة المحاولة' : 'Retry'}</button>`);
+      if (hasAltServerOrQual) {
+        btns.push(`<button type="button" onclick="tryNextAnimeServerOrQuality()" class="px-2.5 py-1.5 rounded-xl accent-bg text-white font-extrabold active:scale-95">🖥️ ${isAr ? 'سيرفر آخر' : 'Switch Server'}</button>`);
       }
       if (animePlayer.currentRawUrl) {
         btns.push(`<button type="button" onclick="openCurrentAnimeDirect()" class="px-2.5 py-1.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/15 text-zinc-200 font-bold active:scale-95">↗ ${isAr ? 'فتح مباشر' : 'Open Direct'}</button>`);
@@ -7702,6 +8029,63 @@
       actEl.innerHTML = btns.join('');
       bar.classList.remove('hidden');
     }
+
+    // ---- Android Edge-to-Edge Cinema Mode (Zero Chrome Fullscreen API Toast!) ----
+    function enterAnimeCinemaMode() {
+      const stage = document.getElementById('anime-stage');
+      if (!stage) return;
+      if (document.fullscreenElement) { try { document.exitFullscreen(); } catch {} }
+      animePlayer.cinemaFull = true;
+      stage.classList.add('ap-cinema-full');
+      const exitLbl = document.getElementById('ap-cinema-exit-lbl');
+      if (exitLbl) exitLbl.textContent = state.lang === 'ar' ? 'تصغير' : 'Exit';
+      pulseCinemaExitButton();
+    }
+
+    function exitAnimeCinemaMode() {
+      const stage = document.getElementById('anime-stage');
+      animePlayer.cinemaFull = false;
+      clearTimeout(animePlayer.cinemaDimTimer);
+      if (stage) stage.classList.remove('ap-cinema-full');
+      document.getElementById('ap-cinema-exit-btn')?.classList.remove('is-dim');
+    }
+
+    function pulseCinemaExitButton() {
+      const btn = document.getElementById('ap-cinema-exit-btn');
+      if (!btn) return;
+      btn.classList.remove('is-dim');
+      clearTimeout(animePlayer.cinemaDimTimer);
+      animePlayer.cinemaDimTimer = setTimeout(() => {
+        if (animePlayer.cinemaFull) btn.classList.add('is-dim');
+      }, 2600);
+    }
+
+    function syncAndroidLandscapeCinema() {
+      const overlay = document.getElementById('anime-player-overlay');
+      const stage = document.getElementById('anime-stage');
+      if (!overlay || overlay.classList.contains('hidden') || !stage) return;
+      if (!isAndroidBrowser) return;
+      stage.classList.add('ap-android-cinema-ready');
+      const isLandscapePhone = window.innerWidth > window.innerHeight && window.innerHeight <= 540;
+      if (isLandscapePhone && !animePlayer.cinemaFull) {
+        enterAnimeCinemaMode();
+      } else if (!isLandscapePhone && animePlayer.cinemaFull) {
+        exitAnimeCinemaMode();
+      }
+    }
+
+    window.addEventListener('resize', () => { syncAndroidLandscapeCinema(); });
+    window.addEventListener('orientationchange', () => { setTimeout(syncAndroidLandscapeCinema, 120); });
+    document.addEventListener('fullscreenchange', () => {
+      // If Android Chrome somehow entered native fullscreen (e.g., via iframe), prevent stuck overlay conflict
+      if (isAndroidBrowser && document.fullscreenElement) {
+        const fsEl = document.fullscreenElement;
+        if (fsEl && fsEl.id === 'ap-video-el') {
+          try { document.exitFullscreen(); } catch {}
+          enterAnimeCinemaMode();
+        }
+      }
+    });
 
     function fmtTime(sec) {
       if (!isFinite(sec) || sec < 0) return '00:00';
@@ -7838,6 +8222,7 @@
     }
 
     function closeAnimePlayer() {
+      exitAnimeCinemaMode();
       cancelNextEpisodeCountdown();
       destroyAnimeHls();
       if (document.fullscreenElement) { try { document.exitFullscreen(); } catch {} }
@@ -7888,7 +8273,9 @@
       const gen = ++animePlayer.loadGen;
       const { anime, ep } = getCurrentAnimeAndEp();
       const host = document.getElementById('ap-video-host');
+      const stage = document.getElementById('anime-stage');
       if (!host || !ep) return;
+      if (stage && isAndroidBrowser) stage.classList.add('ap-android-cinema-ready');
 
       const servers = ep.servers || [];
       const srv = servers[animePlayer.serverIdx] || servers[0];
@@ -7897,6 +8284,8 @@
       const rawUrl = qObj ? sanitizeURL(qObj.url) : '';
       animePlayer.currentRawUrl = rawUrl;
       animePlayer.usingArchiveEmbed = false;
+      animePlayer.usingFastStream = false;
+      animePlayer.fastStreamUrl = '';
       animePlayer.mirrorUrls = rawUrl ? [rawUrl] : [];
       animePlayer.mirrorIdx = 0;
 
@@ -7909,6 +8298,7 @@
           hideAnimeStallBar();
           host.innerHTML = `<iframe src="${escapeHTML(embedUrl)}" title="${escapeHTML(anime ? loc(anime.title) : 'Archive Player')}" allowfullscreen allow="autoplay; fullscreen; picture-in-picture" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>`;
           renderAnimePlayerChrome();
+          syncAndroidLandscapeCinema();
           return;
         }
       }
@@ -7930,6 +8320,7 @@
       if (info.kind === 'iframe') {
         animePlayer.isDirect = false;
         host.innerHTML = `<iframe src="${escapeHTML(info.src)}" title="${escapeHTML(anime ? loc(anime.title) : 'Episode Player')}" allowfullscreen allow="autoplay; fullscreen; picture-in-picture" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>`;
+        syncAndroidLandscapeCinema();
         return;
       }
 
@@ -7937,34 +8328,37 @@
       const isAr = state.lang === 'ar';
       const posterUrl = sanitizeURL((anime && (anime.bannerUrl || anime.coverUrl)) || '');
       const posterAttr = posterUrl ? ` poster="${escapeHTML(posterUrl)}"` : '';
-      host.innerHTML = `<video id="ap-video-el" autoplay controls playsinline webkit-playsinline preload="auto" controlsList="nodownload"${posterAttr}></video>`;
+      // On Android: use controlsList="nodownload nofullscreen" + our clean Cinema Fullscreen so Chrome's stuck Fullscreen API banner NEVER covers subtitles!
+      // On iOS: omit autoplay attribute and call play() synchronously inside the tap handler to preserve AVPlayer's user gesture!
+      const ctrlList = isAndroidBrowser ? 'nodownload nofullscreen' : 'nodownload';
+      host.innerHTML = `<video id="ap-video-el" controls playsinline webkit-playsinline preload="auto" controlsList="${ctrlList}"${posterAttr}></video>`;
       const vid = document.getElementById('ap-video-el');
       animePlayer.videoEl = vid;
       vid.playbackRate = animePlayer.speed || 1;
-      setAnimeLoadStatus(isAr ? 'جاري تجهيز الحلقة...' : 'Loading episode...');
+      setAnimeLoadStatus(isAr ? 'جاري تشغيل الحلقة...' : 'Starting episode...');
 
+      if (isAndroidBrowser) {
+        vid.addEventListener('click', () => { if (animePlayer.cinemaFull) pulseCinemaExitButton(); });
+        vid.addEventListener('touchstart', () => { if (animePlayer.cinemaFull) pulseCinemaExitButton(); }, { passive: true });
+      }
+
+      // Non-destructive Watchdog: NEVER kills an actively downloading buffer!
       const startWatchdog = (ms) => {
         clearTimeout(animePlayer.stallTimer);
         animePlayer.stallTimer = setTimeout(() => {
           if (animePlayer.loadGen !== gen || animePlayer.videoEl !== vid) return;
-          if (!vid.paused && vid.readyState >= 3) {
+          if (animePlayer.hasStartedPlaying && vid.readyState >= 3) {
             setAnimeLoadStatus('');
             hideAnimeStallBar();
             return;
           }
-          // Try next fast Archive.org mirror automatically before bothering the user!
-          if (animePlayer.mirrorIdx + 1 < animePlayer.mirrorUrls.length) {
-            const curSec = vid.currentTime || resumeTime || 0;
-            animePlayer.mirrorIdx += 1;
-            const nextUrl = animePlayer.mirrorUrls[animePlayer.mirrorIdx];
-            setAnimeLoadStatus(isAr ? 'جاري التبديل تلقائياً لخادم أسرع...' : 'Switching to faster mirror...');
-            attachDirectUrl(nextUrl, curSec);
-            return;
-          }
+          // Check if the browser is actively downloading data — keep downloading, just offer quick helper buttons
           setAnimeLoadStatus('');
           showAnimeStallBar(isAr
-            ? 'السيرفر يستغرق وقتاً أطول من المعتاد — يمكنك التبديل للمشغّل البديل أو إعادة المحاولة:'
-            : 'Server is responding slowly — try switching player or retrying:');
+            ? (animePlayer.fastStreamUrl && !animePlayer.usingFastStream
+                ? 'الملف الأصلي كبير على الآيفون — جرّب «⚡ بث سريع» ليشتغل فوراً:'
+                : 'الاتصال بالخادم بطيء قليلاً — التحميل مستمر أو يمكنك التبديل لخيار أسرع:')
+            : 'Server is responding slowly — still loading, or try a faster option:');
         }, ms);
       };
 
@@ -7979,7 +8373,6 @@
             try { vid.currentTime = seekSec; } catch {}
           }
           vid.playbackRate = animePlayer.speed || 1;
-          vid.play().catch(() => {});
         };
 
         if (info.kind === 'hls') {
@@ -7992,7 +8385,10 @@
             animePlayer.hls = hls;
             hls.loadSource(streamUrl);
             hls.attachMedia(vid);
-            hls.on(window.Hls.Events.MANIFEST_PARSED, onMeta);
+            hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+              onMeta();
+              vid.play().catch(() => {});
+            });
             let hlsNetRetries = 0;
             hls.on(window.Hls.Events.ERROR, (_, errData) => {
               if (!errData || !errData.fatal || animePlayer.loadGen !== gen) return;
@@ -8016,10 +8412,15 @@
           vid.addEventListener('loadedmetadata', onMeta, { once: true });
           vid.play().catch(() => {});
         }
-        startWatchdog(8500);
+        startWatchdog(11000);
       };
 
       let lastSavedSec = 0;
+      vid.addEventListener('loadeddata', () => {
+        if (animePlayer.loadGen !== gen) return;
+        setAnimeLoadStatus('');
+        hideAnimeStallBar();
+      });
       vid.addEventListener('canplay', () => {
         if (animePlayer.loadGen !== gen) return;
         clearTimeout(animePlayer.stallTimer);
@@ -8036,14 +8437,7 @@
       vid.addEventListener('waiting', () => {
         if (animePlayer.loadGen !== gen) return;
         setAnimeLoadStatus(isAr ? 'جاري التحميل...' : 'Buffering...');
-        startWatchdog(9000);
-      });
-      vid.addEventListener('stalled', () => {
-        if (animePlayer.loadGen !== gen) return;
-        if (!animePlayer.hasStartedPlaying || vid.readyState < 3) {
-          setAnimeLoadStatus(isAr ? 'جاري الاتصال بالخادم...' : 'Connecting to server...');
-          startWatchdog(8000);
-        }
+        startWatchdog(12000);
       });
       vid.addEventListener('timeupdate', () => {
         if (Math.abs((vid.currentTime || 0) - lastSavedSec) >= 6) {
@@ -8059,6 +8453,7 @@
       vid.addEventListener('error', () => {
         if (animePlayer.loadGen !== gen || !animePlayer.videoEl) return;
         clearTimeout(animePlayer.stallTimer);
+        // Only auto-switch mirror on actual error, never during active buffering!
         if (animePlayer.mirrorIdx + 1 < animePlayer.mirrorUrls.length) {
           const curSec = vid.currentTime || resumeTime || 0;
           animePlayer.mirrorIdx += 1;
@@ -8070,31 +8465,49 @@
         showAnimeStallBar(isAr ? 'تعذر تشغيل هذا الرابط مباشرة — جرّب المشغّل البديل أو سيرفراً آخر:' : 'Direct playback failed — try alternate player or server:');
       });
 
-      // Zero-Redirect Fast Path for Archive.org links!
+      // Synchronous Immediate Start (Preserves iOS User Gesture & Zero Async Delay!)
       const arParts = parseArchiveDownloadParts(info.src);
       if (arParts && arParts.id) {
         const cachedMeta = archiveMirrorCache[arParts.id];
         if (cachedMeta && (Date.now() - cachedMeta.ts) < 30 * 60 * 1000) {
-          animePlayer.mirrorUrls = buildArchiveCandidateUrlsFromMeta(info.src, cachedMeta);
+          const fastUrl = getArchiveFastDerivativeUrl(info.src, cachedMeta);
+          animePlayer.fastStreamUrl = fastUrl;
+          const useFast = Boolean(fastUrl && (opts.forceFastStream || (isIOSBrowser && !opts.forceOriginalRaw)));
+          animePlayer.usingFastStream = useFast;
+          animePlayer.mirrorUrls = buildArchiveCandidateUrlsFromMeta(info.src, cachedMeta, useFast);
           animePlayer.mirrorIdx = 0;
           attachDirectUrl(animePlayer.mirrorUrls[0], resumeTime);
         } else {
-          setAnimeLoadStatus(isAr ? 'جاري اختيار أسرع خادم من Archive.org...' : 'Selecting fastest Archive.org mirror...');
-          resolveArchiveMirrorMeta(arParts.id, 1800).then((meta) => {
-            if (animePlayer.loadGen !== gen || animePlayer.videoEl !== vid) return;
-            animePlayer.mirrorUrls = buildArchiveCandidateUrlsFromMeta(info.src, meta);
-            animePlayer.mirrorIdx = 0;
-            attachDirectUrl(animePlayer.mirrorUrls[0], resumeTime);
+          // Start immediately with raw URL synchronously (NO await blocking iOS play gesture!),
+          // and resolve mirrors + faststart derivative silently in background for failover / 1-tap switch!
+          animePlayer.mirrorUrls = [info.src];
+          animePlayer.mirrorIdx = 0;
+          attachDirectUrl(info.src, resumeTime);
+          resolveArchiveMirrorMeta(arParts.id, 3000).then((meta) => {
+            if (!meta || animePlayer.loadGen !== gen) return;
+            const fastUrl = getArchiveFastDerivativeUrl(info.src, meta);
+            animePlayer.fastStreamUrl = fastUrl;
+            const extra = buildArchiveCandidateUrlsFromMeta(info.src, meta, isIOSBrowser);
+            extra.forEach(u => { if (!animePlayer.mirrorUrls.includes(u)) animePlayer.mirrorUrls.push(u); });
+            renderAnimePlayerChrome();
           });
         }
       } else {
         attachDirectUrl(info.src, resumeTime);
       }
+      syncAndroidLandscapeCinema();
     }
 
     function reloadAnimeSource() {
       const resume = animePlayer.videoEl ? (animePlayer.videoEl.currentTime || 0) : 0;
-      loadCurrentAnimeSource(resume, { forceArchiveEmbed: false });
+      loadCurrentAnimeSource(resume, { forceArchiveEmbed: false, forceOriginalRaw: true });
+      renderAnimePlayerChrome();
+    }
+
+    function switchAnimeToFastStream() {
+      if (!animePlayer.fastStreamUrl) return;
+      const resume = animePlayer.videoEl ? (animePlayer.videoEl.currentTime || 0) : 0;
+      loadCurrentAnimeSource(resume, { forceFastStream: true });
       renderAnimePlayerChrome();
     }
 
@@ -8268,7 +8681,9 @@
               <button type="button" onclick="nextAnimeEpisode()" ${epIdx < 0 || epIdx >= eps.length - 1 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl accent-bg text-xs font-bold text-white disabled:opacity-35">${t('nextCh')}</button>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
+              ${isAndroidBrowser ? `<button type="button" onclick="enterAnimeCinemaMode()" class="px-2.5 py-1 rounded-lg accent-soft-bg hover:bg-white/15 border accent-border/40 text-white text-[11px] font-extrabold active:scale-95">⛶ ${state.lang === 'ar' ? 'ملء الشاشة' : 'Fullscreen'}</button>` : ''}
               <button type="button" onclick="reloadAnimeSource()" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/15 border border-white/10 text-[11px] font-bold text-zinc-200 active:scale-95">🔄 ${state.lang === 'ar' ? 'تحديث' : 'Reload'}</button>
+              ${animePlayer.fastStreamUrl ? `<button type="button" onclick="${animePlayer.usingFastStream ? 'reloadAnimeSource()' : 'switchAnimeToFastStream()'}" class="px-2.5 py-1 rounded-lg ${animePlayer.usingFastStream ? 'bg-emerald-500 text-black border-transparent' : 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/35 text-emerald-300'} border text-[11px] font-extrabold active:scale-95">⚡ ${animePlayer.usingFastStream ? (state.lang === 'ar' ? 'الجودة الأصلية' : 'Original Raw') : (state.lang === 'ar' ? 'بث سريع' : 'Fast Stream')}</button>` : ''}
               ${parseArchiveDownloadParts(animePlayer.currentRawUrl) ? `<button type="button" onclick="${animePlayer.usingArchiveEmbed ? 'reloadAnimeSource()' : 'switchAnimeToArchiveEmbed()'}" class="px-2.5 py-1 rounded-lg ${animePlayer.usingArchiveEmbed ? 'accent-bg text-white border-transparent' : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/35 text-amber-200'} border text-[11px] font-extrabold active:scale-95">📺 ${animePlayer.usingArchiveEmbed ? (state.lang === 'ar' ? 'المشغّل المباشر' : 'Direct Player') : (state.lang === 'ar' ? 'مشغّل Archive' : 'Archive Player')}</button>` : ''}
               <span class="px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/10 text-[11px] font-bold text-zinc-300 font-latin">${escapeHTML((qualities[animePlayer.qualityIdx] || qualities[0])?.label || 'HD')} • ${animePlayer.speed || 1}x</span>
             </div>
@@ -13041,6 +13456,17 @@
             </div>` : ''}
         </div>
 
+        <button type="button" onclick="closeProfileSettingsMenu();replaySayroSplashIntro()" class="w-full surface-panel hover:border-white/25 rounded-2xl p-4 flex items-center justify-between gap-3 text-start active:scale-[0.99] transition">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <span class="w-10 h-10 rounded-xl accent-soft-bg border accent-border/35 accent-text flex items-center justify-center text-base shrink-0">✨</span>
+            <div class="min-w-0">
+              <h3 class="text-sm font-extrabold text-white">${isAr ? 'شاشة البداية السينمائية (الانترو بالصوت)' : 'Replay Cinematic Intro (With Sound)'}</h3>
+              <p class="text-[11px] text-zinc-400 mt-0.5">${isAr ? 'شاهد حركة رسم شعار سايرو مع المؤثرات الصوتية' : 'Watch the animated SAYRØ logo pen-draw intro with audio'}</p>
+            </div>
+          </div>
+          <span class="text-lg text-zinc-500 shrink-0">${chev}</span>
+        </button>
+
         <button type="button" onclick="toggleSiteLang()" class="w-full surface-panel hover:border-white/25 rounded-2xl p-4 flex items-center justify-between gap-3 text-start active:scale-[0.99] transition">
           <div class="flex items-center gap-3.5 min-w-0">
             <span class="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/25 text-sky-300 flex items-center justify-center shrink-0">
@@ -13173,7 +13599,8 @@
       toggleTranslatorStyleDrawer, dismissAiNotice,
       openAnimePlayer, closeAnimePlayer, setAnimeSpeed, toggleAnimeAutoNextPref, toggleAnimePlayerSettings,
       switchAnimeServer, switchAnimeQuality, prevAnimeEpisode, nextAnimeEpisode,
-      reloadAnimeSource, switchAnimeToArchiveEmbed, tryNextAnimeServerOrQuality, openCurrentAnimeDirect,
+      reloadAnimeSource, switchAnimeToFastStream, switchAnimeToArchiveEmbed, tryNextAnimeServerOrQuality, openCurrentAnimeDirect,
+      enterAnimeCinemaMode, exitAnimeCinemaMode, unlockAndPlaySayroSplashSound, replaySayroSplashIntro,
       toggleEpisodeCommentsDrawer, postEpisodeComment,
       ownerSelectAnimeForEps, ownerAddAnimeServerRow, ownerRemoveAnimeServerRow, ownerAddAnimeQualityRow, ownerRemoveAnimeQualityRow,
       ownerAutoFetchEpisodeTitle, ownerSaveAnimeEpisode, ownerEditAnimeEpisode, ownerDeleteAnimeEpisode,
@@ -16644,19 +17071,187 @@ ${squares}`;
       }
     }
 
-    // Synchronous immediate UI paint (Zero blank screen!)
+    // ---- CINEMATIC SPLASH SCREEN: WEB AUDIO SOUND DESIGNER & PRELOAD CONTROLLER ----
+    let sayroSplashSoundPlayed = false;
+    let sayroSplashDismissed = false;
+    let sayroSplashStartedAt = Date.now();
+    let sayroBootAssetsReady = false;
+    let sayroSplashHideTimer = null;
+
+    function playSayroIntroSound(forceReplay = false) {
+      if (sayroSplashSoundPlayed && !forceReplay) return true;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return false;
+      try {
+        const ctx = new AudioCtx();
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        if (ctx.state !== 'running') return false;
+        sayroSplashSoundPlayed = true;
+        const now = ctx.currentTime + 0.02;
+
+        // Master warm gain
+        const master = ctx.createGain();
+        master.gain.setValueAtTime(0.0001, now);
+        master.gain.exponentialRampToValueAtTime(0.32, now + 0.14);
+        master.gain.exponentialRampToValueAtTime(0.0001, now + 2.35);
+        master.connect(ctx.destination);
+
+        // 1) Deep cinematic sub-bass breath while circle draws
+        const sub = ctx.createOscillator();
+        const subFilter = ctx.createBiquadFilter();
+        const subGain = ctx.createGain();
+        sub.type = 'triangle';
+        sub.frequency.setValueAtTime(55, now);
+        sub.frequency.exponentialRampToValueAtTime(82.41, now + 0.85);
+        subFilter.type = 'lowpass';
+        subFilter.frequency.setValueAtTime(140, now);
+        subFilter.frequency.exponentialRampToValueAtTime(340, now + 0.9);
+        subGain.gain.setValueAtTime(0.0001, now);
+        subGain.gain.exponentialRampToValueAtTime(0.45, now + 0.35);
+        subGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.9);
+        sub.connect(subFilter);
+        subFilter.connect(subGain);
+        subGain.connect(master);
+        sub.start(now);
+        sub.stop(now + 2.0);
+
+        // 2) Delicate pen-draw harmonic shimmer as circle closes
+        const shimmer = ctx.createOscillator();
+        const shimGain = ctx.createGain();
+        shimmer.type = 'sine';
+        shimmer.frequency.setValueAtTime(587.33, now + 0.18);
+        shimmer.frequency.exponentialRampToValueAtTime(880, now + 0.78);
+        shimGain.gain.setValueAtTime(0.0001, now + 0.18);
+        shimGain.gain.exponentialRampToValueAtTime(0.075, now + 0.48);
+        shimGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.05);
+        shimmer.connect(shimGain);
+        shimGain.connect(master);
+        shimmer.start(now + 0.18);
+        shimmer.stop(now + 1.1);
+
+        // 3) Crisp crimson slash swoosh (filtered noise sweep) + signature chord at t = 0.78s
+        const slashAt = now + (forceReplay ? 0.76 : 0.12);
+        const bufLen = Math.floor(ctx.sampleRate * 0.36);
+        const noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
+        const data = noiseBuf.getChannelData(0);
+        for (let i = 0; i < bufLen; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / bufLen);
+        const noise = ctx.createBufferSource();
+        noise.buffer = noiseBuf;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.setValueAtTime(2.6, slashAt);
+        bp.frequency.setValueAtTime(520, slashAt);
+        bp.frequency.exponentialRampToValueAtTime(3400, slashAt + 0.28);
+        const nGain = ctx.createGain();
+        nGain.gain.setValueAtTime(0.0001, slashAt);
+        nGain.gain.exponentialRampToValueAtTime(0.22, slashAt + 0.08);
+        nGain.gain.exponentialRampToValueAtTime(0.0001, slashAt + 0.35);
+        noise.connect(bp);
+        bp.connect(nGain);
+        nGain.connect(master);
+        noise.start(slashAt);
+
+        // Signature resonant crystalline chord (D4 + A4 + F#5 + A5)
+        const chordFreqs = [293.66, 440.0, 739.99, 880.0];
+        chordFreqs.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(freq, slashAt + 0.06);
+          g.gain.setValueAtTime(0.0001, slashAt + 0.06);
+          g.gain.exponentialRampToValueAtTime(0.14 / (idx + 1), slashAt + 0.14);
+          g.gain.exponentialRampToValueAtTime(0.0001, slashAt + 1.55);
+          osc.connect(g);
+          g.connect(master);
+          osc.start(slashAt + 0.06);
+          osc.stop(slashAt + 1.6);
+        });
+
+        setTimeout(() => { try { ctx.close(); } catch {} }, 2600);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function unlockAndPlaySayroSplashSound() {
+      const ok = playSayroIntroSound(false);
+      const pill = document.getElementById('sp-sound-pill');
+      if (ok && pill) pill.style.display = 'none';
+    }
+
+    function dismissSayroSplash() {
+      if (sayroSplashDismissed) return;
+      sayroSplashDismissed = true;
+      clearTimeout(sayroSplashHideTimer);
+      const el = document.getElementById('sayro-splash');
+      if (!el) return;
+      el.classList.add('is-leaving');
+      setTimeout(() => el.classList.add('is-gone'), 600);
+    }
+
+    function scheduleSayroSplashDismiss() {
+      const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const minMs = prefersReduced ? 450 : 1950;
+      const elapsed = Date.now() - sayroSplashStartedAt;
+      const waitMs = Math.max(0, minMs - elapsed);
+      clearTimeout(sayroSplashHideTimer);
+      sayroSplashHideTimer = setTimeout(() => dismissSayroSplash(), waitMs);
+    }
+
+    function replaySayroSplashIntro() {
+      const el = document.getElementById('sayro-splash');
+      if (!el) return;
+      sayroSplashDismissed = false;
+      sayroSplashSoundPlayed = false;
+      sayroSplashStartedAt = Date.now();
+      // Reset CSS animations cleanly by cloning inner SVG/wordmark
+      const clone = el.cloneNode(true);
+      clone.classList.remove('is-leaving', 'is-gone');
+      const pill = clone.querySelector('#sp-sound-pill');
+      if (pill) pill.style.display = 'none';
+      el.parentNode.replaceChild(clone, el);
+      // Plays immediately with full sound since triggered by user click!
+      playSayroIntroSound(true);
+      setTimeout(() => dismissSayroSplash(), 2150);
+    }
+
+    // Update splash sound pill label & attempt auto-audio (plays automatically where browser allows)
+    (() => {
+      const lbl = document.getElementById('sp-sound-lbl');
+      if (lbl) lbl.textContent = state.lang === 'ar' ? 'اضغط لتشغيل صوت الانترو' : 'Tap for intro sound';
+      const played = playSayroIntroSound(false);
+      if (played) {
+        const pill = document.getElementById('sp-sound-pill');
+        if (pill) pill.style.display = 'none';
+      }
+      // Hard safety ceiling so splash NEVER stalls even offline
+      setTimeout(() => dismissSayroSplash(), 2800);
+    })();
+
+    // Synchronous immediate UI paint behind splash (Zero flicker when splash dissolves!)
     document.body.setAttribute('data-theme', state.theme || 'crimson');
     applyLanguage();
     initPwaAndDeepLinks();
     handleDeepLinkHash(location.hash);
 
-    // Async background hydration
-    Promise.all([idbGetAll('customWorks'), refreshChapterCounts()]).then(([cw]) => {
+    // Async background hydration (runs while splash animates smoothly!)
+    Promise.all([
+      idbGetAll('customWorks'),
+      refreshChapterCounts(),
+      hydrateOfficialCovers()
+    ]).then(([cw]) => {
       customWorks = cw || [];
       renderCurrentView();
       tryResolvePendingDeepLink();
-    }).catch(() => {});
-    hydrateOfficialCovers();
+      sayroBootAssetsReady = true;
+      scheduleSayroSplashDismiss();
+    }).catch(() => {
+      sayroBootAssetsReady = true;
+      scheduleSayroSplashDismiss();
+    });
     initFirebase();
   </script>
 </body>
