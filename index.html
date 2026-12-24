@@ -2412,6 +2412,20 @@
     let ownerAnimeEditEp = null;
     let ownerAnimeDraftServers = [{ name: 'سيرفر 1', qualities: [{ label: '1080p', url: '' }, { label: '720p', url: '' }] }];
     let ownerSelectedAnimeId = 'anime-aot-s1';
+    let ownerAnimePanelMode = 'batch';
+    let ownerBatchSubMode = 'archive';
+    let ownerBatchServerName = 'سيرفر 1';
+    let ownerBatchQuality = '1080p';
+    let ownerBatchMergeMode = 'merge';
+    let ownerBatchArchiveInput = '';
+    let ownerBatchPatternInput = '';
+    let ownerBatchPatternFrom = 1;
+    let ownerBatchPatternTo = 12;
+    let ownerBatchPasteInput = '';
+    let ownerBatchPasteStart = 1;
+    let ownerBatchQueue = [];
+    let ownerBatchBusy = false;
+    let ownerBatchConfirmClearAll = false;
 
     // Hero state
     let heroIndex = 0;
@@ -8646,6 +8660,7 @@
     function ownerSelectAnimeForEps(animeId) {
       ownerSelectedAnimeId = animeId;
       ownerAnimeEditEp = null;
+      ownerBatchConfirmClearAll = false;
       renderOwnerModal();
     }
 
@@ -8805,6 +8820,7 @@
       if (!ep) return;
       ownerSelectedAnimeId = animeId;
       ownerAnimeEditEp = ep;
+      ownerAnimePanelMode = 'single';
       ownerAnimeDraftServers = structuredClone(ep.servers && ep.servers.length ? ep.servers : [{ name: 'سيرفر 1', qualities: [{ label: '1080p', url: '' }] }]);
       renderOwnerModal();
     }
@@ -8815,6 +8831,453 @@
       saveState(); scheduleOwnerCatalogSync();
       renderOwnerModal(); renderCurrentView();
       showToast(state.lang === 'ar' ? 'تم حذف الحلقة' : 'Episode deleted');
+    }
+
+    // ---- OWNER BATCH ANIME EPISODE IMPORTER (Archive.org + Pattern + Bulk Paste + MAL Bulk Titles) ----
+    function ownerSyncBatchInputsFromDom() {
+      const sEl = document.getElementById('ob-srv-name');
+      const qEl = document.getElementById('ob-quality');
+      const mEl = document.getElementById('ob-merge-mode');
+      const aEl = document.getElementById('ob-archive-url');
+      const pEl = document.getElementById('ob-pattern-url');
+      const pfEl = document.getElementById('ob-pattern-from');
+      const ptEl = document.getElementById('ob-pattern-to');
+      const bEl = document.getElementById('ob-paste-text');
+      const bsEl = document.getElementById('ob-paste-start');
+      if (sEl) ownerBatchServerName = sEl.value;
+      if (qEl) ownerBatchQuality = qEl.value;
+      if (mEl) ownerBatchMergeMode = mEl.value;
+      if (aEl) ownerBatchArchiveInput = aEl.value;
+      if (pEl) ownerBatchPatternInput = pEl.value;
+      if (pfEl) ownerBatchPatternFrom = Math.max(0, Number(pfEl.value) || 1);
+      if (ptEl) ownerBatchPatternTo = Math.max(1, Number(ptEl.value) || 12);
+      if (bEl) ownerBatchPasteInput = bEl.value;
+      if (bsEl) ownerBatchPasteStart = Math.max(0, Number(bsEl.value) || 1);
+    }
+
+    function ownerSetAnimePanelMode(mode) {
+      ownerSyncBatchInputsFromDom();
+      ownerSyncDraftServersFromDom();
+      ownerAnimePanelMode = mode === 'single' ? 'single' : 'batch';
+      if (ownerAnimePanelMode === 'batch') ownerAnimeEditEp = null;
+      renderOwnerModal();
+    }
+
+    function ownerSetBatchSubMode(sub) {
+      ownerSyncBatchInputsFromDom();
+      ownerBatchSubMode = ['archive', 'pattern', 'paste'].includes(sub) ? sub : 'archive';
+      renderOwnerModal();
+    }
+
+    function parseArchiveFolderIdentifier(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      const m = s.match(/archive\.org\/(?:download|details|embed|metadata)\/([^/?#]+)/i);
+      if (m && m[1]) {
+        try { return decodeURIComponent(m[1]).trim(); } catch { return m[1].trim(); }
+      }
+      if (/^[A-Za-z0-9._-]{2,120}$/.test(s) && !/^https?$/i.test(s)) return s;
+      return '';
+    }
+
+    function extractEpisodeNumberFromFilename(filename, fallbackNum) {
+      const base = String(filename || '').split('/').pop().replace(/\.[a-z0-9]{2,5}$/i, '').trim();
+      if (/^\d+(?:\.\d+)?$/.test(base)) return Number(base);
+      const cleaned = base
+        .replace(/\[[^\]]*\]/g, ' ')
+        .replace(/\([^)]*(?:1080p|720p|480p|360p|2160p|4k|x264|x265|hevc|10bit|20\d{2})[^)]*\)/gi, ' ')
+        .replace(/\b(?:1080p|720p|480p|360p|2160p|4k|x264|x265|h264|h265|hevc|10bit|8bit|aac|flac|webrip|bluray|bdrip|dvdrip|sub|dub)\b/gi, ' ')
+        .trim();
+      const explicit = cleaned.match(/(?:ep(?:isode)?|e|حلقة|الحلقة)\s*[-_.:#]?\s*(\d+(?:\.\d+)?)/i);
+      if (explicit && explicit[1]) return Number(explicit[1]);
+      const dashMatch = cleaned.match(/[-_]\s*(\d+(?:\.\d+)?)(?:\s|$)/);
+      if (dashMatch && dashMatch[1] && Number(dashMatch[1]) <= 2000) return Number(dashMatch[1]);
+      const allNums = cleaned.match(/\d+(?:\.\d+)?/g);
+      if (allNums && allNums.length) {
+        const nonYears = allNums.map(Number).filter(n => n < 1950 || n > 2099);
+        if (nonYears.length) return nonYears[nonYears.length - 1];
+      }
+      return fallbackNum;
+    }
+
+    function buildBatchQueueEntry(num, url, title = '') {
+      const cleanUrl = sanitizeURL(url);
+      const info = classifyVideoUrl(cleanUrl);
+      return {
+        number: Number.isFinite(Number(num)) ? Number(num) : 1,
+        title: String(title || '').trim(),
+        url: cleanUrl || String(url || '').trim(),
+        kind: info.kind,
+        host: info.host || ''
+      };
+    }
+
+    async function ownerFetchArchiveFolder() {
+      ownerSyncBatchInputsFromDom();
+      const isAr = state.lang === 'ar';
+      const id = parseArchiveFolderIdentifier(ownerBatchArchiveInput);
+      if (!id) {
+        showToast(isAr ? 'الصق رابط حلقة أو مجلد صالح من Archive.org' : 'Paste a valid Archive.org file or folder link', 'danger');
+        return;
+      }
+      if (ownerBatchBusy) return;
+      ownerBatchBusy = true;
+      renderOwnerModal();
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 16000);
+      try {
+        const res = await fetch(`https://archive.org/metadata/${encodeURIComponent(id)}`, { signal: controller.signal });
+        if (!res.ok) throw new Error(`HTTP_${res.status}`);
+        const data = await res.json();
+        const files = Array.isArray(data && data.files) ? data.files : [];
+        const isPlayable = (f) => {
+          const name = String((f && f.name) || '');
+          if (!/\.(mp4|m3u8|webm|mov|m4v|ogg|ogv)$/i.test(name)) return false;
+          if (/\.thumbs\/|_ia_thumb|thumb\.mp4/i.test(name)) return false;
+          return true;
+        };
+        const originals = files.filter(f => isPlayable(f) && String(f.source || '').toLowerCase() === 'original');
+        const candidates = originals.length ? originals : files.filter(f => isPlayable(f));
+        if (!candidates.length) {
+          showToast(isAr ? 'لم يُعثر على ملفات فيديو (.mp4) داخل هذا المجلد في Archive.org' : 'No playable video files found in this Archive.org folder', 'danger');
+          return;
+        }
+        const seenUrls = new Set();
+        const items = [];
+        candidates.forEach((f, idx) => {
+          const encodedPath = String(f.name).split('/').map(seg => encodeURIComponent(seg)).join('/');
+          const fullUrl = `https://archive.org/download/${encodeURIComponent(id)}/${encodedPath}`;
+          if (seenUrls.has(fullUrl)) return;
+          seenUrls.add(fullUrl);
+          const epNum = extractEpisodeNumberFromFilename(f.name, idx + 1);
+          items.push(buildBatchQueueEntry(epNum, fullUrl, ''));
+        });
+        items.sort((a, b) => a.number - b.number || a.url.localeCompare(b.url));
+        ownerBatchQueue = items;
+        showToast(isAr ? `📦 تم سحب ${items.length} حلقة من مجلد Archive.org! راجعها ثم اضغط حفظ الكل.` : `📦 Fetched ${items.length} episodes from Archive.org!`);
+      } catch (err) {
+        logSiteError('Archive Batch Fetch', (err && err.message) || 'Failed to fetch archive.org metadata');
+        showToast(isAr ? 'تعذّر قراءة مجلد Archive.org — تأكد من الرابط أو جرّب وضع النمط المتسلسل' : 'Failed to fetch Archive.org folder metadata', 'danger');
+      } finally {
+        clearTimeout(timer);
+        ownerBatchBusy = false;
+        renderOwnerModal();
+      }
+    }
+
+    function ownerAutoConvertPatternFromUrl() {
+      ownerSyncBatchInputsFromDom();
+      const isAr = state.lang === 'ar';
+      const raw = (ownerBatchPatternInput || '').trim();
+      if (!raw) {
+        showToast(isAr ? 'الصق رابط حلقة أولاً لتحويله إلى نمط' : 'Paste an episode URL first', 'danger');
+        return;
+      }
+      if (/\{0*n\}/i.test(raw)) {
+        showToast(isAr ? 'الرابط يحتوي بالفعل على {n}' : 'Pattern already contains {n}');
+        return;
+      }
+      const converted = raw.replace(/(\d+)(\.[a-z0-9]{2,5}(?:[?#].*)?)$/i, (_, digits, ext) => {
+        const token = (digits.length >= 2 && digits.startsWith('0')) ? (digits.length >= 3 ? '{00n}' : '{0n}') : '{n}';
+        return token + ext;
+      });
+      if (converted === raw) {
+        showToast(isAr ? 'لم يُعثر على رقم حلقة قبل الامتداد — اكتب {n} يدوياً مكان رقم الحلقة' : 'Could not detect episode number — place {n} manually', 'danger');
+        return;
+      }
+      ownerBatchPatternInput = converted;
+      renderOwnerModal();
+      showToast(isAr ? 'تم تحويل الرابط إلى نمط متسلسل ✨' : 'Converted URL to pattern ✨');
+    }
+
+    function ownerGeneratePatternBatch() {
+      ownerSyncBatchInputsFromDom();
+      const isAr = state.lang === 'ar';
+      let pattern = (ownerBatchPatternInput || '').trim();
+      if (!pattern) {
+        showToast(isAr ? 'أدخل رابط النمط أولاً (مثال: https://.../ep_{n}.mp4)' : 'Enter a URL pattern first', 'danger');
+        return;
+      }
+      if (!/\{0*n\}/i.test(pattern)) {
+        const auto = pattern.replace(/(\d+)(\.[a-z0-9]{2,5}(?:[?#].*)?)$/i, (_, digits, ext) => {
+          const token = (digits.length >= 2 && digits.startsWith('0')) ? (digits.length >= 3 ? '{00n}' : '{0n}') : '{n}';
+          return token + ext;
+        });
+        if (auto !== pattern) {
+          pattern = auto;
+          ownerBatchPatternInput = auto;
+        } else {
+          showToast(isAr ? 'ضع {n} مكان رقم الحلقة داخل الرابط (أو {0n} للترقيم 01، 02)' : 'Include {n} (or {0n}) where the episode number goes', 'danger');
+          return;
+        }
+      }
+      const from = Math.max(0, Math.floor(Number(ownerBatchPatternFrom) || 1));
+      const to = Math.max(from, Math.floor(Number(ownerBatchPatternTo) || from));
+      if (to - from + 1 > 200) {
+        showToast(isAr ? 'الحد الأقصى للدفعة الواحدة هو 200 حلقة' : 'Maximum 200 episodes per batch', 'danger');
+        return;
+      }
+      const items = [];
+      for (let n = from; n <= to; n++) {
+        const url = pattern
+          .replace(/\{00n\}/gi, String(n).padStart(3, '0'))
+          .replace(/\{0n\}/gi, String(n).padStart(2, '0'))
+          .replace(/\{n\}/gi, String(n));
+        items.push(buildBatchQueueEntry(n, url, ''));
+      }
+      ownerBatchQueue = items;
+      renderOwnerModal();
+      showToast(isAr ? `🔢 تم توليد ${items.length} حلقة بنجاح — راجعها ثم اضغط حفظ الكل` : `🔢 Generated ${items.length} episodes`);
+    }
+
+    function ownerParseBulkPasteBatch() {
+      ownerSyncBatchInputsFromDom();
+      const isAr = state.lang === 'ar';
+      const lines = String(ownerBatchPasteInput || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (!lines.length) {
+        showToast(isAr ? 'الصق رابطاً واحداً على الأقل في المربع' : 'Paste at least one URL line', 'danger');
+        return;
+      }
+      let nextNum = Number(ownerBatchPasteStart) || 1;
+      const items = [];
+      lines.forEach(line => {
+        let num = nextNum;
+        let title = '';
+        let url = '';
+        const pipeParts = line.split('|').map(p => p.trim()).filter(Boolean);
+        if (pipeParts.length >= 2) {
+          const urlPart = pipeParts.find(p => /^https?:\/\//i.test(p));
+          if (urlPart) {
+            url = urlPart;
+            const others = pipeParts.filter(p => p !== urlPart);
+            if (others.length && /^\d+(?:\.\d+)?$/.test(others[0])) {
+              num = Number(others[0]);
+              if (others[1]) title = others[1];
+            } else if (others.length) {
+              title = others[0];
+            }
+          }
+        }
+        if (!url) {
+          const pref = line.match(/^(\d+(?:\.\d+)?)\s*[-:,\s]+\s*(https?:\/\/\S+)/i);
+          if (pref) {
+            num = Number(pref[1]);
+            url = pref[2];
+          } else {
+            const anyUrl = line.match(/(https?:\/\/\S+)/i);
+            if (anyUrl) url = anyUrl[1];
+          }
+        }
+        if (url) {
+          items.push(buildBatchQueueEntry(num, url, title));
+          nextNum = Math.floor(num) + 1;
+        }
+      });
+      if (!items.length) {
+        showToast(isAr ? 'لم يُعثر على روابط صالحة تبدأ بـ https://' : 'No valid https:// URLs found', 'danger');
+        return;
+      }
+      items.sort((a, b) => a.number - b.number);
+      ownerBatchQueue = items;
+      renderOwnerModal();
+      showToast(isAr ? `📋 تم تجهيز ${items.length} حلقة للمعاينة` : `📋 Parsed ${items.length} episodes for review`);
+    }
+
+    function ownerBatchUpdateItem(idx, field, val) {
+      const item = ownerBatchQueue[idx];
+      if (!item) return;
+      if (field === 'number') item.number = Number(val) || 1;
+      else if (field === 'title') item.title = String(val || '').trim();
+      else if (field === 'url') {
+        const updated = buildBatchQueueEntry(item.number, val, item.title);
+        ownerBatchQueue[idx] = updated;
+      }
+    }
+
+    function ownerBatchRemoveItem(idx) {
+      ownerBatchQueue.splice(idx, 1);
+      renderOwnerModal();
+    }
+
+    function ownerBatchClearQueue() {
+      ownerBatchQueue = [];
+      renderOwnerModal();
+    }
+
+    async function ownerBatchFetchMalTitles(applyToExisting = false) {
+      ownerSyncBatchInputsFromDom();
+      const isAr = state.lang === 'ar';
+      const animeId = document.getElementById('oa-anime-sel')?.value || ownerSelectedAnimeId;
+      const anime = getAllManga({ includeHidden: true }).find(x => x.id === animeId);
+      const targetList = applyToExisting
+        ? ((state.animeEpisodes && state.animeEpisodes[animeId]) || [])
+        : ownerBatchQueue;
+      if (!anime || !targetList.length) {
+        showToast(isAr ? 'لا توجد حلقات لجلب أسمائها' : 'No episodes to fetch titles for', 'danger');
+        return;
+      }
+      if (ownerBatchBusy) return;
+      ownerBatchBusy = true;
+      renderOwnerModal();
+      try {
+        let malId = anime.malId || 0;
+        if (!malId) {
+          const sRes = await fetch(`https://api.jikan.moe/v4/anime?q=${encodeURIComponent(loc(anime.title, 'en'))}&limit=1`);
+          if (sRes.ok) {
+            const sj = await sRes.json();
+            malId = sj?.data?.[0]?.mal_id || 0;
+          }
+        }
+        if (!malId) {
+          showToast(isAr ? 'تعذّر إيجاد رقم الأنمي في MyAnimeList' : 'Could not find MAL ID for this anime', 'danger');
+          return;
+        }
+        const maxEp = Math.max(...targetList.map(e => Number(e.number) || 1));
+        const maxPages = Math.min(3, Math.max(1, Math.ceil(maxEp / 100)));
+        const titleMap = {};
+        for (let p = 1; p <= maxPages; p++) {
+          const eRes = await fetch(`https://api.jikan.moe/v4/anime/${malId}/episodes?page=${p}`);
+          if (!eRes.ok) break;
+          const ej = await eRes.json();
+          const list = Array.isArray(ej && ej.data) ? ej.data : [];
+          list.forEach(item => {
+            if (item && item.mal_id && item.title) titleMap[Number(item.mal_id)] = String(item.title).trim();
+          });
+          if (!ej?.pagination?.has_next_page) break;
+          if (p < maxPages) await new Promise(r => setTimeout(r, 380));
+        }
+        let filled = 0;
+        targetList.forEach(ep => {
+          const tVal = titleMap[Number(ep.number)];
+          if (tVal && !ep.title) {
+            ep.title = tVal;
+            filled++;
+          }
+        });
+        if (applyToExisting && filled > 0) {
+          saveState();
+          scheduleOwnerCatalogSync();
+        }
+        showToast(filled > 0
+          ? (isAr ? `✨ تم جلب أسماء ${filled} حلقة تلقائياً من MAL` : `✨ Fetched ${filled} episode titles from MAL`)
+          : (isAr ? 'لم تُضاف أسماء جديدة (إما أنها ممتلئة بالفعل أو غير متوفرة على MAL)' : 'No new titles found on MAL'));
+      } catch {
+        showToast(isAr ? 'تعذّر الاتصال بـ MyAnimeList مؤقتاً — حاول بعد قليل' : 'Failed to reach MAL API', 'danger');
+      } finally {
+        ownerBatchBusy = false;
+        renderOwnerModal();
+      }
+    }
+
+    function ownerCommitBatchEpisodes() {
+      ownerSyncBatchInputsFromDom();
+      const isAr = state.lang === 'ar';
+      const animeId = document.getElementById('oa-anime-sel')?.value || ownerSelectedAnimeId;
+      if (!animeId || !ownerBatchQueue.length) return;
+      const srvName = (ownerBatchServerName || '').trim() || 'سيرفر 1';
+      const qualLbl = ownerBatchQuality || '1080p';
+      const mergeMode = ownerBatchMergeMode || 'merge';
+
+      if (!state.animeEpisodes) state.animeEpisodes = {};
+      if (!Array.isArray(state.animeEpisodes[animeId])) state.animeEpisodes[animeId] = [];
+      const list = state.animeEpisodes[animeId];
+
+      let added = 0, merged = 0, replaced = 0, skipped = 0, blocked = 0;
+      const now = Date.now();
+
+      ownerBatchQueue.forEach((item, idx) => {
+        const cleanUrl = sanitizeURL(item.url);
+        const info = classifyVideoUrl(cleanUrl);
+        if (!cleanUrl || info.kind === 'invalid' || info.kind === 'blocked_iframe') {
+          blocked++;
+          return;
+        }
+        const epNum = Number(item.number) || (idx + 1);
+        const existingIdx = list.findIndex(e => Number(e.number) === epNum);
+        const newServer = { name: srvName, qualities: [{ label: qualLbl, url: cleanUrl }] };
+
+        if (existingIdx >= 0) {
+          const existing = list[existingIdx];
+          if (mergeMode === 'skip') {
+            skipped++;
+            return;
+          }
+          if (mergeMode === 'replace') {
+            list[existingIdx] = {
+              id: existing.id,
+              number: epNum,
+              title: item.title || existing.title || '',
+              servers: [newServer],
+              updatedAt: now
+            };
+            replaced++;
+            return;
+          }
+          if (!Array.isArray(existing.servers)) existing.servers = [];
+          const sameSrv = existing.servers.find(s => (s.name || '').trim().toLowerCase() === srvName.toLowerCase());
+          if (sameSrv) {
+            if (!Array.isArray(sameSrv.qualities)) sameSrv.qualities = [];
+            const alreadyUrl = sameSrv.qualities.some(q => q.url === cleanUrl);
+            if (!alreadyUrl) {
+              const sameQual = sameSrv.qualities.find(q => q.label === qualLbl);
+              if (sameQual) sameQual.url = cleanUrl;
+              else sameSrv.qualities.push({ label: qualLbl, url: cleanUrl });
+            }
+          } else {
+            existing.servers.push(newServer);
+          }
+          if (item.title && !existing.title) existing.title = item.title;
+          existing.updatedAt = now;
+          merged++;
+        } else {
+          list.push({
+            id: `ep_${animeId}_${epNum}_${now}_${idx}`,
+            number: epNum,
+            title: item.title || '',
+            servers: [newServer],
+            updatedAt: now
+          });
+          added++;
+        }
+      });
+
+      if (added + merged + replaced === 0) {
+        showToast(isAr
+          ? (blocked > 0 ? `🛡️ تم رفض ${blocked} رابط غير صالح أو غير معتمد — لم يُحفظ أي شيء` : 'لم تُضف أي حلقات جديدة (تخطّي الحلقات الموجودة)')
+          : 'No episodes were saved', 'danger');
+        return;
+      }
+
+      list.sort((a, b) => Number(a.number) - Number(b.number));
+      ownerBatchQueue = [];
+      saveState();
+      scheduleOwnerCatalogSync();
+      renderOwnerModal();
+      renderCurrentView();
+
+      const parts = [];
+      if (added) parts.push(isAr ? `أُضيفت ${added}` : `Added ${added}`);
+      if (merged) parts.push(isAr ? `دُمجت ${merged}` : `Merged ${merged}`);
+      if (replaced) parts.push(isAr ? `استُبدلت ${replaced}` : `Replaced ${replaced}`);
+      if (skipped) parts.push(isAr ? `تُخطّيت ${skipped}` : `Skipped ${skipped}`);
+      if (blocked) parts.push(isAr ? `رُفضت ${blocked}` : `Blocked ${blocked}`);
+      showToast(`☁️ ${parts.join(' • ')}`);
+    }
+
+    function ownerRequestClearAllAnimeEps() {
+      ownerBatchConfirmClearAll = !ownerBatchConfirmClearAll;
+      renderOwnerModal();
+    }
+
+    function ownerConfirmClearAllAnimeEps(animeId) {
+      ownerBatchConfirmClearAll = false;
+      if (!state.animeEpisodes || !Array.isArray(state.animeEpisodes[animeId])) return;
+      state.animeEpisodes[animeId] = [];
+      saveState();
+      scheduleOwnerCatalogSync();
+      renderOwnerModal();
+      renderCurrentView();
+      showToast(state.lang === 'ar' ? 'تم حذف جميع حلقات هذا الأنمي' : 'Cleared all episodes for this anime');
     }
 
     async function renderOwnerModal() {
@@ -9104,57 +9567,175 @@
             <button type="submit" class="sm:col-span-2 py-2.5 rounded-xl accent-bg text-white text-xs font-bold">${t('saveWorkBtn')}</button>
           </form>`;
       } else if (ownerTab === 'anime_eps') {
+        const isAr = state.lang === 'ar';
         const allAnimeList = allIncludingHidden.filter(w => w.format === 'anime');
         if (!allAnimeList.some(a => a.id === ownerSelectedAnimeId) && allAnimeList.length) ownerSelectedAnimeId = allAnimeList[0].id;
         const curEps = ((state.animeEpisodes && state.animeEpisodes[ownerSelectedAnimeId]) || []).slice().sort((a, b) => Number(a.number) - Number(b.number));
         const nextEpNum = ownerAnimeEditEp ? ownerAnimeEditEp.number : (curEps.length ? Number(curEps[curEps.length - 1].number) + 1 : 1);
+        const isBatchMode = ownerAnimePanelMode === 'batch' && !ownerAnimeEditEp;
+        const validQueueCount = ownerBatchQueue.filter(it => it.kind !== 'invalid' && it.kind !== 'blocked_iframe').length;
+        const blockedQueueCount = ownerBatchQueue.length - validQueueCount;
 
-        tabHTML = `
-          <div class="space-y-4 max-h-[58vh] overflow-y-auto pe-1">
-            <div class="p-4 rounded-xl bg-[#0a0b0f] border border-white/[0.08] space-y-3">
-              <div class="flex items-center justify-between">
-                <h4 class="text-xs sm:text-sm font-extrabold text-amber-300">🎬 ${ownerAnimeEditEp ? (state.lang === 'ar' ? 'تعديل الحلقة' : 'Edit Episode') : (state.lang === 'ar' ? 'إضافة حلقة أنمي جديدة (متعدد السيرفرات والجودات)' : 'Add Anime Episode (Multi-Server & Quality)')}</h4>
-                ${ownerAnimeEditEp ? `<button type="button" onclick="ownerCancelAnimeEpEdit();" class="text-xs text-zinc-400 hover:text-white">✕</button>` : ''}
+        const batchPanelHTML = `
+          <div class="p-4 rounded-xl bg-[#0a0b0f] border border-amber-500/25 space-y-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h4 class="text-xs sm:text-sm font-extrabold text-amber-300">⚡ ${isAr ? 'الاستيراد الدفعي السريع للحلقات' : 'Fast Batch Episode Importer'}</h4>
+              <div class="inline-flex items-center p-0.5 rounded-xl bg-[#12141c] border border-white/10 gap-0.5 text-[11px]">
+                <button type="button" onclick="ownerSetBatchSubMode('archive')" class="px-2.5 py-1 rounded-lg font-extrabold ${ownerBatchSubMode === 'archive' ? 'accent-bg text-white' : 'text-zinc-400 hover:text-white'}">📦 Archive.org</button>
+                <button type="button" onclick="ownerSetBatchSubMode('pattern')" class="px-2.5 py-1 rounded-lg font-extrabold ${ownerBatchSubMode === 'pattern' ? 'accent-bg text-white' : 'text-zinc-400 hover:text-white'}">🔢 ${isAr ? 'نمط متسلسل' : 'Pattern'}</button>
+                <button type="button" onclick="ownerSetBatchSubMode('paste')" class="px-2.5 py-1 rounded-lg font-extrabold ${ownerBatchSubMode === 'paste' ? 'accent-bg text-white' : 'text-zinc-400 hover:text-white'}">📋 ${isAr ? 'لصق جماعي' : 'Bulk Paste'}</button>
               </div>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <select id="oa-anime-sel" onchange="ownerSelectAnimeForEps(this.value)" class="sm:col-span-2 bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-white">
-                  ${allAnimeList.map(a => `<option value="${escapeHTML(a.id)}"${a.id === ownerSelectedAnimeId ? ' selected' : ''}>${escapeHTML(loc(a.title))}</option>`).join('')}
-                </select>
-                <input id="oa-ep-num" type="number" step="0.5" value="${escapeHTML(nextEpNum)}" placeholder="${state.lang === 'ar' ? 'رقم الحلقة' : 'Ep #'}" class="bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-latin" />
-              </div>
-              <div class="flex gap-2">
-                <input id="oa-ep-title" type="text" value="${escapeHTML(ownerAnimeEditEp ? (ownerAnimeEditEp.title || '') : '')}" placeholder="${state.lang === 'ar' ? 'اسم الحلقة (يدوي أو اضغط جلب تلقائي)' : 'Episode title (manual or auto-fetch)'}" class="flex-1 bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
-                <button type="button" id="oa-fetch-ep-btn" onclick="ownerAutoFetchEpisodeTitle()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-extrabold shrink-0">✨ ${t('fetchEpTitle')}</button>
-              </div>
-
-              <p class="text-[11px] text-zinc-400 leading-relaxed bg-[#12141c] border border-white/[0.08] rounded-xl px-3 py-2">🛡️ ${state.lang === 'ar' ? 'الروابط المدعومة: ملفات .mp4 / .m3u8 المباشرة، أو روابط HTTPS المضمّنة من النطاقات المعتمدة فقط (YouTube, Google Drive, Vimeo, Dailymotion, Archive.org, Streamable, Bunny/Cloudflare Stream, OK.ru, VK).' : 'Allowed URLs: direct .mp4/.m3u8 streams, or HTTPS embeds from allowlisted domains only (YouTube, Google Drive, Vimeo, Dailymotion, Archive.org, Streamable, Bunny/Cloudflare Stream, OK.ru, VK).'}</p>
-              <!-- Dynamic Multi-Server & Multi-Quality Builder -->
-              <div class="space-y-2.5 pt-1">
-                ${ownerAnimeDraftServers.map((srv, si) => `
-                  <div class="p-3 rounded-xl bg-[#12141c] border border-white/10 space-y-2">
-                    <div class="flex items-center gap-2">
-                      <input id="oa-srv-name-${si}" type="text" value="${escapeHTML(srv.name || '')}" placeholder="${state.lang === 'ar' ? 'اسم السيرفر (مثال: سيرفر 1)' : 'Server Name'}" class="flex-1 bg-[#0a0b0f] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white" />
-                      <button type="button" onclick="ownerAddAnimeQualityRow(${si})" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-bold text-emerald-300">+ ${t('qualitiesLbl')}</button>
-                      ${ownerAnimeDraftServers.length > 1 ? `<button type="button" onclick="ownerRemoveAnimeServerRow(${si})" class="px-2 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 text-xs font-bold">✕</button>` : ''}
-                    </div>
-                    <div class="space-y-1.5">
-                      ${(srv.qualities || []).map((q, qi) => `
-                        <div class="flex items-center gap-1.5">
-                          <select id="oa-q-lbl-${si}-${qi}" class="bg-[#0a0b0f] border border-white/10 rounded-lg px-2 py-1.5 text-[11px] font-bold text-amber-300 font-latin">
-                            ${['1080p', '720p', '480p', '360p', 'Auto'].map(ql => `<option value="${ql}"${q.label === ql ? ' selected' : ''}>${ql}</option>`).join('')}
-                          </select>
-                          <input id="oa-q-url-${si}-${qi}" type="url" value="${escapeHTML(q.url || '')}" placeholder="https://... (.mp4 / .m3u8 / embed)" class="flex-1 bg-[#0a0b0f] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white font-latin" />
-                          ${srv.qualities.length > 1 ? `<button type="button" onclick="ownerRemoveAnimeQualityRow(${si}, ${qi})" class="text-rose-400 text-xs px-1.5 font-bold">✕</button>` : ''}
-                        </div>`).join('')}
-                    </div>
-                  </div>`).join('')}
-                <button type="button" onclick="ownerAddAnimeServerRow()" class="w-full py-2 rounded-xl bg-[#181b25] hover:bg-white/15 border border-dashed border-white/20 text-xs font-bold text-zinc-200">+ ${state.lang === 'ar' ? 'إضافة سيرفر احتياطي آخر' : 'Add Backup Server'}</button>
-              </div>
-              <button type="button" onclick="ownerSaveAnimeEpisode()" class="w-full py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold">☁️ ${state.lang === 'ar' ? 'حفظ الحلقة ومزامنتها للزوار' : 'Save & Sync Episode'}</button>
             </div>
 
+            <!-- Shared Batch Target Settings -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input id="ob-srv-name" type="text" value="${escapeHTML(ownerBatchServerName)}" placeholder="${isAr ? 'اسم السيرفر (مثال: سيرفر 1)' : 'Server name'}" class="bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-white" />
+              <select id="ob-quality" class="bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-amber-300 font-latin">
+                ${['1080p', '720p', '480p', '360p', 'Auto'].map(ql => `<option value="${ql}"${ownerBatchQuality === ql ? ' selected' : ''}>${ql}</option>`).join('')}
+              </select>
+              <select id="ob-merge-mode" class="bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-zinc-200">
+                <option value="merge"${ownerBatchMergeMode === 'merge' ? ' selected' : ''}>${isAr ? 'دمج كسيرفر إضافي للموجود' : 'Merge as backup server'}</option>
+                <option value="skip"${ownerBatchMergeMode === 'skip' ? ' selected' : ''}>${isAr ? 'تخطّي الحلقات الموجودة' : 'Skip existing episodes'}</option>
+                <option value="replace"${ownerBatchMergeMode === 'replace' ? ' selected' : ''}>${isAr ? 'استبدال الحلقات الموجودة' : 'Replace existing episodes'}</option>
+              </select>
+            </div>
+
+            ${ownerBatchSubMode === 'archive' ? `
+              <div class="space-y-2 p-3 rounded-xl bg-[#12141c] border border-white/[0.08]">
+                <p class="text-[11px] text-zinc-300 leading-relaxed">${isAr ? 'الصق رابط حلقة واحدة فقط من Archive.org (مثل: https://archive.org/download/7.5_20250704/12.mp4) وسيسحب سايرو كل حلقات الموسم الموجودة في نفس المجلد تلقائياً!' : 'Paste any single Archive.org episode link and SAYRØ will auto-fetch all episodes in the same folder!'}</p>
+                <div class="flex flex-col sm:flex-row gap-2">
+                  <input id="ob-archive-url" type="url" dir="ltr" value="${escapeHTML(ownerBatchArchiveInput)}" placeholder="https://archive.org/download/FOLDER/1.mp4" class="flex-1 bg-[#0a0b0f] border border-white/15 rounded-xl px-3 py-2 text-xs text-white font-latin" />
+                  <button type="button" ${ownerBatchBusy ? 'disabled' : ''} onclick="ownerFetchArchiveFolder()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-extrabold shrink-0 active:scale-95">${ownerBatchBusy ? '...' : (isAr ? '📦 سحب كل الحلقات' : '📦 Fetch Folder')}</button>
+                </div>
+              </div>
+            ` : ownerBatchSubMode === 'pattern' ? `
+              <div class="space-y-2 p-3 rounded-xl bg-[#12141c] border border-white/[0.08]">
+                <p class="text-[11px] text-zinc-300 leading-relaxed">${isAr ? 'ضع {n} مكان رقم الحلقة (أو {0n} للترقيم 01، 02) — أو الصق رابط حلقة عادي واضغط «تحويل تلقائي».' : 'Put {n} (or {0n} for 01, 02) in place of the episode number.'}</p>
+                <div class="flex gap-1.5">
+                  <input id="ob-pattern-url" type="text" dir="ltr" value="${escapeHTML(ownerBatchPatternInput)}" placeholder="https://archive.org/download/FOLDER/{n}.mp4" class="flex-1 bg-[#0a0b0f] border border-white/15 rounded-xl px-3 py-2 text-xs text-white font-latin" />
+                  <button type="button" onclick="ownerAutoConvertPatternFromUrl()" class="px-3 py-2 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-amber-300 text-[11px] font-bold shrink-0">${isAr ? '✨ تحويل تلقائي' : '✨ Auto {n}'}</button>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                  <input id="ob-pattern-from" type="number" min="0" value="${escapeHTML(ownerBatchPatternFrom)}" placeholder="${isAr ? 'من' : 'From'}" class="bg-[#0a0b0f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-latin" />
+                  <input id="ob-pattern-to" type="number" min="1" value="${escapeHTML(ownerBatchPatternTo)}" placeholder="${isAr ? 'إلى' : 'To'}" class="bg-[#0a0b0f] border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-latin" />
+                  <button type="button" onclick="ownerGeneratePatternBatch()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-extrabold active:scale-95">${isAr ? '🔢 توليد القائمة' : '🔢 Generate'}</button>
+                </div>
+              </div>
+            ` : `
+              <div class="space-y-2 p-3 rounded-xl bg-[#12141c] border border-white/[0.08]">
+                <p class="text-[11px] text-zinc-300 leading-relaxed">${isAr ? 'الصق رابطاً في كل سطر (أو بصيغة: رقم | الرابط). يدعم اللصق المباشر من Bookmarklet سفاري.' : 'Paste one URL per line (or: Number | URL). Works directly with the Safari Bookmarklet.'}</p>
+                <textarea id="ob-paste-text" rows="4" dir="ltr" placeholder="https://archive.org/download/.../1.mp4&#10;https://archive.org/download/.../2.mp4&#10;3 | https://drive.google.com/file/d/.../preview" class="w-full bg-[#0a0b0f] border border-white/15 rounded-xl p-2.5 text-xs text-white font-latin">${escapeHTML(ownerBatchPasteInput)}</textarea>
+                <div class="flex items-center justify-between gap-2">
+                  <label class="flex items-center gap-2 text-[11px] text-zinc-400">
+                    <span>${isAr ? 'الترقيم يبدأ من:' : 'Start #:'}</span>
+                    <input id="ob-paste-start" type="number" min="0" value="${escapeHTML(ownerBatchPasteStart)}" class="w-16 bg-[#0a0b0f] border border-white/10 rounded-lg px-2 py-1 text-xs text-white font-latin" />
+                  </label>
+                  <button type="button" onclick="ownerParseBulkPasteBatch()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-extrabold active:scale-95">${isAr ? '📋 تجهيز للمعاينة' : '📋 Parse Links'}</button>
+                </div>
+              </div>
+            `}
+
+            ${ownerBatchQueue.length ? `
+              <div class="space-y-2.5 pt-2 border-t border-white/[0.08]">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 text-xs">
+                    <span class="font-extrabold text-white">${isAr ? 'معاينة الدفعة:' : 'Batch Preview:'}</span>
+                    <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold font-latin">${validQueueCount} ✓</span>
+                    ${blockedQueueCount ? `<span class="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 font-bold font-latin">${blockedQueueCount} 🛡️</span>` : ''}
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" ${ownerBatchBusy ? 'disabled' : ''} onclick="ownerBatchFetchMalTitles(false)" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 text-amber-200 text-[11px] font-extrabold">${ownerBatchBusy ? '...' : (isAr ? '✨ جلب أسماء كل الحلقات من MAL' : '✨ Fetch All MAL Titles')}</button>
+                    <button type="button" onclick="ownerBatchClearQueue()" class="px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/15 text-zinc-300 text-[11px] font-bold">${isAr ? 'تفريغ' : 'Clear'}</button>
+                  </div>
+                </div>
+                <div class="max-h-52 overflow-y-auto space-y-1.5 pe-1">
+                  ${ownerBatchQueue.map((it, idx) => {
+                    const isBad = it.kind === 'invalid' || it.kind === 'blocked_iframe';
+                    const badge = it.kind === 'video' ? 'MP4' : (it.kind === 'hls' ? 'HLS' : (it.kind === 'iframe' ? 'EMBED' : '🛡️ مرفوض'));
+                    return `
+                      <div class="p-2 rounded-xl bg-[#12141c] border ${isBad ? 'border-rose-500/45' : 'border-white/[0.08]'} flex flex-wrap sm:flex-nowrap items-center gap-1.5 text-[11px]">
+                        <input type="number" step="0.5" value="${escapeHTML(it.number)}" onchange="ownerBatchUpdateItem(${idx}, 'number', this.value)" class="w-14 bg-[#0a0b0f] border border-white/10 rounded-lg px-2 py-1 text-white font-latin font-bold text-center shrink-0" />
+                        <input type="text" value="${escapeHTML(it.title || '')}" onchange="ownerBatchUpdateItem(${idx}, 'title', this.value)" placeholder="${isAr ? 'عنوان الحلقة (اختياري)' : 'Title (optional)'}" class="w-32 sm:w-36 bg-[#0a0b0f] border border-white/10 rounded-lg px-2 py-1 text-white shrink-0" />
+                        <input type="url" dir="ltr" value="${escapeHTML(it.url)}" onchange="ownerBatchUpdateItem(${idx}, 'url', this.value)" class="flex-1 min-w-[120px] bg-[#0a0b0f] border border-white/10 rounded-lg px-2 py-1 text-zinc-300 font-latin" />
+                        <span class="px-1.5 py-0.5 rounded font-latin text-[10px] font-bold shrink-0 ${isBad ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}">${badge}</span>
+                        <button type="button" onclick="ownerBatchRemoveItem(${idx})" aria-label="${isAr ? 'حذف السطر' : 'Remove'}" class="text-rose-400 hover:bg-rose-500/15 rounded-lg px-1.5 py-1 font-bold shrink-0">✕</button>
+                      </div>`;
+                  }).join('')}
+                </div>
+                <button type="button" onclick="ownerCommitBatchEpisodes()" class="w-full py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-extrabold shadow-lg active:scale-[0.98]">☁️ ${isAr ? `حفظ ومزامنة ${validQueueCount} حلقة دفعة واحدة` : `Save & Sync ${validQueueCount} Episodes`}</button>
+              </div>
+            ` : ''}
+          </div>`;
+
+        const singlePanelHTML = `
+          <div class="p-4 rounded-xl bg-[#0a0b0f] border border-white/[0.08] space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="text-xs sm:text-sm font-extrabold text-amber-300">🎬 ${ownerAnimeEditEp ? (isAr ? 'تعديل الحلقة' : 'Edit Episode') : (isAr ? 'إضافة حلقة أنمي واحدة (متعدد السيرفرات والجودات)' : 'Add Single Anime Episode')}</h4>
+              ${ownerAnimeEditEp ? `<button type="button" onclick="ownerCancelAnimeEpEdit();" class="text-xs text-zinc-400 hover:text-white">✕</button>` : ''}
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+              <input id="oa-ep-num" type="number" step="0.5" value="${escapeHTML(nextEpNum)}" placeholder="${isAr ? 'رقم الحلقة' : 'Ep #'}" class="bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white font-latin" />
+              <div class="sm:col-span-3 flex gap-2">
+                <input id="oa-ep-title" type="text" value="${escapeHTML(ownerAnimeEditEp ? (ownerAnimeEditEp.title || '') : '')}" placeholder="${isAr ? 'اسم الحلقة (يدوي أو اضغط جلب تلقائي)' : 'Episode title (manual or auto-fetch)'}" class="flex-1 bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+                <button type="button" id="oa-fetch-ep-btn" onclick="ownerAutoFetchEpisodeTitle()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-extrabold shrink-0">✨ ${t('fetchEpTitle')}</button>
+              </div>
+            </div>
+
+            <p class="text-[11px] text-zinc-400 leading-relaxed bg-[#12141c] border border-white/[0.08] rounded-xl px-3 py-2">🛡️ ${isAr ? 'الروابط المدعومة: ملفات .mp4 / .m3u8 المباشرة، أو روابط HTTPS المضمّنة من النطاقات المعتمدة فقط (YouTube, Google Drive, Vimeo, Dailymotion, Archive.org, Streamable, Bunny/Cloudflare Stream, OK.ru, VK).' : 'Allowed URLs: direct .mp4/.m3u8 streams, or HTTPS embeds from allowlisted domains only (YouTube, Google Drive, Vimeo, Dailymotion, Archive.org, Streamable, Bunny/Cloudflare Stream, OK.ru, VK).'}</p>
+            <!-- Dynamic Multi-Server & Multi-Quality Builder -->
+            <div class="space-y-2.5 pt-1">
+              ${ownerAnimeDraftServers.map((srv, si) => `
+                <div class="p-3 rounded-xl bg-[#12141c] border border-white/10 space-y-2">
+                  <div class="flex items-center gap-2">
+                    <input id="oa-srv-name-${si}" type="text" value="${escapeHTML(srv.name || '')}" placeholder="${isAr ? 'اسم السيرفر (مثال: سيرفر 1)' : 'Server Name'}" class="flex-1 bg-[#0a0b0f] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white" />
+                    <button type="button" onclick="ownerAddAnimeQualityRow(${si})" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-bold text-emerald-300">+ ${t('qualitiesLbl')}</button>
+                    ${ownerAnimeDraftServers.length > 1 ? `<button type="button" onclick="ownerRemoveAnimeServerRow(${si})" class="px-2 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 text-xs font-bold">✕</button>` : ''}
+                  </div>
+                  <div class="space-y-1.5">
+                    ${(srv.qualities || []).map((q, qi) => `
+                      <div class="flex items-center gap-1.5">
+                        <select id="oa-q-lbl-${si}-${qi}" class="bg-[#0a0b0f] border border-white/10 rounded-lg px-2 py-1.5 text-[11px] font-bold text-amber-300 font-latin">
+                          ${['1080p', '720p', '480p', '360p', 'Auto'].map(ql => `<option value="${ql}"${q.label === ql ? ' selected' : ''}>${ql}</option>`).join('')}
+                        </select>
+                        <input id="oa-q-url-${si}-${qi}" type="url" value="${escapeHTML(q.url || '')}" placeholder="https://... (.mp4 / .m3u8 / embed)" class="flex-1 bg-[#0a0b0f] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white font-latin" />
+                        ${srv.qualities.length > 1 ? `<button type="button" onclick="ownerRemoveAnimeQualityRow(${si}, ${qi})" class="text-rose-400 text-xs px-1.5 font-bold">✕</button>` : ''}
+                      </div>`).join('')}
+                  </div>
+                </div>`).join('')}
+              <button type="button" onclick="ownerAddAnimeServerRow()" class="w-full py-2 rounded-xl bg-[#181b25] hover:bg-white/15 border border-dashed border-white/20 text-xs font-bold text-zinc-200">+ ${isAr ? 'إضافة سيرفر احتياطي آخر' : 'Add Backup Server'}</button>
+            </div>
+            <button type="button" onclick="ownerSaveAnimeEpisode()" class="w-full py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold">☁️ ${isAr ? 'حفظ الحلقة ومزامنتها للزوار' : 'Save & Sync Episode'}</button>
+          </div>`;
+
+        tabHTML = `
+          <div class="space-y-4 max-h-[60vh] overflow-y-auto pe-1">
+            <!-- Unified Anime Picker + Batch/Single Mode Switcher -->
+            <div class="p-3 rounded-xl bg-[#0a0b0f] border border-white/[0.08] flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <select id="oa-anime-sel" onchange="ownerSelectAnimeForEps(this.value)" class="flex-1 bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-white">
+                ${allAnimeList.map(a => `<option value="${escapeHTML(a.id)}"${a.id === ownerSelectedAnimeId ? ' selected' : ''}>${escapeHTML(loc(a.title))}</option>`).join('')}
+              </select>
+              <div class="inline-flex items-center p-1 rounded-xl bg-[#12141c] border border-white/10 gap-1 shrink-0">
+                <button type="button" onclick="ownerSetAnimePanelMode('batch')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold ${isBatchMode ? 'accent-bg text-white' : 'text-zinc-400 hover:text-white'}">⚡ ${isAr ? 'استيراد دفعي' : 'Batch Import'}</button>
+                <button type="button" onclick="ownerSetAnimePanelMode('single')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold ${!isBatchMode ? 'accent-bg text-white' : 'text-zinc-400 hover:text-white'}">➕ ${isAr ? 'حلقة واحدة' : 'Single Ep'}</button>
+              </div>
+            </div>
+
+            ${isBatchMode ? batchPanelHTML : singlePanelHTML}
+
             <div class="space-y-1.5">
-              <h5 class="text-xs font-bold text-zinc-400">${state.lang === 'ar' ? 'الحلقات المضافة لهذا الأنمي:' : 'Episodes for this anime:'} (${curEps.length})</h5>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h5 class="text-xs font-bold text-zinc-400">${isAr ? 'الحلقات المضافة لهذا الأنمي:' : 'Episodes for this anime:'} (${curEps.length})</h5>
+                ${curEps.length ? `
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" ${ownerBatchBusy ? 'disabled' : ''} onclick="ownerBatchFetchMalTitles(true)" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-200 text-[10px] font-extrabold">${ownerBatchBusy ? '...' : (isAr ? '✨ جلب أسماء الكل من MAL' : '✨ Fill MAL Titles')}</button>
+                    ${ownerBatchConfirmClearAll ? `
+                      <button type="button" data-arg="${escapeHTML(ownerSelectedAnimeId)}" onclick="ownerConfirmClearAllAnimeEps(this.dataset.arg)" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-extrabold">${isAr ? 'تأكيد حذف الكل' : 'Confirm Clear'}</button>
+                      <button type="button" onclick="ownerRequestClearAllAnimeEps()" class="px-2 py-1 rounded-lg bg-white/10 text-zinc-300 text-[10px] font-bold">${isAr ? 'إلغاء' : 'Cancel'}</button>
+                    ` : `
+                      <button type="button" onclick="ownerRequestClearAllAnimeEps()" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-[10px] font-bold">🗑 ${isAr ? 'حذف الكل' : 'Clear All'}</button>
+                    `}
+                  </div>` : ''}
+              </div>
               ${curEps.length ? curEps.map(ep => `
                 <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#0a0b0f] border border-white/[0.06] text-xs">
                   <div class="min-w-0">
@@ -12246,6 +12827,10 @@
       toggleEpisodeCommentsDrawer, postEpisodeComment,
       ownerSelectAnimeForEps, ownerAddAnimeServerRow, ownerRemoveAnimeServerRow, ownerAddAnimeQualityRow, ownerRemoveAnimeQualityRow,
       ownerAutoFetchEpisodeTitle, ownerSaveAnimeEpisode, ownerEditAnimeEpisode, ownerDeleteAnimeEpisode,
+      ownerSetAnimePanelMode, ownerSetBatchSubMode, ownerFetchArchiveFolder, ownerAutoConvertPatternFromUrl,
+      ownerGeneratePatternBatch, ownerParseBulkPasteBatch, ownerBatchUpdateItem, ownerBatchRemoveItem,
+      ownerBatchClearQueue, ownerBatchFetchMalTitles, ownerCommitBatchEpisodes,
+      ownerRequestClearAllAnimeEps, ownerConfirmClearAllAnimeEps,
       showToast, renderOwnerModal, syncUserCloudProfile,
       setHomeFormatFilter, openFullCommentsPage, closeFullCommentsPage,
       startNextEpisodeCountdown, cancelNextEpisodeCountdown, playNextEpisodeNow,

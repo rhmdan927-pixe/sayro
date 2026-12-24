@@ -1,5 +1,5 @@
-/* SAYRØ / سايرو — Smart PWA Service Worker (v36) */
-const CACHE_VERSION = 'sayro-pwa-v36';
+/* SAYRØ / سايرو — Smart PWA Service Worker (v37) */
+const CACHE_VERSION = 'sayro-pwa-v37';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -19,7 +19,8 @@ const BYPASS_HOSTS = [
   'aiplatform.googleapis.com',
   'workers.dev',
   'graphql.anilist.co',
-  'api.jikan.moe'
+  'api.jikan.moe',
+  'archive.org'
 ];
 
 self.addEventListener('install', (event) => {
