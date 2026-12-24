@@ -741,6 +741,55 @@
       width: 100%; height: 100%; object-fit: contain; border: 0; background: #000;
     }
 
+    /* Watch Party Pro: Live Floating Reactions Overlay */
+    #wp-reactions-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 15;
+    }
+    @keyframes wpFloatUp {
+      0% { opacity: 0; transform: translateY(18px) scale(0.7); }
+      14% { opacity: 1; transform: translateY(-6px) scale(1.08); }
+      75% { opacity: 0.95; transform: translateY(-108px) scale(1); }
+      100% { opacity: 0; transform: translateY(-150px) scale(0.88); }
+    }
+    .wp-float-pill {
+      position: absolute;
+      bottom: 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      background: rgba(12, 14, 22, 0.78);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      animation: wpFloatUp 2.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Profile Achievement Badge Card */
+    .sayro-badge-card {
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s var(--ease), border-color 0.2s ease;
+    }
+    .sayro-badge-card.is-locked {
+      opacity: 0.48;
+      filter: grayscale(0.75);
+    }
+
+    /* Daily Guess Blurred Cover */
+    .dg-cover-img {
+      transition: filter 0.45s var(--ease), transform 0.45s var(--ease);
+    }
+
     /* Universal Safeguard: .hidden ALWAYS wins over any custom ID/class display rule */
     .hidden { display: none !important; }
 
@@ -1272,6 +1321,21 @@
         <button type="button" onclick="closeWatchPartyPicker()" class="w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/15 text-zinc-300 hover:text-white flex items-center justify-center text-xs shrink-0">✕</button>
       </div>
       <div id="wp-picker-body" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-3.5"></div>
+    </div>
+  </div>
+
+  <!-- ============================ SAYRØ DAILY GUESS CHALLENGE MODAL ============================ -->
+  <div id="daily-guess-modal" class="hidden fixed inset-0 z-[91] flex items-end sm:items-center justify-center sm:p-4 bg-black/86 backdrop-blur-md">
+    <div onclick="closeDailyGuessModal()" class="absolute inset-0"></div>
+    <div class="relative w-full sm:max-w-lg max-h-[92vh] surface-panel rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl border-white/15 flex flex-col animate-modal-in z-10">
+      <div class="px-4 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0 bg-[#0e1017]">
+        <div class="min-w-0">
+          <h3 id="dg-modal-title" class="text-sm font-extrabold text-white truncate">🎯 تحدي سايرو اليومي — خمّن العمل</h3>
+          <p id="dg-modal-sub" class="text-[11px] text-zinc-400 truncate">خمس محاولات • كل محاولة تكشف الغلاف وتلميحاً جديداً</p>
+        </div>
+        <button type="button" onclick="closeDailyGuessModal()" class="w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/15 text-zinc-300 hover:text-white flex items-center justify-center text-xs shrink-0">✕</button>
+      </div>
+      <div id="daily-guess-body" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-3.5"></div>
     </div>
   </div>
 
@@ -1967,6 +2031,10 @@
       chatLastReadMsgId: {},
       errorLogs: [],
       notifications: [],
+      offlineChapters: {},
+      watchPartiesHosted: 0,
+      nightOwlUnlocked: false,
+      dailyGuess: { streak: 0, bestStreak: 0, wins: 0, history: {} },
       ownerAlertWebhook: '',
       catalogOverrides: {},
       deletedWorkIds: [],
@@ -2029,6 +2097,11 @@
         merged.userProfile.isPrivate = Boolean(merged.userProfile.isPrivate);
         if (!Array.isArray(merged.errorLogs)) merged.errorLogs = [];
         if (!Array.isArray(merged.notifications)) merged.notifications = [];
+        if (!merged.offlineChapters || typeof merged.offlineChapters !== 'object') merged.offlineChapters = {};
+        if (!merged.dailyGuess || typeof merged.dailyGuess !== 'object') merged.dailyGuess = { streak: 0, bestStreak: 0, wins: 0, history: {} };
+        if (!merged.dailyGuess.history || typeof merged.dailyGuess.history !== 'object') merged.dailyGuess.history = {};
+        merged.watchPartiesHosted = Number(merged.watchPartiesHosted || 0);
+        merged.nightOwlUnlocked = Boolean(merged.nightOwlUnlocked);
         if (!merged.homeShelves.some(s => s.id === 'anime-top')) {
           merged.homeShelves.splice(Math.min(5, merged.homeShelves.length), 0, { id: 'anime-top', type: 'anime', title: { ar: 'أبرز الأنميات للمشاهدة', en: 'Featured Anime' }, visible: true, pinnedIds: [], excludedIds: [] });
         }
@@ -2557,6 +2630,12 @@
                 if (d.likedRecs && typeof d.likedRecs === 'object') state.likedRecs = Object.assign({}, state.likedRecs, d.likedRecs);
                 if (d.likedComments && typeof d.likedComments === 'object') state.likedComments = Object.assign({}, state.likedComments, d.likedComments);
                 if (Array.isArray(d.following)) state.following = Array.from(new Set((state.following || []).concat(d.following)));
+                if (d.dailyGuess && typeof d.dailyGuess === 'object') {
+                  state.dailyGuess = Object.assign({ streak: 0, bestStreak: 0, wins: 0, history: {} }, state.dailyGuess, d.dailyGuess);
+                  state.dailyGuess.history = Object.assign({}, state.dailyGuess.history, d.dailyGuess.history || {});
+                }
+                if (d.watchPartiesHosted) state.watchPartiesHosted = Math.max(Number(state.watchPartiesHosted || 0), Number(d.watchPartiesHosted || 0));
+                if (d.nightOwlUnlocked) state.nightOwlUnlocked = true;
                 if (Array.isArray(d.notifications) && d.notifications.length) {
                   const nMap = new Map((state.notifications || []).map(n => [n.id, n]));
                   d.notifications.forEach(n => { if (n && n.id) nMap.set(n.id, n); });
@@ -2591,7 +2670,7 @@
       try {
         await fb.fsMod.setDoc(
           fb.fsMod.doc(fb.db, 'users', fb.user.uid, 'profile', 'data'),
-          { library: state.library, customLists: state.customLists, notifications: (state.notifications || []).slice(0, 50), userProfile: state.userProfile || {}, following: state.following || [], chatLastRead: state.chatLastRead || {}, chatLastReadMsgId: state.chatLastReadMsgId || {}, history: (state.history || []).slice(0, 25), animeHistory: (state.animeHistory || []).slice(0, 25), likedRecs: state.likedRecs || {}, likedComments: state.likedComments || {}, updatedAt: Date.now() },
+          { library: state.library, customLists: state.customLists, notifications: (state.notifications || []).slice(0, 50), dailyGuess: state.dailyGuess || { streak: 0, bestStreak: 0, wins: 0, history: {} }, watchPartiesHosted: Number(state.watchPartiesHosted || 0), nightOwlUnlocked: Boolean(state.nightOwlUnlocked), userProfile: state.userProfile || {}, following: state.following || [], chatLastRead: state.chatLastRead || {}, chatLastReadMsgId: state.chatLastReadMsgId || {}, history: (state.history || []).slice(0, 25), animeHistory: (state.animeHistory || []).slice(0, 25), likedRecs: state.likedRecs || {}, likedComments: state.likedComments || {}, updatedAt: Date.now() },
           { merge: true }
         );
       } catch {}
@@ -2943,7 +3022,8 @@
       const eCom = Object.values(state.episodeComments || {}).reduce((acc, arr) => acc + (arr?.length || 0), 0);
       const animeWatchCnt = (state.animeHistory || []).length;
       const likesCnt = Object.keys(state.likedComments || {}).length + Object.keys(state.likedRecs || {}).length;
-      const xp = totalLib * 12 + completedCnt * 25 + (histCnt + animeWatchCnt) * 18 + ratedCnt * 15 + (wCom + cCom + eCom) * 10 + likesCnt * 3;
+      const guessWins = Number((state.dailyGuess && state.dailyGuess.wins) || 0);
+      const xp = totalLib * 12 + completedCnt * 25 + (histCnt + animeWatchCnt) * 18 + ratedCnt * 15 + (wCom + cCom + eCom) * 10 + likesCnt * 3 + guessWins * 30;
       let rank = { ar: 'قارئ جديد', en: 'New Reader', icon: '🌱', nextXp: 60 };
       if (xp >= 400) rank = { ar: 'أسطورة سايرو', en: 'SAYRØ Legend', icon: '👑', nextXp: 1000 };
       else if (xp >= 200) rank = { ar: 'خبير مانجا', en: 'Manga Veteran', icon: '⚔️', nextXp: 400 };
@@ -3207,6 +3287,7 @@
           ${greetingHTML}
           ${formatSwitcherHTML}
           ${heroHTML}
+          ${renderDailyGuessHomeCardHTML()}
           ${continueHTML}
           ${savedWorks.length ? renderNetflixShelf('saved', t('savedShelf'), savedWorks) : ''}
           ${smartBecauseHTML}
@@ -3500,17 +3581,68 @@
 
     function renderLibraryView() {
       const all = getAllManga();
-      const map = { all: t('all'), reading: t('reading'), plan: t('plan'), completed: t('completed'), favorite: t('favorite') };
+      const offList = Object.values(state.offlineChapters || {}).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+      const offCount = offList.length;
+      const isAr = state.lang === 'ar';
+      const map = {
+        all: t('all'), reading: t('reading'), plan: t('plan'), completed: t('completed'), favorite: t('favorite'),
+        offline: `${isAr ? '⬇️ أوفلاين' : '⬇️ Offline'} (${offCount})`
+      };
       const entries = Object.keys(state.library || {})
         .filter(id => libraryFilter === 'all' || state.library[id].status === libraryFilter)
         .map(id => all.find(m => m.id === id)).filter(Boolean);
+
+      let contentHTML = '';
+      if (libraryFilter === 'offline') {
+        const totalKB = offList.reduce((s, x) => s + Number(x.sizeKB || 0), 0);
+        const totalLbl = totalKB >= 1024 ? `${(totalKB / 1024).toFixed(1)} MB` : `${Math.round(totalKB)} KB`;
+        contentHTML = offList.length ? `
+          <div class="surface-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 text-emerald-300 font-bold">
+              <span>✈️</span>
+              <span>${isAr ? `جاهز للقراءة بدون إنترنت • ${offCount} فصل (${totalLbl})` : `Ready offline • ${offCount} chapters (${totalLbl})`}</span>
+            </div>
+            <button type="button" onclick="clearAllOfflineChapters()" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-bold">${isAr ? 'مسح الكل' : 'Clear All'}</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            ${offList.map(oc => {
+              const w = all.find(x => x.id === oc.mangaId);
+              const sizeStr = oc.sizeKB >= 1024 ? `${(oc.sizeKB / 1024).toFixed(1)} MB` : `${Math.round(oc.sizeKB || 0)} KB`;
+              return `
+                <div class="manga-card rounded-2xl p-3 flex items-center justify-between gap-3">
+                  <div onclick="openRealChapter('${escapeHTML(oc.mangaId)}', '${escapeHTML(oc.chapterId)}')" class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer">
+                    ${w ? `<div class="w-11 h-16 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(w)}</div>` : '<div class="w-11 h-16 rounded-lg bg-[#181b25] flex items-center justify-center shrink-0">📖</div>'}
+                    <div class="min-w-0">
+                      <h4 class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHTML(w ? loc(w.title) : oc.mangaId)}</h4>
+                      <p class="text-xs accent-text font-bold mt-0.5">${t('chapter')} ${escapeHTML(oc.number)}${oc.title ? ' — ' + escapeHTML(oc.title) : ''}</p>
+                      <p class="text-[10px] text-emerald-400 font-latin mt-0.5">✓ ${oc.pagesCount || 0} ${t('page')} • ${sizeStr}</p>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" onclick="openRealChapter('${escapeHTML(oc.mangaId)}', '${escapeHTML(oc.chapterId)}')" class="px-3 py-1.5 rounded-xl accent-bg text-white text-xs font-bold active:scale-95">${t('read')}</button>
+                    <button type="button" onclick="removeOfflineChapter('${escapeHTML(oc.chapterId)}')" class="w-8 h-8 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-bold flex items-center justify-center">✕</button>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>` : `
+          <div class="surface-panel rounded-2xl p-12 text-center space-y-3">
+            <div class="w-14 h-14 mx-auto rounded-3xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-2xl">✈️</div>
+            <p class="text-sm font-extrabold text-white">${isAr ? 'لا توجد فصول محفوظة أوفلاين بعد' : 'No offline chapters saved yet'}</p>
+            <p class="text-xs text-zinc-400 max-w-xs mx-auto">${isAr ? 'افتح أي مانجا أو مانهوا واضغط زر ⬇️ بجانب أي فصل لحفظه وقراءته لاحقاً حتى بدون إنترنت.' : 'Open any manga or manhwa and tap ⬇️ next to any chapter to save it for offline reading.'}</p>
+          </div>`;
+      } else {
+        contentHTML = entries.length
+          ? `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5">${entries.map(m => mangaCardHTML(m, false)).join('')}</div>`
+          : `<div class="surface-panel rounded-2xl p-12 text-center space-y-3"><p class="text-sm font-bold text-white">${t('emptyLibrary')}</p><button type="button" onclick="switchView('browse')" class="px-5 py-2.5 rounded-xl accent-bg text-white text-xs font-bold">${t('browse')}</button></div>`;
+      }
+
       document.getElementById('app-content').innerHTML = `
         <div class="space-y-6">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h1 class="text-xl sm:text-2xl font-extrabold text-white">${t('myLibrary')}</h1>
             <div class="flex flex-wrap gap-1.5">${Object.keys(map).map(k => `<button type="button" onclick="setLibraryFilter('${k}')" class="px-3 py-1.5 rounded-lg text-xs font-bold border ${libraryFilter === k ? 'accent-bg border-transparent text-white' : 'bg-[#12141c] border-white/10 text-zinc-300'}">${map[k]}</button>`).join('')}</div>
           </div>
-          ${entries.length ? `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5">${entries.map(m => mangaCardHTML(m, false)).join('')}</div>` : `<div class="surface-panel rounded-2xl p-12 text-center space-y-3"><p class="text-sm font-bold text-white">${t('emptyLibrary')}</p><button type="button" onclick="switchView('browse')" class="px-5 py-2.5 rounded-xl accent-bg text-white text-xs font-bold">${t('browse')}</button></div>`}
+          ${contentHTML}
         </div>`;
     }
     function setLibraryFilter(f) { libraryFilter = f; renderLibraryView(); }
@@ -3651,7 +3783,7 @@
     ];
     const ALL_OVERLAY_IDS = STANDALONE_SCREEN_IDS.concat([
       'follow-list-modal', 'share-work-modal', 'taste-card-modal',
-      'pwa-install-modal', 'owner-modal', 'quick-upload-modal', 'watch-party-picker-modal'
+      'pwa-install-modal', 'owner-modal', 'quick-upload-modal', 'watch-party-picker-modal', 'daily-guess-modal'
     ]);
 
     function syncBaseShellVisibility() {
@@ -4144,18 +4276,27 @@
       const enCh = allCh.filter(c => c.lang === 'en');
       const activeChList = detailChTab === 'ar' ? arCh : enCh;
       box.innerHTML = `
-        <div class="flex flex-wrap gap-2 border-b border-white/[0.08] pb-3">
-          <button type="button" onclick="setDetailChTab('ar')" class="px-4 py-2 rounded-xl text-xs font-bold border transition ${detailChTab === 'ar' ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300'}">${t('arChaptersTab')} (${arCh.length})</button>
-          <button type="button" onclick="setDetailChTab('en')" class="px-4 py-2 rounded-xl text-xs font-bold border transition ${detailChTab === 'en' ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300'}">${t('enChaptersTab')} (${enCh.length})</button>
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="setDetailChTab('ar')" class="px-4 py-2 rounded-xl text-xs font-bold border transition ${detailChTab === 'ar' ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300'}">${t('arChaptersTab')} (${arCh.length})</button>
+            <button type="button" onclick="setDetailChTab('en')" class="px-4 py-2 rounded-xl text-xs font-bold border transition ${detailChTab === 'en' ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300'}">${t('enChaptersTab')} (${enCh.length})</button>
+          </div>
+          ${activeChList.length ? `<button type="button" onclick="saveAllChaptersOffline('${escapeHTML(mangaId)}', '${detailChTab}')" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-extrabold active:scale-95">⬇️ ${state.lang === 'ar' ? 'حفظ الكل أوفلاين' : 'Save All Offline'}</button>` : ''}
         </div>
         ${detailChTab === 'en' ? `<div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-100 text-xs leading-relaxed space-y-1"><p class="font-bold">ℹ️ ${t('enRawNotice')}</p><p class="text-[11px] text-amber-200/85">${t('aiTranslatorNotice')}</p></div>` : ''}
         ${activeChList.length ? `
-          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-60 overflow-y-auto">
-            ${activeChList.map(ch => `
-              <button type="button" onclick="openRealChapter('${escapeHTML(mangaId)}', '${escapeHTML(ch.id)}')" class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[#181b25] hover:bg-[#202432] border border-white/[0.08] text-start">
-                <span class="text-xs font-bold text-white truncate">${t('chapter')} ${escapeHTML(ch.number)}${ch.title ? ' — ' + escapeHTML(ch.title) : ''}</span>
-                <span class="text-[10px] px-2 py-0.5 rounded font-latin ${ch.lang === 'en' ? 'bg-amber-500/15 text-amber-300' : 'bg-emerald-500/15 text-emerald-300'}">${ch.lang === 'en' ? 'EN Raw' : 'AR'}</span>
-              </button>`).join('')}
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-64 overflow-y-auto">
+            ${activeChList.map(ch => {
+              const isOff = Boolean(state.offlineChapters && state.offlineChapters[ch.id]);
+              return `
+                <div class="flex items-center gap-1.5 rounded-xl bg-[#181b25] hover:bg-[#202432] border ${isOff ? 'border-emerald-500/35' : 'border-white/[0.08]'} px-2.5 py-1.5">
+                  <button type="button" onclick="openRealChapter('${escapeHTML(mangaId)}', '${escapeHTML(ch.id)}')" class="flex-1 min-w-0 flex items-center justify-between gap-2 py-1 text-start">
+                    <span class="text-xs font-bold text-white truncate">${t('chapter')} ${escapeHTML(ch.number)}${ch.title ? ' — ' + escapeHTML(ch.title) : ''}</span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded font-latin shrink-0 ${ch.lang === 'en' ? 'bg-amber-500/15 text-amber-300' : 'bg-emerald-500/15 text-emerald-300'}">${ch.lang === 'en' ? 'EN' : 'AR'}</span>
+                  </button>
+                  <button type="button" onclick="toggleChapterOffline('${escapeHTML(mangaId)}', '${escapeHTML(ch.id)}')" title="${isOff ? (state.lang === 'ar' ? 'محفوظ أوفلاين (اضغط للإزالة)' : 'Saved offline (tap to remove)') : (state.lang === 'ar' ? 'حفظ للقراءة بدون إنترنت' : 'Save for offline reading')}" class="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 active:scale-90 transition ${isOff ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35' : 'bg-white/[0.06] hover:bg-white/15 text-zinc-300'}">${isOff ? '✓' : '⬇️'}</button>
+                </div>`;
+            }).join('')}
           </div>` : `<div class="p-6 rounded-xl bg-[#0a0b0f] border border-white/[0.06] text-center text-xs text-zinc-400">${detailChTab === 'ar' ? t('noArChapters') : t('noEnChapters')}</div>`}
         ${work ? renderSeasonNavCards(work) : ''}`;
     }
@@ -4709,7 +4850,8 @@
                   </div>`).join('') : `<p class="text-xs text-zinc-500">${state.lang === 'ar' ? 'قيّم أي مانجا أو أنمي ليظهر هنا ويحسّن اقتراحاتك.' : 'Rate any work to personalize your recommendations.'}</p>`}
               </div>
             </div>
-          </div>`;
+          </div>
+          ${renderProfileBadgesShowcaseHTML()}`;
       } else if (profileTab === 'history') {
         const aHist = state.animeHistory || [];
         const mHist = state.history || [];
@@ -5620,6 +5762,7 @@
         .concat((state.history || []).filter(h => h.mangaId !== mangaId)).slice(0, 25);
       saveState();
 
+      checkAndAwardNightOwl();
       launchReader(mangaId, ch.id, ch.number, ch.lang || 'ar', m ? loc(m.title) : '', ch.pages, chapters);
     }
 
@@ -6421,6 +6564,7 @@
       document.getElementById('episode-comments-drawer')?.classList.add('hidden');
       document.getElementById('ap-settings-panel')?.classList.add('hidden');
 
+      checkAndAwardNightOwl();
       saveAnimeHistoryEntry(animeId, ep, 0, 0);
       updateAnimePlayerLabels();
       loadCurrentAnimeSource(0);
@@ -8555,6 +8699,7 @@
         usernameChangedAt: Number(prof.usernameChangedAt || 0),
         xp: stats.xp,
         rank: stats.rank,
+        unlockedBadges: computeUserBadges().filter(b => b.unlocked).map(b => b.id),
         following: state.following || [],
         updatedAt: Date.now()
       };
@@ -8814,6 +8959,7 @@
             </div>
           </div>
 
+          ${renderPublicBadgesStripHTML(target.unlockedBadges, target.isOwner)}
           ${renderTasteMatchCardHTML(target, allWorks)}
           ${target.isPrivate ? `
             <div class="surface-panel rounded-2xl p-8 text-center space-y-2.5">
@@ -10005,9 +10151,10 @@
             <div class="flex items-center gap-3 min-w-0 flex-1">
               <div class="w-12 h-12 rounded-2xl bg-gradient-to-br ${grad} border flex items-center justify-center text-lg font-black shrink-0">${g.privacy === 'private' ? '🔒' : '🌐'}</div>
               <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5">
+                <div class="flex flex-wrap items-center gap-1.5">
                   <h4 class="text-sm font-extrabold text-white truncate">${escapeHTML(g.name)}</h4>
                   <span class="px-1.5 py-0.5 rounded-md bg-white/[0.06] text-[10px] font-bold text-zinc-400 font-latin shrink-0">${(g.members || []).length} 👤</span>
+                  ${g.watchParty && g.watchParty.active ? `<span class="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[9.5px] font-extrabold inline-flex items-center gap-1 shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>${isAr ? 'مشاهدة مباشرة' : 'Live Watch'}</span>` : ''}
                 </div>
                 <p class="text-xs text-zinc-400 truncate mt-0.5">${g.lastMessage ? escapeHTML(g.lastMessage) : (g.desc ? escapeHTML(g.desc) : (isAr ? 'مجموعة نقاش في سايرو' : 'SAYRØ discussion group'))}</p>
               </div>
@@ -10244,6 +10391,18 @@
       body.innerHTML = `
         <p class="text-[11px] font-bold text-zinc-400 px-1 pb-1">${isAr ? 'تخصيص المنصة وأدوات القراءة السريعة' : 'Platform Preferences & Quick Tools'}</p>
 
+        <!-- Daily Guess Challenge -->
+        <button type="button" onclick="closeProfileSettingsMenu();openDailyGuessModal()" class="w-full surface-panel hover:border-white/25 rounded-2xl p-4 flex items-center justify-between gap-3 text-start active:scale-[0.99] transition">
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 flex items-center justify-center text-lg shrink-0">🎯</span>
+            <div class="min-w-0">
+              <p class="text-sm font-extrabold text-white truncate">${isAr ? 'تحدي اليوم: خمّن العمل' : 'Daily Challenge: Guess the Title'}</p>
+              <p class="text-[11px] text-zinc-400 truncate">${isAr ? `سلسلتك: ${(state.dailyGuess && state.dailyGuess.streak) || 0} 🔥 • اربح +30 XP يومياً` : `Streak: ${(state.dailyGuess && state.dailyGuess.streak) || 0} 🔥 • Win +30 XP daily`}</p>
+            </div>
+          </div>
+          <span class="text-zinc-400 text-lg font-bold">${chev}</span>
+        </button>
+
         <!-- Install SAYRØ as Mobile/Desktop App (PWA) -->
         <button type="button" onclick="openPwaInstallModal()" class="w-full surface-panel hover:border-white/25 rounded-2xl p-4 flex items-center justify-between gap-3 text-start active:scale-[0.99] transition">
           <div class="flex items-center gap-3.5 min-w-0">
@@ -10452,7 +10611,10 @@
       setChatReplyTarget, cancelChatReply, toggleReactionPicker, toggleMessageReaction, scrollToChatMessage,
       onChatBubbleTouchStart, onChatBubbleTouchMove, onChatBubbleTouchEnd, handleChatTypingInput,
       openNotificationsCenter, closeNotificationsCenter, setNotificationFilter, markAllNotificationsRead, clearAllNotifications, openNotificationTarget,
-      openWatchPartyPicker, closeWatchPartyPicker, selectWatchPartyAnime, launchGroupWatchParty, endGroupWatchParty, toggleWatchPartyCollapse, manualResyncWatchParty
+      openWatchPartyPicker, closeWatchPartyPicker, selectWatchPartyAnime, launchGroupWatchParty, endGroupWatchParty, toggleWatchPartyCollapse, manualResyncWatchParty,
+      sendWatchPartyReaction, toggleWatchPartyHostOnly, watchPartyNextEpisode, watchPartyCycleServer,
+      toggleChapterOffline, saveAllChaptersOffline, removeOfflineChapter, clearAllOfflineChapters,
+      openDailyGuessModal, closeDailyGuessModal, startPracticeGuessRound, onDailyGuessSearch, submitDailyGuess, shareDailyGuessResult
     });
 
     // --- UNIVERSAL RIGHT-EDGE SWIPE-BACK GESTURE (Chat, Work Detail, Anime Player, Profiles, Settings) ---
@@ -10470,6 +10632,7 @@
         const isAr = state.lang === 'ar';
         if (isOpen('chapter-comments-drawer')) return { label: isAr ? 'رجوع' : 'Back', fn: toggleChapterCommentsDrawer };
         if (isOpen('episode-comments-drawer')) return { label: isAr ? 'رجوع' : 'Back', fn: toggleEpisodeCommentsDrawer };
+        if (isOpen('daily-guess-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeDailyGuessModal };
         if (isOpen('watch-party-picker-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeWatchPartyPicker };
         if (isOpen('taste-card-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeTasteCardModal };
         if (isOpen('pwa-install-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closePwaInstallModal };
@@ -10585,6 +10748,7 @@
         if (isVis('account-modal')) { closeAccountModal(); return; }
         if (isVis('chapter-comments-drawer')) { toggleChapterCommentsDrawer(); return; }
         if (isVis('episode-comments-drawer')) { toggleEpisodeCommentsDrawer(); return; }
+        if (isVis('daily-guess-modal')) { closeDailyGuessModal(); return; }
         if (isVis('watch-party-picker-modal')) { closeWatchPartyPicker(); return; }
         if (isVis('taste-card-modal')) { closeTasteCardModal(); return; }
         if (isVis('pwa-install-modal')) { closePwaInstallModal(); return; }
@@ -10983,8 +11147,10 @@
         currentTime: 0,
         hostUid: me.uid,
         hostName: me.name,
+        hostOnly: false,
         updatedAt: Date.now()
       };
+      state.watchPartiesHosted = Number(state.watchPartiesHosted || 0) + 1;
       wpCollapsed = false;
       if (state.groups[groupId]) state.groups[groupId].watchParty = wpObj;
       saveState();
@@ -11027,31 +11193,154 @@
       if (btn) btn.textContent = wpCollapsed ? (state.lang === 'ar' ? 'إظهار' : 'Show') : (state.lang === 'ar' ? 'طيّ' : 'Hide');
     }
 
+    const WP_LIVE_REACTIONS = ['🔥', '😂', '😱', '❤️', '👏'];
+    let wpLastShownReactionId = '';
+
     function renderWatchPartyTheaterShellHTML(groupId, wp, wpKey, isAr) {
+      const me = getActiveUser();
+      const isHost = Boolean(me && wp && wp.hostUid === me.uid);
+      const eps = ((state.animeEpisodes && state.animeEpisodes[wp.animeId]) || []).slice().sort((a, b) => Number(a.number) - Number(b.number));
+      const curEpIdx = eps.findIndex(e => e.id === wp.episodeId);
+      const hasNextEp = curEpIdx >= 0 && curEpIdx < eps.length - 1;
+      const curEpObj = curEpIdx >= 0 ? eps[curEpIdx] : null;
+      const srvList = (curEpObj && Array.isArray(curEpObj.servers)) ? curEpObj.servers : [];
+      const hostOnly = Boolean(wp.hostOnly);
       return `
         <div id="wp-theater-shell" data-wp-key="${escapeHTML(wpKey)}" class="shrink-0 border-b border-white/15 bg-[#07080d]">
-          <div class="px-3 py-2 flex items-center justify-between gap-2 bg-gradient-to-r from-violet-600/20 via-[#12141c] to-rose-600/20 border-b border-white/[0.08]">
+          <div class="px-3 py-2 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-violet-600/20 via-[#12141c] to-rose-600/20 border-b border-white/[0.08]">
             <div class="flex items-center gap-2 min-w-0">
               <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse shrink-0"></span>
               <div class="min-w-0">
                 <p class="text-[11px] font-extrabold text-white truncate">🎬 ${escapeHTML(wp.animeTitle || 'Watch Party')} — ${t('episode')} ${escapeHTML(wp.episodeNumber || 1)}</p>
-                <p id="wp-sync-status" class="text-[10px] text-zinc-400 truncate">${isAr ? `بواسطة ${escapeHTML(wp.hostName || '')} • متزامن` : `Hosted by ${escapeHTML(wp.hostName || '')} • Synced`}</p>
+                <p id="wp-sync-status" class="text-[10px] text-zinc-400 truncate">${isAr ? `بواسطة ${escapeHTML(wp.hostName || '')} • ${hostOnly ? '🔒 تحكم المضيف فقط' : 'متزامن'}` : `Hosted by ${escapeHTML(wp.hostName || '')} • ${hostOnly ? '🔒 Host Control' : 'Synced'}`}</p>
               </div>
             </div>
-            <div class="flex items-center gap-1.5 shrink-0 text-[10px]">
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0 text-[10px]">
+              ${hasNextEp && (!hostOnly || isHost) ? `<button type="button" onclick="watchPartyNextEpisode('${escapeHTML(groupId)}')" class="px-2 py-1 rounded-lg accent-bg text-white font-extrabold active:scale-95">⏭️ ${isAr ? 'التالية' : 'Next'}</button>` : ''}
+              ${srvList.length > 1 && (!hostOnly || isHost) ? `<button type="button" onclick="watchPartyCycleServer('${escapeHTML(groupId)}')" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-100 font-bold active:scale-95">🖥️ ${escapeHTML((srvList[wp.serverIdx || 0] && srvList[wp.serverIdx || 0].name) || 'S' + ((wp.serverIdx || 0) + 1))}</button>` : ''}
+              ${isHost ? `<button type="button" id="wp-hostlock-btn" onclick="toggleWatchPartyHostOnly('${escapeHTML(groupId)}')" title="${isAr ? 'قفل التحكم للمضيف فقط' : 'Host-only control'}" class="px-2 py-1 rounded-lg border font-bold active:scale-95 ${hostOnly ? 'bg-amber-500/25 border-amber-400/50 text-amber-200' : 'bg-white/10 border-white/10 text-zinc-300'}">${hostOnly ? '🔒' : '🔓'}</button>` : ''}
               <button type="button" onclick="manualResyncWatchParty('${escapeHTML(groupId)}')" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold active:scale-95">🔄 ${isAr ? 'مزامنة' : 'Sync'}</button>
               <button type="button" id="wp-collapse-btn" onclick="toggleWatchPartyCollapse()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 font-bold active:scale-95">${wpCollapsed ? (isAr ? 'إظهار' : 'Show') : (isAr ? 'طيّ' : 'Hide')}</button>
               <button type="button" onclick="endGroupWatchParty('${escapeHTML(groupId)}')" class="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 font-bold active:scale-95">✕</button>
             </div>
           </div>
-          <div id="wp-video-stage" class="${wpCollapsed ? 'hidden' : ''}"></div>
+          <div id="wp-video-stage" class="${wpCollapsed ? 'hidden' : ''}">
+            <div id="wp-video-mount" class="w-full h-full"></div>
+            <div id="wp-reactions-layer"></div>
+          </div>
+          <!-- Live Floating Reaction Bar -->
+          <div class="px-3 py-1.5 bg-[#0b0d14] border-t border-white/[0.06] flex items-center justify-between gap-2">
+            <span class="text-[10px] font-bold text-zinc-500 truncate">${isAr ? 'تفاعل حي فوق الفيديو:' : 'Live reactions:'}</span>
+            <div class="flex items-center gap-1 shrink-0">
+              ${WP_LIVE_REACTIONS.map(em => `<button type="button" onclick="sendWatchPartyReaction('${escapeHTML(groupId)}', '${em}')" class="w-8 h-7 rounded-full bg-white/[0.06] hover:bg-white/15 active:scale-125 text-sm flex items-center justify-center transition">${em}</button>`).join('')}
+            </div>
+          </div>
         </div>`;
+    }
+
+    function spawnFloatingWpReaction(emoji, senderName) {
+      const layer = document.getElementById('wp-reactions-layer');
+      if (!layer || !emoji) return;
+      for (let i = 0; i < 2; i++) {
+        const pill = document.createElement('div');
+        pill.className = 'wp-float-pill';
+        const leftPct = 12 + Math.floor(Math.random() * 72);
+        pill.style.left = leftPct + '%';
+        pill.style.animationDelay = (i * 0.16) + 's';
+        pill.innerHTML = `<span class="text-base leading-none">${escapeHTML(emoji)}</span>${i === 0 && senderName ? `<span class="max-w-[76px] truncate opacity-90">${escapeHTML(senderName)}</span>` : ''}`;
+        layer.appendChild(pill);
+        setTimeout(() => pill.remove(), 2600);
+      }
+    }
+
+    async function sendWatchPartyReaction(groupId, emoji) {
+      const me = getActiveUser();
+      const g = state.groups[groupId];
+      if (!g || !g.watchParty || !g.watchParty.active) return;
+      const sender = me ? me.name : 'SAYRØ';
+      const rObj = { id: 'wpr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), emoji, sender, ts: Date.now() };
+      wpLastShownReactionId = rObj.id;
+      spawnFloatingWpReaction(emoji, sender);
+      const nextWp = Object.assign({}, g.watchParty, { lastReaction: rObj });
+      await pushWatchPartyState(groupId, nextWp);
+    }
+
+    async function toggleWatchPartyHostOnly(groupId) {
+      const me = getActiveUser();
+      const g = state.groups[groupId];
+      if (!g || !g.watchParty || !g.watchParty.active || !me || g.watchParty.hostUid !== me.uid) return;
+      const nextHostOnly = !g.watchParty.hostOnly;
+      const nextWp = Object.assign({}, g.watchParty, { hostOnly: nextHostOnly, updatedAt: Date.now() });
+      await pushWatchPartyState(groupId, nextWp);
+      const statusEl = document.getElementById('wp-sync-status');
+      if (statusEl) statusEl.textContent = state.lang === 'ar'
+        ? `بواسطة ${nextWp.hostName || ''} • ${nextHostOnly ? '🔒 تحكم المضيف فقط' : 'متزامن'}`
+        : `Hosted by ${nextWp.hostName || ''} • ${nextHostOnly ? '🔒 Host Control' : 'Synced'}`;
+      const btn = document.getElementById('wp-hostlock-btn');
+      if (btn) btn.textContent = nextHostOnly ? '🔒' : '🔓';
+      showToast(nextHostOnly
+        ? (state.lang === 'ar' ? '🔒 تحكم الفيديو محصور بالمضيف فقط الآن' : '🔒 Host-only control enabled')
+        : (state.lang === 'ar' ? '🔓 يمكن لجميع الأعضاء التحكم بالفيديو الآن' : '🔓 Everyone can control playback'));
+    }
+
+    async function watchPartyNextEpisode(groupId) {
+      const g = state.groups[groupId];
+      const me = getActiveUser();
+      if (!g || !g.watchParty || !g.watchParty.active) return;
+      if (g.watchParty.hostOnly && (!me || g.watchParty.hostUid !== me.uid)) {
+        showToast(state.lang === 'ar' ? '🔒 فقط مضيف الجلسة يمكنه تغيير الحلقة' : '🔒 Host-only mode is enabled', 'danger');
+        return;
+      }
+      const eps = ((state.animeEpisodes && state.animeEpisodes[g.watchParty.animeId]) || []).slice().sort((a, b) => Number(a.number) - Number(b.number));
+      const idx = eps.findIndex(e => e.id === g.watchParty.episodeId);
+      if (idx < 0 || idx >= eps.length - 1) return;
+      const nextEp = eps[idx + 1];
+      const nextWp = Object.assign({}, g.watchParty, {
+        episodeId: nextEp.id,
+        episodeNumber: nextEp.number,
+        serverIdx: 0,
+        qualityIdx: 0,
+        isPlaying: false,
+        currentTime: 0,
+        updatedAt: Date.now()
+      });
+      await pushWatchPartyState(groupId, nextWp);
+      await sendSocialMessage(null, {
+        roomType: 'group',
+        roomId: groupId,
+        text: state.lang === 'ar'
+          ? `⏭️ تم الانتقال إلى الحلقة ${nextEp.number} من ${nextWp.animeTitle}`
+          : `⏭️ Switched Watch Party to Episode ${nextEp.number} of ${nextWp.animeTitle}`
+      });
+      renderSocialHubBody();
+    }
+
+    async function watchPartyCycleServer(groupId) {
+      const g = state.groups[groupId];
+      const me = getActiveUser();
+      if (!g || !g.watchParty || !g.watchParty.active) return;
+      if (g.watchParty.hostOnly && (!me || g.watchParty.hostUid !== me.uid)) return;
+      const eps = (state.animeEpisodes && state.animeEpisodes[g.watchParty.animeId]) || [];
+      const ep = eps.find(e => e.id === g.watchParty.episodeId);
+      const srvCount = (ep && ep.servers) ? ep.servers.length : 0;
+      if (srvCount < 2) return;
+      const curTime = wpVideoEl ? (wpVideoEl.currentTime || 0) : (g.watchParty.currentTime || 0);
+      const nextSrv = ((g.watchParty.serverIdx || 0) + 1) % srvCount;
+      const nextWp = Object.assign({}, g.watchParty, {
+        serverIdx: nextSrv,
+        qualityIdx: 0,
+        currentTime: curTime,
+        updatedAt: Date.now()
+      });
+      await pushWatchPartyState(groupId, nextWp);
+      renderSocialHubBody();
+      showToast(state.lang === 'ar' ? `تم التبديل إلى ${ep.servers[nextSrv]?.name || 'سيرفر ' + (nextSrv + 1)}` : `Switched to server ${nextSrv + 1}`);
     }
 
     function mountWatchPartyVideo(groupId, wp) {
       destroyWatchPartyMedia();
-      const stage = document.getElementById('wp-video-stage');
-      if (!stage || !wp || !wp.active) return;
+      const mount = document.getElementById('wp-video-mount') || document.getElementById('wp-video-stage');
+      if (!mount || !wp || !wp.active) return;
       const eps = (state.animeEpisodes && state.animeEpisodes[wp.animeId]) || [];
       const ep = eps.find(e => e.id === wp.episodeId);
       const srv = ep && ep.servers ? (ep.servers[wp.serverIdx || 0] || ep.servers[0]) : null;
@@ -11060,15 +11349,15 @@
       const info = classifyVideoUrl(qObj ? qObj.url : '');
 
       if (info.kind === 'invalid') {
-        stage.innerHTML = `<div class="w-full h-full flex items-center justify-center p-4 text-xs text-zinc-400">${state.lang === 'ar' ? 'تعذر تحميل رابط الحلقة' : 'Invalid episode stream'}</div>`;
+        mount.innerHTML = `<div class="w-full h-full flex items-center justify-center p-4 text-xs text-zinc-400">${state.lang === 'ar' ? 'تعذر تحميل رابط الحلقة' : 'Invalid episode stream'}</div>`;
         return;
       }
       if (info.kind === 'iframe') {
-        stage.innerHTML = `<iframe src="${escapeHTML(info.src)}" allowfullscreen allow="autoplay; fullscreen" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"></iframe>`;
+        mount.innerHTML = `<iframe src="${escapeHTML(info.src)}" allowfullscreen allow="autoplay; fullscreen" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"></iframe>`;
         return;
       }
 
-      stage.innerHTML = `<video id="wp-video-el" controls playsinline webkit-playsinline preload="metadata"></video>`;
+      mount.innerHTML = `<video id="wp-video-el" controls playsinline webkit-playsinline preload="metadata" controlsList="nodownload"></video>`;
       const vid = document.getElementById('wp-video-el');
       wpVideoEl = vid;
 
@@ -11095,6 +11384,11 @@
         if (wpSuppressLocalPush) return;
         const g = state.groups[groupId];
         if (!g || !g.watchParty || !g.watchParty.active) return;
+        const me = getActiveUser();
+        if (g.watchParty.hostOnly && (!me || g.watchParty.hostUid !== me.uid)) {
+          syncWatchPartyRemoteState(g.watchParty);
+          return;
+        }
         const nextWp = Object.assign({}, g.watchParty, {
           isPlaying: playingState,
           currentTime: vid.currentTime || 0,
@@ -11109,7 +11403,18 @@
     }
 
     function syncWatchPartyRemoteState(wp) {
-      if (!wp || !wp.active || !wpVideoEl) return;
+      if (!wp || !wp.active) return;
+      if (wp.lastReaction && wp.lastReaction.id && wp.lastReaction.id !== wpLastShownReactionId && (Date.now() - Number(wp.lastReaction.ts || 0)) < 9000) {
+        wpLastShownReactionId = wp.lastReaction.id;
+        spawnFloatingWpReaction(wp.lastReaction.emoji, wp.lastReaction.sender || '');
+      }
+      const statusEl = document.getElementById('wp-sync-status');
+      if (statusEl) {
+        statusEl.textContent = state.lang === 'ar'
+          ? `بواسطة ${wp.hostName || ''} • ${wp.hostOnly ? '🔒 تحكم المضيف فقط' : 'متزامن'}`
+          : `Hosted by ${wp.hostName || ''} • ${wp.hostOnly ? '🔒 Host Control' : 'Synced'}`;
+      }
+      if (!wpVideoEl) return;
       const vid = wpVideoEl;
       const elapsed = wp.isPlaying ? Math.max(0, (Date.now() - Number(wp.updatedAt || Date.now())) / 1000) : 0;
       const targetTime = Math.max(0, Number(wp.currentTime || 0) + elapsed);
@@ -11130,6 +11435,413 @@
         syncWatchPartyRemoteState(g.watchParty);
         showToast(state.lang === 'ar' ? '🔄 تمت مزامنة التوقيت مع المجموعة' : '🔄 Synced with group');
       }
+    }
+
+    // -----------------------------------------------------------------------
+    // 23. OFFLINE CHAPTERS VAULT, ACHIEVEMENT BADGES & DAILY GUESS CHALLENGE
+    // -----------------------------------------------------------------------
+    async function toggleChapterOffline(mangaId, chapterId) {
+      if (!state.offlineChapters) state.offlineChapters = {};
+      if (state.offlineChapters[chapterId]) {
+        removeOfflineChapter(chapterId);
+        return;
+      }
+      const chapters = await idbGetChaptersByManga(mangaId);
+      let ch = chapters.find(c => c.id === chapterId);
+      if (!ch) { showToast(state.lang === 'ar' ? 'تعذر العثور على الفصل' : 'Chapter not found', 'danger'); return; }
+      try {
+        if (ch.chunked && (!ch.pages || !ch.pages.length)) {
+          showToast(state.lang === 'ar' ? '⬇️ جاري تنزيل صفحات الفصل للحفظ أوفلاين...' : '⬇️ Downloading chapter for offline reading...');
+          const loaded = await fetchCloudChapterPages(ch.id);
+          if (!loaded.length) {
+            showToast(state.lang === 'ar' ? 'تعذر تنزيل صفحات الفصل — تحقق من الاتصال' : 'Failed to download pages', 'danger');
+            return;
+          }
+          ch = Object.assign({}, ch, { pages: loaded, offlineCached: true });
+          await idbPut('chapters', ch);
+        } else if (ch.pages && ch.pages.length) {
+          ch = Object.assign({}, ch, { offlineCached: true });
+          await idbPut('chapters', ch);
+        } else {
+          showToast(state.lang === 'ar' ? 'لا توجد صفحات في هذا الفصل' : 'Chapter has no pages', 'danger');
+          return;
+        }
+        const approxBytes = (ch.pages || []).reduce((acc, p) => acc + String(p || '').length, 0);
+        state.offlineChapters[chapterId] = {
+          mangaId,
+          chapterId,
+          number: ch.number,
+          title: ch.title || '',
+          lang: ch.lang || 'ar',
+          pagesCount: (ch.pages || []).length,
+          sizeKB: Math.max(12, Math.round(approxBytes / 1024)),
+          savedAt: Date.now()
+        };
+        saveState();
+        if (currentDetailId === mangaId) updateDetailChaptersBox(mangaId);
+        if (currentView === 'library') renderLibraryView();
+        showToast(state.lang === 'ar' ? `✓ تم حفظ الفصل ${ch.number} للقراءة بدون إنترنت ✈️` : `✓ Chapter ${ch.number} saved offline ✈️`);
+      } catch {
+        showToast(state.lang === 'ar' ? 'تعذر الحفظ — تأكد من توفر مساحة كافية' : 'Failed to save offline', 'danger');
+      }
+    }
+
+    async function saveAllChaptersOffline(mangaId, langTab) {
+      const chapters = (await idbGetChaptersByManga(mangaId)).filter(c => (c.lang || 'ar') === langTab);
+      if (!chapters.length) return;
+      let savedCount = 0;
+      for (const ch of chapters) {
+        if (state.offlineChapters && state.offlineChapters[ch.id]) continue;
+        await toggleChapterOffline(mangaId, ch.id);
+        savedCount++;
+      }
+      if (!savedCount) {
+        showToast(state.lang === 'ar' ? 'جميع هذه الفصول محفوظة أوفلاين بالفعل ✓' : 'All chapters are already saved offline ✓');
+      }
+    }
+
+    function removeOfflineChapter(chapterId) {
+      if (state.offlineChapters && state.offlineChapters[chapterId]) {
+        delete state.offlineChapters[chapterId];
+        saveState();
+        if (currentDetailId && !document.getElementById('detail-modal')?.classList.contains('hidden')) {
+          updateDetailChaptersBox(currentDetailId);
+        }
+        if (currentView === 'library') renderLibraryView();
+        showToast(state.lang === 'ar' ? 'تمت إزالة الفصل من الحفظ أوفلاين' : 'Removed from offline vault');
+      }
+    }
+
+    function clearAllOfflineChapters() {
+      state.offlineChapters = {};
+      saveState();
+      if (currentView === 'library') renderLibraryView();
+      showToast(state.lang === 'ar' ? 'تم تفريغ المحفوظات أوفلاين' : 'Offline vault cleared');
+    }
+
+    // ---- PROFILE BADGES & ACHIEVEMENTS ENGINE ----
+    function checkAndAwardNightOwl() {
+      const hr = new Date().getHours();
+      if (hr >= 0 && hr < 5 && !state.nightOwlUnlocked) {
+        state.nightOwlUnlocked = true;
+        saveState(); syncUserCloudProfile(); syncPublicUserRecord();
+      }
+    }
+
+    const BADGE_CATALOG = [
+      { id: 'founder', icon: '👑', tone: 'from-amber-500/25 to-yellow-500/10 border-amber-400/45 text-amber-200', ar: 'مؤسس سايرو', en: 'SAYRØ Founder', descAr: 'وسام ذهبي حصري لمالك المنصة', descEn: 'Exclusive golden badge for the founder' },
+      { id: 'watch_host', icon: '🎬', tone: 'from-violet-500/25 to-fuchsia-500/10 border-violet-400/45 text-violet-200', ar: 'نجم السهرة', en: 'Watch Party Host', descAr: 'ابدأ جلسة مشاهدة جماعية في مجموعة', descEn: 'Host a group Watch Party session' },
+      { id: 'guess_champ', icon: '🎯', tone: 'from-rose-500/25 to-orange-500/10 border-rose-400/45 text-rose-200', ar: 'خبير سايرو', en: 'Guess Champion', descAr: 'افز في تحدي «خمّن العمل» اليومي', descEn: 'Win the Daily Guess Challenge' },
+      { id: 'collector', icon: '📚', tone: 'from-sky-500/25 to-cyan-500/10 border-sky-400/45 text-sky-200', ar: 'جامع الأساطير', en: 'Legend Collector', descAr: 'أضف 5 أعمال أو أكثر إلى مكتبتك', descEn: 'Save 5+ works to your library' },
+      { id: 'critic', icon: '⭐', tone: 'from-amber-400/25 to-orange-500/10 border-amber-400/40 text-amber-200', ar: 'ناقد سايرو', en: 'SAYRØ Critic', descAr: 'قيّم 5 أعمال أو أكثر بتقييم سايرو', descEn: 'Rate 5+ works on SAYRØ' },
+      { id: 'binge', icon: '🔥', tone: 'from-orange-500/25 to-red-500/10 border-orange-400/45 text-orange-200', ar: 'متابع نهم', en: 'Binge Watcher', descAr: 'اقرأ أو شاهد 3 فصول أو حلقات', descEn: 'Read or watch 3+ chapters/episodes' },
+      { id: 'night_owl', icon: '🌙', tone: 'from-indigo-500/25 to-blue-500/10 border-indigo-400/45 text-indigo-200', ar: 'ساهر الليل', en: 'Night Owl', descAr: 'اقرأ أو شاهد بعد منتصف الليل', descEn: 'Read or watch between 12 AM – 5 AM' },
+      { id: 'social', icon: '💬', tone: 'from-emerald-500/25 to-teal-500/10 border-emerald-400/45 text-emerald-200', ar: 'صوت المجتمع', en: 'Community Spark', descAr: 'شارك بـ 3 تعليقات أو ردود في سايرو', descEn: 'Post 3+ comments or replies' }
+    ];
+
+    function computeUserBadges() {
+      const stats = getUserStats();
+      const totalWatchedRead = (state.history || []).length + (state.animeHistory || []).length;
+      const unlockedMap = {
+        founder: isOwnerUser(),
+        watch_host: Number(state.watchPartiesHosted || 0) >= 1,
+        guess_champ: Number((state.dailyGuess && state.dailyGuess.wins) || 0) >= 1,
+        collector: stats.totalLib >= 5,
+        critic: stats.ratedCnt >= 5,
+        binge: totalWatchedRead >= 3,
+        night_owl: Boolean(state.nightOwlUnlocked),
+        social: stats.commentsCnt >= 3
+      };
+      return BADGE_CATALOG.filter(b => b.id !== 'founder' || unlockedMap.founder).map(b => Object.assign({}, b, { unlocked: Boolean(unlockedMap[b.id]) }));
+    }
+
+    function renderProfileBadgesShowcaseHTML() {
+      const badges = computeUserBadges();
+      const unlockedCnt = badges.filter(b => b.unlocked).length;
+      const isAr = state.lang === 'ar';
+      return `
+        <section class="surface-panel rounded-2xl p-5 space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm sm:text-base font-extrabold text-white">🏅 ${isAr ? 'أوسمة وإنجازات سايرو' : 'SAYRØ Badges & Achievements'}</h3>
+              <p class="text-[11px] text-zinc-400 mt-0.5">${isAr ? 'تُفتح تلقائياً بنشاطك وتظهر في حسابك العام للآخرين' : 'Unlocked automatically and showcased on your public profile'}</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full accent-soft-bg accent-text text-xs font-extrabold font-latin shrink-0">${unlockedCnt} / ${badges.length}</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            ${badges.map(b => `
+              <div class="sayro-badge-card rounded-2xl p-3 border bg-gradient-to-br ${b.unlocked ? b.tone : 'from-zinc-900/80 to-zinc-950 border-white/[0.06] text-zinc-400 is-locked'} space-y-1">
+                <div class="flex items-center justify-between">
+                  <span class="text-xl">${b.icon}</span>
+                  <span class="text-[9.5px] font-extrabold px-1.5 py-0.5 rounded-full ${b.unlocked ? 'bg-black/30 text-white' : 'bg-white/[0.05] text-zinc-500'}">${b.unlocked ? (isAr ? 'مفتوح ✓' : 'Unlocked') : '🔒'}</span>
+                </div>
+                <h4 class="text-xs font-extrabold text-white truncate pt-0.5">${escapeHTML(isAr ? b.ar : b.en)}</h4>
+                <p class="text-[10px] opacity-80 leading-snug line-clamp-2">${escapeHTML(isAr ? b.descAr : b.descEn)}</p>
+              </div>`).join('')}
+          </div>
+        </section>`;
+    }
+
+    function renderPublicBadgesStripHTML(badgeIds, isOwnerFlag) {
+      const ids = Array.isArray(badgeIds) ? badgeIds.slice() : [];
+      if (isOwnerFlag && !ids.includes('founder')) ids.unshift('founder');
+      const items = BADGE_CATALOG.filter(b => ids.includes(b.id));
+      if (!items.length) return '';
+      const isAr = state.lang === 'ar';
+      return `
+        <div class="surface-panel rounded-2xl p-4 space-y-2.5">
+          <h3 class="text-xs font-extrabold text-zinc-300">🏅 ${isAr ? 'أوسمة الحساب' : 'Profile Badges'} (${items.length})</h3>
+          <div class="flex flex-wrap gap-2">
+            ${items.map(b => `<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border bg-gradient-to-r ${b.tone} text-[11px] font-extrabold"><span>${b.icon}</span><span>${escapeHTML(isAr ? b.ar : b.en)}</span></span>`).join('')}
+          </div>
+        </div>`;
+    }
+
+    // ---- DAILY GUESS CHALLENGE ENGINE (SAYRØ DAILY #YYYY-MM-DD) ----
+    let dgMode = 'daily';
+    let dgPracticeSession = null;
+    let dgSearchQuery = '';
+
+    function getTodayKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function getDailyTargetWork(dateKey) {
+      const pool = getAllManga().filter(w => w && w.id && loc(w.title));
+      if (!pool.length) return null;
+      let h = 2166136261;
+      const seed = 'SAYRO_DAILY_' + dateKey;
+      for (let i = 0; i < seed.length; i++) {
+        h ^= seed.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      const idx = (h >>> 0) % pool.length;
+      return pool[idx];
+    }
+
+    function getActiveGuessSession() {
+      if (dgMode === 'practice') {
+        if (!dgPracticeSession) startPracticeGuessRound(true);
+        return dgPracticeSession;
+      }
+      const key = getTodayKey();
+      if (!state.dailyGuess) state.dailyGuess = { streak: 0, bestStreak: 0, wins: 0, history: {} };
+      if (!state.dailyGuess.history) state.dailyGuess.history = {};
+      if (!state.dailyGuess.history[key]) {
+        const tgt = getDailyTargetWork(key);
+        state.dailyGuess.history[key] = { dateKey: key, targetId: tgt ? tgt.id : '', guesses: [], status: 'playing' };
+      }
+      return state.dailyGuess.history[key];
+    }
+
+    function renderDailyGuessHomeCardHTML() {
+      const isAr = state.lang === 'ar';
+      const key = getTodayKey();
+      const rec = state.dailyGuess && state.dailyGuess.history && state.dailyGuess.history[key];
+      const streak = Number((state.dailyGuess && state.dailyGuess.streak) || 0);
+      const wonToday = rec && rec.status === 'won';
+      const lostToday = rec && rec.status === 'lost';
+      const pillTxt = wonToday
+        ? (isAr ? '✓ فزت اليوم!' : '✓ Solved Today')
+        : (lostToday ? (isAr ? 'شاهد النتيجة' : 'View Result') : (isAr ? 'العب الآن (+30 XP)' : 'Play Now (+30 XP)'));
+      return `
+        <section onclick="openDailyGuessModal('daily')" class="surface-panel hover:border-white/25 rounded-2xl px-4 py-3 flex items-center justify-between gap-3 cursor-pointer active:scale-[0.99] transition" style="background:linear-gradient(135deg, rgba(225,29,72,0.12) 0%, rgba(18,20,28,0.85) 55%, rgba(139,92,246,0.12) 100%)">
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="w-10 h-10 rounded-2xl accent-soft-bg border border-white/15 flex items-center justify-center text-xl shrink-0">🎯</span>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <h3 class="text-xs sm:text-sm font-extrabold text-white truncate">${isAr ? 'تحدي سايرو اليومي: خمّن العمل' : 'SAYRØ Daily: Guess the Title'}</h3>
+                ${streak > 0 ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-extrabold font-latin shrink-0">🔥 ${streak}</span>` : ''}
+              </div>
+              <p class="text-[11px] text-zinc-400 truncate mt-0.5">${isAr ? 'اكشف الغلاف المموّه وتلميحات القصة في 5 محاولات' : 'Unblur the cover & crack the clues in 5 tries'}</p>
+            </div>
+          </div>
+          <span class="px-3.5 py-1.5 rounded-xl ${wonToday ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35' : 'accent-bg text-white shadow'} text-[11px] font-extrabold shrink-0">${pillTxt}</span>
+        </section>`;
+    }
+
+    function openDailyGuessModal(mode = 'daily') {
+      dgMode = mode === 'practice' ? 'practice' : 'daily';
+      dgSearchQuery = '';
+      if (dgMode === 'practice' && !dgPracticeSession) startPracticeGuessRound(true);
+      document.getElementById('daily-guess-modal')?.classList.remove('hidden');
+      lockBodyScroll();
+      renderDailyGuessModal();
+    }
+
+    function closeDailyGuessModal() {
+      document.getElementById('daily-guess-modal')?.classList.add('hidden');
+      unlockBodyScrollIfNoneOpen();
+    }
+
+    function startPracticeGuessRound(silent = false) {
+      const pool = getAllManga().filter(w => w && w.id);
+      if (!pool.length) return;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      dgMode = 'practice';
+      dgSearchQuery = '';
+      dgPracticeSession = { dateKey: 'practice', targetId: pick.id, guesses: [], status: 'playing' };
+      if (!silent) renderDailyGuessModal();
+    }
+
+    function onDailyGuessSearch(val) {
+      dgSearchQuery = val || '';
+      const box = document.getElementById('dg-autocomplete');
+      if (!box) return;
+      const q = dgSearchQuery.trim();
+      if (!q) { box.innerHTML = ''; box.classList.add('hidden'); return; }
+      const sess = getActiveGuessSession();
+      const tried = new Set(sess.guesses || []);
+      const matches = getAllManga().filter(w => !tried.has(w.id) && smartMatches(w, q)).slice(0, 6);
+      if (!matches.length) {
+        box.innerHTML = `<p class="px-3 py-2 text-xs text-zinc-500">${t('noResults')}</p>`;
+        box.classList.remove('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+      box.innerHTML = matches.map(w => `
+        <button type="button" onclick="submitDailyGuess('${escapeHTML(w.id)}')" class="w-full px-3 py-2 hover:bg-white/[0.08] flex items-center justify-between gap-2 text-start transition">
+          <span class="text-xs font-bold text-white truncate">${escapeHTML(loc(w.title))}</span>
+          <span class="text-[10px] text-zinc-400 font-latin shrink-0">${w.format === 'anime' ? 'Anime' : (w.format === 'manhwa' ? 'Manhwa' : 'Manga')} • ${w.year}</span>
+        </button>`).join('');
+    }
+
+    function submitDailyGuess(workId) {
+      const sess = getActiveGuessSession();
+      if (!sess || sess.status !== 'playing') return;
+      if ((sess.guesses || []).includes(workId)) return;
+      sess.guesses.push(workId);
+      dgSearchQuery = '';
+      const isWin = workId === sess.targetId;
+      if (isWin) {
+        sess.status = 'won';
+        if (dgMode === 'daily') {
+          state.dailyGuess.wins = Number(state.dailyGuess.wins || 0) + 1;
+          state.dailyGuess.streak = Number(state.dailyGuess.streak || 0) + 1;
+          state.dailyGuess.bestStreak = Math.max(Number(state.dailyGuess.bestStreak || 0), state.dailyGuess.streak);
+          saveState(); syncUserCloudProfile(); syncPublicUserRecord();
+          showToast(state.lang === 'ar' ? '🎉 إجابة صحيحة! ربحت +30 XP 🔥' : '🎉 Correct! +30 XP earned 🔥');
+          if (currentView === 'home') renderHomeView();
+        } else {
+          showToast(state.lang === 'ar' ? '🎉 إجابة صحيحة!' : '🎉 Correct!');
+        }
+      } else if (sess.guesses.length >= 5) {
+        sess.status = 'lost';
+        if (dgMode === 'daily') {
+          state.dailyGuess.streak = 0;
+          saveState(); syncUserCloudProfile();
+          if (currentView === 'home') renderHomeView();
+        }
+      } else if (dgMode === 'daily') {
+        saveState();
+      }
+      renderDailyGuessModal();
+    }
+
+    function shareDailyGuessResult() {
+      const sess = getActiveGuessSession();
+      if (!sess) return;
+      const squares = (sess.guesses || []).map(id => id === sess.targetId ? '🟩' : '🟥').join('');
+      const streak = Number((state.dailyGuess && state.dailyGuess.streak) || 0);
+      const score = sess.status === 'won' ? `${sess.guesses.length}/5` : 'X/5';
+      const txt = dgMode === 'daily'
+        ? `SAYRØ Daily #${sess.dateKey} 🎯 ${score}
+${squares}${streak > 0 ? `
+🔥 Streak: ${streak}` : ''}
+https://rhmdan927-pixe.github.io/sayro/`
+        : `SAYRØ Guess Challenge 🎯 ${score}
+${squares}`;
+      if (navigator.share) {
+        navigator.share({ title: 'SAYRØ Daily Guess', text: txt }).catch(() => {
+          navigator.clipboard?.writeText(txt);
+          showToast(state.lang === 'ar' ? 'تم نسخ نتيجتك للحافظة 📋' : 'Result copied 📋');
+        });
+      } else {
+        navigator.clipboard?.writeText(txt);
+        showToast(state.lang === 'ar' ? 'تم نسخ نتيجتك للحافظة 📋' : 'Result copied 📋');
+      }
+    }
+
+    function renderDailyGuessModal() {
+      const body = document.getElementById('daily-guess-body');
+      if (!body) return;
+      const isAr = state.lang === 'ar';
+      const tEl = document.getElementById('dg-modal-title');
+      const sEl = document.getElementById('dg-modal-sub');
+      if (tEl) tEl.textContent = dgMode === 'daily'
+        ? (isAr ? `🎯 تحدي سايرو اليومي (${getTodayKey()})` : `🎯 SAYRØ Daily (${getTodayKey()})`)
+        : (isAr ? '🎮 جولة تدريبية عشوائية' : '🎮 Practice Round');
+      if (sEl) sEl.textContent = isAr
+        ? `السلسلة: ${(state.dailyGuess && state.dailyGuess.streak) || 0} 🔥 • أفضل سلسلة: ${(state.dailyGuess && state.dailyGuess.bestStreak) || 0}`
+        : `Streak: ${(state.dailyGuess && state.dailyGuess.streak) || 0} 🔥 • Best: ${(state.dailyGuess && state.dailyGuess.bestStreak) || 0}`;
+
+      const sess = getActiveGuessSession();
+      const all = getAllManga();
+      const target = all.find(w => w.id === sess.targetId) || all[0];
+      if (!target) return;
+
+      const tries = (sess.guesses || []).length;
+      const finished = sess.status !== 'playing';
+      const blurPx = finished ? 0 : [20, 14, 9, 5, 2][Math.min(4, tries)];
+      const safeCover = sanitizeURL(target.coverUrl);
+      const fmtLbl = target.format === 'anime' ? (isAr ? 'أنمي 🎬' : 'Anime 🎬') : (target.format === 'manhwa' ? (isAr ? 'مانهوا 🇰🇷' : 'Manhwa 🇰🇷') : (isAr ? 'مانجا 🇯🇵' : 'Manga 🇯🇵'));
+      const redactedSynopsis = loc(target.synopsis)
+        .replace(new RegExp(loc(target.title, 'ar').replace(/[.*+?^${}()|[\]\]/g, '\$&'), 'gi'), '••••')
+        .replace(new RegExp(loc(target.title, 'en').replace(/[.*+?^${}()|[\]\]/g, '\$&'), 'gi'), '••••');
+
+      const clues = [
+        { unlocked: true, label: isAr ? 'النوع وسنة الإصدار' : 'Format & Year', val: `${fmtLbl} • ${target.year}` },
+        { unlocked: finished || tries >= 1, label: isAr ? 'التصنيفات' : 'Genres', val: (target.genres || []).map(genreLabel).join(' • ') },
+        { unlocked: finished || tries >= 2, label: isAr ? 'المؤلف / الاستوديو والتقييم' : 'Creator & Score', val: `${loc(target.author)} • MAL ★ ${target.malScore}` },
+        { unlocked: finished || tries >= 3, label: isAr ? 'تلميح من القصة' : 'Story Clue', val: redactedSynopsis },
+        { unlocked: finished || tries >= 4, label: isAr ? 'أول حرف' : 'First Letter', val: `${loc(target.title, 'ar').charAt(0)}... / ${loc(target.title, 'en').charAt(0)}...` }
+      ];
+
+      body.innerHTML = `
+        <div class="flex items-center gap-4">
+          <div class="w-24 sm:w-28 aspect-[5/7] rounded-2xl overflow-hidden border border-white/15 bg-[#12141c] shrink-0 shadow-2xl relative">
+            ${safeCover
+              ? `<img src="${safeCover}" alt="" class="dg-cover-img w-full h-full object-cover" style="filter:blur(${blurPx}px);transform:scale(${finished ? 1 : 1.12})" />`
+              : `<div class="w-full h-full flex items-center justify-center text-3xl font-black text-zinc-600">?</div>`}
+            <span class="absolute bottom-1.5 inset-x-1.5 text-center px-1.5 py-0.5 rounded-lg bg-black/75 text-[10px] font-extrabold font-latin text-white">${tries} / 5</span>
+          </div>
+          <div class="flex-1 min-w-0 space-y-1.5">
+            ${clues.map(cl => `
+              <div class="px-2.5 py-1.5 rounded-xl border text-[11px] ${cl.unlocked ? 'bg-[#141722] border-white/10 text-zinc-200' : 'bg-[#0b0d14] border-white/[0.05] text-zinc-600'}">
+                <span class="font-extrabold ${cl.unlocked ? 'accent-text' : 'text-zinc-600'}">${cl.unlocked ? '🔓' : '🔒'} ${cl.label}: </span>
+                <span class="${cl.unlocked ? '' : 'italic'}">${cl.unlocked ? escapeHTML(cl.val) : (isAr ? 'يفتح مع المحاولة التالية' : 'Unlocks on next try')}</span>
+              </div>`).join('')}
+          </div>
+        </div>
+
+        ${finished ? `
+          <div class="p-4 rounded-2xl border text-center space-y-2.5 ${sess.status === 'won' ? 'bg-emerald-500/10 border-emerald-500/35' : 'bg-rose-500/10 border-rose-500/35'}">
+            <h4 class="text-sm sm:text-base font-extrabold text-white">${sess.status === 'won' ? (isAr ? `🎉 رائع! الإجابة الصحيحة: ${escapeHTML(loc(target.title))}` : `🎉 Nailed it! ${escapeHTML(loc(target.title))}`) : (isAr ? `الإجابة الصحيحة كانت: ${escapeHTML(loc(target.title))}` : `The answer was: ${escapeHTML(loc(target.title))}`)}</h4>
+            <div class="flex items-center justify-center gap-1.5 text-lg">${(sess.guesses || []).map(id => id === sess.targetId ? '🟩' : '🟥').join('')}</div>
+            <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <button type="button" onclick="shareDailyGuessResult()" class="px-4 py-2 rounded-xl accent-bg text-white text-xs font-extrabold active:scale-95">📋 ${isAr ? 'مشاركة نتيجتي' : 'Share Result'}</button>
+              <button type="button" onclick="closeDailyGuessModal();openDetailModal('${escapeHTML(target.id)}')" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold active:scale-95">${isAr ? 'فتح صفحة العمل' : 'Open Work'}</button>
+              <button type="button" onclick="startPracticeGuessRound(false)" class="px-4 py-2 rounded-xl bg-violet-500/20 hover:bg-violet-500/30 border border-violet-500/35 text-violet-200 text-xs font-extrabold active:scale-95">🎮 ${isAr ? 'جولة عشوائية' : 'Practice Round'}</button>
+            </div>
+          </div>` : `
+          <div class="relative space-y-1.5">
+            <input id="dg-search-inp" type="text" value="${escapeHTML(dgSearchQuery)}" oninput="onDailyGuessSearch(this.value)" autocomplete="off" placeholder="${isAr ? 'اكتب اسم المانجا أو الأنمي لتخمينه...' : 'Type a title to guess...'}" class="w-full bg-[#0a0b0f] border border-white/15 focus:border-white/35 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none" />
+            <div id="dg-autocomplete" class="hidden rounded-xl bg-[#12141c] border border-white/15 divide-y divide-white/[0.06] overflow-hidden shadow-2xl"></div>
+          </div>`}
+
+        ${(sess.guesses || []).length ? `
+          <div class="space-y-1.5">
+            <span class="text-[11px] font-bold text-zinc-400 block">${isAr ? 'محاولاتك:' : 'Your guesses:'}</span>
+            ${sess.guesses.map((gid, i) => {
+              const gWork = all.find(w => w.id === gid);
+              const ok = gid === sess.targetId;
+              return `<div class="px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-between ${ok ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-200' : 'bg-rose-500/10 border-rose-500/25 text-rose-200'}">
+                <span class="truncate">${i + 1}. ${escapeHTML(gWork ? loc(gWork.title) : gid)}</span>
+                <span>${ok ? '✓' : '✕'}</span>
+              </div>`;
+            }).join('')}
+          </div>` : ''}`;
     }
 
     // -----------------------------------------------------------------------
