@@ -11786,9 +11786,12 @@ ${squares}`;
       const blurPx = finished ? 0 : [20, 14, 9, 5, 2][Math.min(4, tries)];
       const safeCover = sanitizeURL(target.coverUrl);
       const fmtLbl = target.format === 'anime' ? (isAr ? 'أنمي 🎬' : 'Anime 🎬') : (target.format === 'manhwa' ? (isAr ? 'مانهوا 🇰🇷' : 'Manhwa 🇰🇷') : (isAr ? 'مانجا 🇯🇵' : 'Manga 🇯🇵'));
-      const redactedSynopsis = loc(target.synopsis)
-        .replace(new RegExp(loc(target.title, 'ar').replace(/[.*+?^${}()|[\]\]/g, '\$&'), 'gi'), '••••')
-        .replace(new RegExp(loc(target.title, 'en').replace(/[.*+?^${}()|[\]\]/g, '\$&'), 'gi'), '••••');
+      const escapeRegExpStr = (str) => String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const arT = loc(target.title, 'ar').trim();
+      const enT = loc(target.title, 'en').trim();
+      let redactedSynopsis = loc(target.synopsis) || '';
+      if (arT) redactedSynopsis = redactedSynopsis.replace(new RegExp(escapeRegExpStr(arT), 'gi'), '••••');
+      if (enT) redactedSynopsis = redactedSynopsis.replace(new RegExp(escapeRegExpStr(enT), 'gi'), '••••');
 
       const clues = [
         { unlocked: true, label: isAr ? 'النوع وسنة الإصدار' : 'Format & Year', val: `${fmtLbl} • ${target.year}` },
