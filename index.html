@@ -9518,10 +9518,17 @@
       renderOwnerModal();
     }
     function closeOwnerModal() {
+      stopArchivePreviewVideo();
+      cancelOwnerArchiveSearch();
       document.getElementById('owner-modal').classList.add('hidden');
       unlockBodyScrollIfNoneOpen();
     }
-    function setOwnerTab(tab) { ownerTab = tab; ownerEditingWorkId = null; renderOwnerModal(); }
+    function setOwnerTab(tab) {
+      stopArchivePreviewVideo();
+      ownerTab = tab;
+      ownerEditingWorkId = null;
+      renderOwnerModal();
+    }
 
     function ownerQuickEditWork(mangaId) {
       if (!isCloudOwner()) return;
@@ -10952,9 +10959,15 @@
 
     // ---- OWNER ANIME EPISODES MANAGER (Multi-Server + Multi-Quality + Smart Auto-Fetch Title) ----
     function ownerSelectAnimeForEps(animeId) {
+      stopArchivePreviewVideo();
+      cancelOwnerArchiveSearch();
       ownerSelectedAnimeId = animeId;
       ownerAnimeEditEp = null;
       ownerBatchConfirmClearAll = false;
+      ownerArchSearchResults = [];
+      ownerArchSearchForAnimeId = '';
+      ownerArchSearchQuery = '';
+      ownerArchSearchStatus = '';
       renderOwnerModal();
     }
 
@@ -11133,6 +11146,8 @@
       const qEl = document.getElementById('ob-quality');
       const mEl = document.getElementById('ob-merge-mode');
       const aEl = document.getElementById('ob-archive-url');
+      const aqEl = document.getElementById('ob-arch-search-q');
+      if (aqEl) ownerArchSearchQuery = aqEl.value;
       const pEl = document.getElementById('ob-pattern-url');
       const pfEl = document.getElementById('ob-pattern-from');
       const ptEl = document.getElementById('ob-pattern-to');
@@ -11150,6 +11165,7 @@
     }
 
     function ownerSetAnimePanelMode(mode) {
+      stopArchivePreviewVideo();
       ownerSyncBatchInputsFromDom();
       ownerSyncDraftServersFromDom();
       ownerAnimePanelMode = mode === 'single' ? 'single' : 'batch';
@@ -11158,6 +11174,7 @@
     }
 
     function ownerSetBatchSubMode(sub) {
+      stopArchivePreviewVideo();
       ownerSyncBatchInputsFromDom();
       ownerBatchSubMode = ['archive', 'pattern', 'paste'].includes(sub) ? sub : 'archive';
       renderOwnerModal();
@@ -11206,6 +11223,343 @@
       };
     }
 
+    // ---- SMART ARCHIVE.ORG AUTO-DISCOVERY, RESOLUTION INSPECTOR & INLINE QUICK PREVIEW ----
+    let ownerArchSearchBusy = false;
+    let ownerArchSearchAbortCtrl = null;
+    let ownerArchSearchPreferArabic = true;
+    let ownerArchSearchQuery = '';
+    let ownerArchSearchForAnimeId = '';
+    let ownerArchSearchStatus = '';
+    let ownerArchSearchResults = [];
+    let ownerArchPreviewId = '';
+
+    function stopArchivePreviewVideo() {
+      const vid = document.getElementById('ob-arch-preview-video');
+      if (vid) {
+        try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch {}
+      }
+      ownerArchPreviewId = '';
+    }
+
+    function cancelOwnerArchiveSearch() {
+      if (ownerArchSearchAbortCtrl) {
+        try { ownerArchSearchAbortCtrl.abort(); } catch {}
+        ownerArchSearchAbortCtrl = null;
+      }
+      ownerArchSearchBusy = false;
+    }
+
+    function ownerToggleArchPreferArabic(val) {
+      ownerArchSearchPreferArabic = Boolean(val);
+      renderOwnerModal();
+    }
+
+    function detectResolutionFromFileMeta(f) {
+      const h = Number(f && f.height) || 0;
+      const w = Number(f && f.width) || 0;
+      const name = String((f && f.name) || '');
+      if (h >= 1000 || w >= 1800 || /\b(?:1080p?|fhd|2160p?|4k)\b/i.test(name)) return { label: '1080p', rank: 4, height: h || 1080 };
+      if (h >= 660 || w >= 1180 || /\b(?:720p?|hd)\b/i.test(name)) return { label: '720p', rank: 3, height: h || 720 };
+      if (h >= 420 || w >= 720 || /\b(?:480p?|sd)\b/i.test(name)) return { label: '480p', rank: 2, height: h || 480 };
+      if (h > 0 || /\b360p?\b/i.test(name)) return { label: '360p', rank: 1, height: h || 360 };
+      return { label: 'Auto', rank: 0, height: 0 };
+    }
+
+    function extractArchivePlayableEpisodes(id, files) {
+      const arr = Array.isArray(files) ? files : [];
+      const isPlayable = (f) => {
+        const name = String((f && f.name) || '');
+        if (!/\.(mp4|m3u8|webm|mov|m4v|ogg|ogv)$/i.test(name)) return false;
+        if (/\.thumbs\/|_ia_thumb|thumb\.mp4|__ia_thumb/i.test(name)) return false;
+        return true;
+      };
+      const originals = arr.filter(f => isPlayable(f) && String(f.source || '').toLowerCase() === 'original');
+      let candidates = originals.length ? originals : arr.filter(f => isPlayable(f));
+      if (!candidates.length) return { items: [], resolution: 'Auto', resolutionRank: 0, avgSizeMB: 0, hasArabicInFiles: false };
+
+      // Prefer .mp4 over .ogv/.webm when the same episode exists in multiple formats
+      const mp4List = candidates.filter(f => /\.(mp4|m4v|mov)$/i.test(String(f.name || '')));
+      if (mp4List.length) candidates = mp4List;
+
+      const seenUrls = new Set();
+      const items = [];
+      let bestRes = { label: 'Auto', rank: 0, height: 0 };
+      let totalBytes = 0;
+      let sizedCount = 0;
+      let hasArabicInFiles = false;
+
+      candidates.forEach((f, idx) => {
+        const rawName = String(f.name || '');
+        if (/[\u0600-\u06FF]|arabic|مترجم|عربي|\b(?:ar|ara)\b/i.test(rawName)) hasArabicInFiles = true;
+        const encodedPath = rawName.split('/').map(seg => encodeURIComponent(seg)).join('/');
+        const fullUrl = `https://archive.org/download/${encodeURIComponent(id)}/${encodedPath}`;
+        if (seenUrls.has(fullUrl)) return;
+        seenUrls.add(fullUrl);
+        const epNum = extractEpisodeNumberFromFilename(rawName, idx + 1);
+        const resInfo = detectResolutionFromFileMeta(f);
+        if (resInfo.rank > bestRes.rank) bestRes = resInfo;
+        const sz = Number(f.size) || 0;
+        if (sz > 0) { totalBytes += sz; sizedCount++; }
+        items.push(Object.assign(buildBatchQueueEntry(epNum, fullUrl, ''), {
+          fileName: rawName.split('/').pop() || rawName,
+          sizeMB: sz > 0 ? Math.round(sz / (1024 * 1024)) : 0,
+          resLabel: resInfo.label
+        }));
+      });
+
+      items.sort((a, b) => a.number - b.number || a.url.localeCompare(b.url));
+      const avgSizeMB = sizedCount ? Math.round((totalBytes / sizedCount) / (1024 * 1024)) : 0;
+      if (bestRes.rank === 0 && avgSizeMB >= 280) bestRes = { label: '1080p', rank: 3, height: 1080 };
+      else if (bestRes.rank === 0 && avgSizeMB >= 130) bestRes = { label: '720p', rank: 2, height: 720 };
+
+      return { items, resolution: bestRes.label, resolutionRank: bestRes.rank, avgSizeMB, hasArabicInFiles };
+    }
+
+    function buildCleanAnimeSearchTerms(work) {
+      if (!work) return { baseEn: '', baseAr: '', seasonNum: 0, romaji: '' };
+      const rawEn = String(loc(work.title, 'en') || '').trim();
+      const rawAr = String(loc(work.title, 'ar') || '').trim();
+      const seasonMatch = (rawEn + ' ' + rawAr + ' ' + loc(work.seasonLabel, 'en')).match(/(?:season|s|part|الموسم)\s*0?(\d+)/i);
+      const seasonNum = seasonMatch ? Number(seasonMatch[1]) : 0;
+      const stripSeason = (s) => String(s || '')
+        .replace(/\((?:anime|tv|ova|dub|sub|20\d{2}|19\d{2})\)/gi, '')
+        .replace(/[—–-]\s*(?:season|الموسم|الجزء|part|final).*$/i, '')
+        .replace(/\b(?:season\s*\d+|s\d+|part\s*\d+|final\s*season)\b/gi, '')
+        .replace(/^أنمي\s+/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const baseEn = stripSeason(rawEn) || rawEn;
+      const baseAr = stripSeason(rawAr) || rawAr;
+      const romaji = (work.aliases || []).find(al => {
+        const s = String(al || '').trim();
+        return /^[A-Za-z0-9\s:'.-]{4,50}$/.test(s) && s.toLowerCase() !== baseEn.toLowerCase() && s.toLowerCase() !== rawEn.toLowerCase();
+      }) || '';
+      return { baseEn, baseAr, seasonNum, romaji: stripSeason(romaji) };
+    }
+
+    function escapeArchiveQueryStr(s) {
+      return String(s || '').replace(/["\\()[\]{}:^~!]/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    function updateArchiveSearchStatusUI(txt) {
+      ownerArchSearchStatus = txt;
+      const el = document.getElementById('ob-arch-search-status');
+      if (el) el.textContent = txt;
+    }
+
+    async function ownerAutoSearchArchiveForAnime() {
+      ownerSyncBatchInputsFromDom();
+      const isAr = state.lang === 'ar';
+      const work = getAllManga({ includeHidden: true }).find(w => w.id === ownerSelectedAnimeId);
+      if (!work) return;
+      if (ownerArchSearchBusy) return;
+
+      stopArchivePreviewVideo();
+      ownerArchSearchBusy = true;
+      ownerArchSearchForAnimeId = work.id;
+      ownerArchSearchResults = [];
+      ownerArchSearchAbortCtrl = new AbortController();
+      const signal = ownerArchSearchAbortCtrl.signal;
+      ownerArchSearchStatus = isAr ? '🔍 جاري البحث في Archive.org عن مجلدات الحلقات...' : '🔍 Searching Archive.org for episode folders...';
+      renderOwnerModal();
+
+      const terms = buildCleanAnimeSearchTerms(work);
+      const customQ = escapeArchiveQueryStr(ownerArchSearchQuery);
+      const cleanEn = escapeArchiveQueryStr(terms.baseEn);
+      const cleanAr = escapeArchiveQueryStr(terms.baseAr);
+      const cleanRom = escapeArchiveQueryStr(terms.romaji);
+
+      const searchQueries = [];
+      if (customQ) {
+        if (ownerArchSearchPreferArabic) {
+          searchQueries.push(`("${customQ}") AND (مترجم OR عربي OR arabic OR ar) AND mediatype:(movies)`);
+        }
+        searchQueries.push(`("${customQ}") AND mediatype:(movies)`);
+      } else {
+        if (cleanEn) {
+          if (ownerArchSearchPreferArabic) {
+            searchQueries.push(`("${cleanEn}") AND (مترجم OR عربي OR arabic OR sub) AND mediatype:(movies)`);
+          }
+          if (cleanAr && cleanAr !== cleanEn) {
+            searchQueries.push(`("${cleanAr}") AND mediatype:(movies)`);
+          }
+          if (cleanRom && cleanRom !== cleanEn) {
+            searchQueries.push(`("${cleanRom}") AND mediatype:(movies)`);
+          }
+          searchQueries.push(`("${cleanEn}") AND mediatype:(movies)`);
+        } else if (cleanAr) {
+          searchQueries.push(`("${cleanAr}") AND mediatype:(movies)`);
+        }
+      }
+
+      try {
+        const docMap = new Map();
+        for (let qi = 0; qi < searchQueries.length && docMap.size < 14; qi++) {
+          if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+          const url = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(searchQueries[qi])}&fl[]=identifier&fl[]=title&fl[]=description&fl[]=language&fl[]=downloads&sort[]=downloads+desc&rows=12&page=1&output=json`;
+          try {
+            const res = await fetch(url, { signal });
+            if (!res.ok) continue;
+            const j = await res.json();
+            const docs = (j && j.response && Array.isArray(j.response.docs)) ? j.response.docs : [];
+            docs.forEach(d => {
+              if (d && d.identifier && !docMap.has(d.identifier)) {
+                docMap.set(d.identifier, d);
+              }
+            });
+          } catch (e) {
+            if (e && e.name === 'AbortError') throw e;
+          }
+        }
+
+        const rawDocs = Array.from(docMap.values()).slice(0, 10);
+        if (!rawDocs.length) {
+          ownerArchSearchStatus = isAr
+            ? 'لم يُعثر على مجلدات مطابقة في Archive.org بهذا الاسم — جرّب كتابة الاسم الإنجليزي أو الياباني المختصر في خانة البحث بالأعلى.'
+            : 'No matching Archive.org folders found — try a shorter English or Romaji query above.';
+          showToast(isAr ? 'لم يُعثر على مجلدات في Archive.org — جرّب تعديل كلمة البحث' : 'No Archive.org folders found', 'danger');
+          return;
+        }
+
+        updateArchiveSearchStatusUI(isAr
+          ? `🔎 تم العثور على ${rawDocs.length} مرشّح — جاري فحص الدقة وعدد الحلقات... (0/${rawDocs.length})`
+          : `🔎 Inspecting ${rawDocs.length} folders for quality & episodes... (0/${rawDocs.length})`);
+
+        const inspected = [];
+        let checked = 0;
+        const tokenBag = normalizeArabic(`${cleanEn} ${cleanAr} ${cleanRom}`).split(' ').filter(tok => tok.length >= 3);
+
+        for (let i = 0; i < rawDocs.length; i += 3) {
+          if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+          const slice = rawDocs.slice(i, i + 3);
+          const batchRes = await Promise.all(slice.map(async (doc) => {
+            const id = String(doc.identifier || '').trim();
+            const cCtrl = new AbortController();
+            const cTimer = setTimeout(() => cCtrl.abort(), 9500);
+            const onOuterAbort = () => cCtrl.abort();
+            signal.addEventListener('abort', onOuterAbort, { once: true });
+            try {
+              const mr = await fetch(`https://archive.org/metadata/${encodeURIComponent(id)}`, { signal: cCtrl.signal });
+              if (!mr.ok) return null;
+              const md = await mr.json();
+              const extracted = extractArchivePlayableEpisodes(id, md && md.files);
+              if (!extracted.items.length) return null;
+
+              const titleStr = Array.isArray(doc.title) ? doc.title.join(' ') : String(doc.title || (md && md.metadata && md.metadata.title) || id);
+              const descStr = Array.isArray(doc.description) ? doc.description.join(' ') : String(doc.description || (md && md.metadata && md.metadata.description) || '');
+              const langStr = Array.isArray(doc.language) ? doc.language.join(' ') : String(doc.language || (md && md.metadata && md.metadata.language) || '');
+              const hay = `${titleStr} ${descStr} ${langStr} ${id}`;
+              const hasArabic = extracted.hasArabicInFiles || /[\u0600-\u06FF]|\barabic\b|\bara\b|مترجم|عربي|مدبلج/i.test(hay);
+
+              let score = 0;
+              if (hasArabic) score += ownerArchSearchPreferArabic ? 48 : 15;
+              if (extracted.resolutionRank === 4) score += 32;
+              else if (extracted.resolutionRank === 3) score += 22;
+              else if (extracted.resolutionRank === 2) score += 10;
+              const epCnt = extracted.items.length;
+              if (epCnt >= 6 && epCnt <= 200) score += 28;
+              else if (epCnt >= 2) score += 16;
+              else score += 4;
+
+              const hayNorm = normalizeArabic(hay);
+              tokenBag.forEach(tok => { if (hayNorm.includes(tok)) score += 9; });
+              if (terms.seasonNum > 0) {
+                const sRx = new RegExp(`(?:season|s|part|الموسم)\\s*0?${terms.seasonNum}\\b`, 'i');
+                if (sRx.test(hay)) score += 18;
+              }
+              if (/dub(?:bed)?|english\s*dub/i.test(hay) && !hasArabic) score -= 18;
+
+              return {
+                identifier: id,
+                title: titleStr.replace(/<[^>]*>/g, '').trim().slice(0, 120),
+                epCount: epCnt,
+                resolution: extracted.resolution,
+                resolutionRank: extracted.resolutionRank,
+                avgSizeMB: extracted.avgSizeMB,
+                hasArabic,
+                score,
+                firstEp: extracted.items[0],
+                items: extracted.items
+              };
+            } catch {
+              return null;
+            } finally {
+              clearTimeout(cTimer);
+              signal.removeEventListener('abort', onOuterAbort);
+            }
+          }));
+          batchRes.forEach(r => { if (r) inspected.push(r); });
+          checked += slice.length;
+          updateArchiveSearchStatusUI(isAr
+            ? `🔎 جاري فحص الدقة وعدد الحلقات... (${checked}/${rawDocs.length})`
+            : `🔎 Inspecting quality & episodes... (${checked}/${rawDocs.length})`);
+        }
+
+        inspected.sort((a, b) => b.score - a.score || b.resolutionRank - a.resolutionRank || b.epCount - a.epCount);
+        ownerArchSearchResults = inspected;
+        if (inspected.length) {
+          ownerArchSearchStatus = isAr
+            ? `✅ تم العثور على ${inspected.length} مجلد جاهز للتشغيل — اضغط «▶ معاينة ح1» للتأكد من الترجمة العربية ثم «📦 استيراد».`
+            : `✅ Found ${inspected.length} playable folders — tap Preview Ep1 to verify Arabic subs, then Import.`;
+          showToast(isAr ? `🔍 تم العثور على ${inspected.length} مجلد في Archive.org!` : `🔍 Found ${inspected.length} Archive.org folders!`);
+        } else {
+          ownerArchSearchStatus = isAr
+            ? 'المجلدات التي ظهرت لا تحتوي على ملفات MP4 قابلة للتشغيل — جرّب تعديل كلمة البحث (مثل الاسم الإنجليزي فقط).'
+            : 'Matched folders contained no playable MP4 files — try adjusting the search query.';
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          ownerArchSearchStatus = isAr ? 'تم إيقاف البحث.' : 'Search cancelled.';
+        } else {
+          logSiteError('Archive Auto Search', (err && err.message) || 'Failed Archive.org search');
+          ownerArchSearchStatus = isAr ? 'تعذّر الاتصال بـ Archive.org حالياً — حاول مجدداً.' : 'Failed to connect to Archive.org — please retry.';
+          showToast(ownerArchSearchStatus, 'danger');
+        }
+      } finally {
+        ownerArchSearchBusy = false;
+        ownerArchSearchAbortCtrl = null;
+        renderOwnerModal();
+      }
+    }
+
+    function ownerToggleArchivePreview(identifier) {
+      if (ownerArchPreviewId === identifier) {
+        stopArchivePreviewVideo();
+        renderOwnerModal();
+        return;
+      }
+      stopArchivePreviewVideo();
+      ownerArchPreviewId = identifier;
+      renderOwnerModal();
+    }
+
+    function ownerSeekArchivePreview(sec) {
+      const vid = document.getElementById('ob-arch-preview-video');
+      if (!vid) return;
+      try {
+        const target = Math.max(0, Number(sec) || 95);
+        vid.currentTime = vid.duration ? Math.min(vid.duration - 2, target) : target;
+        vid.play().catch(() => {});
+      } catch {}
+    }
+
+    function ownerImportArchiveSearchResult(identifier) {
+      const isAr = state.lang === 'ar';
+      const found = ownerArchSearchResults.find(r => r && r.identifier === identifier);
+      if (!found || !found.items || !found.items.length) return;
+      ownerSyncBatchInputsFromDom();
+      stopArchivePreviewVideo();
+      if (found.resolution && ['1080p', '720p', '480p', '360p', 'Auto'].includes(found.resolution)) {
+        ownerBatchQuality = found.resolution;
+      }
+      ownerBatchArchiveInput = `https://archive.org/details/${found.identifier}`;
+      ownerBatchQueue = found.items.map(it => buildBatchQueueEntry(it.number, it.url, ''));
+      renderOwnerModal();
+      showToast(isAr
+        ? `📦 تم استيراد ${ownerBatchQueue.length} حلقة بدقة ${ownerBatchQuality} إلى معاينة الدفعة — اضغط «حفظ ومزامنة» بالأسفل للاعتماد!`
+        : `📦 Loaded ${ownerBatchQueue.length} episodes (${ownerBatchQuality}) into preview — tap Save & Sync below!`, undefined, 6000);
+    }
+
     async function ownerFetchArchiveFolder() {
       ownerSyncBatchInputsFromDom();
       const isAr = state.lang === 'ar';
@@ -11226,6 +11580,7 @@
         return;
       }
       if (ownerBatchBusy) return;
+      stopArchivePreviewVideo();
       ownerBatchBusy = true;
       renderOwnerModal();
       const controller = new AbortController();
@@ -11234,32 +11589,18 @@
         const res = await fetch(`https://archive.org/metadata/${encodeURIComponent(id)}`, { signal: controller.signal });
         if (!res.ok) throw new Error(`HTTP_${res.status}`);
         const data = await res.json();
-        const files = Array.isArray(data && data.files) ? data.files : [];
-        const isPlayable = (f) => {
-          const name = String((f && f.name) || '');
-          if (!/\.(mp4|m3u8|webm|mov|m4v|ogg|ogv)$/i.test(name)) return false;
-          if (/\.thumbs\/|_ia_thumb|thumb\.mp4/i.test(name)) return false;
-          return true;
-        };
-        const originals = files.filter(f => isPlayable(f) && String(f.source || '').toLowerCase() === 'original');
-        const candidates = originals.length ? originals : files.filter(f => isPlayable(f));
-        if (!candidates.length) {
+        const extracted = extractArchivePlayableEpisodes(id, data && data.files);
+        if (!extracted.items.length) {
           showToast(isAr ? 'لم يُعثر على ملفات فيديو (.mp4) داخل هذا المجلد في Archive.org' : 'No playable video files found in this Archive.org folder', 'danger');
           return;
         }
-        const seenUrls = new Set();
-        const items = [];
-        candidates.forEach((f, idx) => {
-          const encodedPath = String(f.name).split('/').map(seg => encodeURIComponent(seg)).join('/');
-          const fullUrl = `https://archive.org/download/${encodeURIComponent(id)}/${encodedPath}`;
-          if (seenUrls.has(fullUrl)) return;
-          seenUrls.add(fullUrl);
-          const epNum = extractEpisodeNumberFromFilename(f.name, idx + 1);
-          items.push(buildBatchQueueEntry(epNum, fullUrl, ''));
-        });
-        items.sort((a, b) => a.number - b.number || a.url.localeCompare(b.url));
-        ownerBatchQueue = items;
-        showToast(isAr ? `📦 تم سحب ${items.length} حلقة من مجلد Archive.org! راجعها ثم اضغط حفظ الكل.` : `📦 Fetched ${items.length} episodes from Archive.org!`);
+        if (extracted.resolution && ['1080p', '720p', '480p', '360p', 'Auto'].includes(extracted.resolution)) {
+          ownerBatchQuality = extracted.resolution;
+        }
+        ownerBatchQueue = extracted.items.map(it => buildBatchQueueEntry(it.number, it.url, ''));
+        showToast(isAr
+          ? `📦 تم سحب ${ownerBatchQueue.length} حلقة (${ownerBatchQuality}) من مجلد Archive.org! راجعها ثم اضغط حفظ الكل.`
+          : `📦 Fetched ${ownerBatchQueue.length} episodes (${ownerBatchQuality}) from Archive.org!`);
       } catch (err) {
         logSiteError('Archive Batch Fetch', (err && err.message) || 'Failed to fetch archive.org metadata');
         showToast(isAr ? 'تعذّر قراءة مجلد Archive.org — تأكد من الرابط أو جرّب وضع النمط المتسلسل' : 'Failed to fetch Archive.org folder metadata', 'danger');
@@ -12052,6 +12393,88 @@
         const isBatchMode = ownerAnimePanelMode === 'batch' && !ownerAnimeEditEp;
         const validQueueCount = ownerBatchQueue.filter(it => it.kind !== 'invalid' && it.kind !== 'blocked_iframe').length;
         const blockedQueueCount = ownerBatchQueue.length - validQueueCount;
+        const selAnimeObj = allAnimeList.find(a => a.id === ownerSelectedAnimeId);
+        const selAnimeLabel = selAnimeObj ? loc(selAnimeObj.title) : '';
+
+        const archiveResultsHTML = ownerArchSearchResults.length ? `
+          <div class="space-y-2 max-h-80 overflow-y-auto pe-1 pt-1">
+            ${ownerArchSearchResults.map(resItem => {
+              const isPreviewing = ownerArchPreviewId === resItem.identifier;
+              const resBadgeCls = resItem.resolution === '1080p'
+                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/35'
+                : (resItem.resolution === '720p' ? 'bg-sky-500/20 text-sky-300 border-sky-500/35' : 'bg-white/[0.08] text-zinc-300 border-white/15');
+              return `
+                <div class="p-2.5 rounded-xl bg-[#0a0b0f] border ${isPreviewing ? 'accent-border' : 'border-white/10'} space-y-2">
+                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="min-w-0 flex-1 space-y-1">
+                      <div class="flex items-center gap-1.5">
+                        <h5 class="text-xs font-extrabold text-white truncate">${escapeHTML(resItem.title)}</h5>
+                        <a href="https://archive.org/details/${encodeURIComponent(resItem.identifier)}" target="_blank" rel="noopener noreferrer" title="Archive.org" class="text-[10px] text-zinc-400 hover:text-white shrink-0">↗</a>
+                      </div>
+                      <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
+                        <span class="px-2 py-0.5 rounded-md accent-soft-bg accent-text font-extrabold font-latin">🎬 ${resItem.epCount} ${t('episodes')}</span>
+                        <span class="px-2 py-0.5 rounded-md border font-extrabold font-latin ${resBadgeCls}">${escapeHTML(resItem.resolution)}</span>
+                        ${resItem.hasArabic
+                          ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-extrabold">🇸🇦 ${isAr ? 'يُرجّح عربي' : 'Likely Arabic'}</span>`
+                          : `<span class="px-2 py-0.5 rounded-md bg-white/[0.06] text-zinc-400 font-bold">🌐 ${isAr ? 'تحقّق بالمعاينة' : 'Verify via preview'}</span>`}
+                        ${resItem.avgSizeMB ? `<span class="text-zinc-500 font-latin">~${resItem.avgSizeMB} MB/${isAr ? 'حلقة' : 'ep'}</span>` : ''}
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button type="button" data-arch-id="${escapeHTML(resItem.identifier)}" onclick="ownerToggleArchivePreview(this.dataset.archId)" class="px-2.5 py-1.5 rounded-lg ${isPreviewing ? 'bg-rose-500/20 border-rose-500/35 text-rose-200' : 'bg-[#181b25] hover:bg-white/15 border-white/12 text-zinc-200'} border text-[11px] font-extrabold active:scale-95">${isPreviewing ? (isAr ? '✕ إغلاق المعاينة' : '✕ Close') : (isAr ? '▶ معاينة ح1' : '▶ Preview Ep1')}</button>
+                      <button type="button" data-arch-id="${escapeHTML(resItem.identifier)}" onclick="ownerImportArchiveSearchResult(this.dataset.archId)" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black text-[11px] font-extrabold active:scale-95">📦 ${isAr ? `استيراد (${resItem.epCount})` : `Import (${resItem.epCount})`}</button>
+                    </div>
+                  </div>
+                  ${isPreviewing && resItem.firstEp ? `
+                    <div class="pt-2 border-t border-white/[0.08] space-y-2 animate-modal-in">
+                      <div class="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+                        <span class="text-zinc-300 font-bold truncate">🎬 ${isAr ? `معاينة الحلقة ${resItem.firstEp.number}:` : `Previewing Ep ${resItem.firstEp.number}:`} <span class="font-latin text-zinc-400">${escapeHTML(resItem.firstEp.fileName || '')}</span></span>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                          <button type="button" onclick="ownerSeekArchivePreview(105)" class="px-2 py-1 rounded-md bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/35 text-sky-200 font-extrabold active:scale-95">⏩ ${isAr ? 'تخطي الشارة (+1:45) لفحص الترجمة' : 'Jump +1:45 to check subs'}</button>
+                          <button type="button" onclick="ownerSeekArchivePreview(300)" class="px-2 py-1 rounded-md bg-white/10 hover:bg-white/20 text-zinc-200 font-bold active:scale-95">+5:00</button>
+                        </div>
+                      </div>
+                      <div class="rounded-xl overflow-hidden bg-black border border-white/15 aspect-video">
+                        <video id="ob-arch-preview-video" src="${safeAttrURL(resItem.firstEp.url)}" controls playsinline preload="metadata" class="w-full h-full object-contain bg-black"></video>
+                      </div>
+                    </div>` : ''}
+                </div>`;
+            }).join('')}
+          </div>` : '';
+
+        const archiveSubPanelHTML = `
+          <div class="space-y-3">
+            <!-- 1) Smart 1-Click Auto-Search on Archive.org -->
+            <div class="space-y-2.5 p-3 rounded-xl bg-[#12141c] border border-amber-500/25">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-amber-300">🔍 ${isAr ? 'البحث التلقائي الذكي في Archive.org' : 'Smart Archive.org Auto-Search'}</span>
+                <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-zinc-300 cursor-pointer">
+                  <input type="checkbox" ${ownerArchSearchPreferArabic ? 'checked' : ''} ${ownerArchSearchBusy ? 'disabled' : ''} onchange="ownerToggleArchPreferArabic(this.checked)" class="w-3.5 h-3.5 accent-rose-600" />
+                  <span>${isAr ? 'ترجيح المترجم للعربية' : 'Prefer Arabic Sub'}</span>
+                </label>
+              </div>
+              <p class="text-[11px] text-zinc-400 leading-relaxed">${isAr
+                ? 'يبحث تلقائياً عن مجلدات الأنمي المختار ويفحص الدقة الفعلية (1080p/720p) وعدد الحلقات مع زر معاينة فورية للحلقة الأولى قبل الاستيراد.'
+                : 'Searches Archive.org for the selected anime, inspects real resolution & episode counts, and lets you preview Episode 1 before importing.'}</p>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input id="ob-arch-search-q" type="text" value="${escapeHTML(ownerArchSearchQuery)}" placeholder="${escapeHTML(isAr ? `اتركه فارغاً للبحث التلقائي عن «${selAnimeLabel}» أو اكتب اسماً مخصصاً...` : `Leave blank to auto-search "${selAnimeLabel}" or enter custom query...`)}" class="flex-1 bg-[#0a0b0f] border border-white/15 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500" />
+                ${ownerArchSearchBusy
+                  ? `<button type="button" onclick="cancelOwnerArchiveSearch();renderOwnerModal();" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold shrink-0 active:scale-95">⏹️ ${isAr ? 'إيقاف' : 'Stop'}</button>`
+                  : `<button type="button" onclick="ownerAutoSearchArchiveForAnime()" class="px-4 py-2 rounded-xl accent-bg text-white text-xs font-extrabold shrink-0 active:scale-95 shadow">🔍 ${isAr ? 'بحث تلقائي عن الحلقات' : 'Auto-Search Episodes'}</button>`}
+              </div>
+              ${ownerArchSearchStatus ? `<p id="ob-arch-search-status" class="text-[11px] font-bold ${ownerArchSearchResults.length ? 'text-emerald-300' : 'text-amber-200'}">${escapeHTML(ownerArchSearchStatus)}</p>` : ''}
+              ${archiveResultsHTML}
+            </div>
+
+            <!-- 2) Direct Archive.org Folder Link Import (Manual) -->
+            <div class="space-y-2 p-3 rounded-xl bg-[#12141c] border border-white/[0.08]">
+              <p class="text-[11px] text-zinc-300 leading-relaxed">${isAr ? 'أو الصق رابط حلقة/مجلد مباشر من Archive.org (مثل: https://archive.org/download/7.5_20250704/12.mp4) لسحب كل حلقات المجلد تلقائياً:' : 'Or paste any single Archive.org episode link to fetch all episodes in that folder:'}</p>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input id="ob-archive-url" type="url" dir="ltr" value="${escapeHTML(ownerBatchArchiveInput)}" placeholder="https://archive.org/download/FOLDER/1.mp4" class="flex-1 bg-[#0a0b0f] border border-white/15 rounded-xl px-3 py-2 text-xs text-white font-latin" />
+                <button type="button" ${ownerBatchBusy ? 'disabled' : ''} onclick="ownerFetchArchiveFolder()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-extrabold shrink-0 active:scale-95">${ownerBatchBusy ? '...' : (isAr ? '📦 سحب المجلد' : '📦 Fetch Folder')}</button>
+              </div>
+            </div>
+          </div>`;
 
         const batchPanelHTML = `
           <div class="p-4 rounded-xl bg-[#0a0b0f] border border-amber-500/25 space-y-3.5">
@@ -12077,15 +12500,7 @@
               </select>
             </div>
 
-            ${ownerBatchSubMode === 'archive' ? `
-              <div class="space-y-2 p-3 rounded-xl bg-[#12141c] border border-white/[0.08]">
-                <p class="text-[11px] text-zinc-300 leading-relaxed">${isAr ? 'الصق رابط حلقة واحدة فقط من Archive.org (مثل: https://archive.org/download/7.5_20250704/12.mp4) وسيسحب سايرو كل حلقات الموسم الموجودة في نفس المجلد تلقائياً!' : 'Paste any single Archive.org episode link and SAYRØ will auto-fetch all episodes in the same folder!'}</p>
-                <div class="flex flex-col sm:flex-row gap-2">
-                  <input id="ob-archive-url" type="url" dir="ltr" value="${escapeHTML(ownerBatchArchiveInput)}" placeholder="https://archive.org/download/FOLDER/1.mp4" class="flex-1 bg-[#0a0b0f] border border-white/15 rounded-xl px-3 py-2 text-xs text-white font-latin" />
-                  <button type="button" ${ownerBatchBusy ? 'disabled' : ''} onclick="ownerFetchArchiveFolder()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-extrabold shrink-0 active:scale-95">${ownerBatchBusy ? '...' : (isAr ? '📦 سحب كل الحلقات' : '📦 Fetch Folder')}</button>
-                </div>
-              </div>
-            ` : ownerBatchSubMode === 'pattern' ? `
+            ${ownerBatchSubMode === 'archive' ? archiveSubPanelHTML : ownerBatchSubMode === 'pattern' ? `
               <div class="space-y-2 p-3 rounded-xl bg-[#12141c] border border-white/[0.08]">
                 <p class="text-[11px] text-zinc-300 leading-relaxed">${isAr ? 'ضع {n} مكان رقم الحلقة (أو {0n} للترقيم 01، 02) — أو الصق رابط حلقة عادي واضغط «تحويل تلقائي».' : 'Put {n} (or {0n} for 01, 02) in place of the episode number.'}</p>
                 <div class="flex gap-1.5">
@@ -15431,7 +15846,7 @@
       openGroupPollModal, closeGroupPollModal, togglePollCandidate, launchGroupPoll, voteGroupPoll, closeGroupPoll, toggleGroupPollCollapse, launchWinningPollAnime,
       setSleepTimer, cycleQuickSleepTimer,
       openScheduleModal, closeScheduleModal, setScheduleDayTab, toggleAiringReminder, ownerAddScheduleItem, ownerRemoveScheduleItem,
-      openLeaderboardModal, closeLeaderboardModal, setLeaderboardTab, openGroupTasteModal, closeGroupTasteModal, testOwnerProxyUrl, copyGroupInviteCode, handleForgotPassword, sendAccountVerificationEmail, refreshEmailVerificationStatus, requestDeleteComment, cancelDeleteComment, scrollToCommentNode, resyncOwnerChapter, openDeleteAccountModal, closeDeleteAccountModal, onDeleteAccountInput, confirmDeleteAccount, openWelcomeAuthModal, closeWelcomeAuthModal, toggleModalEmailForm, toggleProfileEmailForm, loadMoreBrowseResults, setBulkImpOption, runOwnerBulkImport, cancelBulkImport, toggleBulkPreviewItem, clearBulkPreviewQueue, commitBulkImportQueue, undoLastBulkImportBatch
+      openLeaderboardModal, closeLeaderboardModal, setLeaderboardTab, openGroupTasteModal, closeGroupTasteModal, testOwnerProxyUrl, copyGroupInviteCode, handleForgotPassword, sendAccountVerificationEmail, refreshEmailVerificationStatus, requestDeleteComment, cancelDeleteComment, scrollToCommentNode, resyncOwnerChapter, openDeleteAccountModal, closeDeleteAccountModal, onDeleteAccountInput, confirmDeleteAccount, openWelcomeAuthModal, closeWelcomeAuthModal, toggleModalEmailForm, toggleProfileEmailForm, loadMoreBrowseResults, setBulkImpOption, runOwnerBulkImport, cancelBulkImport, toggleBulkPreviewItem, clearBulkPreviewQueue, commitBulkImportQueue, undoLastBulkImportBatch, ownerToggleArchPreferArabic, ownerAutoSearchArchiveForAnime, cancelOwnerArchiveSearch, ownerToggleArchivePreview, ownerSeekArchivePreview, ownerImportArchiveSearchResult
     });
 
     // --- UNIVERSAL RIGHT-EDGE SWIPE-BACK GESTURE (Chat, Work Detail, Anime Player, Profiles, Settings) ---
