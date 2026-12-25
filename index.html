@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0a0b0f" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.tailwindcss.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: http: data: blob:; media-src 'self' https: http: blob:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://*.workers.dev https://graphql.anilist.co https://api.jikan.moe https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https: wss:; worker-src 'self' blob: https://cdnjs.cloudflare.com; frame-src 'self' https://sayro-3b2ec.firebaseapp.com https://accounts.google.com https://apis.google.com https://www.youtube.com https://www.youtube-nocookie.com https://drive.google.com https://player.vimeo.com https://www.dailymotion.com https://geo.dailymotion.com https://ok.ru https://vk.com https://vkvideo.ru https://iframe.mediadelivery.net https://streamable.com https://archive.org https://player.twitch.tv https://clips.twitch.tv https://iframe.videodelivery.net https://*.cloudflarestream.com; object-src 'none'; base-uri 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.tailwindcss.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: http: data: blob:; media-src 'self' https: http: blob:; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://*.workers.dev https://graphql.anilist.co https://api.jikan.moe https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https: wss:; worker-src 'self' blob: https://cdnjs.cloudflare.com; frame-src 'self' https://sayro-3b2ec.firebaseapp.com https://accounts.google.com https://apis.google.com https://www.youtube.com https://www.youtube-nocookie.com https://drive.google.com https://player.vimeo.com https://www.dailymotion.com https://geo.dailymotion.com https://ok.ru https://www.ok.ru https://m.ok.ru https://mega.nz https://vk.com https://vkvideo.ru https://iframe.mediadelivery.net https://streamable.com https://archive.org https://player.twitch.tv https://clips.twitch.tv https://iframe.videodelivery.net https://*.cloudflarestream.com; object-src 'none'; base-uri 'self';" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -8776,7 +8776,7 @@
       'drive.google.com',
       'player.vimeo.com', 'vimeo.com',
       'www.dailymotion.com', 'geo.dailymotion.com', 'dailymotion.com',
-      'ok.ru', 'vk.com', 'vkvideo.ru',
+      'ok.ru', 'www.ok.ru', 'm.ok.ru', 'mega.nz', 'vk.com', 'vkvideo.ru',
       'iframe.mediadelivery.net',
       'streamable.com',
       'archive.org',
@@ -8818,6 +8818,18 @@
       const ar = u.match(/archive\.org\/details\/([A-Za-z0-9._-]+)/);
       if (ar && host === 'archive.org') {
         return { kind: 'iframe', src: `https://archive.org/embed/${ar[1]}` };
+      }
+      const okm = u.match(/ok\.ru\/(?:video|videoembed)\/(\d+)/i);
+      if (okm && (host === 'ok.ru' || host === 'www.ok.ru' || host === 'm.ok.ru')) {
+        return { kind: 'iframe', src: `https://ok.ru/videoembed/${okm[1]}` };
+      }
+      const dmm = u.match(/(?:dailymotion\.com\/(?:video|embed\/video)\/|dai\.ly\/)([A-Za-z0-9]+)/i);
+      if (dmm && (host === 'dailymotion.com' || host === 'www.dailymotion.com' || host === 'geo.dailymotion.com' || host === 'dai.ly')) {
+        return { kind: 'iframe', src: `https://www.dailymotion.com/embed/video/${dmm[1]}` };
+      }
+      const meg = u.match(/mega\.nz\/(?:file|embed)\/([A-Za-z0-9_-]+#[A-Za-z0-9_-]+)/i);
+      if (meg && host === 'mega.nz') {
+        return { kind: 'iframe', src: `https://mega.nz/embed/${meg[1]}` };
       }
 
       // Only allow HTTPS embeds from explicitly allowlisted video platforms
@@ -10958,10 +10970,13 @@
     }
 
     // ---- OWNER ANIME EPISODES MANAGER (Multi-Server + Multi-Quality + Smart Auto-Fetch Title) ----
+    let ownerAnimePickerQuery = '';
+
     function ownerSelectAnimeForEps(animeId) {
       stopArchivePreviewVideo();
       cancelOwnerArchiveSearch();
       ownerSelectedAnimeId = animeId;
+      ownerAnimePickerQuery = '';
       ownerAnimeEditEp = null;
       ownerBatchConfirmClearAll = false;
       ownerArchSearchResults = [];
@@ -10969,6 +10984,104 @@
       ownerArchSearchQuery = '';
       ownerArchSearchStatus = '';
       renderOwnerModal();
+    }
+
+    function ownerCloseAnimeSuggestions() {
+      const box = document.getElementById('oa-anime-suggestions');
+      if (box) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+      }
+    }
+
+    function ownerClearAnimeSearch() {
+      ownerAnimePickerQuery = '';
+      const inp = document.getElementById('oa-anime-search-inp');
+      if (inp) { inp.value = ''; inp.focus(); }
+      const clr = document.getElementById('oa-anime-search-clear');
+      if (clr) clr.classList.add('hidden');
+      ownerCloseAnimeSuggestions();
+    }
+
+    function ownerOnAnimeSearchInput(val, showOnFocus = false) {
+      ownerAnimePickerQuery = String(val || '');
+      const q = ownerAnimePickerQuery.trim();
+      const clr = document.getElementById('oa-anime-search-clear');
+      if (clr) clr.classList.toggle('hidden', !q);
+      const box = document.getElementById('oa-anime-suggestions');
+      if (!box) return;
+      if (!q && !showOnFocus) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+
+      const isAr = state.lang === 'ar';
+      const allAnime = getAllManga({ includeHidden: true }).filter(w => w.format === 'anime');
+      let matches = [];
+      if (!q) {
+        matches = allAnime.slice().sort((a, b) => (b.pop || 0) - (a.pop || 0)).slice(0, 8);
+      } else {
+        const qNorm = normalizeArabic(q);
+        matches = allAnime
+          .filter(a => smartMatches(a, q))
+          .map(a => {
+            const tAr = normalizeArabic(loc(a.title, 'ar'));
+            const tEn = normalizeArabic(loc(a.title, 'en'));
+            let rank = (a.pop || 70) * 0.01;
+            if (tAr === qNorm || tEn === qNorm) rank += 100;
+            else if (tAr.startsWith(qNorm) || tEn.startsWith(qNorm)) rank += 50;
+            else if (tAr.includes(qNorm) || tEn.includes(qNorm)) rank += 25;
+            return { a, rank };
+          })
+          .sort((x, y) => y.rank - x.rank)
+          .slice(0, 12)
+          .map(x => x.a);
+      }
+
+      box.classList.remove('hidden');
+      if (!matches.length) {
+        box.innerHTML = `
+          <div class="p-3.5 text-center space-y-1">
+            <p class="text-xs font-bold text-zinc-300">${isAr ? 'لا يوجد أنمي مطابق لهذا البحث' : 'No matching anime found'}</p>
+            <p class="text-[10px] text-zinc-500">${isAr ? 'جرّب الاسم الإنجليزي أو الياباني الرومانجي أو استورده من «استيراد ذكي»' : 'Try English/Romaji title or import via Smart Bulk Import'}</p>
+          </div>`;
+        return;
+      }
+
+      box.innerHTML = `
+        <div class="px-2.5 py-1.5 border-b border-white/[0.07] flex items-center justify-between text-[10px] text-zinc-400">
+          <span class="font-bold">${q ? (isAr ? `اقتراحات مطابقة (${matches.length})` : `Matches (${matches.length})`) : (isAr ? 'أشهر الأنميات — اكتب للبحث الفوري' : 'Popular Anime — type to search')}</span>
+          <button type="button" onclick="ownerCloseAnimeSuggestions()" class="px-1.5 py-0.5 rounded bg-white/[0.06] hover:bg-white/15 text-zinc-300 font-bold">✕</button>
+        </div>
+        <div class="divide-y divide-white/[0.05]">
+          ${matches.map(a => {
+            const isSel = a.id === ownerSelectedAnimeId;
+            const epCnt = ((state.animeEpisodes && state.animeEpisodes[a.id]) || []).length;
+            const safeCov = sanitizeURL(a.coverUrl);
+            return `
+              <button type="button" data-arg="${escapeHTML(a.id)}" onclick="ownerSelectAnimeForEps(this.dataset.arg)" class="w-full p-2 hover:bg-white/[0.08] ${isSel ? 'accent-soft-bg' : ''} flex items-center justify-between gap-2.5 text-start transition active:scale-[0.99]">
+                <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div class="w-9 h-12 rounded-lg overflow-hidden shrink-0 border border-white/15 bg-[#181b25]">
+                    ${safeCov ? `<img src="${escapeHTML(safeCov)}" alt="" class="w-full h-full object-cover" loading="lazy" />` : `<div class="w-full h-full flex items-center justify-center text-xs text-zinc-500">🎬</div>`}
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-xs font-extrabold text-white truncate">${escapeHTML(loc(a.title, 'ar'))}</span>
+                      ${isSel ? '<span class="text-[10px] accent-text font-black shrink-0">✓</span>' : ''}
+                    </div>
+                    <p class="text-[10px] text-zinc-400 font-latin truncate">${escapeHTML(loc(a.title, 'en'))}${a.year ? ' • ' + escapeHTML(a.year) : ''}</p>
+                    <div class="flex items-center gap-1.5 mt-0.5 text-[9.5px]">
+                      <span class="font-bold ${statusColorClass(a.status)}">${escapeHTML(statusLabel(a.status))}</span>
+                      <span class="text-zinc-600">•</span>
+                      <span class="font-latin font-bold ${epCnt > 0 ? 'text-emerald-400' : 'text-zinc-500'}">${epCnt} ${t('episodes')}</span>
+                    </div>
+                  </div>
+                </div>
+                <span class="px-2 py-1 rounded-lg bg-white/[0.06] text-[10px] font-bold text-zinc-200 shrink-0">${isSel ? (isAr ? 'مختار' : 'Active') : (isAr ? 'اختيار' : 'Pick')}</span>
+              </button>`;
+          }).join('')}
+        </div>`;
     }
 
     function ownerSyncDraftServersFromDom() {
@@ -12573,7 +12686,7 @@
               </div>
             </div>
 
-            <p class="text-[11px] text-zinc-400 leading-relaxed bg-[#12141c] border border-white/[0.08] rounded-xl px-3 py-2">🛡️ ${isAr ? 'الروابط المدعومة: ملفات .mp4 / .m3u8 المباشرة، أو روابط HTTPS المضمّنة من النطاقات المعتمدة فقط (YouTube, Google Drive, Vimeo, Dailymotion, Archive.org, Streamable, Bunny/Cloudflare Stream, OK.ru, VK).' : 'Allowed URLs: direct .mp4/.m3u8 streams, or HTTPS embeds from allowlisted domains only (YouTube, Google Drive, Vimeo, Dailymotion, Archive.org, Streamable, Bunny/Cloudflare Stream, OK.ru, VK).'}</p>
+            <p class="text-[11px] text-zinc-400 leading-relaxed bg-[#12141c] border border-white/[0.08] rounded-xl px-3 py-2">🛡️ ${isAr ? 'الروابط المدعومة: ملفات .mp4 / .m3u8 المباشرة، أو روابط HTTPS المضمّنة من النطاقات المعتمدة فقط (YouTube, Google Drive, Vimeo, Dailymotion, Archive.org, Streamable, Bunny/Cloudflare Stream, OK.ru, VK, Mega.nz — وتحوّل روابط المشاهدة تلقائياً لتضمين نظيف).' : 'Allowed URLs: direct .mp4/.m3u8 streams, or HTTPS embeds from allowlisted domains (YouTube, Google Drive, Vimeo, Dailymotion, Archive.org, Streamable, Bunny/Cloudflare Stream, OK.ru, VK, Mega.nz).'}</p>
             <!-- Dynamic Multi-Server & Multi-Quality Builder -->
             <div class="space-y-2.5 pt-1">
               ${ownerAnimeDraftServers.map((srv, si) => `
@@ -12601,14 +12714,44 @@
 
         tabHTML = `
           <div class="space-y-4 max-h-[60vh] overflow-y-auto pe-1">
-            <!-- Unified Anime Picker + Batch/Single Mode Switcher -->
-            <div class="p-3 rounded-xl bg-[#0a0b0f] border border-white/[0.08] flex flex-col sm:flex-row sm:items-center gap-2.5">
-              <select id="oa-anime-sel" onchange="ownerSelectAnimeForEps(this.value)" class="flex-1 bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-white">
-                ${allAnimeList.map(a => `<option value="${escapeHTML(a.id)}"${a.id === ownerSelectedAnimeId ? ' selected' : ''}>${escapeHTML(loc(a.title))}</option>`).join('')}
-              </select>
-              <div class="inline-flex items-center p-1 rounded-xl bg-[#12141c] border border-white/10 gap-1 shrink-0">
-                <button type="button" onclick="ownerSetAnimePanelMode('batch')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold ${isBatchMode ? 'accent-bg text-white' : 'text-zinc-400 hover:text-white'}">⚡ ${isAr ? 'استيراد دفعي' : 'Batch Import'}</button>
-                <button type="button" onclick="ownerSetAnimePanelMode('single')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold ${!isBatchMode ? 'accent-bg text-white' : 'text-zinc-400 hover:text-white'}">➕ ${isAr ? 'حلقة واحدة' : 'Single Ep'}</button>
+            <!-- Smart Anime Picker: Search Input (Right) + Scrollable Dropdown (Left) + Live Suggestions w/ Thumbnails -->
+            <div class="p-3 rounded-xl bg-[#0a0b0f] border border-white/[0.08] space-y-2.5">
+              <div class="relative">
+                <div class="flex items-center gap-2">
+                  <!-- Typing Search Box (Right in RTL) -->
+                  <div class="relative flex-1 min-w-0 flex items-center bg-[#12141c] border border-white/15 focus-within:border-white/35 rounded-xl px-2.5 transition">
+                    <svg class="w-4 h-4 text-zinc-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path stroke-linecap="round" d="M20 20l-3.5-3.5" /></svg>
+                    <input id="oa-anime-search-inp" type="text" autocomplete="off" value="${escapeHTML(ownerAnimePickerQuery)}" oninput="ownerOnAnimeSearchInput(this.value)" onfocus="ownerOnAnimeSearchInput(this.value, true)" onkeydown="if(event.key==='Escape'){event.stopPropagation();ownerCloseAnimeSuggestions();}" placeholder="${escapeHTML(isAr ? 'ابحث باسم الأنمي (عربي، إنجليزي، معرّب، رومانجي)...' : 'Search anime (AR, EN, Romaji)...')}" class="w-full min-w-0 bg-transparent px-2 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none" />
+                    <button type="button" id="oa-anime-search-clear" onclick="ownerClearAnimeSearch()" aria-label="${isAr ? 'مسح البحث' : 'Clear'}" class="${ownerAnimePickerQuery ? '' : 'hidden'} w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-zinc-300 text-[10px] font-bold flex items-center justify-center shrink-0">✕</button>
+                  </div>
+                  <!-- Scrollable Anime Dropdown (Left of Search in RTL!) -->
+                  <select id="oa-anime-sel" onchange="ownerSelectAnimeForEps(this.value)" aria-label="${isAr ? 'تصفح قائمة الأنميات' : 'Browse Anime List'}" class="w-[42%] sm:w-[215px] shrink-0 bg-[#12141c] border border-white/15 rounded-xl px-2.5 py-2 text-xs font-bold text-white truncate">
+                    ${allAnimeList.map(a => {
+                      const cnt = ((state.animeEpisodes && state.animeEpisodes[a.id]) || []).length;
+                      return `<option value="${escapeHTML(a.id)}"${a.id === ownerSelectedAnimeId ? ' selected' : ''}>${escapeHTML(loc(a.title))}${cnt ? ` (${cnt})` : ''}</option>`;
+                    }).join('')}
+                  </select>
+                </div>
+                <!-- Live Autocomplete Dropdown with Thumbnails -->
+                <div id="oa-anime-suggestions" class="hidden absolute top-full inset-x-0 mt-1.5 z-40 glass-sheet rounded-2xl max-h-72 overflow-y-auto overscroll-contain shadow-2xl border-white/15"></div>
+              </div>
+
+              <!-- Currently Selected Anime Mini Preview + Batch/Single Mode Switcher -->
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.06]">
+                ${selAnimeObj ? `
+                  <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                    <div class="w-8 h-11 rounded-lg overflow-hidden shrink-0 border border-white/15 bg-[#181b25]">
+                      ${sanitizeURL(selAnimeObj.coverUrl) ? `<img src="${safeAttrURL(selAnimeObj.coverUrl)}" alt="" class="w-full h-full object-cover" />` : `<div class="w-full h-full flex items-center justify-center text-xs">🎬</div>`}
+                    </div>
+                    <div class="min-w-0">
+                      <p class="text-xs font-extrabold text-white truncate">${escapeHTML(loc(selAnimeObj.title, 'ar'))}</p>
+                      <p class="text-[10px] text-zinc-400 font-latin truncate">${escapeHTML(loc(selAnimeObj.title, 'en'))} • <span class="${curEps.length ? 'text-emerald-400 font-bold' : ''}">${curEps.length} ${t('episodes')}</span></p>
+                    </div>
+                  </div>` : '<div class="flex-1"></div>'}
+                <div class="inline-flex items-center p-1 rounded-xl bg-[#12141c] border border-white/10 gap-1 shrink-0">
+                  <button type="button" onclick="ownerSetAnimePanelMode('batch')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold ${isBatchMode ? 'accent-bg text-white' : 'text-zinc-400 hover:text-white'}">⚡ ${isAr ? 'استيراد دفعي' : 'Batch Import'}</button>
+                  <button type="button" onclick="ownerSetAnimePanelMode('single')" class="px-3 py-1.5 rounded-lg text-xs font-extrabold ${!isBatchMode ? 'accent-bg text-white' : 'text-zinc-400 hover:text-white'}">➕ ${isAr ? 'حلقة واحدة' : 'Single Ep'}</button>
+                </div>
               </div>
             </div>
 
@@ -15846,7 +15989,7 @@
       openGroupPollModal, closeGroupPollModal, togglePollCandidate, launchGroupPoll, voteGroupPoll, closeGroupPoll, toggleGroupPollCollapse, launchWinningPollAnime,
       setSleepTimer, cycleQuickSleepTimer,
       openScheduleModal, closeScheduleModal, setScheduleDayTab, toggleAiringReminder, ownerAddScheduleItem, ownerRemoveScheduleItem,
-      openLeaderboardModal, closeLeaderboardModal, setLeaderboardTab, openGroupTasteModal, closeGroupTasteModal, testOwnerProxyUrl, copyGroupInviteCode, handleForgotPassword, sendAccountVerificationEmail, refreshEmailVerificationStatus, requestDeleteComment, cancelDeleteComment, scrollToCommentNode, resyncOwnerChapter, openDeleteAccountModal, closeDeleteAccountModal, onDeleteAccountInput, confirmDeleteAccount, openWelcomeAuthModal, closeWelcomeAuthModal, toggleModalEmailForm, toggleProfileEmailForm, loadMoreBrowseResults, setBulkImpOption, runOwnerBulkImport, cancelBulkImport, toggleBulkPreviewItem, clearBulkPreviewQueue, commitBulkImportQueue, undoLastBulkImportBatch, ownerToggleArchPreferArabic, ownerAutoSearchArchiveForAnime, cancelOwnerArchiveSearch, ownerToggleArchivePreview, ownerSeekArchivePreview, ownerImportArchiveSearchResult
+      openLeaderboardModal, closeLeaderboardModal, setLeaderboardTab, openGroupTasteModal, closeGroupTasteModal, testOwnerProxyUrl, copyGroupInviteCode, handleForgotPassword, sendAccountVerificationEmail, refreshEmailVerificationStatus, requestDeleteComment, cancelDeleteComment, scrollToCommentNode, resyncOwnerChapter, openDeleteAccountModal, closeDeleteAccountModal, onDeleteAccountInput, confirmDeleteAccount, openWelcomeAuthModal, closeWelcomeAuthModal, toggleModalEmailForm, toggleProfileEmailForm, loadMoreBrowseResults, setBulkImpOption, runOwnerBulkImport, cancelBulkImport, toggleBulkPreviewItem, clearBulkPreviewQueue, commitBulkImportQueue, undoLastBulkImportBatch, ownerToggleArchPreferArabic, ownerAutoSearchArchiveForAnime, cancelOwnerArchiveSearch, ownerToggleArchivePreview, ownerSeekArchivePreview, ownerImportArchiveSearchResult, ownerOnAnimeSearchInput, ownerClearAnimeSearch, ownerCloseAnimeSuggestions
     });
 
     // --- UNIVERSAL RIGHT-EDGE SWIPE-BACK GESTURE (Chat, Work Detail, Anime Player, Profiles, Settings) ---
