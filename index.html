@@ -2127,7 +2127,11 @@
       { key: 'historical', ar: 'تاريخي', en: 'Historical' },
       { key: 'supernatural', ar: 'خارق للطبيعة', en: 'Supernatural' },
       { key: 'scifi', ar: 'خيال علمي', en: 'Sci-Fi' },
-      { key: 'sports', ar: 'رياضة', en: 'Sports' }
+      { key: 'sports', ar: 'رياضة', en: 'Sports' },
+      { key: 'romance', ar: 'رومانسي', en: 'Romance' },
+      { key: 'comedy', ar: 'كوميدي', en: 'Comedy' },
+      { key: 'slice_of_life', ar: 'شريحة من الحياة', en: 'Slice of Life' },
+      { key: 'mecha', ar: 'ميكا', en: 'Mecha' }
     ];
 
     // -----------------------------------------------------------------------
@@ -2782,10 +2786,26 @@
       return String(str || '').split('').map(c => map[c] !== undefined ? map[c] : c).join('');
     }
 
+    function phoneticFold(latinStr) {
+      return String(latinStr || '')
+        .toLowerCase()
+        .replace(/ph/g, 'f')
+        .replace(/ch|tch/g, 'sh')
+        .replace(/ck|q|c(?=[aou]|$)/g, 'k')
+        .replace(/c(?=[eiy])/g, 's')
+        .replace(/j|gh|g/g, 'g')
+        .replace(/p/g, 'b')
+        .replace(/v/g, 'f')
+        .replace(/z/g, 's')
+        .replace(/([a-z])\1+/g, '$1')
+        .replace(/[aeiouy]/g, '');
+    }
+
     function smartMatches(manga, rawQuery) {
       const q = normalizeArabic(rawQuery);
       if (!q) return true;
       const qLatin = arToLatinPhonetic(q).replace(/\s+/g, '');
+      const qFold = qLatin.length >= 4 ? phoneticFold(qLatin) : '';
       const hayRaw = [
         loc(manga.title, 'ar'), loc(manga.title, 'en'),
         loc(manga.author, 'ar'), loc(manga.author, 'en'),
@@ -2797,8 +2817,15 @@
 
       if (hayNorm.includes(q)) return true;
       if (qLatin.length >= 3 && hayLatin.includes(qLatin)) return true;
+      if (qFold.length >= 4 && phoneticFold(hayLatin).includes(qFold)) return true;
       const tokens = q.split(' ').filter(Boolean);
-      return tokens.every(tok => hayNorm.includes(tok) || (tok.length >= 2 && hayLatin.includes(arToLatinPhonetic(tok))));
+      return tokens.every(tok => {
+        if (hayNorm.includes(tok)) return true;
+        const tl = arToLatinPhonetic(tok);
+        if (tl.length >= 2 && hayLatin.includes(tl)) return true;
+        const tf = tl.length >= 4 ? phoneticFold(tl) : '';
+        return Boolean(tf.length >= 3 && phoneticFold(hayLatin).includes(tf));
+      });
     }
 
     // -----------------------------------------------------------------------
@@ -2900,6 +2927,7 @@
     };
 
     let cloudUnsubscribe = null;
+    let cloudCatalogLoaded = false;
     let isApplyingCloudSnapshot = false;
     let ownerCloudSyncTimer = null;
 
@@ -3109,6 +3137,7 @@
 
     function applyCloudCatalogDoc(data) {
       if (!data || typeof data !== 'object') return;
+      cloudCatalogLoaded = true;
       isApplyingCloudSnapshot = true;
       try {
         if (data.catalogOverrides && typeof data.catalogOverrides === 'object') {
@@ -3183,26 +3212,47 @@
       }
     }
 
+    function buildOwnerCatalogPayload(overrideCustomWorks = null) {
+      return {
+        catalogOverrides: state.catalogOverrides || {},
+        deletedWorkIds: state.deletedWorkIds || [],
+        heroConfig: state.heroConfig || { visible: true, workIds: [] },
+        homeShelves: state.homeShelves || [],
+        showCommunityRecs: state.showCommunityRecs !== false,
+        showSmartBecauseShelf: state.showSmartBecauseShelf !== false,
+        customWorks: Array.isArray(overrideCustomWorks) ? overrideCustomWorks : (Array.isArray(customWorks) ? customWorks : []),
+        animeEpisodes: state.animeEpisodes || {},
+        ownerUid: (fb.user && fb.user.uid) ? fb.user.uid : (state.trustedOwnerUid || ''),
+        geminiProxyUrl: sanitizeURL(state.geminiProxyUrl || ''),
+        cfStreamProxyEnabled: Boolean(state.cfStreamProxyEnabled),
+        airingSchedule: Array.isArray(state.airingSchedule) ? state.airingSchedule : null,
+        updatedAt: Date.now()
+      };
+    }
+
+    function estimateCatalogCloudBytes(overrideCustomWorks = null) {
+      try {
+        const json = JSON.stringify(buildOwnerCatalogPayload(overrideCustomWorks));
+        return typeof Blob !== 'undefined' ? new Blob([json]).size : json.length * 2;
+      } catch { return 0; }
+    }
+
+    const CLOUD_CATALOG_SAFE_LIMIT = 920000;
+
     async function syncOwnerCatalogCloud() {
       if (isApplyingCloudSnapshot || !fb.ready || !fb.db || !fb.fsMod || !isCloudOwner()) return;
       try {
+        const payload = buildOwnerCatalogPayload();
+        const bytes = typeof Blob !== 'undefined' ? new Blob([JSON.stringify(payload)]).size : JSON.stringify(payload).length * 2;
+        if (bytes > 1000000) {
+          showToast(state.lang === 'ar'
+            ? `تنبيه: حجم الكتالوج السحابي (${Math.round(bytes / 1024)} KB) اقترب من حد Firestore (1024 KB) — احذف بعض الأعمال غير المستخدمة لتنجح المزامنة.`
+            : `Catalog size (${Math.round(bytes / 1024)} KB) is near Firestore 1 MB limit — remove unused works.`, 'danger', 8000);
+          return false;
+        }
         await fb.fsMod.setDoc(
           fb.fsMod.doc(fb.db, 'catalog', 'main'),
-          {
-            catalogOverrides: state.catalogOverrides || {},
-            deletedWorkIds: state.deletedWorkIds || [],
-            heroConfig: state.heroConfig || { visible: true, workIds: [] },
-            homeShelves: state.homeShelves || [],
-            showCommunityRecs: state.showCommunityRecs !== false,
-            showSmartBecauseShelf: state.showSmartBecauseShelf !== false,
-            customWorks: Array.isArray(customWorks) ? customWorks : [],
-            animeEpisodes: state.animeEpisodes || {},
-            ownerUid: (fb.user && fb.user.uid) ? fb.user.uid : (state.trustedOwnerUid || ''),
-            geminiProxyUrl: sanitizeURL(state.geminiProxyUrl || ''),
-            cfStreamProxyEnabled: Boolean(state.cfStreamProxyEnabled),
-            airingSchedule: Array.isArray(state.airingSchedule) ? state.airingSchedule : null,
-            updatedAt: Date.now()
-          },
+          payload,
           { merge: true }
         );
         return true;
@@ -3887,13 +3937,13 @@
       else if (shelf.type === 'for_you') base = getPersonalizedForYouWorks(all, 16);
       else if (shelf.type === 'popular') base = all.slice().sort((a, b) => (b.pop || 0) - (a.pop || 0)).slice(0, 14);
       else if (shelf.type === 'top_sayro') base = all.slice().sort((a, b) => (b.sayroAvg || b.malScore || 0) - (a.sayroAvg || a.malScore || 0)).slice(0, 14);
-      else if (shelf.type === 'manga') base = all.filter(m => m.format === 'manga');
-      else if (shelf.type === 'manhwa') base = all.filter(m => m.format === 'manhwa');
-      else if (shelf.type === 'anime') base = all.filter(m => m.format === 'anime');
-      else if (shelf.type === 'mystery') base = all.filter(m => (m.genres || []).includes('mystery') || (m.genres || []).includes('psychological'));
-      else if (shelf.type === 'action') base = all.filter(m => (m.genres || []).includes('action') || (m.genres || []).includes('dark_fantasy'));
-      else base = all.slice(0, 12);
-      return pinned.concat(base.filter(m => !excluded.has(m.id) && !pinnedSet.has(m.id)));
+      else if (shelf.type === 'manga') base = all.filter(m => m.format === 'manga').sort((a, b) => (b.pop || 0) - (a.pop || 0)).slice(0, 24);
+      else if (shelf.type === 'manhwa') base = all.filter(m => m.format === 'manhwa').sort((a, b) => (b.pop || 0) - (a.pop || 0)).slice(0, 24);
+      else if (shelf.type === 'anime') base = all.filter(m => m.format === 'anime').sort((a, b) => (b.pop || 0) - (a.pop || 0)).slice(0, 24);
+      else if (shelf.type === 'mystery') base = all.filter(m => (m.genres || []).includes('mystery') || (m.genres || []).includes('psychological')).sort((a, b) => (b.pop || 0) - (a.pop || 0)).slice(0, 24);
+      else if (shelf.type === 'action') base = all.filter(m => (m.genres || []).includes('action') || (m.genres || []).includes('dark_fantasy')).sort((a, b) => (b.pop || 0) - (a.pop || 0)).slice(0, 24);
+      else base = all.slice(0, 16);
+      return pinned.concat(base.filter(m => !excluded.has(m.id) && !pinnedSet.has(m.id))).slice(0, 28);
     }
 
     function setHomeFormatFilter(fmt) {
@@ -4146,10 +4196,10 @@
 
       const animeHist = (state.animeHistory || []).slice(0, 10)
         .map(h => ({ h, a: allAnime.find(x => x.id === h.animeId) })).filter(x => x.a);
-      const multiSeason = allAnime.filter(a => a.prevSeasonId || a.nextSeasonId);
-      const actionAnime = allAnime.filter(a => (a.genres || []).includes('action') || (a.genres || []).includes('dark_fantasy'));
-      const mysteryAnime = allAnime.filter(a => (a.genres || []).includes('mystery') || (a.genres || []).includes('psychological') || (a.genres || []).includes('scifi'));
-      const popularAnime = allAnime.slice().sort((a, b) => (b.pop || 0) - (a.pop || 0));
+      const multiSeason = allAnime.filter(a => a.prevSeasonId || a.nextSeasonId).slice(0, 24);
+      const actionAnime = allAnime.filter(a => (a.genres || []).includes('action') || (a.genres || []).includes('dark_fantasy')).sort((a, b) => (b.pop || 0) - (a.pop || 0)).slice(0, 24);
+      const mysteryAnime = allAnime.filter(a => (a.genres || []).includes('mystery') || (a.genres || []).includes('psychological') || (a.genres || []).includes('scifi')).sort((a, b) => (b.pop || 0) - (a.pop || 0)).slice(0, 24);
+      const popularAnime = allAnime.slice().sort((a, b) => (b.pop || 0) - (a.pop || 0)).slice(0, 24);
 
       const isRtl = document.documentElement.dir === 'rtl';
       const heroTransform = isRtl ? heroIndex * 100 : -heroIndex * 100;
@@ -4360,8 +4410,10 @@
       renderBrowseResults();
     }
 
-    function onBrowseQuery(v) { filterState.query = v; renderBrowseResults(); }
-    function onBrowseFilter(k, v) { filterState[k] = v; renderBrowseResults(); }
+    let browseRenderLimit = 40;
+    function loadMoreBrowseResults() { browseRenderLimit += 40; renderBrowseResults(); }
+    function onBrowseQuery(v) { filterState.query = v; browseRenderLimit = 40; renderBrowseResults(); }
+    function onBrowseFilter(k, v) { filterState[k] = v; browseRenderLimit = 40; renderBrowseResults(); }
     function cycleGenre(key) {
       if (filterState.includeGenres.includes(key)) {
         filterState.includeGenres = filterState.includeGenres.filter(x => x !== key);
@@ -4398,7 +4450,11 @@
       const grid = document.getElementById('browse-results-grid');
       if (meta) meta.textContent = `${t('resultsFound')} ${list.length} ${t('works')}`;
       if (!grid) return;
-      grid.innerHTML = list.length ? list.map(m => mangaCardHTML(m, false)).join('') : `<div class="col-span-full surface-panel rounded-2xl p-10 text-center space-y-3"><p class="text-sm font-bold text-white">${t('noResults')}</p><button type="button" onclick="resetFilters()" class="px-4 py-2 rounded-xl accent-bg text-white text-xs font-bold">${t('resetFilters')}</button></div>`;
+      const visibleList = list.slice(0, browseRenderLimit);
+      const remaining = list.length - visibleList.length;
+      grid.innerHTML = list.length
+        ? visibleList.map(m => mangaCardHTML(m, false)).join('') + (remaining > 0 ? `<div class="col-span-full pt-3 flex justify-center"><button type="button" onclick="loadMoreBrowseResults()" class="px-6 py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/15 text-xs sm:text-sm font-extrabold text-white active:scale-95 transition">${state.lang === 'ar' ? `عرض المزيد (+${Math.min(40, remaining)} من أصل ${remaining} متبقّي)` : `Load More (+${Math.min(40, remaining)} of ${remaining} left)`}</button></div>` : '')
+        : `<div class="col-span-full surface-panel rounded-2xl p-10 text-center space-y-3"><p class="text-sm font-bold text-white">${t('noResults')}</p><button type="button" onclick="resetFilters()" class="px-4 py-2 rounded-xl accent-bg text-white text-xs font-bold">${t('resetFilters')}</button></div>`;
     }
 
     function renderLibraryView() {
@@ -4618,9 +4674,10 @@
           </div>`).join('');
         return;
       }
-      const matches = q ? getAllManga().filter(m => smartMatches(m, q)) : getAllManga().slice(0, 6);
-      if (!matches.length) { box.innerHTML = `<p class="text-center text-xs text-zinc-400 py-8">${t('noResults')}</p>`; return; }
-      box.innerHTML = matches.map(m => `
+      const allMatches = q ? getAllManga().filter(m => smartMatches(m, q)) : getAllManga().slice(0, 8);
+      if (!allMatches.length) { box.innerHTML = `<p class="text-center text-xs text-zinc-400 py-8">${t('noResults')}</p>`; return; }
+      const matches = allMatches.slice(0, 30);
+      box.innerHTML = (allMatches.length > 30 ? `<p class="text-[11px] text-zinc-400 px-2.5 py-1">${state.lang === 'ar' ? `عرض أفضل 30 نتيجة من أصل ${allMatches.length} — أضف حرفاً إضافياً للتدقيق` : `Showing top 30 of ${allMatches.length} matches`}</p>` : '') + matches.map(m => `
         <div data-arg="${escapeHTML(m.id)}" onclick="closeSearchModal();openDetailModal(this.dataset.arg)" class="flex items-center gap-3 p-2.5 rounded-xl hover:bg-white/[0.06] cursor-pointer">
           <div class="w-10 h-14 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(m)}</div>
           <div class="min-w-0 flex-1">
@@ -9563,8 +9620,8 @@
     async function ownerDeleteWork(mangaId) {
       const isCustom = customWorks.some(w => w.id === mangaId);
       if (isCustom) {
-        await idbDelete('customWorks', mangaId);
-        customWorks = await idbGetAll('customWorks');
+        customWorks = customWorks.filter(w => w.id !== mangaId);
+        try { await idbDelete('customWorks', mangaId); } catch {}
       } else {
         if (!Array.isArray(state.deletedWorkIds)) state.deletedWorkIds = [];
         if (!state.deletedWorkIds.includes(mangaId)) state.deletedWorkIds.push(mangaId);
@@ -9749,12 +9806,741 @@
       showToast(state.lang === 'ar' ? '🛡️ تم حفظ إعدادات وسيط Cloudflare Worker ومزامنتها' : '🛡️ Cloudflare Worker settings saved & synced');
     }
 
+    // ---- SMART BULK CATALOG DISCOVERY, ARABIC TRANSLATION & PHONETIC ALIAS ENGINE ----
+    const FAMOUS_AR_TITLES = {
+      'naruto': 'ناروتو', 'naruto shippuden': 'ناروتو شيبودن', 'naruto shippuuden': 'ناروتو شيبودن',
+      'bleach': 'بليتش', 'bleach thousand year blood war': 'بليتش: حرب الألف عام الدموية',
+      'demon slayer': 'قاتل الشياطين', 'demon slayer kimetsu no yaiba': 'قاتل الشياطين', 'kimetsu no yaiba': 'قاتل الشياطين',
+      'one punch man': 'رجل اللكمة الواحدة', 'my hero academia': 'أكاديميتي للأبطال', 'boku no hero academia': 'أكاديميتي للأبطال',
+      'spy x family': 'عائلة الجاسوس', 'frieren beyond journeys end': 'فريرين: ما وراء نهاية الرحلة', 'sousou no frieren': 'فريرين: ما وراء نهاية الرحلة',
+      'blue lock': 'القفل الأزرق', 'dr stone': 'دكتور ستون', 'code geass': 'كود غياس', 'code geass lelouch of the rebellion': 'كود غياس: لولوش المتمرد',
+      'tokyo revengers': 'منتقمو طوكيو', 'dandadan': 'داندادان', 'sakamoto days': 'أيام ساكاموتو', 'black clover': 'البرسيم الأسود',
+      'haikyu': 'هايكيو!!', 'haikyuu': 'هايكيو!!', 'mob psycho 100': 'موب سايكو 100', 'cowboy bebop': 'كاوبوي بيبوب',
+      'neon genesis evangelion': 'إيفانجيليون', 'dragon ball': 'دراغون بول', 'dragon ball z': 'دراغون بول زد', 'dragon ball super': 'دراغون بول سوبر',
+      'gintama': 'غينتاما', 'violet evergarden': 'فيوليت إيفرغاردن', 'your name': 'اسمك', 'kimi no na wa': 'اسمك',
+      'spirited away': 'المخطوفة', 're zero starting life in another world': 'ري: زيرو — بدء الحياة في عالم آخر',
+      'mushoku tensei jobless reincarnation': 'موشوكو تينسي: التناسخ العاطل', 'sword art online': 'فن السيف أونلاين',
+      'overlord': 'أوفرلورد', 'the apothecary diaries': 'مذكرات الصيدلانية', 'kusuriya no hitorigoto': 'مذكرات الصيدلانية',
+      'oshi no ko': 'أوشي نو كو', 'kaguya sama love is war': 'كاغويا-ساما: الحب حرب', 'horimiya': 'هوريميا',
+      'fruits basket': 'سلة الفواكه', 'cyberpunk edgerunners': 'سايبربانك: إيدج رانرز', 'parasyte the maxim': 'الطفيلي',
+      'erased': 'الممحو', 'boku dake ga inai machi': 'الممحو', 'the promised neverland': 'نيفرلاند الموعودة',
+      'dororo': 'دورورو', 'hells paradise': 'جنة الجحيم', 'jigokuraku': 'جنة الجحيم', 'mashle magic and muscles': 'ماشل: السحر والعضلات',
+      'kaiju no 8': 'كايجو رقم 8', 'wind breaker': 'كاسر الرياح', 'lookism': 'لوكيزم', 'nano machine': 'نانو ماشين',
+      'the greatest estate developer': 'أعظم مطوّر عقارات', 'mercenary enrollment': 'تجنيد المرتزقة', 'teenage mercenary': 'تجنيد المرتزقة',
+      'return of the mount hua sect': 'عودة طائفة جبل هوا', 'return of the blossoming blade': 'عودة طائفة جبل هوا',
+      'pick me up': 'اخترني!', 'sss class suicide hunter': 'صياد الانتحار من الرتبة SSS', 'sss class revival hunter': 'صياد الإحياء من الرتبة SSS',
+      'legend of the northern blade': 'أسطورة النصل الشمالي', 'gantz': 'غانتز', 'homunculus': 'هومونكولوس',
+      'grand blue': 'غراند بلو', 'grand blue dreaming': 'غراند بلو', 'slam dunk': 'سلام دانك', 'hajime no ippo': 'هاجيمي نو إيبو',
+      'jojos bizarre adventure': 'مغامرات جوجو العجيبة', 'steel ball run': 'مغامرات جوجو: ستيل بول رن',
+      'kagurabachi': 'كاغوراباتشي', 'blue box': 'الصندوق الأزرق', 'gachiakuta': 'غاتشياكوتا', 'choujin x': 'تشوجين إكس',
+      'fire force': 'قوة النار', 'soul eater': 'آكل الأرواح', 'fairy tail': 'فيري تيل', 'the seven deadly sins': 'الخطايا السبع المميتة',
+      'classroom of the elite': 'فصل النخبة', 'bungo stray dogs': 'كلاب الأدب الضالة', 'noragami': 'نوراغامي',
+      'assassination classroom': 'فصل الاغتيال', 'made in abyss': 'صُنع في الهاوية', 'banana fish': 'سمكة الموز',
+      'odd taxi': 'أود تاكسي', 'samurai champloo': 'ساموراي تشامبلو', 'trigun': 'ترايغن', 'hellsing ultimate': 'هيلسينغ ألتيميت',
+      'devilman crybaby': 'ديفلمان كرايبيبي', 'perfect blue': 'الأزرق المثالي', 'akira': 'أكيرا', 'ghost in the shell': 'الشبح في القوقعة',
+      'your lie in april': 'كذبتك في أبريل', 'clannad': 'كلاناد', 'toradora': 'تورادورا', 'a silent voice': 'صوت صامت',
+      'grave of the fireflies': 'قبر اليراعات', 'howls moving castle': 'قلعة هاول المتحركة', 'princess mononoke': 'الأميرة مونونوكي',
+      'my neighbor totoro': 'جاري توتورو', '86 eighty six': '86: ستة وثمانون', 'bocchi the rock': 'بوتشي ذا روك',
+      'dorohedoro': 'دوروهيدورو', 'blame': 'بليم!', 'uzumaki': 'أوزوماكي', 'tomie': 'تومي', 'the climber': 'المتسلّق',
+      'holyland': 'هولي لاند', 'blue period': 'الفترة الزرقاء', 'witch hat atelier': 'مشغل قبعات الساحرات',
+      'land of the lustrous': 'أرض الأحجار الكريمة', 'delicious in dungeon': 'طعام الزنزانة', 'dungeon meshi': 'طعام الزنزانة',
+      'solanin': 'سولانين', 'nana': 'نانا', 'ashita no joe': 'جو الغد', 'yu yu hakusho': 'يو يو هاكوشو',
+      'inuyasha': 'إينوياشا', 'detective conan': 'المحقق كونان', 'case closed': 'المحقق كونان',
+      'one outs': 'ون أوتس', 'kaiji ultimate survivor': 'كايجي', 'liar game': 'لعبة الكاذبين',
+      'alice in borderland': 'أليس في بوردرلاند', 'usogui': 'أوسوغوي', 'billy bat': 'بيلي بات',
+      'golden kamuy': 'غولدن كاموي', 'd gray man': 'دي غراي مان', 'food wars': 'حروب الطعام',
+      'kurokos basketball': 'كرة سلة كوروكو', 'ao ashi': 'آو آشي', 'initial d': 'إنيشال دي',
+      'baki': 'باكي', 'kengan ashura': 'كينغان أشورا', 'record of ragnarok': 'سجل راغناروك',
+      'moriarty the patriot': 'موريارتي الوطني', 'black butler': 'الخادم الأسود', 'seraph of the end': 'سيراف النهاية',
+      'blue exorcist': 'طارد الأرواح الأزرق', 'yona of the dawn': 'فجر يونا', 'akatsuki no yona': 'فجر يونا',
+      'skip and loafer': 'سكيب ولوفر', 'that time i got reincarnated as a slime': 'تناسخي بهيئة سلايم',
+      'the rising of the shield hero': 'نهوض بطل الدرع', 'konosuba': 'كونوسوبا', 'no game no life': 'لا لعبة لا حياة',
+      'angel beats': 'نبضات الملاك', 'fate zero': 'فيت زيرو', 'fate stay night': 'فيت ستاي نايت',
+      'psycho pass': 'سايكو باس', 'paranoia agent': 'وكيل البارانويا', 'summertime rendering': 'صيف التوقيت المتكرر',
+      'link click': 'لينك كليك', 'heavenly delusion': 'الوهم السماوي', 'tengoku daimakyou': 'الوهم السماوي',
+      'pluto': 'بلوتو', 'orb on the movements of the earth': 'حول حركة الأرض', 'rezero': 'ري زيرو'
+    };
+
+    function latinToArabicPhonetic(text) {
+      const s = String(text || '').toLowerCase().replace(/['’`]/g, '').replace(/[^a-z0-9\s]+/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!s) return '';
+      const wordMap = {
+        the:'ذا', of:'اوف', no:'نو', wa:'وا', ga:'جا', wo:'و', ni:'ني', to:'تو', de:'دي', in:'ان', on:'اون', and:'اند',
+        my:'ماي', one:'ون', two:'تو', zero:'زيرو', blue:'بلو', black:'بلاك', white:'وايت', red:'ريد', dark:'دارك', night:'نايت',
+        light:'لايت', king:'كينج', queen:'كوين', world:'ورلد', life:'لايف', death:'ديث', note:'نوت', piece:'بيس', punch:'بانش',
+        man:'مان', hero:'هيرو', academia:'اكاديميا', slayer:'سلاير', demon:'ديمون', dragon:'دراغون', ball:'بول', soul:'سول',
+        hunter:'هنتر', attack:'اتاك', titan:'تايتن', stone:'ستون', fire:'فاير', force:'فورس', spy:'سباي', family:'فاميلي',
+        code:'كود', solo:'سولو', leveling:'ليفلينج', tower:'تاور', god:'جود', blade:'بليد', sword:'سورد', art:'ارت', online:'اونلاين',
+        ghost:'غوست', shell:'شيل', silent:'سايلنت', voice:'فويس', love:'لوف', war:'وار', lock:'لوك', box:'بوكس', days:'دايز',
+        clover:'كلوفر', bleach:'بليتش', chainsaw:'تشينسو', revengers:'ريفينجرز', tokyo:'طوكيو', ghoul:'غول',
+        fullmetal:'فولميتال', alchemist:'الكيميست', brotherhood:'براذرهود', cowboy:'كاوبوي', bebop:'بيبوب',
+        psycho:'سايكو', mob:'موب', re:'ري', dr:'دكتور', vs:'ضد', x:'اكس', studio:'استوديو', map:'ماب', pictures:'بيكتشرز'
+      };
+      const digraphs = [
+        ['tion','شن'],['sion','جن'],['igh','اي'],['tch','تش'],['sch','ش'],['ch','تش'],['sh','ش'],['th','ث'],
+        ['ph','ف'],['kh','خ'],['gh','غ'],['ts','تس'],['zh','ج'],['ck','ك'],['qu','كو'],['wh','و'],
+        ['oo','و'],['ee','ي'],['ea','ي'],['ou','او'],['ow','او'],['ai','اي'],['ay','اي'],['ei','اي'],
+        ['ey','اي'],['oi','وي'],['oy','وي'],['au','او'],['aw','او'],['ue','و'],['ie','ي']
+      ];
+      const singles = {
+        a:'ا',b:'ب',c:'ك',d:'د',e:'ي',f:'ف',g:'ج',h:'ه',i:'ي',j:'ج',k:'ك',l:'ل',m:'م',
+        n:'ن',o:'و',p:'ب',q:'ك',r:'ر',s:'س',t:'ت',u:'و',v:'ف',w:'و',x:'كس',y:'ي',z:'ز'
+      };
+      return s.split(' ').map(w => {
+        if (/^\d+$/.test(w)) return w;
+        if (wordMap[w]) return wordMap[w];
+        let ww = (w.length > 3 && w.endsWith('e') && !'aeiou'.includes(w[w.length - 2])) ? w.slice(0, -1) : w;
+        let out = '';
+        let i = 0;
+        while (i < ww.length) {
+          let matched = false;
+          for (const [dg, ar] of digraphs) {
+            if (ww.startsWith(dg, i)) {
+              if (i === 0 && (dg === 'oo' || dg === 'ou' || dg === 'ow' || dg === 'au' || dg === 'aw')) out += 'او';
+              else if (i === 0 && (dg === 'ee' || dg === 'ea' || dg === 'ie')) out += 'اي';
+              else out += ar;
+              i += dg.length;
+              matched = true;
+              break;
+            }
+          }
+          if (matched) continue;
+          const ch = ww[i], nxt = ww[i + 1] || '';
+          if (ch === nxt && !'aeiou'.includes(ch)) { i++; continue; }
+          if (i === 0 && 'aeiou'.includes(ch)) out += ({ a:'ا', e:'اي', i:'اي', o:'او', u:'او' }[ch] || ch);
+          else if (ch === 'c' && 'eiy'.includes(nxt)) out += 'س';
+          else out += (singles[ch] || ch);
+          i++;
+        }
+        return out;
+      }).filter(Boolean).join(' ');
+    }
+
+    function lookupFamousArTitle(enTitle, romajiTitle) {
+      const cleanKey = (s) => String(s || '').toLowerCase().replace(/['’`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+      const k1 = cleanKey(enTitle);
+      const k2 = cleanKey(romajiTitle);
+      if (k1 && FAMOUS_AR_TITLES[k1]) return FAMOUS_AR_TITLES[k1];
+      if (k2 && FAMOUS_AR_TITLES[k2]) return FAMOUS_AR_TITLES[k2];
+      const base1 = k1.replace(/\s+(?:season|part|cour)\s*\d+.*$/i, '').trim();
+      if (base1 && base1 !== k1 && FAMOUS_AR_TITLES[base1]) {
+        const sNum = k1.match(/(?:season|part)\s*(\d+)/i);
+        return sNum ? `${FAMOUS_AR_TITLES[base1]} — الموسم ${sNum[1]}` : FAMOUS_AR_TITLES[base1];
+      }
+      return '';
+    }
+
+    function cleanSynopsisText(raw, maxLen = 340) {
+      let s = String(raw || '')
+        .replace(/<br\s*\/?>/gi, ' ')
+        .replace(/<[^>]*>/g, '')
+        .replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+        .replace(/\(Source:[^)]*\)/gi, '')
+        .replace(/\[Written by[^\]]*\]/gi, '')
+        .replace(/\bNote[s]?:[\s\S]*$/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (s.length <= maxLen) return s;
+      const cut = s.slice(0, maxLen);
+      const lastDot = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+      if (lastDot > maxLen * 0.55) return cut.slice(0, lastDot + 1).trim();
+      const lastSpace = cut.lastIndexOf(' ');
+      return (lastSpace > 40 ? cut.slice(0, lastSpace) : cut).trim() + '...';
+    }
+
+    function mapAniListGenres(alGenres, alTags) {
+      const map = {
+        'action': 'action', 'adventure': 'adventure', 'comedy': 'comedy', 'drama': 'drama',
+        'fantasy': 'fantasy', 'horror': 'horror', 'mecha': 'mecha', 'mystery': 'mystery',
+        'psychological': 'psychological', 'romance': 'romance', 'sci-fi': 'scifi',
+        'slice of life': 'slice_of_life', 'sports': 'sports', 'supernatural': 'supernatural',
+        'thriller': 'thriller'
+      };
+      const out = new Set();
+      (alGenres || []).forEach(g => {
+        const k = map[String(g || '').toLowerCase().trim()];
+        if (k) out.add(k);
+      });
+      (alTags || []).forEach(tg => {
+        if (!tg || (tg.rank && tg.rank < 55)) return;
+        const n = String(tg.name || '').toLowerCase();
+        if (n === 'seinen') out.add('seinen');
+        else if (n === 'shounen' || n === 'shonen') out.add('shonen');
+        else if (n === 'historical') out.add('historical');
+        else if (n.includes('dark fantasy')) out.add('dark_fantasy');
+        else if (n.includes('martial arts')) out.add('action');
+      });
+      if (!out.size) out.add('action');
+      return Array.from(out).slice(0, 6);
+    }
+
+    function mapAniListStatus(st) {
+      const s = String(st || '').toUpperCase();
+      if (s === 'FINISHED') return 'completed';
+      if (s === 'HIATUS' || s === 'CANCELLED') return 'hiatus';
+      return 'ongoing';
+    }
+
+    async function translateSingleEnToAr(text, signal) {
+      const clean = String(text || '').trim();
+      if (!clean) return '';
+      try {
+        const u = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q=${encodeURIComponent(clean)}`;
+        const r = await fetch(u, { signal });
+        if (r.ok) {
+          const j = await r.json();
+          if (Array.isArray(j) && Array.isArray(j[0])) {
+            const joined = j[0].map(seg => (Array.isArray(seg) && seg[0]) ? String(seg[0]) : '').join('').trim();
+            if (joined) return joined;
+          }
+        }
+      } catch (e) { if (e && e.name === 'AbortError') throw e; }
+      try {
+        const u2 = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(clean.slice(0, 480))}&langpair=en|ar`;
+        const r2 = await fetch(u2, { signal });
+        if (r2.ok) {
+          const j2 = await r2.json();
+          const tr = j2 && j2.responseData && j2.responseData.translatedText;
+          if (tr && !/MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(tr)) return String(tr).trim();
+        }
+      } catch (e) { if (e && e.name === 'AbortError') throw e; }
+      return '';
+    }
+
+    async function translateBatchEnToAr(texts, onProgress, signal) {
+      const results = new Array(texts.length).fill('');
+      const SEP = '\n~~~SAYRO~~~\n';
+      let i = 0;
+      while (i < texts.length) {
+        if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        const batchIdx = [];
+        let combined = '';
+        while (i < texts.length && batchIdx.length < 5) {
+          const item = String(texts[i] || '').trim().replace(/~~~SAYRO~~~/g, ' ');
+          const candidate = combined ? (combined + SEP + item) : item;
+          if (batchIdx.length > 0 && encodeURIComponent(candidate).length > 1650) break;
+          batchIdx.push(i);
+          combined = candidate;
+          i++;
+        }
+        let batchOk = false;
+        if (combined.trim()) {
+          try {
+            const u = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ar&dt=t&q=${encodeURIComponent(combined)}`;
+            const r = await fetch(u, { signal });
+            if (r.ok) {
+              const j = await r.json();
+              if (Array.isArray(j) && Array.isArray(j[0])) {
+                const full = j[0].map(seg => (Array.isArray(seg) && seg[0]) ? String(seg[0]) : '').join('');
+                const parts = full.split(/\s*~~~\s*SAYRO\s*~~~\s*/i);
+                if (parts.length === batchIdx.length) {
+                  batchIdx.forEach((origIdx, k) => { results[origIdx] = (parts[k] || '').trim(); });
+                  batchOk = true;
+                }
+              }
+            }
+          } catch (e) { if (e && e.name === 'AbortError') throw e; }
+        }
+        if (!batchOk) {
+          for (const origIdx of batchIdx) {
+            if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+            results[origIdx] = await translateSingleEnToAr(texts[origIdx], signal);
+            await new Promise(res => setTimeout(res, 110));
+          }
+        } else {
+          await new Promise(res => setTimeout(res, 140));
+        }
+        if (typeof onProgress === 'function') onProgress(Math.min(texts.length, i), texts.length);
+      }
+      return results;
+    }
+
+    function buildSmartWorkAliases(titleAr, titleEn, titleRomaji, titleNative, synonyms, authorEn, authorAr) {
+      const seen = new Set();
+      const list = [];
+      const push = (val) => {
+        const s = String(val || '').trim();
+        if (!s || s.length < 2 || s.length > 85) return;
+        const norm = normalizeArabic(s);
+        if (!norm || seen.has(norm)) return;
+        seen.add(norm);
+        list.push(s);
+      };
+      push(titleEn);
+      push(titleRomaji);
+      push(titleAr);
+      if (titleEn) push(latinToArabicPhonetic(titleEn));
+      if (titleRomaji && titleRomaji !== titleEn) push(latinToArabicPhonetic(titleRomaji));
+      if (titleNative) push(titleNative);
+      (Array.isArray(synonyms) ? synonyms : []).slice(0, 6).forEach(syn => {
+        push(syn);
+        if (/^[A-Za-z0-9\s:!?'"-]+$/.test(String(syn || '').trim())) {
+          push(latinToArabicPhonetic(syn));
+        }
+      });
+      if (authorEn && authorEn !== 'Unknown') push(authorEn);
+      if (authorAr && authorAr !== authorEn) push(authorAr);
+      return list.slice(0, 12);
+    }
+
+    // ---- BULK DISCOVERY RUNTIME STATE ----
+    let bulkImpMedia = 'anime';
+    let bulkImpCount = 50;
+    let bulkImpSort = 'POPULARITY_DESC';
+    let bulkImpStatus = 'all';
+    let bulkImpGenre = 'all';
+    let bulkImpTranslate = true;
+    let bulkImpBusy = false;
+    let bulkImpAbortCtrl = null;
+    let bulkImpProgressText = '';
+    let bulkImpProgressPct = 0;
+    let bulkImpPreviewQueue = [];
+    let bulkImpLastBatchIds = [];
+
+    function setBulkImpOption(key, val) {
+      if (bulkImpBusy) return;
+      if (key === 'media') bulkImpMedia = val;
+      else if (key === 'count') bulkImpCount = Number(val) || 50;
+      else if (key === 'sort') bulkImpSort = val;
+      else if (key === 'status') bulkImpStatus = val;
+      else if (key === 'genre') bulkImpGenre = val;
+      else if (key === 'translate') bulkImpTranslate = Boolean(val);
+      renderOwnerModal();
+    }
+
+    function updateBulkImpProgressUI(text, pct) {
+      bulkImpProgressText = text;
+      bulkImpProgressPct = Math.max(0, Math.min(100, Math.round(pct || 0)));
+      const tEl = document.getElementById('bulk-imp-progress-txt');
+      const pEl = document.getElementById('bulk-imp-progress-pct');
+      const fEl = document.getElementById('bulk-imp-progress-fill');
+      if (tEl) tEl.textContent = bulkImpProgressText;
+      if (pEl) pEl.textContent = bulkImpProgressPct + '%';
+      if (fEl) fEl.style.width = bulkImpProgressPct + '%';
+    }
+
+    function cancelBulkImport() {
+      if (bulkImpAbortCtrl) {
+        try { bulkImpAbortCtrl.abort(); } catch {}
+      }
+    }
+
+    function buildExistingCatalogFingerprint() {
+      const existing = getAllManga({ includeHidden: true, includeDeleted: true });
+      const anilistIds = new Set();
+      const malIds = new Set();
+      const titleKeys = new Set();
+      existing.forEach(w => {
+        if (w.anilistId) anilistIds.add(Number(w.anilistId));
+        if (w.malId) malIds.add(Number(w.malId));
+        const fmt = w.format === 'anime' ? 'anime' : 'print';
+        const tEn = normalizeArabic(loc(w.title, 'en'));
+        const tAr = normalizeArabic(loc(w.title, 'ar'));
+        if (tEn) titleKeys.add(fmt + ':' + tEn);
+        if (tAr) titleKeys.add(fmt + ':' + tAr);
+        (w.aliases || []).forEach(al => {
+          const na = normalizeArabic(al);
+          if (na && na.length >= 3) titleKeys.add(fmt + ':' + na);
+        });
+      });
+      return { anilistIds, malIds, titleKeys };
+    }
+
+    const GENRE_TO_ANILIST = {
+      action: 'Action', dark_fantasy: 'Fantasy', fantasy: 'Fantasy', mystery: 'Mystery',
+      psychological: 'Psychological', thriller: 'Thriller', drama: 'Drama', adventure: 'Adventure',
+      horror: 'Horror', supernatural: 'Supernatural', scifi: 'Sci-Fi', sports: 'Sports',
+      romance: 'Romance', comedy: 'Comedy', slice_of_life: 'Slice of Life', mecha: 'Mecha'
+    };
+
+    async function fetchAniListDiscoveryStream(spec, targetCount, fp, signal, onFound) {
+      const query = `query ($page: Int, $perPage: Int, $type: MediaType, $formats: [MediaFormat], $sort: [MediaSort], $country: CountryCode, $genre: String, $statusIn: [MediaStatus]) {
+        Page(page: $page, perPage: $perPage) {
+          pageInfo { hasNextPage currentPage }
+          media(type: $type, format_in: $formats, sort: $sort, countryOfOrigin: $country, genre: $genre, status_in: $statusIn, isAdult: false, genre_not_in: ["Hentai"]) {
+            id idMal type format countryOfOrigin status
+            startDate { year }
+            averageScore popularity
+            title { romaji english native }
+            synonyms genres
+            tags { name rank }
+            description(asHtml: false)
+            coverImage { extraLarge large }
+            bannerImage
+            studios(isMain: true) { nodes { name } }
+            staff(sort: RELEVANCE, perPage: 3) { edges { role node { name { full } } } }
+          }
+        }
+      }`;
+
+      const collected = [];
+      let page = 1;
+      const maxPages = 14;
+      const statusMap = {
+        all: ['FINISHED', 'RELEASING', 'HIATUS'],
+        ongoing: ['RELEASING'],
+        completed: ['FINISHED'],
+        hiatus: ['HIATUS', 'CANCELLED']
+      };
+      const statusIn = statusMap[bulkImpStatus] || statusMap.all;
+      const alGenre = bulkImpGenre !== 'all' ? (GENRE_TO_ANILIST[bulkImpGenre] || undefined) : undefined;
+      const sortArr = bulkImpSort === 'START_DATE_DESC' ? ['START_DATE_DESC', 'POPULARITY_DESC'] : [bulkImpSort];
+
+      while (collected.length < targetCount && page <= maxPages) {
+        if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        const vars = {
+          page,
+          perPage: 50,
+          type: spec.type,
+          formats: spec.formats,
+          sort: sortArr,
+          statusIn
+        };
+        if (spec.country) vars.country = spec.country;
+        if (alGenre) vars.genre = alGenre;
+
+        let res = await fetch('https://graphql.anilist.co', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ query, variables: vars }),
+          signal
+        });
+        if (res.status === 429) {
+          await new Promise(r => setTimeout(r, 2200));
+          res = await fetch('https://graphql.anilist.co', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({ query, variables: vars }),
+            signal
+          });
+        }
+        if (!res.ok) throw new Error('ANILIST_HTTP_' + res.status);
+        const json = await res.json();
+        const pageObj = json && json.data && json.data.Page;
+        const items = (pageObj && Array.isArray(pageObj.media)) ? pageObj.media : [];
+        if (!items.length) break;
+
+        for (const item of items) {
+          if (collected.length >= targetCount) break;
+          if (!item || !item.id) continue;
+          const fmt = item.type === 'ANIME' ? 'anime' : (item.countryOfOrigin === 'KR' ? 'manhwa' : 'manga');
+          if (spec.excludeKR && item.countryOfOrigin === 'KR') continue;
+          const fmtGroup = fmt === 'anime' ? 'anime' : 'print';
+          const enTitle = (item.title && (item.title.english || item.title.romaji || item.title.native)) || '';
+          const romajiTitle = (item.title && item.title.romaji) || enTitle;
+          if (!enTitle) continue;
+          const enKey = fmtGroup + ':' + normalizeArabic(enTitle);
+          const romKey = fmtGroup + ':' + normalizeArabic(romajiTitle);
+          if (fp.anilistIds.has(Number(item.id))) continue;
+          if (item.idMal && fp.malIds.has(Number(item.idMal))) continue;
+          if (fp.titleKeys.has(enKey) || fp.titleKeys.has(romKey)) continue;
+
+          fp.anilistIds.add(Number(item.id));
+          if (item.idMal) fp.malIds.add(Number(item.idMal));
+          fp.titleKeys.add(enKey);
+          fp.titleKeys.add(romKey);
+
+          let authorEn = '';
+          if (fmt === 'anime') {
+            authorEn = (item.studios && item.studios.nodes && item.studios.nodes[0] && item.studios.nodes[0].name) || 'Anime Studio';
+          } else {
+            const edges = (item.staff && Array.isArray(item.staff.edges)) ? item.staff.edges : [];
+            const storyEdge = edges.find(e => /story|original/i.test(String(e && e.role || ''))) || edges[0];
+            authorEn = (storyEdge && storyEdge.node && storyEdge.node.name && storyEdge.node.name.full) || (fmt === 'manhwa' ? 'Manhwa Author' : 'Mangaka');
+          }
+          const authorAr = fmt === 'anime' ? `استوديو ${authorEn}` : (latinToArabicPhonetic(authorEn) || authorEn);
+          const score = item.averageScore ? Number((item.averageScore / 10).toFixed(2)) : 7.8;
+          const popVal = Math.max(70, Math.min(99, Math.round(70 + Math.min(29, Math.log10(Math.max(10, item.popularity || 1000)) * 5.2))));
+          const year = (item.startDate && item.startDate.year) || new Date().getFullYear();
+          const synEn = cleanSynopsisText(item.description || '', 340);
+          const curatedAr = lookupFamousArTitle(item.title?.english || '', item.title?.romaji || '');
+          const coverUrl = sanitizeURL((item.coverImage && (item.coverImage.extraLarge || item.coverImage.large)) || '');
+          const bannerUrl = sanitizeURL(item.bannerImage || '');
+          const genres = mapAniListGenres(item.genres, item.tags);
+          if (bulkImpGenre !== 'all' && !genres.includes(bulkImpGenre)) genres.unshift(bulkImpGenre);
+
+          collected.push({
+            id: `al-${fmt}-${item.id}`,
+            anilistId: Number(item.id),
+            malId: item.idMal ? Number(item.idMal) : undefined,
+            format: fmt,
+            status: mapAniListStatus(item.status),
+            year,
+            malScore: score,
+            pop: popVal,
+            title: { ar: curatedAr || '', en: enTitle },
+            author: { ar: authorAr, en: authorEn },
+            synopsis: { ar: '', en: synEn || `${enTitle} (${year})` },
+            genres: genres.slice(0, 6),
+            coverUrl,
+            bannerUrl,
+            _romaji: romajiTitle,
+            _native: (item.title && item.title.native) || '',
+            _synonyms: Array.isArray(item.synonyms) ? item.synonyms : [],
+            _selected: true
+          });
+          if (typeof onFound === 'function') onFound(collected.length);
+        }
+
+        if (!pageObj || !pageObj.pageInfo || !pageObj.pageInfo.hasNextPage) break;
+        page++;
+        await new Promise(r => setTimeout(r, 320));
+      }
+      return collected;
+    }
+
+    async function runOwnerBulkImport(autoSaveNow = true) {
+      if (bulkImpBusy) return;
+      const isAr = state.lang === 'ar';
+      const curBytes = estimateCatalogCloudBytes();
+      if (curBytes > CLOUD_CATALOG_SAFE_LIMIT) {
+        showToast(isAr
+          ? 'المساحة السحابية للكتالوج ممتلئة تقريباً (الحد 920 KB) — احذف بعض الأعمال القديمة قبل إضافة دفعة جديدة.'
+          : 'Cloud catalog capacity nearly full (920 KB cap) — delete unused works first.', 'danger', 8000);
+        return;
+      }
+
+      bulkImpBusy = true;
+      bulkImpAbortCtrl = new AbortController();
+      bulkImpPreviewQueue = [];
+      bulkImpProgressPct = 2;
+      bulkImpProgressText = isAr ? 'جاري الاتصال بـ AniList وفحص الأعمال غير الموجودة في سايرو...' : 'Connecting to AniList & scanning new titles...';
+      renderOwnerModal();
+
+      try {
+        const fp = buildExistingCatalogFingerprint();
+        const totalTarget = Math.max(5, Math.min(100, Number(bulkImpCount) || 50));
+        let streams = [];
+        if (bulkImpMedia === 'anime') {
+          streams = [{ type: 'ANIME', formats: ['TV', 'TV_SHORT', 'MOVIE', 'ONA', 'OVA'], count: totalTarget }];
+        } else if (bulkImpMedia === 'manga') {
+          streams = [{ type: 'MANGA', formats: ['MANGA'], country: 'JP', count: totalTarget }];
+        } else if (bulkImpMedia === 'manhwa') {
+          streams = [{ type: 'MANGA', formats: ['MANGA'], country: 'KR', count: totalTarget }];
+        } else if (bulkImpMedia === 'manga_manhwa') {
+          const half = Math.ceil(totalTarget / 2);
+          streams = [
+            { type: 'MANGA', formats: ['MANGA'], country: 'JP', count: half },
+            { type: 'MANGA', formats: ['MANGA'], country: 'KR', count: totalTarget - half }
+          ];
+        } else {
+          const aCnt = Math.round(totalTarget * 0.4);
+          const mCnt = Math.round(totalTarget * 0.35);
+          const kwCnt = Math.max(1, totalTarget - aCnt - mCnt);
+          streams = [
+            { type: 'ANIME', formats: ['TV', 'TV_SHORT', 'MOVIE', 'ONA', 'OVA'], count: aCnt },
+            { type: 'MANGA', formats: ['MANGA'], country: 'JP', count: mCnt },
+            { type: 'MANGA', formats: ['MANGA'], country: 'KR', count: kwCnt }
+          ];
+        }
+
+        const gathered = [];
+        let baseDone = 0;
+        for (const st of streams) {
+          const found = await fetchAniListDiscoveryStream(st, st.count, fp, bulkImpAbortCtrl.signal, (n) => {
+            const cur = baseDone + n;
+            const pct = 5 + Math.round((cur / totalTarget) * 35);
+            updateBulkImpProgressUI(
+              isAr ? `جاري جلب الأعمال الجديدة وتصفية المكرّر... (${cur} / ${totalTarget})` : `Fetching unique works... (${cur} / ${totalTarget})`,
+              pct
+            );
+          });
+          gathered.push(...found);
+          baseDone += found.length;
+        }
+
+        if (!gathered.length) {
+          showToast(isAr ? 'لم يُعثر على أعمال جديدة مطابقة لهذه الفلاتر — جرّب تغيير الترتيب أو التصنيف.' : 'No new works matched these filters.', 'danger');
+          return;
+        }
+
+        if (bulkImpTranslate) {
+          const titleIndices = [];
+          const titleTexts = [];
+          gathered.forEach((w, idx) => {
+            if (!w.title.ar) {
+              titleIndices.push(idx);
+              titleTexts.push(w.title.en);
+            }
+          });
+          if (titleTexts.length) {
+            updateBulkImpProgressUI(isAr ? `جاري ترجمة الأسماء للعربية... (0 / ${titleTexts.length})` : `Translating titles...`, 42);
+            const arTitles = await translateBatchEnToAr(titleTexts, (done, tot) => {
+              updateBulkImpProgressUI(
+                isAr ? `جاري ترجمة الأسماء للعربية... (${done} / ${tot})` : `Translating titles... (${done}/${tot})`,
+                42 + Math.round((done / Math.max(1, tot)) * 18)
+              );
+            }, bulkImpAbortCtrl.signal);
+            titleIndices.forEach((origIdx, k) => {
+              const tr = (arTitles[k] || '').trim();
+              gathered[origIdx].title.ar = tr || latinToArabicPhonetic(gathered[origIdx].title.en) || gathered[origIdx].title.en;
+            });
+          }
+
+          const synTexts = gathered.map(w => w.synopsis.en || '');
+          updateBulkImpProgressUI(isAr ? `جاري ترجمة الأوصاف للعربية... (0 / ${synTexts.length})` : `Translating synopses...`, 62);
+          const arSyns = await translateBatchEnToAr(synTexts, (done, tot) => {
+            updateBulkImpProgressUI(
+              isAr ? `جاري ترجمة الأوصاف للعربية... (${done} / ${tot})` : `Translating synopses... (${done}/${tot})`,
+              62 + Math.round((done / Math.max(1, tot)) * 32)
+            );
+          }, bulkImpAbortCtrl.signal);
+          gathered.forEach((w, idx) => {
+            w.synopsis.ar = (arSyns[idx] || '').trim() || w.synopsis.en;
+          });
+        } else {
+          gathered.forEach(w => {
+            if (!w.title.ar) w.title.ar = latinToArabicPhonetic(w.title.en) || w.title.en;
+            w.synopsis.ar = w.synopsis.en;
+          });
+        }
+
+        const prepared = gathered.map(w => {
+          const aliases = buildSmartWorkAliases(
+            w.title.ar, w.title.en, w._romaji, w._native, w._synonyms, w.author.en, w.author.ar
+          );
+          const clean = {
+            id: w.id,
+            anilistId: w.anilistId,
+            format: w.format,
+            status: w.status,
+            year: w.year,
+            malScore: w.malScore,
+            pop: w.pop,
+            title: { ar: w.title.ar || w.title.en, en: w.title.en },
+            author: { ar: w.author.ar || w.author.en, en: w.author.en },
+            aliases,
+            genres: w.genres,
+            coverUrl: w.coverUrl,
+            synopsis: { ar: w.synopsis.ar || w.synopsis.en, en: w.synopsis.en }
+          };
+          if (w.malId) clean.malId = w.malId;
+          if (w.bannerUrl) clean.bannerUrl = w.bannerUrl;
+          return { work: clean, selected: true };
+        });
+
+        updateBulkImpProgressUI(isAr ? 'اكتمل التجهيز!' : 'Ready!', 98);
+        bulkImpPreviewQueue = prepared;
+
+        if (autoSaveNow) {
+          bulkImpBusy = false;
+          bulkImpAbortCtrl = null;
+          await commitBulkImportQueue();
+          return;
+        }
+        showToast(isAr ? `✨ تم تجهيز ${prepared.length} عمل جديد بالترجمة العربية وكلمات البحث — راجعها ثم اضغط اعتماد.` : `✨ Prepared ${prepared.length} new works for review.`);
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          showToast(isAr ? 'تم إيقاف عملية الاستيراد.' : 'Bulk import cancelled.');
+        } else {
+          logSiteError('Smart Bulk Import', (err && err.message) || 'Failed bulk discovery');
+          showToast(isAr ? 'تعذّر إكمال الاستيراد — تحقق من الإنترنت وحاول مجدداً.' : 'Bulk import failed — check internet and retry.', 'danger');
+        }
+      } finally {
+        bulkImpBusy = false;
+        bulkImpAbortCtrl = null;
+        renderOwnerModal();
+      }
+    }
+
+    function toggleBulkPreviewItem(idx) {
+      if (!bulkImpPreviewQueue[idx]) return;
+      bulkImpPreviewQueue[idx].selected = !bulkImpPreviewQueue[idx].selected;
+      renderOwnerModal();
+    }
+
+    function clearBulkPreviewQueue() {
+      bulkImpPreviewQueue = [];
+      renderOwnerModal();
+    }
+
+    async function commitBulkImportQueue() {
+      const isAr = state.lang === 'ar';
+      const chosen = bulkImpPreviewQueue.filter(x => x && x.selected && x.work).map(x => x.work);
+      if (!chosen.length) {
+        showToast(isAr ? 'اختر عملاً واحداً على الأقل للحفظ' : 'Select at least one work to save', 'danger');
+        return;
+      }
+
+      const existingIds = new Set(customWorks.map(w => w.id));
+      const fresh = chosen.filter(w => !existingIds.has(w.id));
+      if (!fresh.length) {
+        bulkImpPreviewQueue = [];
+        renderOwnerModal();
+        showToast(isAr ? 'جميع الأعمال المختارة موجودة بالفعل في سايرو.' : 'All selected works already exist.');
+        return;
+      }
+
+      const accepted = [];
+      let testList = customWorks.slice();
+      for (const w of fresh) {
+        const candidateList = [w].concat(testList);
+        if (estimateCatalogCloudBytes(candidateList) > CLOUD_CATALOG_SAFE_LIMIT) break;
+        testList = candidateList;
+        accepted.push(w);
+      }
+      if (!accepted.length) {
+        showToast(isAr
+          ? 'تجاوز الكتالوج المساحة السحابية الآمنة (920 KB) — احذف بعض الأعمال القديمة أولاً.'
+          : 'Cloud catalog reached safe 920 KB cap — remove old works first.', 'danger', 8000);
+        return;
+      }
+
+      const prevCustom = customWorks.slice();
+      customWorks = accepted.concat(customWorks);
+      for (const w of accepted) {
+        try { await idbPut('customWorks', w); } catch {}
+        if (w.anilistId && w.coverUrl) {
+          coverCache[w.anilistId] = { cover: w.coverUrl, banner: w.bannerUrl || '' };
+        }
+      }
+      try { localStorage.setItem(COVER_CACHE_KEY, JSON.stringify(coverCache)); } catch {}
+
+      let cloudOk = true;
+      if (isCloudOwner()) {
+        cloudOk = await syncOwnerCatalogCloud();
+        if (!cloudOk) {
+          customWorks = prevCustom;
+          for (const w of accepted) { try { await idbDelete('customWorks', w.id); } catch {} }
+          renderOwnerModal();
+          return;
+        }
+      }
+
+      bulkImpLastBatchIds = accepted.map(w => w.id);
+      bulkImpPreviewQueue = [];
+      renderCurrentView();
+      renderOwnerModal();
+      const skippedCap = fresh.length - accepted.length;
+      showToast(skippedCap > 0
+        ? (isAr ? `✅ تمت إضافة ${accepted.length} عمل بنجاح ومزامنتها سحابياً (توقفنا عند الحد السحابي الآمن وتخطينا ${skippedCap}).` : `✅ Added ${accepted.length} works (${skippedCap} skipped due to cloud cap).`)
+        : (isAr ? `✅ تمت إضافة ${accepted.length} عمل جديد بالعربي والإنجليزي والبحث الذكي ومزامنتها للجميع!` : `✅ Added & synced ${accepted.length} new works!`), undefined, 6000);
+    }
+
+    async function undoLastBulkImportBatch() {
+      const isAr = state.lang === 'ar';
+      if (!bulkImpLastBatchIds.length) return;
+      const dropSet = new Set(bulkImpLastBatchIds);
+      const removedCnt = customWorks.filter(w => dropSet.has(w.id)).length;
+      customWorks = customWorks.filter(w => !dropSet.has(w.id));
+      for (const id of bulkImpLastBatchIds) {
+        try { await idbDelete('customWorks', id); } catch {}
+      }
+      bulkImpLastBatchIds = [];
+      await syncOwnerCatalogCloud();
+      renderCurrentView();
+      renderOwnerModal();
+      showToast(isAr ? `↩ تم التراجع وحذف آخر دفعة (${removedCnt} عمل) بنجاح.` : `↩ Undid last batch (${removedCnt} works removed).`);
+    }
+
+    let ownerSingleFetchedExtra = null;
+
     async function autoFetchManga() {
       const raw = document.getElementById('owner-fetch-input').value.trim();
       if (!raw) return;
       const btn = document.getElementById('owner-fetch-btn');
       btn.disabled = true; btn.textContent = t('fetching');
-      const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 10000);
+      const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 14000);
       try {
         let resObj = null;
         const mal = raw.match(/myanimelist\.net\/(anime|manga)\/(\d+)/i);
@@ -9763,31 +10549,88 @@
             const r = await fetch(`https://api.jikan.moe/v4/${mal[1].toLowerCase()}/${mal[2]}`, { signal: ctrl.signal });
             if (r.ok) {
               const d = (await r.json()).data;
-              if (d) resObj = { title: d.title_english || d.title, cover: d.images?.jpg?.large_image_url || '', author: d.authors?.[0]?.name || d.studios?.[0]?.name || 'Author', score: d.score || 8.5, syn: d.synopsis || '', status: (d.status || '').toLowerCase().includes('finish') ? 'completed' : 'ongoing', format: mal[1].toLowerCase() === 'anime' ? 'anime' : 'manga', malId: Number(mal[2]) };
+              if (d) {
+                const stLow = (d.status || '').toLowerCase();
+                resObj = {
+                  titleEn: d.title_english || d.title,
+                  romaji: d.title || '',
+                  native: d.title_japanese || '',
+                  synonyms: Array.isArray(d.title_synonyms) ? d.title_synonyms : [],
+                  cover: d.images?.jpg?.large_image_url || '',
+                  banner: '',
+                  author: d.authors?.[0]?.name || d.studios?.[0]?.name || 'Author',
+                  score: d.score || 8.5,
+                  year: d.year || (d.published?.prop?.from?.year) || (d.aired?.prop?.from?.year) || new Date().getFullYear(),
+                  syn: cleanSynopsisText(d.synopsis || '', 340),
+                  status: stLow.includes('finish') ? 'completed' : (stLow.includes('hiatus') ? 'hiatus' : 'ongoing'),
+                  format: mal[1].toLowerCase() === 'anime' ? 'anime' : ((d.type || '').toLowerCase() === 'manhwa' ? 'manhwa' : 'manga'),
+                  genres: mapAniListGenres((d.genres || []).map(g => g.name), []),
+                  malId: Number(mal[2])
+                };
+              }
             }
           } catch {}
         }
         if (!resObj) {
           const wantAnime = (document.getElementById('om-format')?.value === 'anime');
-          const q = `query ($s: String) { Media(search: $s, type: ${wantAnime ? 'ANIME' : 'MANGA'}) { title { english romaji } coverImage { extraLarge large } averageScore status description(asHtml: false) } }`;
+          const q = `query ($s: String) { Media(search: $s, type: ${wantAnime ? 'ANIME' : 'MANGA'}) { id idMal countryOfOrigin startDate { year } title { english romaji native } synonyms genres tags { name rank } coverImage { extraLarge large } bannerImage averageScore status description(asHtml: false) studios(isMain: true) { nodes { name } } staff(sort: RELEVANCE, perPage: 2) { edges { role node { name { full } } } } } }`;
           const r2 = await fetch('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: q, variables: { s: raw } }), signal: ctrl.signal });
           if (r2.ok) {
             const d2 = (await r2.json())?.data?.Media;
-            if (d2) resObj = { title: d2.title?.english || d2.title?.romaji || raw, cover: d2.coverImage?.extraLarge || d2.coverImage?.large || '', author: 'AniList', score: d2.averageScore ? (d2.averageScore / 10).toFixed(2) : 8.5, syn: (d2.description || '').replace(/<[^>]*>/g, ''), status: d2.status === 'FINISHED' ? 'completed' : (d2.status === 'HIATUS' ? 'hiatus' : 'ongoing') };
+            if (d2) {
+              const fmt = wantAnime ? 'anime' : (d2.countryOfOrigin === 'KR' ? 'manhwa' : 'manga');
+              const authorEn = wantAnime
+                ? (d2.studios?.nodes?.[0]?.name || 'Anime Studio')
+                : (d2.staff?.edges?.[0]?.node?.name?.full || 'Author');
+              resObj = {
+                anilistId: d2.id,
+                malId: d2.idMal || undefined,
+                titleEn: d2.title?.english || d2.title?.romaji || raw,
+                romaji: d2.title?.romaji || '',
+                native: d2.title?.native || '',
+                synonyms: Array.isArray(d2.synonyms) ? d2.synonyms : [],
+                cover: d2.coverImage?.extraLarge || d2.coverImage?.large || '',
+                banner: d2.bannerImage || '',
+                author: authorEn,
+                score: d2.averageScore ? (d2.averageScore / 10).toFixed(2) : 8.5,
+                year: d2.startDate?.year || new Date().getFullYear(),
+                syn: cleanSynopsisText(d2.description || '', 340),
+                status: mapAniListStatus(d2.status),
+                format: fmt,
+                genres: mapAniListGenres(d2.genres, d2.tags)
+              };
+            }
           }
         }
         if (!resObj) throw new Error('NF');
-        document.getElementById('om-title-ar').value = resObj.title;
-        document.getElementById('om-title-en').value = resObj.title;
+
+        let arTitle = lookupFamousArTitle(resObj.titleEn, resObj.romaji);
+        if (!arTitle) {
+          arTitle = (await translateSingleEnToAr(resObj.titleEn, ctrl.signal)) || latinToArabicPhonetic(resObj.titleEn) || resObj.titleEn;
+        }
+        const arSyn = resObj.syn ? ((await translateSingleEnToAr(resObj.syn, ctrl.signal)) || resObj.syn) : '';
+
+        ownerSingleFetchedExtra = {
+          anilistId: resObj.anilistId,
+          malId: resObj.malId,
+          bannerUrl: sanitizeURL(resObj.banner || ''),
+          genres: resObj.genres && resObj.genres.length ? resObj.genres : ['action', 'fantasy'],
+          aliases: buildSmartWorkAliases(arTitle, resObj.titleEn, resObj.romaji, resObj.native, resObj.synonyms, resObj.author, latinToArabicPhonetic(resObj.author))
+        };
+
+        document.getElementById('om-title-ar').value = arTitle;
+        document.getElementById('om-title-en').value = resObj.titleEn;
         document.getElementById('om-cover').value = sanitizeURL(resObj.cover);
         document.getElementById('om-author').value = resObj.author;
         document.getElementById('om-score').value = resObj.score;
+        const yrEl = document.getElementById('om-year');
+        if (yrEl && resObj.year) yrEl.value = resObj.year;
         const stEl = document.getElementById('om-status');
         if (stEl && resObj.status) stEl.value = resObj.status;
         const fmtEl = document.getElementById('om-format');
         if (fmtEl && resObj.format) fmtEl.value = resObj.format;
-        document.getElementById('om-syn-ar').value = resObj.syn.slice(0, 320);
-        document.getElementById('om-syn-en').value = resObj.syn.slice(0, 320);
+        document.getElementById('om-syn-ar').value = arSyn;
+        document.getElementById('om-syn-en').value = resObj.syn;
         showToast(t('fetchSuccess'));
       } catch { showToast(t('fetchFail'), 'danger'); }
       finally { clearTimeout(timer); btn.disabled = false; btn.textContent = t('fetchBtn'); }
@@ -9795,19 +10638,36 @@
 
     async function saveOwnerWork(e) {
       e.preventDefault();
+      const titleAr = document.getElementById('om-title-ar').value.trim();
+      const titleEn = document.getElementById('om-title-en').value.trim();
+      const authorRaw = document.getElementById('om-author').value.trim() || 'Unknown';
+      const fmt = document.getElementById('om-format').value;
+      const ex = ownerSingleFetchedExtra || {};
+      const authorAr = fmt === 'anime' ? `استوديو ${authorRaw}` : (latinToArabicPhonetic(authorRaw) || authorRaw);
+      const aliases = (Array.isArray(ex.aliases) && ex.aliases.length)
+        ? ex.aliases
+        : buildSmartWorkAliases(titleAr, titleEn, '', '', [], authorRaw, authorAr);
+
       const w = {
         id: 'custom-' + Date.now(),
-        format: document.getElementById('om-format').value,
+        format: fmt,
         status: document.getElementById('om-status')?.value || 'ongoing',
         year: Number(document.getElementById('om-year')?.value) || new Date().getFullYear(),
         malScore: Number(document.getElementById('om-score').value) || 8.5, pop: 90,
-        title: { ar: document.getElementById('om-title-ar').value.trim(), en: document.getElementById('om-title-en').value.trim() },
-        author: { ar: document.getElementById('om-author').value.trim() || 'Unknown', en: document.getElementById('om-author').value.trim() || 'Unknown' },
-        aliases: [], genres: ['action', 'fantasy'], coverUrl: sanitizeURL(document.getElementById('om-cover').value),
+        title: { ar: titleAr, en: titleEn },
+        author: { ar: authorAr, en: authorRaw },
+        aliases,
+        genres: (Array.isArray(ex.genres) && ex.genres.length) ? ex.genres : ['action', 'fantasy'],
+        coverUrl: sanitizeURL(document.getElementById('om-cover').value),
         synopsis: { ar: document.getElementById('om-syn-ar').value.trim(), en: document.getElementById('om-syn-en').value.trim() }
       };
-      await idbPut('customWorks', w);
-      customWorks = await idbGetAll('customWorks');
+      if (ex.anilistId) w.anilistId = ex.anilistId;
+      if (ex.malId) w.malId = ex.malId;
+      if (ex.bannerUrl) w.bannerUrl = ex.bannerUrl;
+      ownerSingleFetchedExtra = null;
+
+      customWorks = [w].concat(customWorks.filter(x => x.id !== w.id));
+      try { await idbPut('customWorks', w); } catch {}
       scheduleOwnerCatalogSync();
       showToast(t('saveWorkBtn')); renderOwnerModal(); renderCurrentView();
     }
@@ -10351,7 +11211,18 @@
       const isAr = state.lang === 'ar';
       const id = parseArchiveFolderIdentifier(ownerBatchArchiveInput);
       if (!id) {
-        showToast(isAr ? 'الصق رابط حلقة أو مجلد صالح من Archive.org' : 'Paste a valid Archive.org file or folder link', 'danger');
+        const rawUrl = String(ownerBatchArchiveInput || '').trim();
+        const isDirectMedia = /^https?:\/\/.+\.(?:mp4|m3u8|webm|mov)(?:[?#].*)?$/i.test(rawUrl);
+        if (isDirectMedia) {
+          const hasExpiry = /[?&](?:e|exp|expires|t|token|sig|signature)=/i.test(rawUrl);
+          showToast(isAr
+            ? (hasExpiry
+              ? 'هذا رابط فيديو مباشر لحلقة واحدة (وليس مجلد Archive.org) ويحمل توكن مؤقت قد تنتهي صلاحيته — أضفه في «لصق جماعي» أو «حلقة واحدة»، ويُفضل روابط دائمة.'
+              : 'هذا رابط فيديو مباشر لحلقة واحدة وليس مجلد Archive.org — انتقل إلى تبويب «لصق جماعي» أو «حلقة واحدة» لإضافته.')
+            : 'This is a single direct video link, not an Archive.org folder — use Bulk Paste or Single Episode mode instead.', 'danger', 8500);
+        } else {
+          showToast(isAr ? 'الصق رابط حلقة أو مجلد صالح من Archive.org' : 'Paste a valid Archive.org file or folder link', 'danger');
+        }
         return;
       }
       if (ownerBatchBusy) return;
@@ -10832,8 +11703,9 @@
                 <button type="submit" class="w-full py-2.5 rounded-xl accent-bg text-white text-xs font-bold">${state.lang === 'ar' ? 'حفظ كافة التعديلات' : 'Save All Changes'}</button>
               </form>` : ''}
 
+            ${list.length > 60 ? `<p class="text-[11px] text-zinc-400">${state.lang === 'ar' ? `عرض أحدث 60 عملاً من أصل ${list.length} — استخدم مربع البحث بالأعلى للوصول الفوري لأي عمل.` : `Showing first 60 of ${list.length} works — use search above to filter instantly.`}</p>` : ''}
             <div class="space-y-2 max-h-[46vh] overflow-y-auto pe-1">
-              ${list.map(w => `
+              ${list.slice(0, 60).map(w => `
                 <div class="p-2.5 rounded-xl bg-[#0a0b0f] border ${w.hidden ? 'border-amber-500/30 opacity-75' : 'border-white/[0.07]'} flex flex-wrap items-center justify-between gap-2">
                   <div class="flex items-center gap-2.5 min-w-0 flex-1">
                     <div class="w-9 h-12 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(w)}</div>
@@ -10984,8 +11856,165 @@
               }).join('')}
             </div>
           </div>`;
+      } else if (ownerTab === 'bulk_import') {
+        const isAr = state.lang === 'ar';
+        const usedBytes = estimateCatalogCloudBytes();
+        const usedKB = Math.round(usedBytes / 1024);
+        const capKB = Math.round(CLOUD_CATALOG_SAFE_LIMIT / 1024);
+        const capPct = Math.min(100, Math.round((usedBytes / CLOUD_CATALOG_SAFE_LIMIT) * 100));
+        const estRemainingWorks = Math.max(0, Math.floor((CLOUD_CATALOG_SAFE_LIMIT - usedBytes) / 850));
+        const selectedCnt = bulkImpPreviewQueue.filter(x => x && x.selected).length;
+
+        tabHTML = `
+          <div class="space-y-4">
+            <!-- Header + Live Cloud Capacity Bar -->
+            <div class="p-4 rounded-2xl bg-[#0a0b0f] border border-amber-500/25 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-sm sm:text-base font-extrabold text-white">⚡ ${isAr ? 'الاستيراد الذكي للأعمال (AniList + ترجمة عربية + بحث ذكي)' : 'Smart Bulk Catalog Importer'}</h3>
+                  <p class="text-[11px] text-zinc-400 mt-0.5 leading-relaxed">${isAr
+                    ? 'يسحب أعمالاً غير موجودة مسبقاً في سايرو بحالتها الحقيقية (مستمر/مكتمل/متوقف) مع ترجمة الاسم والوصف للعربية وتوليد كلمات البحث بالعربي والإنجليزي والياباني الرومانجي والمعرّب تلقائياً.'
+                    : 'Fetches brand-new titles from AniList with exact status, Arabic & English titles/synopses, and smart multilingual search aliases.'}</p>
+                </div>
+                ${bulkImpLastBatchIds.length ? `<button type="button" ${bulkImpBusy ? 'disabled' : ''} onclick="undoLastBulkImportBatch()" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-300 text-xs font-extrabold active:scale-95 shrink-0">↩ ${isAr ? `تراجع عن آخر دفعة (${bulkImpLastBatchIds.length})` : `Undo Last (${bulkImpLastBatchIds.length})`}</button>` : ''}
+              </div>
+
+              <!-- Cloud Capacity Meter -->
+              <div class="p-3 rounded-xl bg-[#12141c] border border-white/[0.08] space-y-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span class="font-bold text-zinc-300">☁️ ${isAr ? 'سعة الكتالوج السحابية الآمنة (Firestore):' : 'Safe Cloud Catalog Capacity:'}</span>
+                  <span class="font-latin font-extrabold ${capPct > 85 ? 'text-rose-400' : (capPct > 65 ? 'text-amber-300' : 'text-emerald-400')}">${usedKB} KB / ${capKB} KB (${isAr ? `يتسع لحوالي ~${estRemainingWorks} عمل` : `~${estRemainingWorks} works left`})</span>
+                </div>
+                <div class="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                  <div class="h-full rounded-full transition-all ${capPct > 85 ? 'bg-rose-500' : (capPct > 65 ? 'bg-amber-400' : 'bg-emerald-400')}" style="width:${capPct}%"></div>
+                </div>
+              </div>
+
+              <!-- Media Type Picker -->
+              <div class="space-y-1.5">
+                <label class="text-[11px] font-bold text-zinc-400 block">${isAr ? '1. اختر نوع الأعمال المطلوب سحبها:' : '1. Choose Media Type:'}</label>
+                <div class="flex flex-wrap gap-1.5">
+                  ${[
+                    ['anime', isAr ? '🎬 أنميات' : '🎬 Anime'],
+                    ['manga', isAr ? '🇯🇵 مانجا يابانية' : '🇯🇵 Japanese Manga'],
+                    ['manhwa', isAr ? '🇰🇷 مانهوا كورية' : '🇰🇷 Korean Manhwa'],
+                    ['manga_manhwa', isAr ? '📚 مانجا + مانهوا' : '📚 Manga + Manhwa'],
+                    ['all', isAr ? '🌐 الكل (أنمي + مانجا + مانهوا)' : '🌐 All Mixed']
+                  ].map(([k, lbl]) => `<button type="button" ${bulkImpBusy ? 'disabled' : ''} onclick="setBulkImpOption('media', '${k}')" class="px-3 py-2 rounded-xl text-xs font-extrabold border transition active:scale-95 ${bulkImpMedia === k ? 'accent-bg border-transparent text-white shadow' : 'bg-[#12141c] border-white/10 text-zinc-300 hover:border-white/25'}">${lbl}</button>`).join('')}
+                </div>
+              </div>
+
+              <!-- Count + Sort + Status + Genre -->
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                <div class="space-y-1">
+                  <label class="text-[10px] font-bold text-zinc-400 block">${isAr ? 'العدد في الضغطة' : 'Batch Count'}</label>
+                  <select ${bulkImpBusy ? 'disabled' : ''} onchange="setBulkImpOption('count', this.value)" class="w-full bg-[#12141c] border border-white/12 rounded-xl px-2.5 py-2 font-extrabold text-amber-300 font-latin">
+                    ${[25, 50, 100].map(n => `<option value="${n}"${bulkImpCount === n ? ' selected' : ''}>${n} ${isAr ? 'عمل جديد' : 'new works'}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="space-y-1">
+                  <label class="text-[10px] font-bold text-zinc-400 block">${isAr ? 'ترتيب الاكتشاف' : 'Sort By'}</label>
+                  <select ${bulkImpBusy ? 'disabled' : ''} onchange="setBulkImpOption('sort', this.value)" class="w-full bg-[#12141c] border border-white/12 rounded-xl px-2.5 py-2 font-bold text-white">
+                    <option value="POPULARITY_DESC"${bulkImpSort === 'POPULARITY_DESC' ? ' selected' : ''}>🔥 ${isAr ? 'الأكثر شعبية' : 'Most Popular'}</option>
+                    <option value="SCORE_DESC"${bulkImpSort === 'SCORE_DESC' ? ' selected' : ''}>⭐ ${isAr ? 'الأعلى تقييماً' : 'Top Rated'}</option>
+                    <option value="TRENDING_DESC"${bulkImpSort === 'TRENDING_DESC' ? ' selected' : ''}>📈 ${isAr ? 'الرائج حالياً' : 'Trending Now'}</option>
+                    <option value="START_DATE_DESC"${bulkImpSort === 'START_DATE_DESC' ? ' selected' : ''}>🆕 ${isAr ? 'أحدث الإصدارات' : 'Newest'}</option>
+                  </select>
+                </div>
+                <div class="space-y-1">
+                  <label class="text-[10px] font-bold text-zinc-400 block">${isAr ? 'الحالة' : 'Status'}</label>
+                  <select ${bulkImpBusy ? 'disabled' : ''} onchange="setBulkImpOption('status', this.value)" class="w-full bg-[#12141c] border border-white/12 rounded-xl px-2.5 py-2 font-bold text-white">
+                    <option value="all"${bulkImpStatus === 'all' ? ' selected' : ''}>${t('all')}</option>
+                    <option value="ongoing"${bulkImpStatus === 'ongoing' ? ' selected' : ''}>${t('ongoing')}</option>
+                    <option value="completed"${bulkImpStatus === 'completed' ? ' selected' : ''}>${t('completedStatus')}</option>
+                    <option value="hiatus"${bulkImpStatus === 'hiatus' ? ' selected' : ''}>${t('hiatus')}</option>
+                  </select>
+                </div>
+                <div class="space-y-1">
+                  <label class="text-[10px] font-bold text-zinc-400 block">${isAr ? 'التصنيف' : 'Genre'}</label>
+                  <select ${bulkImpBusy ? 'disabled' : ''} onchange="setBulkImpOption('genre', this.value)" class="w-full bg-[#12141c] border border-white/12 rounded-xl px-2.5 py-2 font-bold text-white">
+                    <option value="all"${bulkImpGenre === 'all' ? ' selected' : ''}>${isAr ? 'كل التصنيفات' : 'All Genres'}</option>
+                    ${Object.keys(GENRE_TO_ANILIST).map(gk => `<option value="${gk}"${bulkImpGenre === gk ? ' selected' : ''}>${escapeHTML(genreLabel(gk))}</option>`).join('')}
+                  </select>
+                </div>
+              </div>
+
+              <!-- Arabic Translation Switch -->
+              <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#12141c] border border-white/[0.08] cursor-pointer">
+                <div class="min-w-0">
+                  <span class="text-xs font-extrabold text-white block">🌐 ${isAr ? 'ترجمة تلقائية للأسماء والأوصاف للعربية + توليد المعرّب والياباني للبحث' : 'Auto-translate Titles & Synopses to Arabic + Phonetic Search'}</span>
+                  <span class="text-[10px] text-zinc-400">${isAr ? 'يستخدم قاموس أسماء عربية شهيرة + ترجمة فورية للأوصاف ويدمج الرومانجي والمعرّب في محرك البحث.' : 'Uses curated Arabic titles + auto-translated synopses + Romaji & phonetic aliases.'}</span>
+                </div>
+                <input type="checkbox" ${bulkImpTranslate ? 'checked' : ''} ${bulkImpBusy ? 'disabled' : ''} onchange="setBulkImpOption('translate', this.checked)" class="w-4 h-4 accent-rose-600 shrink-0" />
+              </label>
+
+              <!-- Live Progress Bar (Visible while importing) -->
+              ${bulkImpBusy ? `
+                <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2 animate-modal-in">
+                  <div class="flex items-center justify-between gap-2 text-xs">
+                    <span id="bulk-imp-progress-txt" class="font-bold text-amber-200 truncate">${escapeHTML(bulkImpProgressText)}</span>
+                    <span id="bulk-imp-progress-pct" class="font-latin font-black text-amber-300 shrink-0">${bulkImpProgressPct}%</span>
+                  </div>
+                  <div class="h-2 rounded-full bg-black/50 overflow-hidden">
+                    <div id="bulk-imp-progress-fill" class="h-full accent-bg rounded-full transition-all duration-200" style="width:${bulkImpProgressPct}%"></div>
+                  </div>
+                  <button type="button" onclick="cancelBulkImport()" class="px-3.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/35 text-rose-200 text-[11px] font-extrabold">⏹️ ${isAr ? 'إيقاف العملية' : 'Cancel'}</button>
+                </div>` : `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                  <button type="button" onclick="runOwnerBulkImport(true)" class="py-3 px-4 rounded-xl accent-bg text-white text-xs sm:text-sm font-extrabold shadow-lg active:scale-[0.98] flex items-center justify-center gap-2">
+                    <span>⚡</span><span>${isAr ? `سحب وإضافة ${bulkImpCount} عمل الآن` : `Import & Add ${bulkImpCount} Works Now`}</span>
+                  </button>
+                  <button type="button" onclick="runOwnerBulkImport(false)" class="py-3 px-4 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/15 text-white text-xs sm:text-sm font-extrabold active:scale-[0.98] flex items-center justify-center gap-2">
+                    <span>👁️</span><span>${isAr ? 'معاينة وفلترة قبل الحفظ' : 'Preview Before Saving'}</span>
+                  </button>
+                </div>`}
+            </div>
+
+            <!-- Interactive Preview List (When user picks Preview Before Saving) -->
+            ${bulkImpPreviewQueue.length ? `
+              <div class="p-4 rounded-2xl bg-[#0a0b0f] border border-emerald-500/30 space-y-3 animate-modal-in">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 class="text-xs sm:text-sm font-extrabold text-emerald-300">✅ ${isAr ? `جاهز للإضافة (${selectedCnt} / ${bulkImpPreviewQueue.length} عمل جديد)` : `Ready to Add (${selectedCnt}/${bulkImpPreviewQueue.length})`}</h4>
+                    <p class="text-[10px] text-zinc-400">${isAr ? 'يمكنك إلغاء تحديد أي عمل لا ترغب بإضافته قبل الاعتماد.' : 'Uncheck any work you wish to exclude before committing.'}</p>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="clearBulkPreviewQueue()" class="px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/15 text-zinc-300 text-xs font-bold">${isAr ? 'إلغاء' : 'Clear'}</button>
+                    <button type="button" onclick="commitBulkImportQueue()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow active:scale-95">☁️ ${isAr ? `اعتماد وحفظ (${selectedCnt})` : `Commit (${selectedCnt})`}</button>
+                  </div>
+                </div>
+                <div class="space-y-2 max-h-80 overflow-y-auto pe-1">
+                  ${bulkImpPreviewQueue.map((item, idx) => {
+                    const w = item.work;
+                    return `
+                      <label class="p-2.5 rounded-xl bg-[#12141c] border ${item.selected ? 'border-emerald-500/30' : 'border-white/[0.06] opacity-50'} flex items-start gap-2.5 cursor-pointer transition">
+                        <input type="checkbox" ${item.selected ? 'checked' : ''} onchange="toggleBulkPreviewItem(${idx})" class="mt-1 w-4 h-4 accent-emerald-500 shrink-0" />
+                        <div class="w-10 h-14 rounded-lg overflow-hidden shrink-0 border border-white/10 bg-[#181b25]">${w.coverUrl ? `<img src="${safeAttrURL(w.coverUrl)}" alt="" class="w-full h-full object-cover" loading="lazy" />` : ''}</div>
+                        <div class="min-w-0 flex-1 space-y-0.5 text-start">
+                          <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="text-xs font-extrabold text-white truncate max-w-[200px]">${escapeHTML(w.title.ar)}</span>
+                            <span class="text-[10px] text-zinc-400 font-latin truncate max-w-[180px]">${escapeHTML(w.title.en)}</span>
+                          </div>
+                          <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
+                            <span class="px-1.5 py-0.5 rounded bg-white/[0.07] text-zinc-300 font-bold">${w.format === 'anime' ? (isAr ? 'أنمي' : 'Anime') : (w.format === 'manhwa' ? (isAr ? 'مانهوا' : 'Manhwa') : (isAr ? 'مانجا' : 'Manga'))}</span>
+                            <span class="font-bold ${statusColorClass(w.status)}">${escapeHTML(statusLabel(w.status))}</span>
+                            <span class="text-amber-400 font-latin font-bold">★ ${w.malScore}</span>
+                            <span class="text-zinc-500 font-latin">${w.year}</span>
+                            <span class="text-zinc-500 truncate">${escapeHTML((w.genres || []).slice(0, 3).map(genreLabel).join(' • '))}</span>
+                          </div>
+                          <p class="text-[11px] text-zinc-400 line-clamp-2 leading-snug">${escapeHTML(w.synopsis.ar)}</p>
+                        </div>
+                      </label>`;
+                  }).join('')}
+                </div>
+              </div>` : ''}
+          </div>`;
       } else if (ownerTab === 'add') {
         tabHTML = `
+          <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="text-amber-200 font-bold">⚡ ${state.lang === 'ar' ? 'تريد إضافة 50 أو 100 عمل تلقائياً بالترجمة العربية بضغطة زر؟' : 'Want to auto-import 50 or 100 works in one click?'}</span>
+            <button type="button" onclick="setOwnerTab('bulk_import')" class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black text-xs font-extrabold active:scale-95">${state.lang === 'ar' ? 'فتح الاستيراد الذكي ⚡' : 'Open Smart Importer ⚡'}</button>
+          </div>
           <div class="p-4 rounded-xl bg-[#0a0b0f] border border-white/[0.08] space-y-2.5">
             <label class="text-xs font-bold text-amber-400 block">${t('fetchLabel')}</label>
             <div class="flex gap-2">
@@ -11322,6 +12351,7 @@
             <button type="button" onclick="setOwnerTab('shelves')" class="px-3 py-2 rounded-xl text-xs font-bold ${ownerTab === 'shelves' ? 'accent-bg text-white' : 'bg-[#0a0b0f] text-zinc-400'}">${t('ownerTabShelves')}</button>
             <button type="button" onclick="setOwnerTab('recs')" class="px-3 py-2 rounded-xl text-xs font-bold ${ownerTab === 'recs' ? 'accent-bg text-white' : 'bg-[#0a0b0f] text-zinc-400'}">${t('ownerTabRecs')} (${(state.recommendations || []).length})</button>
             <button type="button" onclick="setOwnerTab('errors')" class="px-3 py-2 rounded-xl text-xs font-bold ${ownerTab === 'errors' ? 'bg-rose-600 text-white' : 'bg-[#0a0b0f] text-rose-300 border border-rose-500/25'}">🚨 ${state.lang === 'ar' ? 'تنبيهات الأخطاء' : 'Error Monitor'} (${(state.errorLogs || []).length})</button>
+            <button type="button" onclick="setOwnerTab('bulk_import')" class="px-3 py-2 rounded-xl text-xs font-extrabold ${ownerTab === 'bulk_import' ? 'bg-amber-500 text-black shadow' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'}">⚡ ${state.lang === 'ar' ? 'استيراد ذكي' : 'Bulk Import'}</button>
             <button type="button" onclick="setOwnerTab('add')" class="px-3 py-2 rounded-xl text-xs font-bold ${ownerTab === 'add' ? 'accent-bg text-white' : 'bg-[#0a0b0f] text-zinc-400'}">${t('ownerTabAdd')}</button>
             <button type="button" onclick="setOwnerTab('anime_eps')" class="px-3 py-2 rounded-xl text-xs font-bold ${ownerTab === 'anime_eps' ? 'accent-bg text-white' : 'bg-[#0a0b0f] text-zinc-400'}">🎬 ${t('ownerTabAnimeEps')}</button>
             <button type="button" onclick="setOwnerTab('chapters')" class="px-3 py-2 rounded-xl text-xs font-bold ${ownerTab === 'chapters' ? 'accent-bg text-white' : 'bg-[#0a0b0f] text-zinc-400'}">${t('ownerTabCh')} (${allCh.length})</button>
@@ -14401,7 +15431,7 @@
       openGroupPollModal, closeGroupPollModal, togglePollCandidate, launchGroupPoll, voteGroupPoll, closeGroupPoll, toggleGroupPollCollapse, launchWinningPollAnime,
       setSleepTimer, cycleQuickSleepTimer,
       openScheduleModal, closeScheduleModal, setScheduleDayTab, toggleAiringReminder, ownerAddScheduleItem, ownerRemoveScheduleItem,
-      openLeaderboardModal, closeLeaderboardModal, setLeaderboardTab, openGroupTasteModal, closeGroupTasteModal, testOwnerProxyUrl, copyGroupInviteCode, handleForgotPassword, sendAccountVerificationEmail, refreshEmailVerificationStatus, requestDeleteComment, cancelDeleteComment, scrollToCommentNode, resyncOwnerChapter, openDeleteAccountModal, closeDeleteAccountModal, onDeleteAccountInput, confirmDeleteAccount, openWelcomeAuthModal, closeWelcomeAuthModal, toggleModalEmailForm, toggleProfileEmailForm
+      openLeaderboardModal, closeLeaderboardModal, setLeaderboardTab, openGroupTasteModal, closeGroupTasteModal, testOwnerProxyUrl, copyGroupInviteCode, handleForgotPassword, sendAccountVerificationEmail, refreshEmailVerificationStatus, requestDeleteComment, cancelDeleteComment, scrollToCommentNode, resyncOwnerChapter, openDeleteAccountModal, closeDeleteAccountModal, onDeleteAccountInput, confirmDeleteAccount, openWelcomeAuthModal, closeWelcomeAuthModal, toggleModalEmailForm, toggleProfileEmailForm, loadMoreBrowseResults, setBulkImpOption, runOwnerBulkImport, cancelBulkImport, toggleBulkPreviewItem, clearBulkPreviewQueue, commitBulkImportQueue, undoLastBulkImportBatch
     });
 
     // --- UNIVERSAL RIGHT-EDGE SWIPE-BACK GESTURE (Chat, Work Detail, Anime Player, Profiles, Settings) ---
@@ -18681,7 +19711,7 @@ ${squares}`;
       refreshChapterCounts(),
       hydrateOfficialCovers()
     ]).then(([cw]) => {
-      customWorks = cw || [];
+      if (!cloudCatalogLoaded && Array.isArray(cw) && cw.length) customWorks = cw;
       renderCurrentView();
       tryResolvePendingDeepLink();
     }).catch(() => {});
