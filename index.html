@@ -4319,13 +4319,23 @@
       const q = (document.getElementById('instant-search-input').value || '').trim();
       const box = document.getElementById('instant-search-results');
       if (searchModalTab === 'people') {
-        const cleanQ = q.replace(/^@/, '').toLowerCase();
+        const rawQ = q.replace(/^@+/, '').trim();
+        const cleanQ = rawQ.toLowerCase();
+        const qAr = normalizeArabic(rawQ);
+        const qHandle = normalizeUsername(q);
+        if (rawQ.length < 2) {
+          box.innerHTML = `<p class="text-center text-xs text-zinc-400 py-8">${state.lang === 'ar' ? 'اكتب اسم الشخص أو اليوزر نيم (@) للبحث (حرفين على الأقل)...' : 'Type a name or @username to search (at least 2 characters)...'}</p>`;
+          return;
+        }
         const users = Object.values(state.publicUsers || {}).filter(u => {
-          if (!cleanQ) return true;
-          return (u.username || '').toLowerCase().includes(cleanQ) || (u.name || '').toLowerCase().includes(cleanQ);
+          if (!u || !u.uid || isUserBlocked(u.uid)) return false;
+          const handleMatch = qHandle && (u.username || '').toLowerCase().includes(qHandle);
+          const nameArMatch = qAr && normalizeArabic(u.name || '').includes(qAr);
+          const nameRawMatch = cleanQ && (u.name || '').toLowerCase().includes(cleanQ);
+          return Boolean(handleMatch || nameArMatch || nameRawMatch);
         }).slice(0, 20);
         if (!users.length) {
-          box.innerHTML = `<p class="text-center text-xs text-zinc-400 py-8">${state.lang === 'ar' ? 'لم يُعثر على حساب بهذا اليوزر نيم.' : 'No user found with that username.'}</p>`;
+          box.innerHTML = `<p class="text-center text-xs text-zinc-400 py-8">${state.lang === 'ar' ? 'لم يُعثر على حساب مطابق.' : 'No matching user found.'}</p>`;
           return;
         }
         box.innerHTML = users.map(u => `
@@ -12391,15 +12401,39 @@
       const peer = (state.publicUsers || {})[targetUid] || { uid: targetUid, name: 'User' };
       const participants = [me.uid, targetUid].sort();
       const participantNames = { [me.uid]: me.name, [targetUid]: peer.name };
-      if (!state.chats[chatId]) {
-        state.chats[chatId] = { id: chatId, type: 'dm', participants, participantNames, peerName: peer.name, peerUid: targetUid, messages: [], lastReadAt: { [me.uid]: Date.now() }, unreadCounts: { [me.uid]: 0 }, updatedAt: Date.now() };
-        saveState();
+
+      // Clear DM search input & dropdown immediately so it doesn't linger
+      shDmSearchQuery = '';
+      const dmInp = document.getElementById('sh-dm-username-inp');
+      if (dmInp) dmInp.value = '';
+      const dmSug = document.getElementById('sh-dm-suggestions');
+      if (dmSug) { dmSug.classList.add('hidden'); dmSug.innerHTML = ''; }
+
+      const existingChat = state.chats[chatId];
+      if (existingChat) {
+        // Already exists: open instantly with ZERO network wait and WITHOUT touching updatedAt!
+        openSocialHub('dms');
+        openChatRoom('dm', chatId);
+        return;
       }
+
+      // Brand-new conversation: create locally & ensure parent doc exists in Firestore only if missing
+      const now = Date.now();
+      state.chats[chatId] = { id: chatId, type: 'dm', participants, participantNames, peerName: peer.name, peerUid: targetUid, messages: [], lastMessageTs: 0, lastReadAt: { [me.uid]: now }, unreadCounts: { [me.uid]: 0 }, updatedAt: now };
+      saveState();
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
         try {
-          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chats', chatId), {
-            id: chatId, type: 'dm', participants, participantNames, updatedAt: Date.now()
-          }, { merge: true });
+          const chatRef = fb.fsMod.doc(fb.db, 'chats', chatId);
+          const snap = await fb.fsMod.getDoc(chatRef);
+          if (snap.exists()) {
+            const d = snap.data() || {};
+            state.chats[chatId] = Object.assign({}, state.chats[chatId], d, { id: chatId, peerUid: targetUid, peerName: peer.name, messages: state.chats[chatId].messages || [] });
+            saveState();
+          } else {
+            await fb.fsMod.setDoc(chatRef, {
+              id: chatId, type: 'dm', participants, participantNames, lastMessageTs: 0, updatedAt: now
+            });
+          }
         } catch {}
       }
       openSocialHub('dms');
@@ -12407,12 +12441,20 @@
     }
 
     function startDmByUsername() {
-      const raw = document.getElementById('sh-dm-username-inp')?.value || shDmSearchQuery || '';
+      const raw = (document.getElementById('sh-dm-username-inp')?.value || shDmSearchQuery || '').trim();
+      const cleanRaw = raw.replace(/^@+/, '').trim();
       const handle = normalizeUsername(raw);
-      if (!handle) return;
-      const found = Object.values(state.publicUsers || {}).find(u => u && (u.username || '').toLowerCase() === handle);
+      const qAr = normalizeArabic(cleanRaw);
+      if (!cleanRaw && !handle) return;
+      const me = getActiveUser();
+      const candidates = Object.values(state.publicUsers || {}).filter(u => u && u.uid && (!me || u.uid !== me.uid) && !isUserBlocked(u.uid));
+      const found =
+        (handle && candidates.find(u => (u.username || '').toLowerCase() === handle)) ||
+        (qAr && candidates.find(u => normalizeArabic(u.name || '') === qAr)) ||
+        (qAr && candidates.find(u => normalizeArabic(u.name || '').includes(qAr))) ||
+        (handle && candidates.find(u => (u.username || '').toLowerCase().includes(handle)));
       if (!found) {
-        showToast(state.lang === 'ar' ? `لم يُعثر على حساب باليوزر @${handle}` : `User @${handle} not found`, 'danger');
+        showToast(state.lang === 'ar' ? `لم يُعثر على حساب مطابق لـ «${cleanRaw}»` : `User "${cleanRaw}" not found`, 'danger');
         return;
       }
       shDmSearchQuery = '';
@@ -12423,12 +12465,21 @@
       shDmSearchQuery = val;
       const box = document.getElementById('sh-dm-suggestions');
       if (!box) return;
-      const q = normalizeUsername(val);
+      const rawQ = String(val || '').trim().replace(/^@+/, '').trim();
+      const qAr = normalizeArabic(rawQ);
+      const qHandle = normalizeUsername(val);
+      const qLower = rawQ.toLowerCase();
       const me = getActiveUser();
-      if (!q) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+      if (!rawQ && !qHandle) { box.classList.add('hidden'); box.innerHTML = ''; return; }
       const matches = Object.values(state.publicUsers || {})
-        .filter(u => u && u.uid && (!me || u.uid !== me.uid) && !isUserBlocked(u.uid) && ((u.username || '').toLowerCase().includes(q) || (u.name || '').toLowerCase().includes(val.trim().toLowerCase())))
-        .slice(0, 5);
+        .filter(u => {
+          if (!u || !u.uid || (me && u.uid === me.uid) || isUserBlocked(u.uid)) return false;
+          const handleMatch = qHandle && (u.username || '').toLowerCase().includes(qHandle);
+          const nameArMatch = qAr && normalizeArabic(u.name || '').includes(qAr);
+          const nameRawMatch = qLower && (u.name || '').toLowerCase().includes(qLower);
+          return Boolean(handleMatch || nameArMatch || nameRawMatch);
+        })
+        .slice(0, 6);
       if (!matches.length) { box.classList.add('hidden'); box.innerHTML = ''; return; }
       box.classList.remove('hidden');
       box.innerHTML = matches.map(u => `
@@ -13300,7 +13351,11 @@
             const pUid = c.peerUid || (c.participants || []).find(id => !me || id !== me.uid) || '';
             return !isUserBlocked(pUid);
           })
-          .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+          .sort((a, b) => {
+            const aLast = Number(((a.messages && a.messages.length) ? a.messages[a.messages.length - 1].ts : 0) || a.lastMessageTs || a.updatedAt || 0);
+            const bLast = Number(((b.messages && b.messages.length) ? b.messages[b.messages.length - 1].ts : 0) || b.lastMessageTs || b.updatedAt || 0);
+            return bLast - aLast;
+          });
         const followingQuick = (state.following || [])
           .filter(uid => !isUserBlocked(uid))
           .map(uid => (state.publicUsers || {})[uid])
@@ -13365,7 +13420,7 @@
                           <h4 class="text-sm font-extrabold text-white truncate">${escapeHTML(peerName)}</h4>
                           ${isVerifiedFounderUid(peerUid) ? ownerBadgeHTML() : ''}
                         </div>
-                        <span class="text-[10px] ${unread > 0 ? 'accent-text font-extrabold' : 'text-zinc-500'} shrink-0">${timeAgo(c.updatedAt)}</span>
+                        <span class="text-[10px] ${unread > 0 ? 'accent-text font-extrabold' : 'text-zinc-500'} shrink-0">${lastTs ? timeAgo(lastTs) : ''}</span>
                       </div>
                       <div class="flex items-center justify-between gap-2 mt-1">
                         <p class="text-xs ${unread > 0 ? 'text-white font-bold' : 'text-zinc-400'} truncate flex items-center gap-1">
