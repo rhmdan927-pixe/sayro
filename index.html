@@ -2979,10 +2979,6 @@
             <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V6.7H1.2C.4 8.3 0 10.1 0 12s.4 3.7 1.2 5.3l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.7l4 3.1c.9-2.9 3.6-5 6.8-5z"/></svg>
             <span>${isAr ? 'المتابعة عبر Google' : 'Continue with Google'}</span>
           </button>
-          <button type="button" onclick="signInWithProvider('apple')" class="w-full py-3 px-4 rounded-2xl bg-[#000000] hover:bg-zinc-900 border border-white/25 text-white text-sm font-extrabold flex items-center justify-center gap-2.5 active:scale-[0.98] shadow-lg transition">
-            <svg class="w-5 h-5 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>
-            <span>${isAr ? 'المتابعة عبر Apple' : 'Continue with Apple'}</span>
-          </button>
         </div>`;
     }
 
@@ -6332,7 +6328,7 @@
                 </div>
                 <div class="space-y-1">
                   <h2 class="text-xl sm:text-2xl font-extrabold text-white">${isAr ? 'انضم إلى عالم سايرو' : 'Join the SAYRØ Community'}</h2>
-                  <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed max-w-md mx-auto">${isAr ? 'سجّل الدخول بحساب موثّق عبر Google أو Apple في ثوانٍ لفتح جميع مميزات التطبيق ومزامنة بياناتك سحابياً.' : 'Sign in with Google or Apple in seconds to unlock all features and sync across your devices.'}</p>
+                  <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed max-w-md mx-auto">${isAr ? 'سجّل الدخول بحساب موثّق عبر Google أو البريد الإلكتروني في ثوانٍ لفتح جميع مميزات التطبيق ومزامنة بياناتك سحابياً.' : 'Sign in with Google or Email in seconds to unlock all features and sync across your devices.'}</p>
                 </div>
               </div>
 
@@ -6702,14 +6698,10 @@
                     <span class="mx-3 text-[10px] font-bold text-zinc-500">${state.lang === 'ar' ? 'أو الدخول السريع عبر' : 'Or continue with'}</span>
                     <div class="flex-grow border-t border-white/10"></div>
                   </div>
-                  <div class="grid grid-cols-2 gap-2">
-                    <button type="button" onclick="signInWithProvider('google')" class="py-2.5 px-3 rounded-xl bg-white hover:bg-zinc-100 text-zinc-900 text-xs font-extrabold flex items-center justify-center gap-2 active:scale-95 shadow">
+                  <div>
+                    <button type="button" onclick="signInWithProvider('google')" class="w-full py-2.5 px-3 rounded-xl bg-white hover:bg-zinc-100 text-zinc-900 text-xs font-extrabold flex items-center justify-center gap-2 active:scale-95 shadow">
                       <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V6.7H1.2C.4 8.3 0 10.1 0 12s.4 3.7 1.2 5.3l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.7l4 3.1c.9-2.9 3.6-5 6.8-5z"/></svg>
-                      <span>Google</span>
-                    </button>
-                    <button type="button" onclick="signInWithProvider('apple')" class="py-2.5 px-3 rounded-xl bg-[#000000] hover:bg-zinc-900 border border-white/20 text-white text-xs font-extrabold flex items-center justify-center gap-2 active:scale-95 shadow">
-                      <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>
-                      <span>Apple</span>
+                      <span>${state.lang === 'ar' ? 'المتابعة عبر Google' : 'Continue with Google'}</span>
                     </button>
                   </div>
                 </form>`}
@@ -11902,11 +11894,15 @@
       unlockBodyScrollIfNoneOpen();
     }
 
+    let oauthInFlight = false;
+
     async function signInWithProvider(providerName) {
+      if (oauthInFlight) return;
       if (!fb.ready || !fb.auth || !fb.authMod) {
         showToast(state.lang === 'ar' ? 'خدمة Firebase غير جاهزة بعد — حاول بعد لحظة' : 'Firebase Auth not ready yet', 'danger');
         return;
       }
+      oauthInFlight = true;
       try {
         let provider = null;
         if (providerName === 'google') {
@@ -11930,18 +11926,23 @@
           }
           showToast(state.lang === 'ar' ? 'تم تسجيل الدخول بنجاح ✨' : 'Signed in successfully ✨');
         } catch (popErr) {
-          if (popErr?.code === 'auth/popup-blocked' || popErr?.code === 'auth/operation-not-supported-in-this-environment') {
+          const code = popErr?.code || '';
+          if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
             await fb.authMod.signInWithRedirect(fb.auth, provider);
-          } else if (popErr?.code === 'auth/operation-not-allowed') {
+          } else if (code === 'auth/operation-not-allowed') {
             showToast(state.lang === 'ar'
               ? `فعّل تسجيل الدخول عبر ${providerName === 'google' ? 'Google' : 'Apple'} من لوحة Firebase Authentication أولاً.`
               : `Please enable ${providerName} Sign-In in Firebase Console -> Authentication.`, 'danger');
-          } else if (popErr?.code !== 'auth/popup-closed-by-user') {
-            showToast(popErr?.message || 'Sign-in error', 'danger');
+          } else if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+            showToast(formatAuthError(popErr), 'danger');
           }
         }
       } catch (err) {
-        showToast(err?.message || 'Sign-in failed', 'danger');
+        if (err?.code !== 'auth/cancelled-popup-request' && err?.code !== 'auth/popup-closed-by-user') {
+          showToast(formatAuthError(err), 'danger');
+        }
+      } finally {
+        oauthInFlight = false;
       }
     }
 
