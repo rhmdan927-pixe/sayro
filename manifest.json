@@ -1,31 +1,40 @@
 {
-  "name": "SAYRØ",
+  "id": "./",
+  "name": "سايرو / SAYRØ",
   "short_name": "SAYRØ",
-  "description": "سايرو / SAYRØ — الأنمي والمانجا والمانهوا",
-  "start_url": "./",
+  "description": "منصة المانجا والمانهوا والأنمي مع قارئ عمودي سلس، مشغل فيديو داخلي، ومجتمع قراء.",
+  "start_url": "./index.html",
   "scope": "./",
-  "display": "fullscreen",
-  "display_override": [
-    "fullscreen",
-    "standalone"
-  ],
-  "background_color": "#040508",
-  "theme_color": "#040508",
+  "display": "standalone",
   "orientation": "any",
-  "dir": "rtl",
+  "background_color": "#040508",
+  "theme_color": "#0a0b0f",
   "lang": "ar",
+  "dir": "rtl",
   "icons": [
     {
-      "src": "./icon-192.png",
+      "src": "./icon-192.png?v=48",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "./icon-512.png",
+      "src": "./icon-192.png?v=48",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icon-512.png?v=48",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png?v=48",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

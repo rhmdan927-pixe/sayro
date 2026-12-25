@@ -9,10 +9,10 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="SAYRØ" />
-  <link rel="manifest" href="./manifest.json" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
+  <link rel="manifest" href="./manifest.json?v=48" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=48" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=48" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=48" />
   <title>سايرو / SAYRØ — منصة المانجا والمانهوا والأنمي</title>
   <meta name="description" content="سايرو / SAYRØ — منصة عربية وإنجليزية لقراءة المانجا والمانهوا ومشاهدة الأنمي مع قارئ عمودي سلس، مشغل فيديو داخلي، ترجمة ذكية، ومجتمع قراء." />
   <meta name="keywords" content="سايرو, SAYRØ, مانجا, مانهوا, أنمي, قراءة مانجا, ترجمة مانجا, manga, manhwa, anime, webtoon" />
@@ -994,6 +994,22 @@
       top: max(12px, var(--safe-top));
     }
 
+    /* Prevent involuntary iOS Safari auto-zoom on form focus while keeping two-finger pinch-to-zoom enabled */
+    @supports (-webkit-touch-callout: none) {
+      input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+      textarea,
+      select {
+        font-size: 16px !important;
+      }
+    }
+    @media (pointer: coarse) and (max-width: 768px) {
+      input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+      textarea,
+      select {
+        font-size: 16px !important;
+      }
+    }
+
     /* Universal Safeguard: .hidden ALWAYS wins over any custom ID/class display rule */
     .hidden { display: none !important; }
 
@@ -1719,6 +1735,14 @@
         <span id="pwa-update-lbl" class="text-xs font-extrabold text-white truncate">تحديث جديد متوفر لسايرو</span>
       </div>
       <button type="button" id="pwa-update-btn" onclick="applyPwaUpdate()" class="px-3.5 py-1.5 rounded-xl accent-bg text-white text-xs font-extrabold shrink-0 active:scale-95">تحديث الآن</button>
+    </div>
+  </div>
+
+  <!-- ============================ WELCOME AUTH & VERIFIED ACCOUNT GATE MODAL ============================ -->
+  <div id="welcome-auth-modal" role="dialog" aria-modal="true" tabindex="-1" aria-label="تسجيل الدخول / Sign In" class="hidden fixed inset-0 z-[94] flex items-end sm:items-center justify-center sm:p-4 bg-black/84 backdrop-blur-md">
+    <div onclick="closeWelcomeAuthModal(true)" class="absolute inset-0"></div>
+    <div class="relative w-full sm:max-w-md max-h-[92vh] overflow-y-auto overscroll-contain surface-panel rounded-t-3xl sm:rounded-3xl shadow-2xl border-white/15 animate-modal-in z-10">
+      <div id="welcome-auth-modal-body" class="p-5 sm:p-6 space-y-4"></div>
     </div>
   </div>
 
@@ -2503,7 +2527,7 @@
         if (!merged.airingRemindedToday || typeof merged.airingRemindedToday !== 'object') merged.airingRemindedToday = {};
         if (typeof merged.geminiProxyUrl !== 'string' || !merged.geminiProxyUrl.trim()) merged.geminiProxyUrl = 'https://sayro-translator.rhmdan927.workers.dev';
         if ('geminiApiKey' in merged) delete merged.geminiApiKey;
-        if (merged.localUser && merged.localUser.email && String(merged.localUser.uid || '').startsWith('local-')) merged.localUser = null;
+        if (merged.localUser && String(merged.localUser.uid || '').startsWith('local-')) merged.localUser = null;
         if (merged.ownerPinHash === '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4') { merged.ownerPinHash = ''; merged.ownerPinFallback = ''; }
         if (!merged.homeShelves.some(s => s.id === 'anime-top')) {
           merged.homeShelves.splice(Math.min(5, merged.homeShelves.length), 0, { id: 'anime-top', type: 'anime', title: { ar: 'أبرز الأنميات للمشاهدة', en: 'Featured Anime' }, visible: true, pinnedIds: [], excludedIds: [] });
@@ -2683,9 +2707,6 @@
       const customNick = (state.userProfile && state.userProfile.displayName || '').trim();
       if (fb.user && !fb.user.isAnonymous) {
         return { uid: fb.user.uid, name: customNick || fb.user.displayName || fb.user.email?.split('@')[0] || 'User', email: fb.user.email || '' };
-      }
-      if (state.localUser) {
-        return Object.assign({}, state.localUser, { name: customNick || state.localUser.name || 'SAYRØ User' });
       }
       return null;
     }
@@ -2887,8 +2908,207 @@
       return Boolean(em && em === OWNER_EMAIL.toLowerCase() && fb.user && fb.user.emailVerified === true);
     }
 
+    let authStateResolved = false;
+    let welcomeAuthContext = null;
+    let welcomeModalEmailExpanded = false;
+    let profileGuestEmailExpanded = false;
+
     function isAuthenticatedMember() {
       return Boolean(fb.ready && fb.user && !fb.user.isAnonymous);
+    }
+
+    function isVerifiedMember() {
+      if (!isAuthenticatedMember()) return false;
+      if (fb.user.emailVerified === true) return true;
+      const providers = Array.isArray(fb.user.providerData) ? fb.user.providerData : [];
+      return providers.some(p => p && (p.providerId === 'google.com' || p.providerId === 'apple.com'));
+    }
+
+    function requireVerifiedAccount(reasonAr, reasonEn) {
+      if (isVerifiedMember()) return true;
+      openWelcomeAuthModal({
+        isOnboarding: false,
+        reasonAr: reasonAr || 'سجّل الدخول بحساب موثّق للاستفادة من هذه الميزة ومزامنة بياناتك.',
+        reasonEn: reasonEn || 'Sign in with a verified account to use this feature and sync your data.'
+      });
+      return false;
+    }
+
+    function openWelcomeAuthModal(opts = {}) {
+      welcomeAuthContext = opts && typeof opts === 'object' ? opts : {};
+      welcomeModalEmailExpanded = false;
+      const modal = document.getElementById('welcome-auth-modal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      lockBodyScroll();
+      renderWelcomeAuthModal();
+    }
+
+    function closeWelcomeAuthModal(markDismissed = false) {
+      if (markDismissed) {
+        try { sessionStorage.setItem('sayro_welcome_auth_seen', '1'); } catch {}
+      }
+      const modal = document.getElementById('welcome-auth-modal');
+      if (modal && !modal.classList.contains('hidden')) {
+        modal.classList.add('hidden');
+        unlockBodyScrollIfNoneOpen();
+      }
+    }
+
+    function toggleModalEmailForm() {
+      welcomeModalEmailExpanded = !welcomeModalEmailExpanded;
+      renderWelcomeAuthModal();
+      if (welcomeModalEmailExpanded) {
+        setTimeout(() => document.getElementById('wm-auth-email-input')?.focus(), 60);
+      }
+    }
+
+    function toggleProfileEmailForm() {
+      profileGuestEmailExpanded = !profileGuestEmailExpanded;
+      if (currentView === 'profile') renderProfileView();
+      if (profileGuestEmailExpanded) {
+        setTimeout(() => document.getElementById('prof-auth-email-input')?.focus(), 60);
+      }
+    }
+
+    function renderOAuthButtonsHTML() {
+      const isAr = state.lang === 'ar';
+      return `
+        <div class="space-y-2.5">
+          <button type="button" onclick="signInWithProvider('google')" class="w-full py-3 px-4 rounded-2xl bg-white hover:bg-zinc-100 text-zinc-900 text-sm font-extrabold flex items-center justify-center gap-2.5 active:scale-[0.98] shadow-lg transition">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.7-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-3l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.2c-.2-.7-.4-1.4-.4-2.2s.1-1.5.4-2.2V6.7H1.2C.4 8.3 0 10.1 0 12s.4 3.7 1.2 5.3l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.7l4 3.1c.9-2.9 3.6-5 6.8-5z"/></svg>
+            <span>${isAr ? 'المتابعة عبر Google' : 'Continue with Google'}</span>
+          </button>
+          <button type="button" onclick="signInWithProvider('apple')" class="w-full py-3 px-4 rounded-2xl bg-[#000000] hover:bg-zinc-900 border border-white/25 text-white text-sm font-extrabold flex items-center justify-center gap-2.5 active:scale-[0.98] shadow-lg transition">
+            <svg class="w-5 h-5 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/></svg>
+            <span>${isAr ? 'المتابعة عبر Apple' : 'Continue with Apple'}</span>
+          </button>
+        </div>`;
+    }
+
+    function renderEmailAuthFormHTML(prefix) {
+      const isAr = state.lang === 'ar';
+      return `
+        <form onsubmit="handleAuthSubmit(event, 'signin', '${prefix}')" class="space-y-2.5 pt-2 animate-modal-in">
+          <input id="${prefix}-name-input" type="text" placeholder="${escapeHTML(t('displayNamePh'))} (${isAr ? 'للتسجيل الجديد' : 'for new account'})" class="w-full bg-[#0a0b0f] border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-white/30" />
+          <input id="${prefix}-email-input" type="email" required autocomplete="email" placeholder="${escapeHTML(t('emailPh'))}" class="w-full bg-[#0a0b0f] border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 font-latin focus:outline-none focus:border-white/30" />
+          <input id="${prefix}-pass-input" type="password" required minlength="6" autocomplete="current-password" placeholder="${escapeHTML(t('passPh'))}" class="w-full bg-[#0a0b0f] border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 font-latin focus:outline-none focus:border-white/30" />
+          <div class="flex justify-end">
+            <button type="button" onclick="handleForgotPassword(false, '${prefix}')" class="text-[11px] font-bold accent-text hover:underline">${isAr ? 'نسيت كلمة المرور؟' : 'Forgot password?'}</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-0.5">
+            <button type="submit" class="py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-extrabold active:scale-95">${t('loginBtn')}</button>
+            <button type="button" onclick="handleAuthSubmit(event, 'signup', '${prefix}')" class="py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/15 text-white text-xs sm:text-sm font-extrabold active:scale-95">${t('createAccount')}</button>
+          </div>
+        </form>`;
+    }
+
+    function renderWelcomeAuthModal() {
+      const body = document.getElementById('welcome-auth-modal-body');
+      if (!body) return;
+      const isAr = state.lang === 'ar';
+      const ctx = welcomeAuthContext || {};
+      const isSignedInUnverified = isAuthenticatedMember() && !isVerifiedMember();
+
+      if (isSignedInUnverified) {
+        const u = getActiveUser();
+        body.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[11px] font-extrabold">✉️ ${isAr ? 'تأكيد البريد مطلوب' : 'Email Verification Required'}</span>
+            <button type="button" onclick="closeWelcomeAuthModal(true)" aria-label="${isAr ? 'إغلاق' : 'Close'}" class="w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/15 text-zinc-300 hover:text-white flex items-center justify-center text-xs">✕</button>
+          </div>
+          <div class="text-center space-y-2 py-1">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-2xl">✉️</div>
+            <h3 class="text-base sm:text-lg font-extrabold text-white">${isAr ? 'أكّد بريدك الإلكتروني لتفعيل حسابك' : 'Verify Your Email to Unlock SAYRØ'}</h3>
+            ${(ctx.reasonAr || ctx.reasonEn) ? `<p class="text-xs text-amber-200/90 font-semibold leading-relaxed">${escapeHTML(isAr ? ctx.reasonAr : ctx.reasonEn)}</p>` : ''}
+            ${u && u.email ? `<p class="text-xs text-zinc-400 font-latin">${escapeHTML(u.email)}</p>` : ''}
+          </div>
+          <div class="p-3.5 rounded-2xl bg-amber-500/[0.08] border border-amber-500/25 text-[11px] text-amber-100/85 leading-relaxed">
+            ${isAr
+              ? 'افتح رسالة التأكيد المرسلة لبريدك واضغط الرابط (إذا وجدتها في Spam اضغط «ليست رسالة غير مرغوب فيها» أولاً)، ثم ارجع هنا واضغط «تحقّق الآن».'
+              : 'Open the verification email we sent and tap the link (if in Spam, mark "Not Spam" first), then tap Check Now below.'}
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" onclick="sendAccountVerificationEmail()" class="py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs sm:text-sm font-extrabold active:scale-95">✉️ ${isAr ? 'إرسال الرابط' : 'Send Link'}</button>
+            <button type="button" onclick="refreshEmailVerificationStatus()" class="py-2.5 px-3 rounded-xl accent-bg text-white text-xs sm:text-sm font-extrabold active:scale-95">🔄 ${isAr ? 'تحقّق الآن' : 'Check Now'}</button>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.08] text-xs">
+            <button type="button" onclick="closeWelcomeAuthModal(true)" class="text-zinc-400 hover:text-white font-bold">${isAr ? 'متابعة التصفح فقط' : 'Browse only'}</button>
+            <button type="button" onclick="closeWelcomeAuthModal(true);handleSignOut()" class="text-rose-400 hover:text-rose-300 font-bold">${t('signOut')}</button>
+          </div>`;
+        return;
+      }
+
+      const headline = ctx.isOnboarding
+        ? (isAr ? 'مرحباً بك في سايرو' : 'Welcome to SAYRØ')
+        : (isAr ? 'سجّل دخولك بحساب موثّق' : 'Sign In to Continue');
+      const subtitle = (ctx.reasonAr || ctx.reasonEn)
+        ? (isAr ? ctx.reasonAr : ctx.reasonEn)
+        : (isAr
+          ? 'أنشئ حسابك في ثوانٍ لحفظ مكتبتك ومفضلتك، تقييم الأعمال، والانضمام للشات والمشاهدة الجماعية.'
+          : 'Sign in in seconds to save your library & favorites, rate titles, and join chats & Watch Parties.');
+
+      body.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div class="brand-isolated">
+            <span class="font-latin font-bold text-sm tracking-[0.16em] text-zinc-200">SAYR<span class="accent-text">Ø</span></span>
+            <span class="w-px h-3.5 bg-white/15"></span>
+            <span dir="rtl" class="font-display text-xl text-white">سايرو</span>
+          </div>
+          <button type="button" onclick="closeWelcomeAuthModal(true)" aria-label="${isAr ? 'إغلاق' : 'Close'}" class="w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/15 text-zinc-300 hover:text-white flex items-center justify-center text-xs">✕</button>
+        </div>
+
+        <div class="text-center space-y-2 pt-1">
+          <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-[#1b1f2d] to-[#08090e] border border-white/15 flex items-center justify-center shadow-2xl">
+            <svg viewBox="0 0 40 40" class="w-9 h-9" fill="none">
+              <path d="M 10.6 25.4 A 11.2 11.2 0 0 1 25.4 10.6" stroke="#f4f4f5" stroke-width="2.6" stroke-linecap="butt" />
+              <path d="M 29.4 14.6 A 11.2 11.2 0 0 1 14.6 29.4" stroke="#f4f4f5" stroke-width="2.6" stroke-linecap="butt" />
+              <circle cx="20" cy="20" r="7.2" stroke="rgba(255,255,255,0.22)" stroke-width="0.9" stroke-dasharray="22 8" />
+              <path d="M 5.5 34.5 L 18.2 18.6 L 34.5 5.5 L 21.8 21.4 Z" fill="var(--accent-hover)" />
+            </svg>
+          </div>
+          <h3 class="text-lg sm:text-xl font-extrabold text-white">${escapeHTML(headline)}</h3>
+          <p class="text-xs text-zinc-300 leading-relaxed max-w-sm mx-auto">${escapeHTML(subtitle)}</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-[11px]">
+          <div class="p-2.5 rounded-xl bg-[#0a0b0f]/80 border border-white/[0.07] flex items-center gap-2 text-zinc-200 font-bold"><span>📚</span><span class="truncate">${isAr ? 'مكتبة ومفضلة متزامنة' : 'Synced Library'}</span></div>
+          <div class="p-2.5 rounded-xl bg-[#0a0b0f]/80 border border-white/[0.07] flex items-center gap-2 text-zinc-200 font-bold"><span>🎬</span><span class="truncate">${isAr ? 'مشاهدة وقراءة جماعية' : 'Watch Parties'}</span></div>
+          <div class="p-2.5 rounded-xl bg-[#0a0b0f]/80 border border-white/[0.07] flex items-center gap-2 text-zinc-200 font-bold"><span>💬</span><span class="truncate">${isAr ? 'شات ومجموعات وتعليقات' : 'Chat & Comments'}</span></div>
+          <div class="p-2.5 rounded-xl bg-[#0a0b0f]/80 border border-white/[0.07] flex items-center gap-2 text-zinc-200 font-bold"><span>🏆</span><span class="truncate">${isAr ? 'تقييمات ورتب XP' : 'Ratings & XP'}</span></div>
+        </div>
+
+        ${renderOAuthButtonsHTML()}
+
+        <div class="space-y-2">
+          <button type="button" onclick="toggleModalEmailForm()" class="w-full py-2.5 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.10] border border-white/10 text-xs font-bold text-zinc-300 hover:text-white flex items-center justify-center gap-1.5 transition">
+            <span>✉️</span>
+            <span>${welcomeModalEmailExpanded ? (isAr ? 'إخفاء خيار البريد الإلكتروني' : 'Hide email sign-in') : (isAr ? 'أو الدخول / التسجيل بالبريد الإلكتروني' : 'Or sign in / up with Email')}</span>
+          </button>
+          ${welcomeModalEmailExpanded ? renderEmailAuthFormHTML('wm-auth') : ''}
+        </div>
+
+        <div class="pt-1 text-center">
+          <button type="button" onclick="closeWelcomeAuthModal(true)" class="w-full py-2.5 rounded-xl text-xs font-bold text-zinc-400 hover:text-white hover:bg-white/[0.05] transition">
+            ${isAr ? 'المتابعة كزائر (للمشاهدة والقراءة فقط)' : 'Continue as Guest (Watch & Read only)'}
+          </button>
+        </div>`;
+    }
+
+    function maybeShowWelcomeAuthPrompt() {
+      if (!authStateResolved || !sayroSplashDismissed) return;
+      if (isAuthenticatedMember()) return;
+      try {
+        if (sessionStorage.getItem('sayro_welcome_auth_seen') === '1') return;
+      } catch {}
+      // Don't interrupt if user already opened a deep link or another modal
+      const anyBlockingOpen = ALL_OVERLAY_IDS.some(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+      });
+      if (anyBlockingOpen) return;
+      try { sessionStorage.setItem('sayro_welcome_auth_seen', '1'); } catch {}
+      openWelcomeAuthModal({ isOnboarding: true });
     }
 
     function applyCloudCatalogDoc(data) {
@@ -3115,6 +3335,8 @@
 
         authMod.onAuthStateChanged(fb.auth, async (user) => {
           fb.user = user;
+          authStateResolved = true;
+          if (isVerifiedMember()) closeWelcomeAuthModal(false);
           updateAccountHeaderUI();
           if (user && !user.isAnonymous) {
             if (isCloudOwner()) {
@@ -3192,6 +3414,8 @@
             ownerUnlocked = false;
             clearAuthenticatedCloudSubs();
             updateOwnerQuickBadge();
+            if (currentView === 'profile' || currentView === 'library' || currentView === 'lists') renderCurrentView();
+            setTimeout(maybeShowWelcomeAuthPrompt, 260);
           }
         });
       } catch {}
@@ -3396,7 +3620,7 @@
     function renderNavMenus() {
       const dock = document.getElementById('ios-floating-dock');
       if (!dock) return;
-      const libCount = Object.keys(state.library || {}).length;
+      const libCount = isVerifiedMember() ? Object.keys(state.library || {}).length : 0;
       const unreadChatCount = getTotalUnreadMessagesCount();
       const u = getActiveUser();
       const prof = state.userProfile || {};
@@ -3488,7 +3712,7 @@
     // 10. HOME VIEW — HERO CAROUSEL + NETFLIX-STYLE HORIZONTAL SHELVES
     // -----------------------------------------------------------------------
     function mangaCardHTML(manga, isShelf) {
-      const inLib = Boolean(state.library[manga.id]);
+      const inLib = isVerifiedMember() && Boolean(state.library[manga.id]);
       const chCount = manga.realChaptersCount || 0;
       const ratingBadge = manga.sayroCount ? `★ ${manga.sayroAvg}` : `MAL ${manga.malScore}`;
       return `
@@ -3692,7 +3916,7 @@
       if (!heroWorks.length) heroWorks = all.slice(0, 5);
       if (heroIndex >= heroWorks.length) heroIndex = 0;
 
-      const savedIds = Object.keys(state.library || {});
+      const savedIds = isVerifiedMember() ? Object.keys(state.library || {}) : [];
       const savedWorks = savedIds.map(id => all.find(m => m.id === id)).filter(Boolean);
       const histItems = (state.history || []).slice(0, 10).map(h => ({ h, m: all.find(x => x.id === h.mangaId) })).filter(x => x.m);
       const u = getActiveUser();
@@ -3712,19 +3936,23 @@
                   </button>
                   <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
-                      <h2 class="text-sm sm:text-base font-extrabold text-white truncate">${u ? `${t('welcomeBack')}، ${escapeHTML(u.name)}` : t('guestWelcome')}</h2>
+                      <h2 class="text-sm sm:text-base font-extrabold text-white truncate">${u ? `${t('welcomeBack')}، ${escapeHTML(u.name)}` : (state.lang === 'ar' ? 'أهلاً بك في سايرو' : 'Welcome to SAYRØ')}</h2>
                       ${isOwnerUser() ? ownerBadgeHTML() : ''}
-                      <span class="px-2 py-0.5 rounded-md accent-soft-bg accent-text text-[10px] font-bold">${stats.rank.icon} ${stats.rank[state.lang]}</span>
+                      ${isVerifiedMember() ? `<span class="px-2 py-0.5 rounded-md accent-soft-bg accent-text text-[10px] font-bold">${stats.rank.icon} ${stats.rank[state.lang]}</span>` : ''}
                     </div>
                     <p class="text-[11px] text-zinc-400 truncate mt-0.5">
-                      ${(prof.favoriteGenres || []).length
-                        ? `${state.lang === 'ar' ? 'ذوقك:' : 'Your taste:'} ${prof.favoriteGenres.slice(0, 4).map(genreLabel).join(' • ')}`
-                        : t('favGenresHint')}
+                      ${isVerifiedMember()
+                        ? ((prof.favoriteGenres || []).length
+                          ? `${state.lang === 'ar' ? 'ذوقك:' : 'Your taste:'} ${prof.favoriteGenres.slice(0, 4).map(genreLabel).join(' • ')}`
+                          : t('favGenresHint'))
+                        : (state.lang === 'ar' ? 'سجّل الدخول لحفظ مكتبتك ومفضلتك والانضمام للشات والمشاهدة الجماعية' : 'Sign in to save your library, favorites, and join chats & Watch Parties')}
                     </p>
                   </div>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
-                  ${lastHist ? `<button type="button" data-a="${escapeHTML(lastHist.m.id)}" data-b="${escapeHTML(lastHist.h.chapterId)}" onclick="openRealChapter(this.dataset.a, this.dataset.b)" class="px-3 py-1.5 rounded-xl accent-bg text-white text-xs font-bold active:scale-95 truncate max-w-[175px]">▶ ${escapeHTML(loc(lastHist.m.title))} (${lastHist.h.chapterNumber})</button>` : ''}
+                  ${!isVerifiedMember()
+                    ? `<button type="button" onclick="openWelcomeAuthModal({isOnboarding:false})" class="px-3.5 py-2 rounded-xl accent-bg text-white text-xs font-extrabold active:scale-95 shadow">${isAuthenticatedMember() ? (state.lang === 'ar' ? '✉️ تأكيد الحساب' : '✉️ Verify') : (state.lang === 'ar' ? 'تسجيل الدخول' : 'Sign In')}</button>`
+                    : (lastHist ? `<button type="button" data-a="${escapeHTML(lastHist.m.id)}" data-b="${escapeHTML(lastHist.h.chapterId)}" onclick="openRealChapter(this.dataset.a, this.dataset.b)" class="px-3 py-1.5 rounded-xl accent-bg text-white text-xs font-bold active:scale-95 truncate max-w-[175px]">▶ ${escapeHTML(loc(lastHist.m.title))} (${lastHist.h.chapterNumber})</button>` : '')}
                 </div>
               </section>
             </div>
@@ -3806,7 +4034,7 @@
             <div id="hero-track" class="hero-track" style="transform: translateX(${heroTransform}%);">
               ${heroWorks.map(m => {
                 const bgUrl = sanitizeURL(m.bannerUrl || m.coverUrl);
-                const inLib = Boolean(state.library[m.id]);
+                const inLib = isVerifiedMember() && Boolean(state.library[m.id]);
                 return `
                   <div class="hero-slide py-6 px-4 sm:py-9 sm:px-14 pb-12 sm:pb-12 flex items-center">
                     <img data-banner-id="${escapeHTML(m.id)}" src="${escapeHTML(bgUrl)}" alt="" style="${bgUrl ? '' : 'display:none'}" class="absolute inset-0 w-full h-full object-cover opacity-30 scale-105 blur-[10px] brightness-50 pointer-events-none" />
@@ -3935,7 +4163,7 @@
           <div id="hero-track" class="hero-track" style="transform: translateX(${heroTransform}%);">
             ${spotlight.map(a => {
               const bgUrl = sanitizeURL(a.bannerUrl || a.coverUrl);
-              const inLib = Boolean(state.library[a.id]);
+              const inLib = isVerifiedMember() && Boolean(state.library[a.id]);
               const eps = (state.animeEpisodes && state.animeEpisodes[a.id]) || [];
               return `
                 <div class="hero-slide py-6 px-4 sm:py-9 sm:px-14 pb-12 sm:pb-12 flex items-center">
@@ -4074,6 +4302,7 @@
     }
 
     function toggleLibraryQuick(id) {
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لإضافة الأعمال إلى مكتبتك ومفضلتك.', 'Sign in with a verified account to add works to your library and favorites.')) return;
       if (state.library[id]) delete state.library[id];
       else state.library[id] = { status: 'reading', addedAt: Date.now() };
       saveState(); syncUserCloudProfile(); syncPublicUserRecord(); renderNavMenus();
@@ -4177,10 +4406,33 @@
     }
 
     function renderLibraryView() {
+      const isAr = state.lang === 'ar';
+      if (!isVerifiedMember()) {
+        const isUnverified = isAuthenticatedMember();
+        document.getElementById('app-content').innerHTML = `
+          <div class="max-w-lg mx-auto py-8 sm:py-14">
+            <div class="surface-panel rounded-3xl p-6 sm:p-8 text-center space-y-5 shadow-2xl">
+              <div class="w-16 h-16 mx-auto rounded-2xl accent-soft-bg border border-white/15 flex items-center justify-center text-3xl">📚</div>
+              <div class="space-y-2">
+                <h1 class="text-xl sm:text-2xl font-extrabold text-white">${t('myLibrary')}</h1>
+                <p class="text-xs sm:text-sm text-zinc-300 leading-relaxed">${isUnverified
+                  ? (isAr ? 'أكّد بريدك الإلكتروني أولاً لفتح مكتبتك ومفضلتك وحفظ الفصول أوفلاين ومزامنتها سحابياً.' : 'Verify your email first to unlock your library, favorites, and offline chapters.')
+                  : (isAr ? 'سجّل الدخول بحساب موثّق لإضافة أعمالك المفضلة، تتبّع قراءتك ومشاهدتك، وحفظ الفصول أوفلاين عبر جميع أجهزتك.' : 'Sign in with a verified account to save favorites, track reading & watching, and sync across all your devices.')}</p>
+              </div>
+              ${isUnverified ? `
+                <div class="grid grid-cols-2 gap-2.5">
+                  <button type="button" onclick="sendAccountVerificationEmail()" class="py-3 px-4 rounded-2xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs sm:text-sm font-extrabold active:scale-95">✉️ ${isAr ? 'إرسال رابط التأكيد' : 'Send Verification'}</button>
+                  <button type="button" onclick="refreshEmailVerificationStatus()" class="py-3 px-4 rounded-2xl accent-bg text-white text-xs sm:text-sm font-extrabold active:scale-95">🔄 ${isAr ? 'تحقّق الآن' : 'Check Now'}</button>
+                </div>` : `
+                ${renderOAuthButtonsHTML()}
+                <button type="button" onclick="openWelcomeAuthModal({isOnboarding:false,reasonAr:'سجّل الدخول لحفظ مكتبتك ومفضلتك ومزامنتها.',reasonEn:'Sign in to save and sync your library.'})" class="w-full py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-bold text-zinc-300 hover:text-white transition">✉️ ${isAr ? 'أو الدخول بالبريد الإلكتروني' : 'Or sign in with Email'}</button>`}
+            </div>
+          </div>`;
+        return;
+      }
       const all = getAllManga();
       const offList = Object.values(state.offlineChapters || {}).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
       const offCount = offList.length;
-      const isAr = state.lang === 'ar';
       const map = {
         all: t('all'), reading: t('reading'), plan: t('plan'), completed: t('completed'), favorite: t('favorite'),
         offline: `${isAr ? '⬇️ أوفلاين' : '⬇️ Offline'} (${offCount})`
@@ -4264,6 +4516,10 @@
     function clearHistory() { state.history = []; saveState(); renderHistoryView(); }
 
     function renderListsView() {
+      if (!isVerifiedMember()) {
+        renderLibraryView();
+        return;
+      }
       const all = getAllManga();
       document.getElementById('app-content').innerHTML = `
         <div class="space-y-6">
@@ -4288,6 +4544,7 @@
         </div>`;
     }
     function createCustomList() {
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لإنشاء قوائمك المخصصة.', 'Sign in with a verified account to create custom lists.')) return;
       const el = document.getElementById('new-list-name');
       const name = el ? el.value.trim() : '';
       if (!name) return;
@@ -4295,6 +4552,7 @@
       saveState(); syncUserCloudProfile(); renderListsView();
     }
     function deleteCustomList(id) {
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لإدارة قوائمك.', 'Sign in with a verified account to manage lists.')) return;
       state.customLists = state.customLists.filter(l => l.id !== id);
       saveState(); syncUserCloudProfile(); renderListsView();
     }
@@ -4390,7 +4648,7 @@
     ];
     const ALL_OVERLAY_IDS = STANDALONE_SCREEN_IDS.concat([
       'follow-list-modal', 'share-work-modal', 'taste-card-modal',
-      'pwa-install-modal', 'owner-modal', 'quick-upload-modal', 'watch-party-picker-modal', 'daily-guess-modal', 'read-along-picker-modal', 'group-poll-modal', 'group-taste-modal', 'schedule-modal', 'leaderboard-modal', 'delete-account-modal'
+      'pwa-install-modal', 'owner-modal', 'quick-upload-modal', 'watch-party-picker-modal', 'daily-guess-modal', 'read-along-picker-modal', 'group-poll-modal', 'group-taste-modal', 'schedule-modal', 'leaderboard-modal', 'welcome-auth-modal', 'delete-account-modal'
     ]);
 
     function syncFloatingDockVisibility() {
@@ -4503,7 +4761,11 @@
       detailChTab = tab;
       updateDetailChaptersBox(currentDetailId);
     }
-    function setLibraryStatus(mangaId, status) {
+    function setLibraryStatus(mangaId, status, selectEl = null) {
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لحفظ الأعمال في المكتبة والمفضلة.', 'Sign in with a verified account to save works to your library and favorites.')) {
+        if (selectEl) selectEl.value = '';
+        return;
+      }
       if (!status) delete state.library[mangaId];
       else state.library[mangaId] = { status, addedAt: Date.now() };
       saveState(); syncUserCloudProfile(); syncPublicUserRecord(); renderNavMenus();
@@ -4539,10 +4801,7 @@
     async function rateWorkSayro(mangaId, score) {
       const cleanScore = Math.max(1, Math.min(10, Math.round(Number(score) || 0)));
       if (!cleanScore) return;
-      if (!fb.user || fb.user.isAnonymous) {
-        showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً ليُحفظ تقييمك ويظهر للمجتمع' : 'Sign in first to save your SAYRØ rating', 'danger');
-        return;
-      }
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لتقييم الأعمال وحفظ تقييمك للمجتمع.', 'Sign in with a verified account to rate works.')) return;
       const prev = state.sayroRatings[mangaId] ? Object.assign({}, state.sayroRatings[mangaId]) : { sum: 0, count: 0, userScore: null, votes: {} };
       const nextVotes = Object.assign({}, prev.votes || {}, { [fb.user.uid]: cleanScore });
       recomputeRatingFromVotes(mangaId, nextVotes);
@@ -4598,10 +4857,7 @@
     }
 
     function submitRecommendation(mangaId) {
-      if (!isAuthenticatedMember()) {
-        showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً لإضافة ترشيح للمجتمع' : 'Sign in first to post a recommendation', 'danger');
-        return;
-      }
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لإضافة ترشيح للمجتمع.', 'Sign in with a verified account to post recommendations.')) return;
       const targetId = document.getElementById('rec-target-select')?.value;
       const reason = document.getElementById('rec-reason-input')?.value.trim();
       if (!targetId || !reason) return;
@@ -4646,10 +4902,7 @@
     }
 
     async function upvoteRec(recId) {
-      if (!isAuthenticatedMember()) {
-        showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً للإعجاب بالترشيحات' : 'Sign in first to like recommendations', 'danger');
-        return;
-      }
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق للتفاعل مع الترشيحات.', 'Sign in with a verified account to like recommendations.')) return;
       if (inFlightRecVotes.has(recId)) return;
       const r = (state.recommendations || []).find(x => x.id === recId);
       if (!r) return;
@@ -4833,10 +5086,7 @@
       const sp = document.getElementById(spoilerId);
       const text = (inp ? inp.value.trim() : '').slice(0, 1000);
       if (!text) return;
-      if (!isAuthenticatedMember()) {
-        showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً لنشر تعليقك مع المجتمع' : 'Sign in first to post comments', 'danger');
-        return;
-      }
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لنشر تعليقاتك مع المجتمع.', 'Sign in with a verified account to post comments.')) return;
       if (Date.now() - lastCommentPostedAt < 400) return;
       lastCommentPostedAt = Date.now();
       const u = getActiveUser();
@@ -4973,10 +5223,7 @@
     const inFlightCommentLikes = new Set();
 
     async function toggleCommentLike(scope, targetId, cid, replyId) {
-      if (!isAuthenticatedMember()) {
-        showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً للتفاعل مع التعليقات' : 'Sign in first to like comments', 'danger');
-        return;
-      }
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق للتفاعل مع التعليقات.', 'Sign in with a verified account to like comments.')) return;
       const likeKey = replyId ? `${cid}__${replyId}` : cid;
       if (inFlightCommentLikes.has(likeKey)) return;
       const bucket = getCommentBucket(scope, targetId);
@@ -5061,10 +5308,7 @@
     }
 
     function toggleReplyForm(scope, targetId, cid, parentReplyId = '') {
-      if (!isAuthenticatedMember()) {
-        showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً للرد على التعليقات' : 'Sign in first to reply', 'danger');
-        return;
-      }
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق للرد على التعليقات.', 'Sign in with a verified account to reply.')) return;
       const pid = parentReplyId ? String(parentReplyId) : '';
       const key = `${scope}:${targetId}:${cid}:${pid}`;
       activeReplyTarget = (activeReplyTarget === key) ? null : key;
@@ -5083,10 +5327,7 @@
       const sp = document.getElementById(spoilerId);
       const text = (inp ? inp.value.trim() : '').slice(0, 800);
       if (!text) return;
-      if (!isAuthenticatedMember()) {
-        showToast(state.lang === 'ar' ? 'سجّل دخولك أولاً للرد على التعليقات' : 'Sign in first to reply', 'danger');
-        return;
-      }
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق للرد على التعليقات.', 'Sign in with a verified account to reply.')) return;
       if (inFlightReplyOps.has(cid)) return;
       const bucket = getCommentBucket(scope, targetId);
       const c = bucket.find(x => x.id === cid);
@@ -5656,7 +5897,7 @@
 
     async function renderDetailModal(m) {
       const dLang = detailLangOverride || state.lang;
-      const libEntry = state.library[m.id];
+      const libEntry = isVerifiedMember() ? state.library[m.id] : null;
       const isAnime = m.format === 'anime';
       const allCh = isAnime ? [] : await idbGetChaptersByManga(m.id);
       const animeEps = isAnime ? ((state.animeEpisodes && state.animeEpisodes[m.id]) || []).slice().sort((a, b) => Number(a.number) - Number(b.number)) : [];
@@ -5707,7 +5948,7 @@
                 <div class="flex flex-wrap items-center gap-2 pt-1" dir="${state.lang === 'ar' ? 'rtl' : 'ltr'}">
                   ${isAnime && animeEps.length ? `<button type="button" data-a="${escapeHTML(m.id)}" data-b="${escapeHTML(animeEps[0].id)}" onclick="openAnimePlayer(this.dataset.a, this.dataset.b)" class="px-5 py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold active:scale-95">▶ ${t('watch')} (${t('episode')} ${animeEps[0].number})</button>` : ''}
                   ${!isAnime && allCh.length ? `<button type="button" data-a="${escapeHTML(m.id)}" data-b="${escapeHTML(allCh[0].id)}" onclick="openRealChapter(this.dataset.a, this.dataset.b)" class="px-5 py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold active:scale-95">${t('read')} (${t('chapter')} ${allCh[0].number})</button>` : ''}
-                  <select data-work-id="${escapeHTML(m.id)}" onchange="setLibraryStatus(this.dataset.workId, this.value)" class="bg-[#0a0b0f] border border-white/15 rounded-xl px-3 py-2.5 text-xs font-bold text-white">
+                  <select data-work-id="${escapeHTML(m.id)}" onchange="setLibraryStatus(this.dataset.workId, this.value, this)" class="bg-[#0a0b0f] border border-white/15 rounded-xl px-3 py-2.5 text-xs font-bold text-white">
                     <option value=""${!libEntry ? ' selected' : ''}>${t('addLibrary')}</option>
                     <option value="reading"${libEntry?.status === 'reading' ? ' selected' : ''}>${t('reading')}</option>
                     <option value="plan"${libEntry?.status === 'plan' ? ' selected' : ''}>${t('plan')}</option>
@@ -5747,6 +5988,7 @@
     }
 
     function openListPicker(mangaId) {
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لإضافة الأعمال إلى قوائمك المخصصة.', 'Sign in with a verified account to manage custom lists.')) return;
       document.getElementById('list-picker-modal').classList.remove('hidden');
       document.getElementById('list-picker-body').innerHTML = `
         <div class="flex items-center justify-between mb-4"><h3 class="text-sm font-bold text-white">${t('customLists')}</h3><button type="button" aria-label="إغلاق / Close" onclick="closeListPicker()" class="text-zinc-400 hover:text-white">✕</button></div>
@@ -5757,6 +5999,7 @@
     }
     function closeListPicker() { document.getElementById('list-picker-modal').classList.add('hidden'); }
     function toggleInCustomList(listId, mangaId) {
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لتعديل قوائمك المخصصة.', 'Sign in with a verified account to edit custom lists.')) return;
       const l = state.customLists.find(x => x.id === listId);
       if (!l) return;
       if (l.items.includes(mangaId)) l.items = l.items.filter(id => id !== mangaId);
@@ -5890,6 +6133,7 @@
     }
 
     function toggleFavGenre(key) {
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لتخصيص تصنيفاتك المفضلة.', 'Sign in with a verified account to customize favorite genres.')) return;
       if (!state.userProfile) state.userProfile = structuredClone(defaultState.userProfile);
       const list = state.userProfile.favoriteGenres || [];
       if (list.includes(key)) state.userProfile.favoriteGenres = list.filter(x => x !== key);
@@ -5977,6 +6221,7 @@
     }
 
     async function saveDisplayNameQuick() {
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لتعديل اسمك المستعار.', 'Sign in with a verified account to update your display name.')) return;
       const inp = document.getElementById('prof-name-inp');
       const nameVal = (inp ? inp.value : '').trim();
       if (!nameVal || nameVal.length < 2 || nameVal.length > 32) {
@@ -5988,8 +6233,6 @@
       if (fb.ready && fb.user && !fb.user.isAnonymous && fb.authMod && fb.authMod.updateProfile) {
         try { await fb.authMod.updateProfile(fb.user, { displayName: nameVal }); } catch {}
       }
-      if (state.localUser) state.localUser.name = nameVal;
-      else if (!fb.user || fb.user.isAnonymous) state.localUser = { uid: 'local-guest-' + Date.now(), name: nameVal, email: '' };
       saveState();
       await syncPublicUserRecord();
       await syncUserCloudProfile();
@@ -6027,6 +6270,7 @@
 
     async function saveProfileDetails(e) {
       if (e && e.preventDefault) e.preventDefault();
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لحفظ تعديلات ملفك الشخصي.', 'Sign in with a verified account to save profile settings.')) return;
       const nameVal = (document.getElementById('prof-name-inp')?.value || '').trim();
       const bioVal = (document.getElementById('prof-bio-inp')?.value || '').trim().slice(0, 200);
       const modeVal = document.getElementById('prof-reader-mode')?.value || 'vertical';
@@ -6045,8 +6289,6 @@
         if (fb.ready && fb.user && !fb.user.isAnonymous && fb.authMod && fb.authMod.updateProfile) {
           try { await fb.authMod.updateProfile(fb.user, { displayName: nameVal }); } catch {}
         }
-        if (state.localUser) state.localUser.name = nameVal;
-        else if (!fb.user || fb.user.isAnonymous) state.localUser = { uid: 'local-guest-' + Date.now(), name: nameVal, email: '' };
       }
       saveState();
       await syncUserCloudProfile();
@@ -6057,6 +6299,125 @@
     }
 
     function renderProfileView() {
+      const isAr = state.lang === 'ar';
+      if (!isAuthenticatedMember()) {
+        const themeMeta = [
+          { k: 'crimson', hex: '#e11d48', ar: 'قرمزي', en: 'Crimson' },
+          { k: 'violet', hex: '#8b5cf6', ar: 'بنفسجي', en: 'Violet' },
+          { k: 'amber', hex: '#f59e0b', ar: 'ذهبي', en: 'Amber' },
+          { k: 'emerald', hex: '#10b981', ar: 'زمردي', en: 'Emerald' },
+          { k: 'cyan', hex: '#06b6d4', ar: 'سماوي', en: 'Cyan' }
+        ];
+        document.getElementById('app-content').innerHTML = `
+          <div class="max-w-xl mx-auto space-y-5 pb-6">
+            <!-- Top Clean Bar -->
+            <div class="flex items-center justify-between gap-2">
+              <h1 class="text-lg sm:text-xl font-extrabold text-white">${t('accountTitle')}</h1>
+              <button type="button" onclick="openProfileSettingsMenu()" aria-label="${isAr ? 'الإعدادات والأدوات' : 'Settings & Tools'}" class="px-3 py-2 rounded-xl surface-panel hover:border-white/25 text-xs font-bold text-zinc-200 flex items-center gap-1.5 active:scale-95 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg>
+                <span>${isAr ? 'الأدوات' : 'Tools'}</span>
+              </button>
+            </div>
+
+            <!-- Hero Auth Card (Above the Fold — Zero Clutter!) -->
+            <section class="surface-panel rounded-3xl p-5 sm:p-7 space-y-5 shadow-2xl border-white/12">
+              <div class="text-center space-y-2.5">
+                <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-[#1b1f2d] to-[#08090e] border border-white/15 flex items-center justify-center shadow-2xl">
+                  <svg viewBox="0 0 40 40" class="w-10 h-10" fill="none">
+                    <path d="M 10.6 25.4 A 11.2 11.2 0 0 1 25.4 10.6" stroke="#f4f4f5" stroke-width="2.6" stroke-linecap="butt" />
+                    <path d="M 29.4 14.6 A 11.2 11.2 0 0 1 14.6 29.4" stroke="#f4f4f5" stroke-width="2.6" stroke-linecap="butt" />
+                    <circle cx="20" cy="20" r="7.2" stroke="rgba(255,255,255,0.22)" stroke-width="0.9" stroke-dasharray="22 8" />
+                    <path d="M 5.5 34.5 L 18.2 18.6 L 34.5 5.5 L 21.8 21.4 Z" fill="var(--accent-hover)" />
+                  </svg>
+                </div>
+                <div class="space-y-1">
+                  <h2 class="text-xl sm:text-2xl font-extrabold text-white">${isAr ? 'انضم إلى عالم سايرو' : 'Join the SAYRØ Community'}</h2>
+                  <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed max-w-md mx-auto">${isAr ? 'سجّل الدخول بحساب موثّق عبر Google أو Apple في ثوانٍ لفتح جميع مميزات التطبيق ومزامنة بياناتك سحابياً.' : 'Sign in with Google or Apple in seconds to unlock all features and sync across your devices.'}</p>
+                </div>
+              </div>
+
+              ${renderOAuthButtonsHTML()}
+
+              <div class="space-y-2 pt-1">
+                <button type="button" onclick="toggleProfileEmailForm()" class="w-full py-2.5 px-3 rounded-xl bg-white/[0.05] hover:bg-white/[0.10] border border-white/10 text-xs font-bold text-zinc-300 hover:text-white flex items-center justify-center gap-1.5 transition">
+                  <span>✉️</span>
+                  <span>${profileGuestEmailExpanded ? (isAr ? 'إخفاء الدخول بالبريد الإلكتروني' : 'Hide Email Sign-In') : (isAr ? 'أو الدخول / إنشاء حساب بالبريد الإلكتروني' : 'Or Sign In / Up with Email')}</span>
+                </button>
+                ${profileGuestEmailExpanded ? renderEmailAuthFormHTML('prof-auth') : ''}
+              </div>
+            </section>
+
+            <!-- 4 Clear Account Benefits -->
+            <section class="grid grid-cols-2 gap-2.5">
+              <div class="surface-panel rounded-2xl p-3.5 space-y-1">
+                <span class="text-lg">📚</span>
+                <h3 class="text-xs font-extrabold text-white">${isAr ? 'مكتبة ومفضلة سحابية' : 'Cloud Library'}</h3>
+                <p class="text-[11px] text-zinc-400 leading-snug">${isAr ? 'احفظ أعمالك وقوائمك وفصولك أوفلاين بدون ضياع' : 'Save favorites, custom lists & offline chapters'}</p>
+              </div>
+              <div class="surface-panel rounded-2xl p-3.5 space-y-1">
+                <span class="text-lg">🎬</span>
+                <h3 class="text-xs font-extrabold text-white">${isAr ? 'مشاهدة وقراءة جماعية' : 'Watch & Read Parties'}</h3>
+                <p class="text-[11px] text-zinc-400 leading-snug">${isAr ? 'أنشئ مجموعات وشاهد الأنمي والمانجا مع أصدقائك لحظياً' : 'Create groups and watch or read live with friends'}</p>
+              </div>
+              <div class="surface-panel rounded-2xl p-3.5 space-y-1">
+                <span class="text-lg">💬</span>
+                <h3 class="text-xs font-extrabold text-white">${isAr ? 'شات وتعليقات وتقييمات' : 'Chat & Community'}</h3>
+                <p class="text-[11px] text-zinc-400 leading-snug">${isAr ? 'راسل الأعضاء، شارك رأيك، وقيّم أعمالك المفضلة' : 'Message members, comment, and rate your favorites'}</p>
+              </div>
+              <div class="surface-panel rounded-2xl p-3.5 space-y-1">
+                <span class="text-lg">🏆</span>
+                <h3 class="text-xs font-extrabold text-white">${isAr ? 'ملف شخصي ورتب XP' : 'Custom Profile & XP'}</h3>
+                <p class="text-[11px] text-zinc-400 leading-snug">${isAr ? 'احجز يوزر @ فريد، خصّص خلفيتك، وشارك بطاقة ذوقك' : 'Claim your @username, customize themes & Taste Card'}</p>
+              </div>
+            </section>
+
+            <!-- Compact Guest Appearance Strip (Language & Theme) -->
+            <section class="surface-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-zinc-400">${isAr ? 'اللون:' : 'Theme:'}</span>
+                ${themeMeta.map(tm => `<button type="button" onclick="setSiteTheme('${tm.k}')" title="${escapeHTML(isAr ? tm.ar : tm.en)}" class="w-6 h-6 rounded-full ring-2 transition active:scale-90 ${state.theme === tm.k ? 'ring-white scale-110' : 'ring-transparent opacity-75 hover:opacity-100'}" style="background:${tm.hex}"></button>`).join('')}
+              </div>
+              <button type="button" onclick="toggleSiteLang()" class="px-3.5 py-1.5 rounded-xl bg-white/[0.07] hover:bg-white/15 border border-white/10 text-xs font-extrabold text-white active:scale-95">🌐 ${isAr ? 'English' : 'العربية'}</button>
+            </section>
+          </div>`;
+        return;
+      }
+
+      if (!isVerifiedMember()) {
+        const uUnv = getActiveUser();
+        document.getElementById('app-content').innerHTML = `
+          <div class="max-w-lg mx-auto space-y-4 py-6">
+            <section class="surface-panel rounded-3xl p-6 space-y-4 border-amber-500/30 shadow-2xl">
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[11px] font-extrabold">⚠️ ${isAr ? 'بريد غير موثّق' : 'Email Unverified'}</span>
+                <button type="button" onclick="openProfileSettingsMenu()" class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/15 border border-white/10 text-xs font-bold text-zinc-200">${isAr ? 'الأدوات' : 'Tools'}</button>
+              </div>
+              <div class="text-center space-y-2 py-2">
+                <div class="w-16 h-16 mx-auto rounded-2xl bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-3xl">✉️</div>
+                <h2 class="text-xl font-extrabold text-white">${escapeHTML((uUnv && uUnv.name) || 'SAYRØ')}</h2>
+                ${uUnv && uUnv.email ? `<p class="text-xs text-zinc-400 font-latin">${escapeHTML(uUnv.email)}</p>` : ''}
+                <p class="text-xs sm:text-sm text-amber-100/90 leading-relaxed pt-1">${isAr
+                  ? 'أكّد بريدك الإلكتروني لتفعيل حسابك وفتح المكتبة والمفضلة والشات والمجموعات وتخصيص ملفك الشخصي بالكامل.'
+                  : 'Verify your email address to activate your account and unlock your library, favorites, chats, groups, and full profile customization.'}</p>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-[#0a0b0f] border border-white/[0.08] text-[11px] text-zinc-300 leading-relaxed">
+                ${isAr
+                  ? 'اضغط «إرسال رابط التأكيد» ثم افتح بريدك واضغط الرابط (إذا وصل في Spam اضغط «ليست رسالة غير مرغوب فيها» ليصبح الرابط قابلاً للضغط)، ثم عد هنا واضغط «تحقّق الآن».'
+                  : 'Tap Send Verification Link, open the email (if in Spam, mark "Not Spam" first), click the link, then return and tap Check Now.'}
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" onclick="sendAccountVerificationEmail()" class="py-3 px-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs sm:text-sm font-extrabold active:scale-95">✉️ ${isAr ? 'إرسال رابط التأكيد' : 'Send Link'}</button>
+                <button type="button" onclick="refreshEmailVerificationStatus()" class="py-3 px-3 rounded-2xl accent-bg text-white text-xs sm:text-sm font-extrabold active:scale-95">🔄 ${isAr ? 'تحقّق الآن' : 'Check Now'}</button>
+              </div>
+              <div class="pt-3 border-t border-white/[0.08] flex items-center justify-between gap-2">
+                <button type="button" onclick="handleSignOut()" class="px-4 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-bold">${t('signOut')}</button>
+                <button type="button" onclick="openDeleteAccountModal()" class="px-3 py-2 rounded-xl text-rose-400/85 hover:text-rose-300 text-[11px] font-bold">🗑️ ${isAr ? 'حذف الحساب' : 'Delete Account'}</button>
+              </div>
+            </section>
+          </div>`;
+        return;
+      }
+
       const u = getActiveUser();
       const prof = state.userProfile || {};
       const stats = getUserStats();
@@ -6454,6 +6815,10 @@
     }
 
     function openAccountModal() {
+      if (!isVerifiedMember()) {
+        openWelcomeAuthModal({ isOnboarding: false });
+        return;
+      }
       switchView('profile');
       setProfileTab('account');
     }
@@ -6533,9 +6898,14 @@
         if (fb.auth.currentUser) fb.user = fb.auth.currentUser;
         await fb.user.getIdToken(true);
         updateAccountHeaderUI();
-        if (currentView === 'profile') renderProfileView();
+        if (isVerifiedMember()) closeWelcomeAuthModal(false);
+        renderCurrentView();
+        if (currentDetailId && !document.getElementById('detail-modal')?.classList.contains('hidden')) {
+          const curM = getAllManga().find(x => x.id === currentDetailId);
+          if (curM) renderDetailModal(curM);
+        }
         if (fb.user.emailVerified) {
-          showToast(isAr ? 'تم توثيق بريدك الإلكتروني بنجاح! ✓' : 'Email verified successfully! ✓');
+          showToast(isAr ? 'تم توثيق بريدك الإلكتروني بنجاح! جميع المميزات مفتوحة الآن ✓' : 'Email verified! All features are now unlocked ✓');
         } else {
           showToast(isAr ? 'لم يتم التأكيد بعد — افتح الرابط المرسل لبريدك ثم اضغط تحقّق الآن' : 'Not verified yet — click the link in your email first', 'danger');
         }
@@ -6544,7 +6914,7 @@
       }
     }
 
-    async function handleForgotPassword(useCurrentUserEmail = false) {
+    async function handleForgotPassword(useCurrentUserEmail = false, prefix = 'auth') {
       const isAr = state.lang === 'ar';
       if (!fb.ready || !fb.auth || !fb.authMod) {
         showToast(isAr ? 'خدمة الحسابات غير متاحة حالياً — تحقق من الإنترنت وحاول مجدداً' : 'Account service is currently unavailable — check your connection', 'danger');
@@ -6554,7 +6924,7 @@
       if (useCurrentUserEmail && fb.user && fb.user.email) {
         email = fb.user.email.trim();
       } else {
-        const inp = document.getElementById('auth-email-input');
+        const inp = document.getElementById(`${prefix}-email-input`) || document.getElementById('auth-email-input');
         email = (inp ? inp.value : '').trim();
         if (!email) {
           if (inp) inp.focus();
@@ -6580,11 +6950,11 @@
       }
     }
 
-    async function handleAuthSubmit(e, mode) {
+    async function handleAuthSubmit(e, mode, prefix = 'auth') {
       if (e && e.preventDefault) e.preventDefault();
-      const name = (document.getElementById('auth-name-input')?.value || '').trim();
-      const email = (document.getElementById('auth-email-input')?.value || '').trim();
-      const pass = document.getElementById('auth-pass-input')?.value || '';
+      const name = (document.getElementById(`${prefix}-name-input`)?.value || document.getElementById('auth-name-input')?.value || '').trim();
+      const email = (document.getElementById(`${prefix}-email-input`)?.value || document.getElementById('auth-email-input')?.value || '').trim();
+      const pass = document.getElementById(`${prefix}-pass-input`)?.value || document.getElementById('auth-pass-input')?.value || '';
       if (!email || pass.length < 6) {
         showToast(state.lang === 'ar' ? 'أدخل بريداً صحيحاً وكلمة مرور (6 أحرف على الأقل)' : 'Enter a valid email and 6+ char password', 'danger');
         return;
@@ -6609,15 +6979,20 @@
           } catch {}
           await syncUserCloudProfile();
           updateAccountHeaderUI();
-          if (currentView === 'profile') renderProfileView();
+          if (!document.getElementById('welcome-auth-modal')?.classList.contains('hidden')) renderWelcomeAuthModal();
+          renderCurrentView();
           showToast(state.lang === 'ar' ? 'تم إنشاء حسابك وإرسال رابط تأكيد البريد ✉️' : 'Account created! Verification email sent ✉️');
           return;
         } else {
           await fb.authMod.signInWithEmailAndPassword(fb.auth, email, pass);
           await syncUserCloudProfile();
           updateAccountHeaderUI();
-          if (currentView === 'profile') renderProfileView();
-          showToast(state.lang === 'ar' ? 'تم تسجيل الدخول بنجاح' : 'Signed in successfully');
+          if (isVerifiedMember()) closeWelcomeAuthModal(false);
+          else if (!document.getElementById('welcome-auth-modal')?.classList.contains('hidden')) renderWelcomeAuthModal();
+          renderCurrentView();
+          showToast(isVerifiedMember()
+            ? (state.lang === 'ar' ? 'تم تسجيل الدخول بنجاح ✨' : 'Signed in successfully ✨')
+            : (state.lang === 'ar' ? 'تم الدخول — أكّد بريدك الإلكتروني لتفعيل جميع المميزات ✉️' : 'Signed in — verify your email to unlock all features ✉️'));
           return;
         }
       } catch (err) {
@@ -11546,8 +11921,13 @@
           await fb.authMod.signInWithPopup(fb.auth, provider);
           await syncPublicUserRecord();
           await syncUserCloudProfile();
+          closeWelcomeAuthModal(false);
           updateAccountHeaderUI();
-          if (currentView === 'profile') renderProfileView();
+          renderCurrentView();
+          if (currentDetailId && !document.getElementById('detail-modal')?.classList.contains('hidden')) {
+            const curM = getAllManga().find(x => x.id === currentDetailId);
+            if (curM) renderDetailModal(curM);
+          }
           showToast(state.lang === 'ar' ? 'تم تسجيل الدخول بنجاح ✨' : 'Signed in successfully ✨');
         } catch (popErr) {
           if (popErr?.code === 'auth/popup-blocked' || popErr?.code === 'auth/operation-not-supported-in-this-environment') {
@@ -11639,10 +12019,7 @@
         showToast(state.lang === 'ar' ? `اليوزر نيم يجب أن يكون بين ${minLen} و20 حرفاً (أحرف إنجليزية وأرقام فقط)` : `Username must be ${minLen}-20 chars`, 'danger');
         return;
       }
-      if (!isAuthenticatedMember()) {
-        showToast(state.lang === 'ar' ? 'سجّل دخولك بحسابك أولاً لحجز اسم مستخدم فريد (@)' : 'Sign in first to reserve a unique @username', 'danger');
-        return;
-      }
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لحجز اسم مستخدم فريد (@).', 'Sign in with a verified account to reserve a unique @username.')) return;
       if (!fb.ready || !fb.db || !fb.fsMod || typeof fb.fsMod.runTransaction !== 'function') {
         showToast(state.lang === 'ar' ? 'تعذر الاتصال بالسحابة حالياً — تحقق من الإنترنت وحاول مجدداً' : 'Cloud unavailable — check your internet connection and retry', 'danger');
         return;
@@ -12170,7 +12547,7 @@
 
     async function toggleFollowUser(targetUid, silent = false) {
       const me = getActiveUser();
-      if (!me || !isAuthenticatedMember()) { showToast(state.lang === 'ar' ? 'سجّل الدخول أولاً لمتابعة الأشخاص' : 'Sign in first to follow users', 'danger'); return; }
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لمتابعة الأشخاص.', 'Sign in with a verified account to follow users.')) return;
       if (!targetUid || targetUid === me.uid) return;
       if (!Array.isArray(state.following)) state.following = [];
       let nowFollowing = false;
@@ -12332,6 +12709,7 @@
     })();
 
     function openSocialHub(tab = 'dms') {
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لاستخدام الشات الخاص والمجموعات والمشاهدة الجماعية.', 'Sign in with a verified account to use DMs, Groups, and Watch Parties.')) return;
       socialHubTab = tab;
       activeChatId = null;
       activeChatType = null;
@@ -12428,8 +12806,9 @@
     }
 
     async function startPrivateChatWith(targetUid) {
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لبدء محادثة خاصة.', 'Sign in with a verified account to start a private chat.')) return;
       const me = getActiveUser();
-      if (!me) { showToast(state.lang === 'ar' ? 'سجّل الدخول أولاً للمراسلة الخاصة' : 'Sign in first to message', 'danger'); switchView('profile'); setProfileTab('account'); return; }
+      if (!me) return;
       const perm = canStartDmWith(targetUid);
       if (!perm.allowed) {
         const msgs = {
@@ -12551,11 +12930,9 @@
     function onShGroupSearch(v) { shGroupSearchQuery = v; renderSocialHubBody(); }
 
     async function createSocialGroup() {
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لإنشاء مجموعة أو جلسة مشاهدة جماعية.', 'Sign in with a verified account to create a group.')) return;
       const me = getActiveUser();
-      if (!me || !isAuthenticatedMember()) {
-        showToast(state.lang === 'ar' ? 'سجّل الدخول بحسابك أولاً لإنشاء مجموعة' : 'Sign in first to create a group', 'danger');
-        return;
-      }
+      if (!me) return;
       if (!fb.ready || !fb.db || !fb.fsMod) {
         showToast(state.lang === 'ar' ? 'تعذر الاتصال بالسحابة حالياً — تحقق من الإنترنت وحاول مجدداً' : 'Cloud unavailable — check your connection and retry', 'danger');
         return;
@@ -12599,11 +12976,9 @@
     }
 
     async function joinGroupById(grpId) {
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق للانضمام إلى المجموعات.', 'Sign in with a verified account to join groups.')) return;
       const me = getActiveUser();
-      if (!me || !isAuthenticatedMember()) {
-        showToast(state.lang === 'ar' ? 'سجّل الدخول بحسابك أولاً للانضمام' : 'Sign in first to join', 'danger');
-        return;
-      }
+      if (!me) return;
       if (!fb.ready || !fb.db || !fb.fsMod) {
         showToast(state.lang === 'ar' ? 'تعذر الاتصال بالسحابة حالياً — تحقق من الإنترنت' : 'Cloud unavailable — check your connection', 'danger');
         return;
@@ -12629,11 +13004,9 @@
     }
 
     async function joinPrivateGroupByCode() {
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق للانضمام إلى المجموعات الخاصة.', 'Sign in with a verified account to join private groups.')) return;
       const me = getActiveUser();
-      if (!me || !isAuthenticatedMember()) {
-        showToast(state.lang === 'ar' ? 'سجّل الدخول بحسابك أولاً للانضمام' : 'Sign in first to join', 'danger');
-        return;
-      }
+      if (!me) return;
       if (!fb.ready || !fb.db || !fb.fsMod) {
         showToast(state.lang === 'ar' ? 'تعذر الاتصال بالسحابة حالياً — تحقق من الإنترنت' : 'Cloud unavailable — check your connection', 'danger');
         return;
@@ -12756,11 +13129,9 @@
       const targetRoomType = (overridePayload && overridePayload.roomType) || activeChatType;
       if ((!text && !sharedWork) || !targetRoomId) return;
       if (Date.now() - lastMsgSentAt < 350) return;
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لإرسال الرسائل.', 'Sign in with a verified account to send messages.')) return;
       const me = getActiveUser();
-      if (!me || !isAuthenticatedMember()) {
-        showToast(state.lang === 'ar' ? 'سجّل الدخول بحسابك أولاً لإرسال رسالة' : 'Sign in to send messages', 'danger');
-        return;
-      }
+      if (!me) return;
       if (!fb.ready || !fb.db || !fb.fsMod) {
         showToast(state.lang === 'ar' ? 'تعذر الاتصال بالسحابة لإرسال الرسالة — تحقق من الإنترنت' : 'Cloud unavailable — cannot send message offline', 'danger');
         return;
@@ -12964,11 +13335,7 @@
     }
 
     function openQuickShareToChat(workId) {
-      const me = getActiveUser();
-      if (!me) {
-        showToast(state.lang === 'ar' ? 'سجّل الدخول أولاً لمشاركة الأعمال في الشات' : 'Sign in first to share works in chat', 'danger');
-        return;
-      }
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لمشاركة الأعمال في الشات والمجموعات.', 'Sign in with a verified account to share works in chat.')) return;
       swPickerQuery = '';
       swPickerFilter = 'all';
       swSelectedWorkId = workId;
@@ -14033,7 +14400,7 @@
       openGroupPollModal, closeGroupPollModal, togglePollCandidate, launchGroupPoll, voteGroupPoll, closeGroupPoll, toggleGroupPollCollapse, launchWinningPollAnime,
       setSleepTimer, cycleQuickSleepTimer,
       openScheduleModal, closeScheduleModal, setScheduleDayTab, toggleAiringReminder, ownerAddScheduleItem, ownerRemoveScheduleItem,
-      openLeaderboardModal, closeLeaderboardModal, setLeaderboardTab, openGroupTasteModal, closeGroupTasteModal, testOwnerProxyUrl, copyGroupInviteCode, handleForgotPassword, sendAccountVerificationEmail, refreshEmailVerificationStatus, requestDeleteComment, cancelDeleteComment, scrollToCommentNode, resyncOwnerChapter, openDeleteAccountModal, closeDeleteAccountModal, onDeleteAccountInput, confirmDeleteAccount
+      openLeaderboardModal, closeLeaderboardModal, setLeaderboardTab, openGroupTasteModal, closeGroupTasteModal, testOwnerProxyUrl, copyGroupInviteCode, handleForgotPassword, sendAccountVerificationEmail, refreshEmailVerificationStatus, requestDeleteComment, cancelDeleteComment, scrollToCommentNode, resyncOwnerChapter, openDeleteAccountModal, closeDeleteAccountModal, onDeleteAccountInput, confirmDeleteAccount, openWelcomeAuthModal, closeWelcomeAuthModal, toggleModalEmailForm, toggleProfileEmailForm
     });
 
     // --- UNIVERSAL RIGHT-EDGE SWIPE-BACK GESTURE (Chat, Work Detail, Anime Player, Profiles, Settings) ---
@@ -14049,6 +14416,7 @@
         };
         const isAr = state.lang === 'ar';
         if (isOpen('delete-account-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeDeleteAccountModal };
+        if (isOpen('welcome-auth-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: () => closeWelcomeAuthModal(true) };
         if (isOpen('chapter-comments-drawer')) return { label: isAr ? 'رجوع' : 'Back', fn: toggleChapterCommentsDrawer };
         if (isOpen('reader-overlay')) return null;
         if (isOpen('episode-comments-drawer')) return { label: isAr ? 'رجوع' : 'Back', fn: toggleEpisodeCommentsDrawer };
@@ -14168,6 +14536,7 @@
       else if (e.key === 'Escape') {
         const isVis = (id) => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); };
         if (isVis('delete-account-modal')) { closeDeleteAccountModal(); return; }
+        if (isVis('welcome-auth-modal')) { closeWelcomeAuthModal(true); return; }
         if (isVis('search-modal')) { closeSearchModal(); return; }
         if (isVis('list-picker-modal')) { closeListPicker(); return; }
         if (isVis('quick-upload-modal')) { closeQuickUploadModal(); return; }
@@ -14648,6 +15017,7 @@
     }
 
     function openWatchPartyPicker(groupId) {
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لبدء جلسة مشاهدة جماعية.', 'Sign in with a verified account to start a Watch Party.')) return;
       wpPickerGroupId = groupId || activeChatId;
       const modal = document.getElementById('watch-party-picker-modal');
       if (!modal || !wpPickerGroupId) return;
@@ -14711,6 +15081,7 @@
       const groupId = wpPickerGroupId || activeChatId;
       const animeId = document.getElementById('wp-anime-sel')?.value;
       const episodeId = document.getElementById('wp-ep-sel')?.value;
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لبدء جلسة مشاهدة جماعية.', 'Sign in with a verified account to start a Watch Party.')) return;
       const me = getActiveUser();
       if (!groupId || !animeId || !episodeId || !me) return;
       const anime = getAllManga().find(w => w.id === animeId);
@@ -15103,6 +15474,7 @@
     // 23. OFFLINE CHAPTERS VAULT, ACHIEVEMENT BADGES & DAILY GUESS CHALLENGE
     // -----------------------------------------------------------------------
     async function toggleChapterOffline(mangaId, chapterId) {
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لحفظ الفصول للقراءة بدون إنترنت.', 'Sign in with a verified account to save chapters offline.')) return;
       if (!state.offlineChapters) state.offlineChapters = {};
       if (state.offlineChapters[chapterId]) {
         removeOfflineChapter(chapterId);
@@ -15149,6 +15521,7 @@
     }
 
     async function saveAllChaptersOffline(mangaId, langTab) {
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لحفظ الفصول للقراءة بدون إنترنت.', 'Sign in with a verified account to save chapters offline.')) return;
       const chapters = (await idbGetChaptersByManga(mangaId)).filter(c => (c.lang || 'ar') === langTab);
       if (!chapters.length) return;
       let savedCount = 0;
@@ -15524,6 +15897,7 @@ ${squares}`;
     let raLastShownReactionId = '';
 
     async function openReadAlongPicker(groupId) {
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لبدء قراءة جماعية.', 'Sign in with a verified account to start a Read-Along.')) return;
       raPickerGroupId = groupId;
       raPickerSelectedMangaId = '';
       document.getElementById('read-along-picker-modal')?.classList.remove('hidden');
@@ -15632,8 +16006,9 @@ ${squares}`;
     }
 
     async function launchGroupReadAlong(groupId, mangaId, chapterId) {
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لبدء قراءة جماعية.', 'Sign in with a verified account to start a Read-Along.')) return;
       const me = getActiveUser();
-      if (!me) { showToast(state.lang === 'ar' ? 'سجّل الدخول أولاً' : 'Sign in first', 'danger'); return; }
+      if (!me) return;
       const work = getAllManga().find(w => w.id === mangaId);
       const chapters = await idbGetChaptersByManga(mangaId);
       const ch = chapters.find(c => c.id === chapterId);
@@ -15868,6 +16243,7 @@ ${squares}`;
     let gpCollapsed = false;
 
     function openGroupPollModal(groupId) {
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لإنشاء تصويت جماعي.', 'Sign in with a verified account to create a group poll.')) return;
       gpModalGroupId = groupId;
       gpSelectedIds = [];
       document.getElementById('group-poll-modal')?.classList.remove('hidden');
@@ -16252,6 +16628,7 @@ ${squares}`;
     }
 
     function toggleAiringReminder(workId) {
+      if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لتفعيل تذكيرات مواعيد الإصدار.', 'Sign in with a verified account to enable release reminders.')) return;
       if (!state.airingReminders) state.airingReminders = {};
       if (state.airingReminders[workId]) {
         delete state.airingReminders[workId];
@@ -17838,9 +18215,11 @@ ${squares}`;
       sayroSplashDismissed = true;
       if (sayroSplashRaf) { cancelAnimationFrame(sayroSplashRaf); sayroSplashRaf = null; }
       const el = document.getElementById('sayro-splash');
-      if (!el) return;
-      el.classList.add('is-leaving');
-      setTimeout(() => el.classList.add('is-gone'), 680);
+      if (el) {
+        el.classList.add('is-leaving');
+        setTimeout(() => el.classList.add('is-gone'), 680);
+      }
+      setTimeout(maybeShowWelcomeAuthPrompt, 420);
     }
 
     function startSayroMarvelIntro() {
