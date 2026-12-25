@@ -11839,7 +11839,67 @@
       items.sort((a, b) => a.number - b.number);
       ownerBatchQueue = items;
       renderOwnerModal();
-      showToast(isAr ? `📋 تم تجهيز ${items.length} حلقة للمعاينة` : `📋 Parsed ${items.length} episodes for review`);
+      const tempWarnCnt = items.filter(it => it.kind === 'video' && /[?&](?:e|exp|expires|t|token|sig|signature|sbsr|bip)=/i.test(it.url)).length;
+      showToast(tempWarnCnt > 0
+        ? (isAr ? `📋 تم تجهيز ${items.length} حلقة — تنبيه: ${tempWarnCnt} منها يحمل توكن مؤقت أو مقفول على IP وقد يتوقف لاحقاً!` : `📋 Parsed ${items.length} episodes (Warning: ${tempWarnCnt} look temporary/IP-locked!)`)
+        : (isAr ? `📋 تم تجهيز ${items.length} حلقة للمعاينة` : `📋 Parsed ${items.length} episodes for review`),
+        tempWarnCnt > 0 ? 'danger' : undefined, tempWarnCnt > 0 ? 7500 : undefined);
+    }
+
+    // ---- SAFARI BOOKMARKLET HELPER (1-Tap Season Extractor for Animerco & WitAnime) ----
+    const SAYRO_SAFARI_BOOKMARKLET = "javascript:(function(){if(document.getElementById('sayro-bm-root')){document.getElementById('sayro-bm-root').remove();return;}var stopFlag=false;var CLEAN_RX=/(archive\\.org\\/(?:download|embed|details)\\/|drive\\.google\\.com\\/file\\/d\\/|mega\\.nz\\/(?:file|embed)\\/|ok\\.ru\\/(?:video|videoembed)\\/|vk\\.com\\/video_ext|vkvideo\\.ru\\/video_ext|dailymotion\\.com\\/(?:video|embed)|dai\\.ly\\/|vimeo\\.com\\/|streamable\\.com\\/|youtube\\.com\\/|youtu\\.be\\/|mediadelivery\\.net\\/|videodelivery\\.net\\/|cloudflarestream\\.com\\/|\\.mp4(?:$|\\?)|\\.m3u8(?:$|\\?))/i;function normUrl(raw){if(!raw)return '';var u=String(raw).trim().replace(/&amp;/g,'&');if(u.indexOf('//')===0)u='https:'+u;if(!/^https?:\\/\\//i.test(u))return '';var gd=u.match(/drive\\.google\\.com\\/file\\/d\\/([A-Za-z0-9_-]+)/i);if(gd)return 'https://drive.google.com/file/d/'+gd[1]+'/preview';var mg=u.match(/mega\\.nz\\/(?:file|embed)\\/([A-Za-z0-9_-]+#[A-Za-z0-9_-]+)/i);if(mg)return 'https://mega.nz/embed/'+mg[1];var ok=u.match(/ok\\.ru\\/(?:video|videoembed)\\/(\\d+)/i);if(ok)return 'https://ok.ru/videoembed/'+ok[1];var dm=u.match(/(?:dailymotion\\.com\\/(?:video|embed\\/video)\\/|dai\\.ly\\/)([A-Za-z0-9]+)/i);if(dm)return 'https://www.dailymotion.com/embed/video/'+dm[1];return u;}function tryB64(val){var s=String(val||'').trim();if(!s||/^https?:\\/\\//i.test(s)||s.length<12)return '';try{var dec=atob(s.replace(/-/g,'+').replace(/_/g,'/'));var m=dec.match(/https?:\\/\\/[^\\s\"'<>\\\\]+/i);return m?normUrl(m[0]):'';}catch(e){return '';}}function classifySrv(u,lbl){var s=(u+' '+(lbl||'')).toLowerCase();if(s.indexOf('archive.org')>-1||s.indexOf('yongplay')>-1)return 'archive';if(s.indexOf('drive.google')>-1||s.indexOf('google')>-1)return 'google';if(s.indexOf('mega.nz')>-1||s.indexOf('mega')>-1)return 'mega';if(s.indexOf('ok.ru')>-1||s.indexOf('vk.com')>-1||s.indexOf('vkvideo')>-1||s.indexOf('dailymotion')>-1||s.indexOf('streamable')>-1)return 'clean';if(/\\.mp4(\\?|$)|\\.m3u8(\\?|$)/i.test(u))return 'direct';return 'other';}function pickBest(cands,pref){var seen={},list=[];cands.forEach(function(c){var u=normUrl(c.url);if(!u||seen[u])return;seen[u]=1;var t=classifySrv(u,c.label);if(!CLEAN_RX.test(u)&&pref!=='all')return;list.push({url:u,type:t,label:c.label||t});});if(!list.length)return null;if(pref==='google'){var g=list.find(function(x){return x.type==='google';});return g||null;}if(pref==='mega'){var m=list.find(function(x){return x.type==='mega';});return m||null;}if(pref==='archive'){var a=list.find(function(x){return x.type==='archive';});return a||null;}var order=['archive','google','mega','clean','direct','other'];list.sort(function(x,y){return order.indexOf(x.type)-order.indexOf(y.type);});return list[0];}function extractFromDocSync(doc,htmlText){var out=[];function add(u,lbl){var nu=normUrl(u);if(nu)out.push({url:nu,label:lbl||''});}doc.querySelectorAll('iframe[src],iframe[data-src],video source[src],video[src]').forEach(function(el){add(el.getAttribute('src')||el.getAttribute('data-src'),'iframe');});doc.querySelectorAll('[data-url],[data-embed],[data-src],[data-link],[data-href]').forEach(function(el){var lbl=(el.textContent||'').trim();['data-url','data-embed','data-src','data-link','data-href'].forEach(function(attr){var v=el.getAttribute(attr);if(!v)return;if(/^https?:\\/\\//i.test(v)||v.indexOf('//')===0)add(v,lbl);else{var d=tryB64(v);if(d)add(d,lbl);}});});doc.querySelectorAll('a[href]').forEach(function(a){var h=a.getAttribute('href')||'';if(CLEAN_RX.test(h))add(h,(a.textContent||'').trim());});var raw=String(htmlText||'');var rx=/https?:\\/\\/(?:archive\\.org\\/(?:download|embed)\\/[^\\s\"'<>\\\\]+|drive\\.google\\.com\\/file\\/d\\/[A-Za-z0-9_-]+[^\\s\"'<>\\\\]*|mega\\.nz\\/(?:file|embed)\\/[A-Za-z0-9_-]+#[A-Za-z0-9_-]+|ok\\.ru\\/(?:video|videoembed)\\/\\d+[^\\s\"'<>\\\\]*|www\\.dailymotion\\.com\\/embed\\/video\\/[A-Za-z0-9]+)/gi;var m;while((m=rx.exec(raw))!==null){add(m[0],'html');}return out;}async function resolveDooPlayAjax(doc,pref){var btns=Array.from(doc.querySelectorAll('[data-post][data-nume]'));if(!btns.length)return [];var filtered=btns.filter(function(b){var txt=(b.textContent||'').toLowerCase();if(pref==='google')return txt.indexOf('google')>-1||txt.indexOf('drive')>-1;if(pref==='mega')return txt.indexOf('mega')>-1;if(pref==='archive')return txt.indexOf('archive')>-1||txt.indexOf('yong')>-1;return txt.indexOf('google')>-1||txt.indexOf('mega')>-1||txt.indexOf('archive')>-1||txt.indexOf('ok')>-1||txt.indexOf('vk')>-1||txt.indexOf('daily')>-1;});var targets=filtered.length?filtered:(pref==='all'?btns.slice(0,4):[]);var resList=[];var ajaxUrl=location.origin+'/wp-admin/admin-ajax.php';for(var i=0;i<targets.length;i++){if(stopFlag)break;var el=targets[i];var post=el.getAttribute('data-post')||'';var nume=el.getAttribute('data-nume')||'';var type=el.getAttribute('data-type')||'tv';var lbl=(el.textContent||'').trim();if(!post||!nume)continue;try{var body='action=doo_player_ajax&post='+encodeURIComponent(post)+'&nume='+encodeURIComponent(nume)+'&type='+encodeURIComponent(type);var r=await fetch(ajaxUrl,{method:'POST',credentials:'include',headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8','X-Requested-With':'XMLHttpRequest'},body:body});if(!r.ok)continue;var txt=await r.text();var embed='';try{var j=JSON.parse(txt);embed=(j&&j.embed_url)||'';}catch(e){embed=txt;}var im=String(embed).match(/src=[\"']([^\"']+)[\"']/i);var found=im?im[1]:(String(embed).match(/https?:\\/\\/[^\\s\"'<>\\\\]+/i)||[''])[0];if(found){var nu=normUrl(found);if(nu){resList.push({url:nu,label:lbl});if(pref!=='all'&&classifySrv(nu,lbl)===pref)break;if(pref==='auto'&&(classifySrv(nu,lbl)==='archive'||classifySrv(nu,lbl)==='google'||classifySrv(nu,lbl)==='mega'))break;}}}catch(e){}await new Promise(function(rs){setTimeout(rs,160);});}return resList;}function extractEpNum(url,text,fb){var t=String(text||'').trim();if(/^\\d{1,4}(?:\\.\\d+)?$/.test(t))return Number(t);var tm=t.match(/(?:الحلقة|حلقة|ep(?:isode)?|e)\\s*[-_.:#]?\\s*(\\d+(?:\\.\\d+)?)/i);if(tm)return Number(tm[1]);var um=String(url||'').match(/(?:episode|ep|الحلقة|حلقة)[-_/%]*(\\d+(?:\\.\\d+)?)(?:\\/|$|\\?)/i);if(um)return Number(um[1]);var nums=String(url||'').match(/\\d+/g);if(nums&&nums.length){var last=Number(nums[nums.length-1]);if(last>0&&last<2000)return last;}return fb;}function findSeasonEpisodes(){var map={},list=[];var links=Array.from(document.querySelectorAll('a[href]'));links.forEach(function(a){var href=a.href||'';if(!href||href.indexOf(location.origin)!==0)return;if(href.indexOf('#')>-1&&href.split('#')[0]===location.href.split('#')[0])return;var txt=(a.textContent||'').trim();var p=(new URL(href)).pathname.toLowerCase();var isEp=/\\/(?:episode|episodes|ep|watch|الحلقة|%d8%a7%d9%84%d8%ad%d9%84%d9%82%d8%a9)/i.test(p)||/^\\d{1,4}$/.test(txt)||/^(?:الحلقة|حلقة)\\s*\\d+/i.test(txt);if(!isEp)return;if(/\\/(?:anime-list|genres|season|category|tag|page|login|register|search|blog)/i.test(p))return;var cleanHref=href.split('#')[0];if(map[cleanHref])return;map[cleanHref]=1;var n=extractEpNum(cleanHref,txt,list.length+1);list.push({num:n,url:cleanHref});});if(!list.length){list.push({num:extractEpNum(location.href,document.title,1),url:location.href.split('#')[0]});}list.sort(function(a,b){return a.num-b.num;});var dedup=[],seenNum={};list.forEach(function(x){if(!seenNum[x.num]){seenNum[x.num]=1;dedup.push(x);}});return dedup;}var eps=findSeasonEpisodes();var box=document.createElement('div');box.id='sayro-bm-root';box.dir='rtl';box.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(5,6,10,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:flex-end;justify-content:center;padding:12px;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Tahoma,sans-serif;color:#f4f4f5;';box.innerHTML='<div style=\"width:100%;max-width:460px;max-height:88vh;overflow:auto;background:#12141c;border:1px solid rgba(255,255,255,.16);border-radius:22px;padding:16px;box-shadow:0 24px 60px rgba(0,0,0,.75);display:flex;flex-direction:column;gap:10px;\">'+'<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;\">'+'<div><div style=\"font-weight:900;font-size:15px;color:#fff;\">⚡ سحب حلقات سايرو — SAYRØ</div>'+'<div style=\"font-size:11px;color:#a1a1aa;margin-top:2px;\">تم رصد <b style=\"color:#fbbf24;\">'+eps.length+'</b> حلقة في هذه الصفحة</div></div>'+'<button id=\"sbm-close\" type=\"button\" style=\"width:32px;height:32px;border-radius:99px;border:1px solid rgba(255,255,255,.15);background:#181b25;color:#fff;font-weight:800;font-size:14px;cursor:pointer;\">✕</button></div>'+'<div style=\"display:flex;gap:8px;align-items:center;\">'+'<select id=\"sbm-pref\" style=\"flex:1;background:#0a0b0f;color:#fff;border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:9px 10px;font-size:13px;font-weight:700;\">'+'<option value=\"auto\">الأفضل تلقائياً (Archive ← Google ← Mega)</option>'+'<option value=\"google\">Google Drive (FHD) فقط</option>'+'<option value=\"mega\">Mega (FHD) فقط</option>'+'<option value=\"archive\">Archive.org فقط</option>'+'<option value=\"all\">أي رابط متاح</option>'+'</select></div>'+'<div style=\"display:grid;grid-template-columns:1fr 1fr;gap:8px;\">'+'<button id=\"sbm-cur\" type=\"button\" style=\"padding:11px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:#181b25;color:#fff;font-size:12px;font-weight:800;cursor:pointer;\">🎯 سحب هذه الحلقة فقط</button>'+'<button id=\"sbm-all\" type=\"button\" style=\"padding:11px 10px;border-radius:12px;border:0;background:#e11d48;color:#fff;font-size:12px;font-weight:900;cursor:pointer;\">⚡ سحب كل الحلقات ('+eps.length+')</button>'+'</div>'+'<div id=\"sbm-st\" style=\"font-size:12px;font-weight:700;color:#fbbf24;min-height:18px;\">جاهز — اختر السيرفر واضغط سحب.</div>'+'<textarea id=\"sbm-out\" dir=\"ltr\" rows=\"6\" placeholder=\"ستظهر هنا الروابط الجاهزة للصق في سايرو...\" style=\"width:100%;box-sizing:border-box;background:#0a0b0f;color:#e4e4e7;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:10px;font-size:12px;font-family:ui-monospace,monospace;\"></textarea>'+'<div style=\"display:flex;gap:8px;\">'+'<button id=\"sbm-copy\" type=\"button\" style=\"flex:1;padding:11px;border-radius:12px;border:0;background:#10b981;color:#04120c;font-size:13px;font-weight:900;cursor:pointer;\">📋 نسخ الروابط لسايرو</button>'+'<button id=\"sbm-stop\" type=\"button\" style=\"display:none;padding:11px 14px;border-radius:12px;border:0;background:#be123c;color:#fff;font-size:12px;font-weight:800;cursor:pointer;\">⏹️ إيقاف</button>'+'</div></div>';document.body.appendChild(box);var stEl=document.getElementById('sbm-st');var outEl=document.getElementById('sbm-out');var prefEl=document.getElementById('sbm-pref');var stopBtn=document.getElementById('sbm-stop');document.getElementById('sbm-close').onclick=function(){stopFlag=true;box.remove();};stopBtn.onclick=function(){stopFlag=true;stEl.textContent='تم إيقاف السحب — يمكنك نسخ ما تم استخراجه.';stopBtn.style.display='none';};document.getElementById('sbm-copy').onclick=function(){var v=outEl.value.trim();if(!v){stEl.textContent='لا توجد روابط لنسخها بعد.';return;}outEl.focus();outEl.select();try{outEl.setSelectionRange(0,99999);}catch(e){}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(v).then(function(){stEl.textContent='✅ تم النسخ! ارجع لسايرو ← لصق جماعي ← لصق.';}).catch(function(){try{document.execCommand('copy');stEl.textContent='✅ تم النسخ! ارجع لسايرو ← لصق جماعي.';}catch(er){stEl.textContent='حدّد النص بالأعلى وانسخه يدوياً.';}});}else{try{document.execCommand('copy');stEl.textContent='✅ تم النسخ! ارجع لسايرو ← لصق جماعي.';}catch(er){stEl.textContent='حدّد النص بالأعلى وانسخه يدوياً.';}}};async function scanEpisode(ep,isCur,pref){var doc=document,rawHtml=document.documentElement.innerHTML;if(!isCur){var r=await fetch(ep.url,{credentials:'include'});if(!r.ok)return null;rawHtml=await r.text();doc=(new DOMParser()).parseFromString(rawHtml,'text/html');}var cands=extractFromDocSync(doc,rawHtml);var best=pickBest(cands,pref);if(!best||pref==='google'||pref==='mega'){var ajaxCands=await resolveDooPlayAjax(doc,pref);cands=ajaxCands.concat(cands);best=pickBest(cands,pref);}return best;}document.getElementById('sbm-cur').onclick=async function(){stopFlag=false;var pref=prefEl.value;stEl.textContent='🔍 جاري فحص السيرفرات في هذه الحلقة...';var num=extractEpNum(location.href,document.title,1);var best=await scanEpisode({num:num,url:location.href},true,pref);if(best){outEl.value=num+' | '+best.url;stEl.textContent='✅ تم استخراج رابط ('+best.type+') — اضغط نسخ الروابط!';}else{stEl.textContent='⚠️ لم يُعثر على رابط مدعوم — جرّب تغيير الخيار إلى «أي رابط متاح» أو افتح السيرفر أولاً.';}};document.getElementById('sbm-all').onclick=async function(){stopFlag=false;stopBtn.style.display='inline-block';var pref=prefEl.value;var lines=[];var okCnt=0;for(var i=0;i<eps.length;i++){if(stopFlag)break;var ep=eps[i];stEl.textContent='⚡ جاري سحب الحلقة '+ep.num+' ('+(i+1)+' / '+eps.length+') — تم العثور على '+okCnt;try{var isCur=ep.url.replace(/\\/+$/,'')===location.href.split('#')[0].replace(/\\/+$/,'');var best=await scanEpisode(ep,isCur,pref);if(best){okCnt++;lines.push(ep.num+' | '+best.url);outEl.value=lines.join('\\n');}}catch(e){}await new Promise(function(rs){setTimeout(rs,220);});}stopBtn.style.display='none';if(okCnt){stEl.textContent='✅ اكتمل! تم سحب '+okCnt+' من أصل '+eps.length+' حلقة — اضغط «نسخ الروابط لسايرو».';}else{stEl.textContent='⚠️ لم يتم العثور على روابط مطابقة — جرّب اختيار «الأفضل تلقائياً» أو «Mega» أو «Google».';}};})();";
+    let ownerBookmarkletGuideOpen = false;
+    let ownerBookmarkletCodeVisible = false;
+
+    function ownerToggleBookmarkletGuide() {
+      ownerBookmarkletGuideOpen = !ownerBookmarkletGuideOpen;
+      renderOwnerModal();
+    }
+
+    function ownerCopySafariBookmarklet() {
+      const isAr = state.lang === 'ar';
+      const doneMsg = isAr
+        ? '✅ تم نسخ كود أداة سفاري! افتح Safari ← الإشارات المرجعية ← تحرير ← الصق الكود في خانة العنوان.'
+        : '✅ Copied Safari Bookmarklet! Open Safari → Bookmarks → Edit → Paste into Address.';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(SAYRO_SAFARI_BOOKMARKLET).then(() => {
+          showToast(doneMsg, undefined, 6500);
+        }).catch(() => {
+          ownerBookmarkletCodeVisible = true;
+          renderOwnerModal();
+          setTimeout(() => {
+            const ta = document.getElementById('ob-bm-code-ta');
+            if (ta) { ta.focus(); ta.select(); try { document.execCommand('copy'); } catch {} }
+          }, 50);
+          showToast(isAr ? 'تم إظهار الكود وتحديده — اضغط نسخ إذا لم يُنسخ تلقائياً.' : 'Code selected — tap Copy if needed.');
+        });
+      } else {
+        ownerBookmarkletCodeVisible = true;
+        renderOwnerModal();
+        setTimeout(() => {
+          const ta = document.getElementById('ob-bm-code-ta');
+          if (ta) { ta.focus(); ta.select(); try { document.execCommand('copy'); } catch {} }
+        }, 50);
+      }
+    }
+
+    async function ownerPasteClipboardIntoBulk() {
+      const isAr = state.lang === 'ar';
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const txt = (await navigator.clipboard.readText() || '').trim();
+          if (txt) {
+            ownerBatchPasteInput = txt;
+            const ta = document.getElementById('ob-paste-text');
+            if (ta) ta.value = txt;
+            ownerParseBulkPasteBatch();
+            return;
+          }
+        }
+      } catch {}
+      const ta = document.getElementById('ob-paste-text');
+      if (ta) ta.focus();
+      showToast(isAr ? 'الصق الروابط داخل المربع ثم اضغط «تجهيز للمعاينة»' : 'Paste links into the box then tap Parse Links');
     }
 
     function ownerBatchUpdateItem(idx, field, val) {
@@ -12627,15 +12687,47 @@
                 </div>
               </div>
             ` : `
-              <div class="space-y-2 p-3 rounded-xl bg-[#12141c] border border-white/[0.08]">
-                <p class="text-[11px] text-zinc-300 leading-relaxed">${isAr ? 'الصق رابطاً في كل سطر (أو بصيغة: رقم | الرابط). يدعم اللصق المباشر من Bookmarklet سفاري.' : 'Paste one URL per line (or: Number | URL). Works directly with the Safari Bookmarklet.'}</p>
-                <textarea id="ob-paste-text" rows="4" dir="ltr" placeholder="https://archive.org/download/.../1.mp4&#10;https://archive.org/download/.../2.mp4&#10;3 | https://drive.google.com/file/d/.../preview" class="w-full bg-[#0a0b0f] border border-white/15 rounded-xl p-2.5 text-xs text-white font-latin">${escapeHTML(ownerBatchPasteInput)}</textarea>
-                <div class="flex items-center justify-between gap-2">
-                  <label class="flex items-center gap-2 text-[11px] text-zinc-400">
-                    <span>${isAr ? 'الترقيم يبدأ من:' : 'Start #:'}</span>
-                    <input id="ob-paste-start" type="number" min="0" value="${escapeHTML(ownerBatchPasteStart)}" class="w-16 bg-[#0a0b0f] border border-white/10 rounded-lg px-2 py-1 text-xs text-white font-latin" />
-                  </label>
-                  <button type="button" onclick="ownerParseBulkPasteBatch()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-extrabold active:scale-95">${isAr ? '📋 تجهيز للمعاينة' : '📋 Parse Links'}</button>
+              <div class="space-y-3">
+                <!-- Safari Bookmarklet Season Extractor Card -->
+                <div class="p-3 rounded-xl bg-[#12141c] border border-sky-500/25 space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <span class="text-xs font-extrabold text-sky-300 block">🧭 ${isAr ? 'أداة سحب الموسم لسفاري (Bookmarklet)' : 'Safari Season Extractor (Bookmarklet)'}</span>
+                      <span class="text-[10px] text-zinc-400">${isAr ? 'تسحب روابط Google / Mega / Archive لكل الحلقات من Animerco وWitAnime بضغطة زر!' : 'Extracts Google / Mega / Archive links for all episodes from Animerco & WitAnime!'}</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <button type="button" onclick="ownerCopySafariBookmarklet()" class="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-black text-[11px] font-extrabold active:scale-95">📋 ${isAr ? 'نسخ كود الأداة' : 'Copy Bookmarklet'}</button>
+                      <button type="button" onclick="ownerToggleBookmarkletGuide()" class="px-2.5 py-1.5 rounded-lg bg-white/[0.07] hover:bg-white/15 border border-white/10 text-zinc-200 text-[11px] font-bold">${ownerBookmarkletGuideOpen ? (isAr ? 'إخفاء الشرح' : 'Hide Guide') : (isAr ? '📖 طريقة التثبيت' : '📖 Setup')}</button>
+                    </div>
+                  </div>
+                  ${ownerBookmarkletCodeVisible ? `
+                    <textarea id="ob-bm-code-ta" readonly dir="ltr" rows="3" onclick="this.select()" class="w-full bg-[#0a0b0f] border border-sky-500/30 rounded-xl p-2 text-[10px] text-sky-200 font-latin">${escapeHTML(SAYRO_SAFARI_BOOKMARKLET)}</textarea>
+                  ` : ''}
+                  ${ownerBookmarkletGuideOpen ? `
+                    <ol class="text-[11px] text-zinc-300 space-y-1.5 pt-2 border-t border-white/[0.08] list-decimal list-inside leading-relaxed">
+                      <li>${isAr ? 'اضغط زر <b>«📋 نسخ كود الأداة»</b> بالأعلى.' : 'Tap <b>Copy Bookmarklet</b> above.'}</li>
+                      <li>${isAr ? 'افتح <b>Safari</b> على أي صفحة عادية ← اضغط زر المشاركة (مربع بسهم للأعلى) ← اختر <b>«إضافة إشارة مرجعية»</b> واحفظها باسم <b>⚡ سحب سايرو</b> في المفضلة.' : 'In Safari, tap Share → <b>Add Bookmark</b> and save it as <b>⚡ SAYRØ Grab</b>.'}</li>
+                      <li>${isAr ? 'اضغط أيقونة الكتاب (الإشارات المرجعية) ← اضغط <b>«تحرير»</b> بالأسفل ← اضغط على <b>⚡ سحب سايرو</b>.' : 'Open Bookmarks → tap <b>Edit</b> → tap <b>⚡ SAYRØ Grab</b>.'}</li>
+                      <li>${isAr ? 'امسح الرابط الموجود في خانة <b>العنوان</b> بالكامل، والصق الكود المنسوخ (يبدأ بـ <span class="font-latin text-sky-300">javascript:</span>) ثم اضغط <b>تم</b>.' : 'Clear the Address field, paste the copied code (starts with <span class="font-latin text-sky-300">javascript:</span>), and tap <b>Done</b>.'}</li>
+                      <li>${isAr ? 'افتح أي أنمي في <b>Animerco</b> أو <b>WitAnime</b> ← افتح الإشارات المرجعية واضغط <b>⚡ سحب سايرو</b> ← اختر السيرفر ← اضغط <b>سحب كل الحلقات</b> ← <b>نسخ</b> ← الصقها هنا بالأسفل!' : 'Open any anime on Animerco or WitAnime → tap your bookmark → grab all episodes → Copy → Paste below!'}</li>
+                    </ol>
+                  ` : ''}
+                </div>
+
+                <!-- Bulk Paste Area -->
+                <div class="space-y-2 p-3 rounded-xl bg-[#12141c] border border-white/[0.08]">
+                  <p class="text-[11px] text-zinc-300 leading-relaxed">${isAr ? 'الصق الروابط هنا (رابط في كل سطر أو بصيغة: رقم | الرابط) — يدعم التحويل التلقائي لـ Google Drive وMega وOK.ru وDailymotion وArchive.org.' : 'Paste one URL per line (or: Number | URL). Auto-converts Google Drive, Mega, OK.ru, Dailymotion & Archive.org.'}</p>
+                  <textarea id="ob-paste-text" rows="4" dir="ltr" placeholder="1 | https://drive.google.com/file/d/.../preview&#10;2 | https://mega.nz/embed/...&#10;3 | https://archive.org/download/.../3.mp4" class="w-full bg-[#0a0b0f] border border-white/15 rounded-xl p-2.5 text-xs text-white font-latin">${escapeHTML(ownerBatchPasteInput)}</textarea>
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label class="flex items-center gap-2 text-[11px] text-zinc-400">
+                      <span>${isAr ? 'الترقيم يبدأ من:' : 'Start #:'}</span>
+                      <input id="ob-paste-start" type="number" min="0" value="${escapeHTML(ownerBatchPasteStart)}" class="w-16 bg-[#0a0b0f] border border-white/10 rounded-lg px-2 py-1 text-xs text-white font-latin" />
+                    </label>
+                    <div class="flex items-center gap-1.5">
+                      <button type="button" onclick="ownerPasteClipboardIntoBulk()" class="px-3 py-2 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/12 text-zinc-200 text-xs font-extrabold active:scale-95">📥 ${isAr ? 'لصق وتجهيز' : 'Paste & Parse'}</button>
+                      <button type="button" onclick="ownerParseBulkPasteBatch()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-extrabold active:scale-95">${isAr ? '📋 تجهيز للمعاينة' : '📋 Parse Links'}</button>
+                    </div>
+                  </div>
                 </div>
               </div>
             `}
@@ -15989,7 +16081,7 @@
       openGroupPollModal, closeGroupPollModal, togglePollCandidate, launchGroupPoll, voteGroupPoll, closeGroupPoll, toggleGroupPollCollapse, launchWinningPollAnime,
       setSleepTimer, cycleQuickSleepTimer,
       openScheduleModal, closeScheduleModal, setScheduleDayTab, toggleAiringReminder, ownerAddScheduleItem, ownerRemoveScheduleItem,
-      openLeaderboardModal, closeLeaderboardModal, setLeaderboardTab, openGroupTasteModal, closeGroupTasteModal, testOwnerProxyUrl, copyGroupInviteCode, handleForgotPassword, sendAccountVerificationEmail, refreshEmailVerificationStatus, requestDeleteComment, cancelDeleteComment, scrollToCommentNode, resyncOwnerChapter, openDeleteAccountModal, closeDeleteAccountModal, onDeleteAccountInput, confirmDeleteAccount, openWelcomeAuthModal, closeWelcomeAuthModal, toggleModalEmailForm, toggleProfileEmailForm, loadMoreBrowseResults, setBulkImpOption, runOwnerBulkImport, cancelBulkImport, toggleBulkPreviewItem, clearBulkPreviewQueue, commitBulkImportQueue, undoLastBulkImportBatch, ownerToggleArchPreferArabic, ownerAutoSearchArchiveForAnime, cancelOwnerArchiveSearch, ownerToggleArchivePreview, ownerSeekArchivePreview, ownerImportArchiveSearchResult, ownerOnAnimeSearchInput, ownerClearAnimeSearch, ownerCloseAnimeSuggestions
+      openLeaderboardModal, closeLeaderboardModal, setLeaderboardTab, openGroupTasteModal, closeGroupTasteModal, testOwnerProxyUrl, copyGroupInviteCode, handleForgotPassword, sendAccountVerificationEmail, refreshEmailVerificationStatus, requestDeleteComment, cancelDeleteComment, scrollToCommentNode, resyncOwnerChapter, openDeleteAccountModal, closeDeleteAccountModal, onDeleteAccountInput, confirmDeleteAccount, openWelcomeAuthModal, closeWelcomeAuthModal, toggleModalEmailForm, toggleProfileEmailForm, loadMoreBrowseResults, setBulkImpOption, runOwnerBulkImport, cancelBulkImport, toggleBulkPreviewItem, clearBulkPreviewQueue, commitBulkImportQueue, undoLastBulkImportBatch, ownerToggleArchPreferArabic, ownerAutoSearchArchiveForAnime, cancelOwnerArchiveSearch, ownerToggleArchivePreview, ownerSeekArchivePreview, ownerImportArchiveSearchResult, ownerOnAnimeSearchInput, ownerClearAnimeSearch, ownerCloseAnimeSuggestions, ownerCopySafariBookmarklet, ownerToggleBookmarkletGuide, ownerPasteClipboardIntoBulk
     });
 
     // --- UNIVERSAL RIGHT-EDGE SWIPE-BACK GESTURE (Chat, Work Detail, Anime Player, Profiles, Settings) ---
