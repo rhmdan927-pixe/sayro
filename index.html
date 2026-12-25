@@ -11676,7 +11676,9 @@
           }
           tx.set(newRef, { uid: myUid, username: handle, createdAt: srvTs, updatedAt: now });
           if (pubSnap.exists()) {
-            tx.update(pubRef, { username: handle, usernameChangedAt: now, usernameChangedAtTs: srvTs, updatedAt: now });
+            const pubUpd = { username: handle, usernameChangedAt: now, usernameChangedAtTs: srvTs, updatedAt: now };
+            if (typeof fb.fsMod.deleteField === 'function') pubUpd.isOwner = fb.fsMod.deleteField();
+            tx.update(pubRef, pubUpd);
           } else {
             tx.set(pubRef, { uid: myUid, username: handle, usernameChangedAt: now, usernameChangedAtTs: srvTs, updatedAt: now }, { merge: true });
           }
@@ -11790,7 +11792,11 @@
       saveState();
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous && cloudProfileUid === fb.user.uid) {
         try {
-          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'publicUsers', u.uid), rec, { merge: true });
+          const cloudRec = Object.assign({}, rec);
+          if (typeof fb.fsMod.deleteField === 'function') {
+            cloudRec.isOwner = fb.fsMod.deleteField();
+          }
+          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'publicUsers', u.uid), cloudRec, { merge: true });
         } catch (err) {
           logSiteError('Public Profile Sync', (err && (err.code || err.message)) || 'Failed to sync public profile');
         }
@@ -13658,7 +13664,7 @@
       }
       // Never recursively write Firestore SDK errors back into Firestore
       const isFirestoreErr = /firestore|firebase|snapshot/i.test(type + ' ' + msgStr);
-      if (!isFirestoreErr && fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
+      if (!isFirestoreErr && fb.ready && fb.db && fb.fsMod && isCloudOwner()) {
         try { await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'errorLogs', entry.id), entry); } catch {}
       }
       if (state.ownerAlertWebhook && sanitizeURL(state.ownerAlertWebhook)) {
