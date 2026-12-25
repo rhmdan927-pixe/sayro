@@ -1835,6 +1835,16 @@
       return state.lang === 'ar' ? `منذ ${Math.floor(diff / 86400)} ي` : `${Math.floor(diff / 86400)}d ago`;
     }
 
+    function withCloudTimeout(promise, ms = 7000) {
+      let timerId = null;
+      const timeoutP = new Promise((_, reject) => {
+        timerId = setTimeout(() => reject(new Error('CLOUD_TIMEOUT')), ms);
+      });
+      return Promise.race([promise, timeoutP]).finally(() => {
+        if (timerId) clearTimeout(timerId);
+      });
+    }
+
     // -----------------------------------------------------------------------
     // 2. INDEXEDDB STORAGE (Real Chapters + Custom Works)
     // -----------------------------------------------------------------------
@@ -4383,6 +4393,14 @@
       'pwa-install-modal', 'owner-modal', 'quick-upload-modal', 'watch-party-picker-modal', 'daily-guess-modal', 'read-along-picker-modal', 'group-poll-modal', 'group-taste-modal', 'schedule-modal', 'leaderboard-modal', 'delete-account-modal'
     ]);
 
+    function syncFloatingDockVisibility() {
+      const hasStandalone = STANDALONE_SCREEN_IDS.some(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+      });
+      document.getElementById('ios-floating-dock')?.classList.toggle('dock-hidden', hasStandalone);
+    }
+
     function syncBaseShellVisibility() {
       const hasStandalone = STANDALONE_SCREEN_IDS.some(id => {
         const el = document.getElementById(id);
@@ -4391,6 +4409,22 @@
       ['main-header', 'app-content', 'main-footer'].forEach(id => {
         document.getElementById(id)?.classList.toggle('sayro-shell-hidden', hasStandalone);
       });
+      syncFloatingDockVisibility();
+    }
+
+    function closeAllStandaloneOverlaysForNav() {
+      const isVis = (id) => { const el = document.getElementById(id); return Boolean(el && !el.classList.contains('hidden')); };
+      detailReturnToChat = null;
+      if (isVis('reader-overlay')) closeReader();
+      if (isVis('anime-player-overlay')) closeAnimePlayer();
+      if (isVis('full-comments-overlay')) closeFullCommentsPage();
+      if (isVis('creator-works-overlay')) closeCreatorWorks();
+      if (isVis('public-profile-overlay')) closePublicProfile();
+      if (isVis('social-hub-overlay')) closeSocialHub();
+      if (isVis('profile-settings-overlay')) closeProfileSettingsMenu();
+      if (isVis('notifications-overlay')) closeNotificationsCenter();
+      if (isVis('detail-modal')) closeDetailModal();
+      unlockBodyScrollIfNoneOpen();
     }
 
     function lockBodyScroll() {
@@ -4432,10 +4466,11 @@
       currentDetailId = mangaId;
       detailLangOverride = null;
       detailChTab = 'ar';
+      // Close creator-works-overlay (z-77) if open so detail-modal (z-50) is never hidden behind it
+      document.getElementById('creator-works-overlay')?.classList.add('hidden');
       const dm = document.getElementById('detail-modal');
       dm.classList.remove('hidden');
       dm.scrollTop = 0;
-      document.getElementById('ios-floating-dock')?.classList.add('dock-hidden');
       lockBodyScroll();
       setAppHash(`#work/${encodeURIComponent(m.id)}`);
       setDocTitle(loc(m.title));
@@ -4456,7 +4491,6 @@
         if (ret.id && activeChatId !== ret.id) openChatRoom(ret.type, ret.id);
         return;
       }
-      document.getElementById('ios-floating-dock')?.classList.remove('dock-hidden');
       unlockBodyScrollIfNoneOpen();
       syncTopLevelHash(currentView);
     }
@@ -4885,7 +4919,7 @@
     }
 
     function buildReplyTree(replies) {
-      const list = Array.isArray(replies) ? replies.filter(r => r && r.id) : [];
+      const list = pruneDeadDeletedReplies(Array.isArray(replies) ? replies.filter(r => r && r.id) : []);
       const byId = new Map();
       list.forEach(r => byId.set(r.id, { reply: r, children: [] }));
       const roots = [];
@@ -5150,7 +5184,6 @@
             targetRep.likedBy = [];
           } else {
             c.replies = c.replies.filter(r => r && r.id !== replyId);
-            c.replies = pruneDeadDeletedReplies(c.replies);
           }
           saveState();
           refreshCommentScope(scope, targetId);
@@ -5180,7 +5213,6 @@
                   rTarget.likedBy = [];
                 } else {
                   remoteReplies = remoteReplies.filter(r => r && r.id !== replyId);
-                  remoteReplies = pruneDeadDeletedReplies(remoteReplies);
                 }
                 syncedReplies = remoteReplies;
                 tx.update(ref, { replies: remoteReplies, updatedAt: Date.now() });
@@ -5998,7 +6030,8 @@
       const nameVal = (document.getElementById('prof-name-inp')?.value || '').trim();
       const bioVal = (document.getElementById('prof-bio-inp')?.value || '').trim().slice(0, 200);
       const modeVal = document.getElementById('prof-reader-mode')?.value || 'vertical';
-      const seekSec = Number(document.getElementById('prof-seek-sec')?.value) || 10;
+      const seekEl = document.getElementById('prof-seek-sec');
+      const seekSec = seekEl ? (Number(seekEl.value) || 10) : Number((state.userProfile && state.userProfile.playerSeekSec) || 10);
       const defSpeed = Number(document.getElementById('prof-def-speed')?.value) || 1;
       const autoNext = Boolean(document.getElementById('prof-auto-next')?.checked);
       if (!state.userProfile) state.userProfile = structuredClone(defaultState.userProfile);
@@ -7840,7 +7873,6 @@
       readerState.zoom = 1;
       document.getElementById('reader-scroll-area')?.classList.remove('is-zoomed');
       document.getElementById('reader-overlay')?.classList.add('hidden');
-      document.getElementById('ios-floating-dock')?.classList.remove('dock-hidden');
       unlockBodyScrollIfNoneOpen();
     }
     function toggleReaderMode() {
@@ -8446,7 +8478,6 @@
       if (document.fullscreenElement) { try { document.exitFullscreen(); } catch {} }
       document.getElementById('episode-comments-drawer')?.classList.add('hidden');
       document.getElementById('anime-player-overlay')?.classList.add('hidden');
-      document.getElementById('ios-floating-dock')?.classList.remove('dock-hidden');
       unlockBodyScrollIfNoneOpen();
     }
 
@@ -11193,36 +11224,6 @@
           }
         });
       } catch {}
-      try {
-        const qOpen = fb.fsMod.query(fb.fsMod.collection(fb.db, 'groups'), fb.fsMod.where('privacy', '==', 'open'));
-        fb.fsMod.onSnapshot(qOpen, (snap) => {
-          const meNow = getActiveUser();
-          snap.docChanges().forEach(chg => {
-            if (chg.type === 'removed') {
-              const cur = state.groups[chg.doc.id];
-              const stillMyPrivate = cur && cur.privacy === 'private' && meNow && Array.isArray(cur.members) && cur.members.includes(meNow.uid);
-              if (!stillMyPrivate) {
-                delete state.groups[chg.doc.id];
-                if (activeChatType === 'group' && activeChatId === chg.doc.id) exitSocialChatRoom();
-              }
-            }
-          });
-          snap.forEach(d => {
-            const { messages: _dropLegacy, ...cleanMeta } = Object.assign({}, d.data(), { id: d.id });
-            if (cleanMeta && cleanMeta.id) {
-              const keepLiveCloudMsgs = activeChatType === 'group' && activeChatId === d.id && activeChatCloudSynced;
-              const liveMsgs = keepLiveCloudMsgs ? (state.groups[d.id]?.messages || []) : [];
-              state.groups[d.id] = Object.assign({}, cleanMeta, { messages: liveMsgs });
-            }
-          });
-          saveState();
-          renderNavMenus();
-          if (!document.getElementById('social-hub-overlay')?.classList.contains('hidden')) {
-            updateSocialHubHeader();
-            renderSocialHubBody();
-          }
-        });
-      } catch {}
     }
 
     const notifiedIncomingMsgIds = new Set();
@@ -11417,6 +11418,38 @@
         }));
       } catch {}
       try {
+        const qOpen = fb.fsMod.query(fb.fsMod.collection(fb.db, 'groups'), fb.fsMod.where('privacy', '==', 'open'));
+        authCloudUnsubs.push(fb.fsMod.onSnapshot(qOpen, (snap) => {
+          const meNow = getActiveUser();
+          snap.docChanges().forEach(chg => {
+            if (chg.type === 'removed') {
+              const cur = state.groups[chg.doc.id];
+              const stillMyPrivate = cur && cur.privacy === 'private' && meNow && Array.isArray(cur.members) && cur.members.includes(meNow.uid);
+              if (!stillMyPrivate) {
+                delete state.groups[chg.doc.id];
+                if (activeChatType === 'group' && activeChatId === chg.doc.id) exitSocialChatRoom();
+              }
+            }
+          });
+          snap.forEach(d => {
+            const { messages: _dropLegacy, ...cleanMeta } = Object.assign({}, d.data(), { id: d.id });
+            if (cleanMeta && cleanMeta.id) {
+              const keepLiveCloudMsgs = activeChatType === 'group' && activeChatId === d.id && activeChatCloudSynced;
+              const liveMsgs = keepLiveCloudMsgs ? (state.groups[d.id]?.messages || []) : [];
+              state.groups[d.id] = Object.assign({}, cleanMeta, { messages: liveMsgs });
+            }
+          });
+          saveState();
+          renderNavMenus();
+          if (isSocialHubOpen()) {
+            updateSocialHubHeader();
+            renderSocialHubBody();
+          }
+        }, (err) => {
+          logSiteError('Open Groups Sync', err?.message || 'Open groups snapshot error');
+        }));
+      } catch {}
+      try {
         myFollowersCloudInitialized = false;
         const myFollowersCol = fb.fsMod.collection(fb.db, 'publicUsers', user.uid, 'followers');
         authCloudUnsubs.push(fb.fsMod.onSnapshot(myFollowersCol, (snap) => {
@@ -11533,7 +11566,7 @@
     }
 
     function normalizeUsername(raw) {
-      return String(raw || '').trim().toLowerCase().replace(/^@+/, '').replace(/[^a-z0-9_.]/g, '');
+      return String(raw || '').trim().toLowerCase().replace(/^@+/, '').replace(/[^a-z0-9_]/g, '');
     }
 
     function isUsernameTakenLocally(handle, myUid) {
@@ -11555,7 +11588,7 @@
       const clean = base.length >= 2 ? base : (base + 'x');
       const cands = [
         clean + '_' + Math.floor(10 + Math.random() * 89),
-        clean + '.sa',
+        clean + '_sa',
         clean + '_' + (new Date().getFullYear() % 100),
         clean + 'x' + Math.floor(1 + Math.random() * 9)
       ].map(s => s.slice(0, 20));
@@ -11575,7 +11608,7 @@
       const minLen = isOwnerUser() ? 1 : 3;
       if (!handle) { fbEl.innerHTML = ''; return; }
       if (handle.length < minLen) {
-        fbEl.innerHTML = `<span class="text-amber-400">${state.lang === 'ar' ? `اليوزر يجب أن يكون ${minLen} أحرف على الأقل (إنجليزي/أرقام).` : `Username must be at least ${minLen} chars (a-z, 0-9, _, .).`}</span>`;
+        fbEl.innerHTML = `<span class="text-amber-400">${state.lang === 'ar' ? `اليوزر يجب أن يكون ${minLen} أحرف على الأقل (إنجليزي/أرقام).` : `Username must be at least ${minLen} chars (a-z, 0-9, _).`}</span>`;
         return;
       }
       const u = getActiveUser();
@@ -11756,7 +11789,11 @@
       state.publicUsers[u.uid] = rec;
       saveState();
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous && cloudProfileUid === fb.user.uid) {
-        try { await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'publicUsers', u.uid), rec, { merge: true }); } catch {}
+        try {
+          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'publicUsers', u.uid), rec, { merge: true });
+        } catch (err) {
+          logSiteError('Public Profile Sync', (err && (err.code || err.message)) || 'Failed to sync public profile');
+        }
       }
     }
 
@@ -11999,8 +12036,7 @@
       }
       const me = getActiveUser();
       if (me && me.uid === uid) {
-        closePublicProfile();
-        closeSocialHub();
+        closeAllStandaloneOverlaysForNav();
         switchView('profile');
         return;
       }
@@ -12251,9 +12287,12 @@
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
         if (type === 'dm') {
           try {
-            const payload = { lastReadAt: { [me.uid]: effectiveTs }, unreadCounts: { [me.uid]: 0 } };
-            if (latestId) payload.lastReadMsgId = { [me.uid]: latestId };
-            await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chats', roomId), payload, { merge: true });
+            const payload = {
+              [`lastReadAt.${me.uid}`]: effectiveTs,
+              [`unreadCounts.${me.uid}`]: 0
+            };
+            if (latestId) payload[`lastReadMsgId.${me.uid}`] = latestId;
+            await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'chats', roomId), payload);
           } catch {}
         }
         syncUserCloudProfile();
@@ -12321,7 +12360,6 @@
         overlay.style.removeProperty('--sh-vvh');
         overlay.style.removeProperty('--sh-vvt');
       }
-      document.getElementById('ios-floating-dock')?.classList.remove('dock-hidden');
       unlockBodyScrollIfNoneOpen();
       renderNavMenus();
       syncTopLevelHash(currentView);
@@ -12422,19 +12460,26 @@
       state.chats[chatId] = { id: chatId, type: 'dm', participants, participantNames, peerName: peer.name, peerUid: targetUid, messages: [], lastMessageTs: 0, lastReadAt: { [me.uid]: now }, unreadCounts: { [me.uid]: 0 }, updatedAt: now };
       saveState();
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
+        const chatRef = fb.fsMod.doc(fb.db, 'chats', chatId);
+        let existed = false;
         try {
-          const chatRef = fb.fsMod.doc(fb.db, 'chats', chatId);
           const snap = await fb.fsMod.getDoc(chatRef);
           if (snap.exists()) {
+            existed = true;
             const d = snap.data() || {};
             state.chats[chatId] = Object.assign({}, state.chats[chatId], d, { id: chatId, peerUid: targetUid, peerName: peer.name, messages: state.chats[chatId].messages || [] });
             saveState();
-          } else {
+          }
+        } catch {}
+        if (!existed) {
+          try {
             await fb.fsMod.setDoc(chatRef, {
               id: chatId, type: 'dm', participants, participantNames, lastMessageTs: 0, updatedAt: now
             });
+          } catch (err) {
+            logSiteError('Start DM', (err && (err.code || err.message)) || 'Failed to create DM doc');
           }
-        } catch {}
+        }
       }
       openSocialHub('dms');
       openChatRoom('dm', chatId);
@@ -12596,10 +12641,21 @@
           return;
         }
         const { groupId, name } = invSnap.data();
-        await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'groups', groupId), {
-          members: fb.fsMod.arrayUnion(fb.user.uid),
-          updatedAt: Date.now()
-        });
+        const localGrp = state.groups[groupId];
+        const alreadyMemberLocally = Boolean(localGrp && Array.isArray(localGrp.members) && localGrp.members.includes(fb.user.uid));
+        if (!alreadyMemberLocally) {
+          try {
+            await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'groups', groupId), {
+              members: fb.fsMod.arrayUnion(fb.user.uid),
+              updatedAt: Date.now()
+            });
+          } catch (joinErr) {
+            // If user was already in members, arrayUnion keeps size unchanged -> rule rejects; verify via getDoc
+            const checkSnap = await fb.fsMod.getDoc(fb.fsMod.doc(fb.db, 'groups', groupId)).catch(() => null);
+            const alreadyInCloud = Boolean(checkSnap && checkSnap.exists() && Array.isArray(checkSnap.data()?.members) && checkSnap.data().members.includes(fb.user.uid));
+            if (!alreadyInCloud) throw joinErr;
+          }
+        }
         const grpSnap = await fb.fsMod.getDoc(fb.fsMod.doc(fb.db, 'groups', groupId));
         const { messages: _dropLegacy, ...cleanMeta } = grpSnap.exists()
           ? Object.assign({}, grpSnap.data(), { id: groupId })
@@ -13676,7 +13732,6 @@
 
     function closeProfileSettingsMenu() {
       document.getElementById('profile-settings-overlay')?.classList.add('hidden');
-      document.getElementById('ios-floating-dock')?.classList.remove('dock-hidden');
       unlockBodyScrollIfNoneOpen();
     }
 
@@ -13986,9 +14041,10 @@
           const el = document.getElementById(id);
           return Boolean(el && !el.classList.contains('hidden'));
         };
-        if (isOpen('reader-overlay')) return null;
         const isAr = state.lang === 'ar';
+        if (isOpen('delete-account-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeDeleteAccountModal };
         if (isOpen('chapter-comments-drawer')) return { label: isAr ? 'رجوع' : 'Back', fn: toggleChapterCommentsDrawer };
+        if (isOpen('reader-overlay')) return null;
         if (isOpen('episode-comments-drawer')) return { label: isAr ? 'رجوع' : 'Back', fn: toggleEpisodeCommentsDrawer };
         if (isOpen('read-along-picker-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeReadAlongPicker };
         if (isOpen('group-poll-modal')) return { label: isAr ? 'إغلاق' : 'Close', fn: closeGroupPollModal };
@@ -14312,24 +14368,60 @@
         const colName = roomType === 'group' ? 'groups' : 'chats';
         const msgRef = fb.fsMod.doc(fb.db, colName, roomId, 'messages', msgId);
         try {
-          await fb.fsMod.updateDoc(msgRef, { reactions: nextReactions });
-        } catch (err) {
-          if (err && err.code === 'not-found') {
-            try {
-              await fb.fsMod.setDoc(msgRef, Object.assign({}, msg, { reactions: nextReactions }));
-              return;
-            } catch (e2) { err = e2; }
+          let syncedReactions = null;
+          if (typeof fb.fsMod.runTransaction === 'function') {
+            await fb.fsMod.runTransaction(fb.db, async (tx) => {
+              const snap = await tx.get(msgRef);
+              if (!snap.exists()) throw new Error('MSG_DELETED');
+              const data = snap.data() || {};
+              const remoteReact = {};
+              if (data.reactions && typeof data.reactions === 'object') {
+                Object.entries(data.reactions).forEach(([k, v]) => {
+                  if (Array.isArray(v) && v.length) remoteReact[k] = v.slice();
+                });
+              }
+              const list = Array.isArray(remoteReact[emoji]) ? remoteReact[emoji].slice() : [];
+              if (list.includes(me.uid)) {
+                const kept = list.filter(x => x !== me.uid);
+                if (kept.length) remoteReact[emoji] = kept;
+                else delete remoteReact[emoji];
+              } else {
+                list.push(me.uid);
+                remoteReact[emoji] = list;
+              }
+              syncedReactions = remoteReact;
+              tx.update(msgRef, { reactions: remoteReact });
+            });
+          } else {
+            await fb.fsMod.updateDoc(msgRef, { reactions: nextReactions });
+            syncedReactions = nextReactions;
           }
-          msg.reactions = prevReactions;
-          saveState();
-          renderSocialHubBody();
-          logSiteError('Chat Reaction', (err && (err.code || err.message)) || 'Failed to save reaction');
-          showToast(
-            state.lang === 'ar'
-              ? 'تعذر حفظ التفاعل في السحابة (تحقق من قواعد Firestore للرسائل)'
-              : 'Failed to save reaction (check Firestore message rules)',
-            'danger'
-          );
+          if (syncedReactions) {
+            msg.reactions = syncedReactions;
+            saveState();
+            renderSocialHubBody();
+          }
+        } catch (err) {
+          const isDeleted = Boolean(err && (err.message === 'MSG_DELETED' || err.code === 'not-found'));
+          if (isDeleted) {
+            if (room && Array.isArray(room.messages)) {
+              room.messages = room.messages.filter(m => m && m.id !== msgId);
+            }
+            saveState();
+            renderSocialHubBody();
+            showToast(state.lang === 'ar' ? 'تم حذف هذه الرسالة بالفعل' : 'This message was already deleted', 'danger');
+          } else {
+            msg.reactions = prevReactions;
+            saveState();
+            renderSocialHubBody();
+            logSiteError('Chat Reaction', (err && (err.code || err.message)) || 'Failed to save reaction');
+            showToast(
+              state.lang === 'ar'
+                ? 'تعذر حفظ التفاعل في السحابة — حاول مجدداً'
+                : 'Failed to save reaction to cloud',
+              'danger'
+            );
+          }
         }
       }
     }
@@ -14383,7 +14475,7 @@
       if (now - _chatTypingLastSent < 2400) return;
       _chatTypingLastSent = now;
       try {
-        fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chats', roomId), { typing: { [me.uid]: now } }, { merge: true }).catch(() => {});
+        fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'chats', roomId), { [`typing.${me.uid}`]: now }).catch(() => {});
       } catch {}
     }
 
@@ -14392,7 +14484,7 @@
       const me = getActiveUser();
       if (!me || !roomId || !fb.ready || !fb.db || !fb.fsMod || !fb.user || fb.user.isAnonymous) return;
       try {
-        fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chats', roomId), { typing: { [me.uid]: 0 } }, { merge: true }).catch(() => {});
+        fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'chats', roomId), { [`typing.${me.uid}`]: 0 }).catch(() => {});
       } catch {}
     }
 
@@ -14451,7 +14543,6 @@
 
     function closeNotificationsCenter() {
       document.getElementById('notifications-overlay')?.classList.add('hidden');
-      document.getElementById('ios-floating-dock')?.classList.remove('dock-hidden');
       unlockBodyScrollIfNoneOpen();
     }
 
@@ -14682,13 +14773,23 @@
       saveState();
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
         try {
-          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groups', groupId), { watchParty: wpObj, updatedAt: Date.now() }, { merge: true });
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('OFFLINE');
+          await withCloudTimeout(
+            fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groups', groupId), { watchParty: wpObj, updatedAt: Date.now() }, { merge: true }),
+            7000
+          );
         } catch (err) {
           if (state.groups[groupId]) state.groups[groupId].watchParty = prevWp;
           saveState();
           if (isSocialHubOpen()) renderSocialHubBody();
-          logSiteError('WatchParty Sync', (err && (err.code || err.message)) || 'Failed to sync Watch Party');
-          showToast(state.lang === 'ar' ? 'تعذرت مزامنة المشاهدة الجماعية مع السحابة — تحقق من اتصالك أو صلاحيتك' : 'Failed to sync Watch Party to cloud', 'danger');
+          const isOffline = Boolean(err && (err.message === 'OFFLINE' || err.message === 'CLOUD_TIMEOUT'));
+          if (!isOffline) logSiteError('WatchParty Sync', (err && (err.code || err.message)) || 'Failed to sync Watch Party');
+          showToast(
+            isOffline
+              ? (state.lang === 'ar' ? 'لا يوجد اتصال بالإنترنت — تعذرت مزامنة المشاهدة الجماعية' : 'No internet connection — Watch Party sync failed')
+              : (state.lang === 'ar' ? 'تعذرت مزامنة المشاهدة الجماعية مع السحابة — تحقق من اتصالك أو صلاحيتك' : 'Failed to sync Watch Party to cloud'),
+            'danger'
+          );
           return false;
         }
       }
@@ -14701,10 +14802,10 @@
         showToast(state.lang === 'ar' ? 'فقط المضيف أو منشئ المجموعة يمكنه إنهاء المشاهدة الجماعية' : 'Only the Watch Party host or group creator can end it', 'danger');
         return;
       }
-      destroyWatchPartyMedia();
       const closedWp = { active: false, updatedAt: Date.now() };
       const ok = await pushWatchPartyState(groupId, closedWp);
       if (!ok) return;
+      destroyWatchPartyMedia();
       if (isSocialHubOpen()) renderSocialHubBody();
       showToast(state.lang === 'ar' ? 'تم إنهاء جلسة المشاهدة الجماعية' : 'Watch Party ended');
     }
@@ -14802,7 +14903,8 @@
       if (!g || !g.watchParty || !g.watchParty.active || !me || g.watchParty.hostUid !== me.uid) return;
       const nextHostOnly = !g.watchParty.hostOnly;
       const nextWp = Object.assign({}, g.watchParty, { hostOnly: nextHostOnly, updatedAt: Date.now() });
-      await pushWatchPartyState(groupId, nextWp);
+      const ok = await pushWatchPartyState(groupId, nextWp);
+      if (!ok) return;
       const statusEl = document.getElementById('wp-sync-status');
       if (statusEl) statusEl.textContent = state.lang === 'ar'
         ? `بواسطة ${nextWp.hostName || ''} • ${nextHostOnly ? '🔒 تحكم المضيف فقط' : 'متزامن'}`
@@ -14835,7 +14937,8 @@
         currentTime: 0,
         updatedAt: Date.now()
       });
-      await pushWatchPartyState(groupId, nextWp);
+      const ok = await pushWatchPartyState(groupId, nextWp);
+      if (!ok) return;
       await sendSocialMessage(null, {
         roomType: 'group',
         roomId: groupId,
@@ -14863,7 +14966,8 @@
         currentTime: curTime,
         updatedAt: Date.now()
       });
-      await pushWatchPartyState(groupId, nextWp);
+      const ok = await pushWatchPartyState(groupId, nextWp);
+      if (!ok) return;
       renderSocialHubBody();
       showToast(state.lang === 'ar' ? `تم التبديل إلى ${ep.servers[nextSrv]?.name || 'سيرفر ' + (nextSrv + 1)}` : `Switched to server ${nextSrv + 1}`);
     }
@@ -15498,13 +15602,23 @@ ${squares}`;
       saveState();
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
         try {
-          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groups', groupId), { readAlong: raObj, updatedAt: Date.now() }, { merge: true });
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('OFFLINE');
+          await withCloudTimeout(
+            fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groups', groupId), { readAlong: raObj, updatedAt: Date.now() }, { merge: true }),
+            7000
+          );
         } catch (err) {
           if (state.groups[groupId]) state.groups[groupId].readAlong = prevRa;
           saveState();
           if (isSocialHubOpen()) renderSocialHubBody();
-          logSiteError('ReadAlong Sync', (err && (err.code || err.message)) || 'Failed to sync Read-Along');
-          showToast(state.lang === 'ar' ? 'تعذرت مزامنة القراءة الجماعية مع السحابة — تحقق من اتصالك أو صلاحيتك' : 'Failed to sync Read-Along to cloud', 'danger');
+          const isOffline = Boolean(err && (err.message === 'OFFLINE' || err.message === 'CLOUD_TIMEOUT'));
+          if (!isOffline) logSiteError('ReadAlong Sync', (err && (err.code || err.message)) || 'Failed to sync Read-Along');
+          showToast(
+            isOffline
+              ? (state.lang === 'ar' ? 'لا يوجد اتصال بالإنترنت — تعذرت مزامنة القراءة الجماعية' : 'No internet connection — Read-Along sync failed')
+              : (state.lang === 'ar' ? 'تعذرت مزامنة القراءة الجماعية مع السحابة — تحقق من اتصالك أو صلاحيتك' : 'Failed to sync Read-Along to cloud'),
+            'danger'
+          );
           return false;
         }
       }
@@ -15541,7 +15655,8 @@ ${squares}`;
       };
       raCollapsed = false;
       closeReadAlongPicker();
-      await pushReadAlongState(groupId, raObj);
+      const ok = await pushReadAlongState(groupId, raObj);
+      if (!ok) return;
       await sendSocialMessage(null, {
         roomType: 'group',
         roomId: groupId,
@@ -15584,7 +15699,8 @@ ${squares}`;
       if (!g || !g.readAlong || !g.readAlong.active || !me || g.readAlong.hostUid !== me.uid) return;
       const nextLock = !g.readAlong.hostOnly;
       const nextRa = Object.assign({}, g.readAlong, { hostOnly: nextLock, updatedAt: Date.now() });
-      await pushReadAlongState(groupId, nextRa);
+      const ok = await pushReadAlongState(groupId, nextRa);
+      if (!ok) return;
       syncReadAlongRemoteState(groupId, nextRa);
       showToast(nextLock
         ? (state.lang === 'ar' ? '🔒 تقليب الصفحات محصور بالمضيف فقط' : '🔒 Host-only page control enabled')
@@ -15817,13 +15933,23 @@ ${squares}`;
       saveState();
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
         try {
-          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groups', groupId), { activePoll: pollObj, updatedAt: Date.now() }, { merge: true });
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('OFFLINE');
+          await withCloudTimeout(
+            fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'groups', groupId), { activePoll: pollObj, updatedAt: Date.now() }, { merge: true }),
+            7000
+          );
         } catch (err) {
           if (state.groups[groupId]) state.groups[groupId].activePoll = prevPoll;
           saveState();
           if (isSocialHubOpen()) renderSocialHubBody();
-          logSiteError('Group Poll Sync', (err && (err.code || err.message)) || 'Failed to sync poll');
-          showToast(state.lang === 'ar' ? 'تعذرت مزامنة التصويت مع السحابة — حاول مجدداً' : 'Failed to sync group poll', 'danger');
+          const isOffline = Boolean(err && (err.message === 'OFFLINE' || err.message === 'CLOUD_TIMEOUT'));
+          if (!isOffline) logSiteError('Group Poll Sync', (err && (err.code || err.message)) || 'Failed to sync poll');
+          showToast(
+            isOffline
+              ? (state.lang === 'ar' ? 'لا يوجد اتصال بالإنترنت — تعذرت مزامنة التصويت' : 'No internet connection — poll sync failed')
+              : (state.lang === 'ar' ? 'تعذرت مزامنة التصويت مع السحابة — حاول مجدداً' : 'Failed to sync group poll'),
+            'danger'
+          );
           return false;
         }
       }
@@ -15865,12 +15991,54 @@ ${squares}`;
       const me = getActiveUser();
       const g = state.groups[groupId];
       if (!me || !g || !g.activePoll || !g.activePoll.active) return;
-      const votes = Object.assign({}, g.activePoll.votes || {});
-      votes[me.uid] = Number(optionIdx); // Strictly 1 vote per UID!
-      const nextPoll = Object.assign({}, g.activePoll, { votes });
-      await pushGroupPollState(groupId, nextPoll);
+      const prevPoll = Object.assign({}, g.activePoll, { votes: Object.assign({}, g.activePoll.votes || {}) });
+      const optNum = Number(optionIdx);
+      const localVotes = Object.assign({}, prevPoll.votes, { [me.uid]: optNum });
+      const nextPoll = Object.assign({}, prevPoll, { votes: localVotes });
+      g.activePoll = nextPoll;
+      saveState();
       const slot = document.getElementById('sh-group-poll-slot');
       if (slot) slot.innerHTML = renderGroupPollCardHTML(groupId, nextPoll, state.lang === 'ar');
+
+      if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous && typeof fb.fsMod.runTransaction === 'function') {
+        try {
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('OFFLINE');
+          const grpRef = fb.fsMod.doc(fb.db, 'groups', groupId);
+          let syncedPoll = null;
+          await withCloudTimeout(
+            fb.fsMod.runTransaction(fb.db, async (tx) => {
+              const snap = await tx.get(grpRef);
+              if (!snap.exists()) throw new Error('GROUP_NOT_FOUND');
+              const data = snap.data() || {};
+              const remotePoll = data.activePoll;
+              if (!remotePoll || !remotePoll.active) throw new Error('POLL_CLOSED');
+              const mergedVotes = Object.assign({}, remotePoll.votes || {}, { [fb.user.uid]: optNum });
+              syncedPoll = Object.assign({}, remotePoll, { votes: mergedVotes });
+              tx.update(grpRef, { activePoll: syncedPoll, updatedAt: Date.now() });
+            }),
+            7000
+          );
+          if (syncedPoll) {
+            g.activePoll = syncedPoll;
+            saveState();
+            const slotAfter = document.getElementById('sh-group-poll-slot');
+            if (slotAfter) slotAfter.innerHTML = renderGroupPollCardHTML(groupId, syncedPoll, state.lang === 'ar');
+          }
+        } catch (err) {
+          g.activePoll = prevPoll;
+          saveState();
+          const slotRollback = document.getElementById('sh-group-poll-slot');
+          if (slotRollback) slotRollback.innerHTML = prevPoll.active ? renderGroupPollCardHTML(groupId, prevPoll, state.lang === 'ar') : '';
+          const isOffline = Boolean(err && (err.message === 'OFFLINE' || err.message === 'CLOUD_TIMEOUT'));
+          if (!isOffline) logSiteError('Group Poll Vote', (err && (err.code || err.message)) || 'Failed to save poll vote');
+          showToast(
+            isOffline
+              ? (state.lang === 'ar' ? 'لا يوجد اتصال بالإنترنت — لم يُحفظ صوتك' : 'No internet — vote not saved')
+              : (state.lang === 'ar' ? 'تعذر حفظ صوتك في التصويت — حاول مجدداً' : 'Failed to save your vote'),
+            'danger'
+          );
+        }
+      }
     }
 
     async function closeGroupPoll(groupId) {
@@ -17289,9 +17457,7 @@ ${squares}`;
         const simpleViews = ['home', 'anime', 'browse', 'library', 'history', 'lists', 'profile'];
         const cleanView = h.replace(/^#/, '');
         if (simpleViews.includes(cleanView)) {
-          closeDetailModal();
-          closePublicProfile();
-          closeSocialHub();
+          closeAllStandaloneOverlaysForNav();
           switchView(cleanView);
           return true;
         }
@@ -17467,8 +17633,8 @@ ${squares}`;
 
       window.addEventListener('hashchange', () => {
         handleDeepLinkHash(location.hash);
-    setTimeout(checkDailyAiringReminders, 1200);
       });
+      setTimeout(checkDailyAiringReminders, 1200);
 
       if ('serviceWorker' in navigator && /^https?:/i.test(location.protocol)) {
         navigator.serviceWorker.register('./sw.js', { scope: './' }).then((reg) => {
