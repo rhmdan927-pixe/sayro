@@ -10991,6 +10991,11 @@
       ownerArchSearchForAnimeId = '';
       ownerArchSearchQuery = '';
       ownerArchSearchStatus = '';
+      ownerBatchQueue = [];
+      ownerBatchPasteInput = '';
+      ownerBatchPasteStart = 1;
+      ownerBatchArchiveInput = '';
+      ownerBatchPatternInput = '';
       renderOwnerModal();
     }
 
@@ -11931,6 +11936,16 @@
       renderOwnerModal();
     }
 
+    function ownerClearBatchPasteInput() {
+      ownerBatchPasteInput = '';
+      ownerBatchPasteStart = 1;
+      const ta = document.getElementById('ob-paste-text');
+      if (ta) { ta.value = ''; ta.focus(); }
+      const st = document.getElementById('ob-paste-start');
+      if (st) st.value = '1';
+      renderOwnerModal();
+    }
+
     async function ownerBatchFetchMalTitles(applyToExisting = false) {
       ownerSyncBatchInputsFromDom();
       const isAr = state.lang === 'ar';
@@ -12077,6 +12092,10 @@
 
       list.sort((a, b) => Number(a.number) - Number(b.number));
       ownerBatchQueue = [];
+      ownerBatchPasteInput = '';
+      ownerBatchPasteStart = 1;
+      ownerBatchArchiveInput = '';
+      ownerBatchPatternInput = '';
       saveState();
       scheduleOwnerCatalogSync();
       renderOwnerModal();
@@ -12731,7 +12750,8 @@
                       <span>${isAr ? 'الترقيم يبدأ من:' : 'Start #:'}</span>
                       <input id="ob-paste-start" type="number" min="0" value="${escapeHTML(ownerBatchPasteStart)}" class="w-16 bg-[#0a0b0f] border border-white/10 rounded-lg px-2 py-1 text-xs text-white font-latin" />
                     </label>
-                    <div class="flex items-center gap-1.5">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      <button type="button" onclick="ownerClearBatchPasteInput()" class="px-2.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-extrabold active:scale-95" title="${isAr ? 'مسح محتوى الخانة' : 'Clear box'}">🗑️ ${isAr ? 'مسح' : 'Clear'}</button>
                       <button type="button" onclick="ownerPasteClipboardIntoBulk()" class="px-3 py-2 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/12 text-zinc-200 text-xs font-extrabold active:scale-95">📥 ${isAr ? 'لصق وتجهيز' : 'Paste & Parse'}</button>
                       <button type="button" onclick="ownerParseBulkPasteBatch()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-extrabold active:scale-95">${isAr ? '📋 تجهيز للمعاينة' : '📋 Parse Links'}</button>
                     </div>
@@ -16089,7 +16109,7 @@
       openGroupPollModal, closeGroupPollModal, togglePollCandidate, launchGroupPoll, voteGroupPoll, closeGroupPoll, toggleGroupPollCollapse, launchWinningPollAnime,
       setSleepTimer, cycleQuickSleepTimer,
       openScheduleModal, closeScheduleModal, setScheduleDayTab, toggleAiringReminder, ownerAddScheduleItem, ownerRemoveScheduleItem,
-      openLeaderboardModal, closeLeaderboardModal, setLeaderboardTab, openGroupTasteModal, closeGroupTasteModal, testOwnerProxyUrl, copyGroupInviteCode, handleForgotPassword, sendAccountVerificationEmail, refreshEmailVerificationStatus, requestDeleteComment, cancelDeleteComment, scrollToCommentNode, resyncOwnerChapter, openDeleteAccountModal, closeDeleteAccountModal, onDeleteAccountInput, confirmDeleteAccount, openWelcomeAuthModal, closeWelcomeAuthModal, toggleModalEmailForm, toggleProfileEmailForm, loadMoreBrowseResults, setBulkImpOption, runOwnerBulkImport, cancelBulkImport, toggleBulkPreviewItem, clearBulkPreviewQueue, commitBulkImportQueue, undoLastBulkImportBatch, ownerToggleArchPreferArabic, ownerAutoSearchArchiveForAnime, cancelOwnerArchiveSearch, ownerToggleArchivePreview, ownerSeekArchivePreview, ownerImportArchiveSearchResult, ownerOnAnimeSearchInput, ownerClearAnimeSearch, ownerCloseAnimeSuggestions, ownerCopySafariBookmarklet, ownerToggleBookmarkletGuide, ownerPasteClipboardIntoBulk
+      openLeaderboardModal, closeLeaderboardModal, setLeaderboardTab, openGroupTasteModal, closeGroupTasteModal, testOwnerProxyUrl, copyGroupInviteCode, handleForgotPassword, sendAccountVerificationEmail, refreshEmailVerificationStatus, requestDeleteComment, cancelDeleteComment, scrollToCommentNode, resyncOwnerChapter, openDeleteAccountModal, closeDeleteAccountModal, onDeleteAccountInput, confirmDeleteAccount, openWelcomeAuthModal, closeWelcomeAuthModal, toggleModalEmailForm, toggleProfileEmailForm, loadMoreBrowseResults, setBulkImpOption, runOwnerBulkImport, cancelBulkImport, toggleBulkPreviewItem, clearBulkPreviewQueue, commitBulkImportQueue, undoLastBulkImportBatch, ownerToggleArchPreferArabic, ownerAutoSearchArchiveForAnime, cancelOwnerArchiveSearch, ownerToggleArchivePreview, ownerSeekArchivePreview, ownerImportArchiveSearchResult, ownerOnAnimeSearchInput, ownerClearAnimeSearch, ownerCloseAnimeSuggestions, ownerCopySafariBookmarklet, ownerToggleBookmarkletGuide, ownerPasteClipboardIntoBulk, ownerClearBatchPasteInput
     });
 
     // --- UNIVERSAL RIGHT-EDGE SWIPE-BACK GESTURE (Chat, Work Detail, Anime Player, Profiles, Settings) ---
