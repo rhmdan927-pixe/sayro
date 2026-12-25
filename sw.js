@@ -1,5 +1,5 @@
-/* SAYRØ / سايرو — Smart PWA Service Worker (v58) */
-const CACHE_VERSION = 'sayro-pwa-v58';
+/* SAYRØ / سايرو — Smart PWA Service Worker (v59) */
+const CACHE_VERSION = 'sayro-pwa-v59';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -20,7 +20,8 @@ const BYPASS_HOSTS = [
   'workers.dev',
   'graphql.anilist.co',
   'api.jikan.moe',
-  'archive.org'
+  'archive.org',
+  'r2.dev'
 ];
 
 const STATIC_EXT_RX = /\.(?:html|css|js|json|png|jpg|jpeg|webp|svg|ico|woff2?)$/i;
