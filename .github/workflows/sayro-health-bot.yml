@@ -1,0 +1,357 @@
+name: SAYRØ Link Health Bot
+
+on:
+  schedule:
+    # يعمل يومياً الساعة 6:00 صباحاً بتوقيت السعودية (03:00 UTC)
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+    inputs:
+      anime_filter:
+        description: 'فحص أنمي محدد فقط (اتركه فارغاً لفحص كل الأنميات)'
+        required: false
+        default: ''
+        type: string
+      send_if_all_ok:
+        description: 'إرسال إيميل حتى لو كانت كل الروابط شغّالة (مفيد لأول تجربة)'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check-links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Scan SAYRØ Episode Links
+        id: scan
+        env:
+          FIREBASE_PROJECT_ID: sayro-3b2ec
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ANIME_FILTER: ${{ github.event.inputs.anime_filter }}
+          SEND_IF_ALL_OK: ${{ github.event.inputs.send_if_all_ok }}
+        run: |
+          node << 'EOF'
+          const fs = require('fs');
+
+          const PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'sayro-3b2ec';
+          const GH_TOKEN = (process.env.GITHUB_TOKEN || '').trim();
+          const GH_REPO = (process.env.GITHUB_REPOSITORY || '').trim();
+          const ANIME_FILTER = (process.env.ANIME_FILTER || '').trim().toLowerCase();
+          const SEND_IF_ALL_OK = String(process.env.SEND_IF_ALL_OK || '').toLowerCase() === 'true';
+
+          const BUILTIN_ANIME_TITLES = {
+            'anime-aot-s1': 'هجوم العمالقة — الموسم 1',
+            'anime-aot-s2': 'هجوم العمالقة — الموسم 2',
+            'anime-aot-s3': 'هجوم العمالقة — الموسم 3',
+            'anime-aot-final': 'هجوم العمالقة — الموسم الأخير',
+            'anime-jjk-s1': 'جوجوتسو كايسن — الموسم 1',
+            'anime-jjk-s2': 'جوجوتسو كايسن — الموسم 2',
+            'anime-solo-s1': 'سولو ليفلينغ — الموسم 1',
+            'anime-solo-s2': 'سولو ليفلينغ — الموسم 2',
+            'anime-vinland-s1': 'ملحمة فينلاند — الموسم 1',
+            'anime-vinland-s2': 'ملحمة فينلاند — الموسم 2',
+            'anime-death-note': 'أنمي مذكرة الموت',
+            'anime-chainsaw-man': 'أنمي رجل المنشار',
+            'anime-monster': 'أنمي مونستر',
+            'anime-hxh': 'القناص — Hunter x Hunter',
+            'anime-steins-gate': 'شتاينز؛غيت',
+            'anime-fmab': 'الخيميائي الفولاذي: الأخوّة'
+          };
+
+          const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36';
+          const DIRECT_RX = /dropbox\.com\/(?:scl\/fi|s)\/|dropboxusercontent\.com\/|archive\.org\/download\/|\.r2\.dev\/|\.(?:mp4|m3u8|webm|m4v|mov)(?:$|\?)/i;
+          const DEAD_TEXT_RX = /file was deleted|file not found|file has been removed|file is no longer available|file you were looking for could not be found|no such file|video not found|video has been removed|video is unavailable|this video has been deleted|item cannot be found|sorry, the file you have requested does not exist|file is in owner.?s trash|deleted or expired|404 not found|page not found/i;
+          const WARN_TEXT_RX = /just a moment|cf-challenge|attention required|too much traffic|temporarily disabled|bandwidth limit|rate limit|exceeded/i;
+
+          function escMd(s) {
+            return String(s || '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').trim();
+          }
+          function escHtml(s) {
+            return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+          }
+
+          function decodeFsVal(v) {
+            if (!v || typeof v !== 'object') return null;
+            if ('stringValue' in v) return v.stringValue;
+            if ('booleanValue' in v) return Boolean(v.booleanValue);
+            if ('integerValue' in v) return Number(v.integerValue);
+            if ('doubleValue' in v) return Number(v.doubleValue);
+            if ('nullValue' in v) return null;
+            if ('arrayValue' in v) {
+              const vals = (v.arrayValue && Array.isArray(v.arrayValue.values)) ? v.arrayValue.values : [];
+              return vals.map(decodeFsVal);
+            }
+            if ('mapValue' in v) {
+              const out = {};
+              const fields = (v.mapValue && v.mapValue.fields) ? v.mapValue.fields : {};
+              for (const k of Object.keys(fields)) out[k] = decodeFsVal(fields[k]);
+              return out;
+            }
+            return null;
+          }
+
+          async function fetchCatalog() {
+            const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(PROJECT_ID)}/databases/(default)/documents/catalog/main`;
+            const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+            if (!res.ok) throw new Error(`Firestore HTTP ${res.status}`);
+            const json = await res.json();
+            const fields = json.fields || {};
+            const doc = {};
+            for (const k of Object.keys(fields)) doc[k] = decodeFsVal(fields[k]);
+            return doc;
+          }
+
+          async function fetchWithTimeout(url, opts, timeoutMs) {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+            try {
+              return await fetch(url, Object.assign({}, opts, { signal: ctrl.signal, redirect: 'follow' }));
+            } finally {
+              clearTimeout(timer);
+            }
+          }
+
+          async function readSnippet(res, maxBytes) {
+            try {
+              if (!res.body || !res.body.getReader) return (await res.text()).slice(0, maxBytes);
+              const reader = res.body.getReader();
+              const chunks = [];
+              let total = 0;
+              while (total < maxBytes) {
+                const { done, value } = await reader.read();
+                if (done || !value) break;
+                chunks.push(value);
+                total += value.byteLength;
+              }
+              try { await reader.cancel(); } catch {}
+              return Buffer.concat(chunks.map(c => Buffer.from(c))).toString('utf8').slice(0, maxBytes);
+            } catch {
+              return '';
+            }
+          }
+
+          async function probeUrlOnce(rawUrl) {
+            const url = String(rawUrl || '').trim();
+            if (!/^https?:\/\//i.test(url)) return { status: 'dead', code: 0, reason: 'رابط غير صالح' };
+
+            const isDirect = DIRECT_RX.test(url);
+            const headers = {
+              'User-Agent': UA,
+              'Accept': isDirect ? '*/*' : 'text/html,application/xhtml+xml,*/*;q=0.8',
+              'Accept-Language': 'ar,en;q=0.9'
+            };
+
+            if (isDirect) {
+              let res = null;
+              try { res = await fetchWithTimeout(url, { method: 'HEAD', headers }, 12000); } catch {}
+              if (!res || res.status === 405 || res.status === 400 || res.status === 501) {
+                res = await fetchWithTimeout(url, { method: 'GET', headers: Object.assign({}, headers, { 'Range': 'bytes=0-1023' }) }, 14000);
+              }
+              const code = res.status;
+              const ct = (res.headers.get('content-type') || '').toLowerCase();
+              if (code === 404 || code === 410) return { status: 'dead', code, reason: `الملف محذوف (HTTP ${code})` };
+              if (code === 429) return { status: 'warn', code, reason: 'ضغط تحميل مؤقت (HTTP 429)' };
+              if (code === 403) return { status: 'warn', code, reason: 'رفض وصول أو حماية مؤقتة (HTTP 403)' };
+              if (code >= 500) return { status: 'warn', code, reason: `عطل مؤقت في السيرفر (HTTP ${code})` };
+
+              if (code === 200 || code === 206) {
+                if (/video\/|octet-stream|mpegurl|mp4|webm|binary/i.test(ct)) return { status: 'ok', code, reason: 'مباشر وشغّال' };
+                if (ct.includes('text/html')) {
+                  let body = res.body ? await readSnippet(res, 16000) : '';
+                  if (!body) {
+                    const gRes = await fetchWithTimeout(url, { method: 'GET', headers: Object.assign({}, headers, { 'Range': 'bytes=0-16383' }) }, 12000);
+                    body = await readSnippet(gRes, 16000);
+                  }
+                  if (WARN_TEXT_RX.test(body)) return { status: 'warn', code, reason: 'حد الضغط اليومي أو حماية Cloudflare' };
+                  if (DEAD_TEXT_RX.test(body)) return { status: 'dead', code, reason: 'الملف غير موجود أو محذوف' };
+                  if (/dropbox\.com/i.test(url) && !/raw=1/i.test(url)) return { status: 'warn', code, reason: 'رابط Dropbox ينقصه raw=1' };
+                  return { status: 'warn', code, reason: 'أعاد صفحة HTML بدل فيديو' };
+                }
+                return { status: 'ok', code, reason: 'شغّال' };
+              }
+              return { status: 'warn', code, reason: `حالة غير معتادة (HTTP ${code})` };
+            }
+
+            const res = await fetchWithTimeout(url, { method: 'GET', headers }, 14000);
+            const code = res.status;
+            const body = await readSnippet(res, 24000);
+            if (code === 404 || code === 410) return { status: 'dead', code, reason: `صفحة المشغّل محذوفة (HTTP ${code})` };
+            if (code === 403 || code === 429 || WARN_TEXT_RX.test(body)) return { status: 'warn', code, reason: `حماية Cloudflare أو تقييد مؤقت (HTTP ${code})` };
+            if (code >= 500) return { status: 'warn', code, reason: `عطل مؤقت في السيرفر (HTTP ${code})` };
+            if (DEAD_TEXT_RX.test(body)) return { status: 'dead', code, reason: 'الفيديو محذوف من السيرفر المضيف' };
+            return { status: 'ok', code, reason: 'شغّال' };
+          }
+
+          async function checkUrl(url) {
+            for (let attempt = 0; attempt < 2; attempt++) {
+              try {
+                const res = await probeUrlOnce(url);
+                if (res.status === 'ok' || res.status === 'dead') return res;
+                if (attempt === 0 && res.code >= 500) {
+                  await new Promise(r => setTimeout(r, 1500));
+                  continue;
+                }
+                return res;
+              } catch (err) {
+                if (attempt === 0) {
+                  await new Promise(r => setTimeout(r, 1500));
+                  continue;
+                }
+                const msg = (err && err.name === 'AbortError') ? 'انتهى وقت الاستجابة (Timeout)' : String((err && err.message) || 'خطأ شبكة');
+                return { status: 'warn', code: 0, reason: msg.slice(0, 70) };
+              }
+            }
+            return { status: 'warn', code: 0, reason: 'تعذّر الفحص' };
+          }
+
+          async function syncGitHubIssue(deadList, warnList, mdBody) {
+            if (!GH_TOKEN || !GH_REPO) return;
+            try {
+              const headers = { 'Authorization': `Bearer ${GH_TOKEN}`, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' };
+              const issueTitle = '🚨 تقرير بوت سايرو: روابط حلقات معطّلة';
+              const listRes = await fetch(`https://api.github.com/repos/${GH_REPO}/issues?state=open&per_page=30`, { headers });
+              if (!listRes.ok) return;
+              const issues = await listRes.json();
+              const existing = Array.isArray(issues) ? issues.find(it => it && it.title === issueTitle && !it.pull_request) : null;
+              if (deadList.length > 0) {
+                if (existing) {
+                  await fetch(`https://api.github.com/repos/${GH_REPO}/issues/${existing.number}`, { method: 'PATCH', headers, body: JSON.stringify({ body: mdBody }) });
+                } else {
+                  await fetch(`https://api.github.com/repos/${GH_REPO}/issues`, { method: 'POST', headers, body: JSON.stringify({ title: issueTitle, body: mdBody }) });
+                }
+              } else if (existing) {
+                await fetch(`https://api.github.com/repos/${GH_REPO}/issues/${existing.number}/comments`, { method: 'POST', headers, body: JSON.stringify({ body: '✅ جميع الروابط المعطّلة تم إصلاحها — تم إغلاق التقرير تلقائياً.' }) });
+                await fetch(`https://api.github.com/repos/${GH_REPO}/issues/${existing.number}`, { method: 'PATCH', headers, body: JSON.stringify({ state: 'closed' }) });
+              }
+            } catch {}
+          }
+
+          (async () => {
+            const t0 = Date.now();
+            const catalog = await fetchCatalog();
+            const animeEpisodes = catalog.animeEpisodes || {};
+            const customWorks = Array.isArray(catalog.customWorks) ? catalog.customWorks : [];
+            const overrides = catalog.catalogOverrides || {};
+
+            const titleMap = Object.assign({}, BUILTIN_ANIME_TITLES);
+            customWorks.forEach(w => { if (w && w.id) titleMap[w.id] = (w.title && (w.title.ar || w.title.en)) || w.id; });
+            Object.keys(overrides).forEach(id => {
+              const ov = overrides[id];
+              if (ov && ov.title && (ov.title.ar || ov.title.en)) titleMap[id] = ov.title.ar || ov.title.en;
+            });
+
+            const jobs = [];
+            for (const animeId of Object.keys(animeEpisodes)) {
+              const title = titleMap[animeId] || animeId;
+              if (ANIME_FILTER && !animeId.toLowerCase().includes(ANIME_FILTER) && !title.toLowerCase().includes(ANIME_FILTER)) continue;
+              const eps = Array.isArray(animeEpisodes[animeId]) ? animeEpisodes[animeId] : [];
+              for (const ep of eps) {
+                for (const srv of (Array.isArray(ep && ep.servers) ? ep.servers : [])) {
+                  for (const q of (Array.isArray(srv && srv.qualities) ? srv.qualities : [])) {
+                    if (q && q.url) {
+                      jobs.push({ animeId, animeTitle: title, epNum: ep.number, serverName: srv.name || 'سيرفر', quality: q.label || 'Auto', url: String(q.url).trim() });
+                    }
+                  }
+                }
+              }
+            }
+
+            const okList = [], deadList = [], warnList = [];
+            let cursor = 0;
+            async function worker() {
+              while (true) {
+                const idx = cursor++;
+                if (idx >= jobs.length) break;
+                const item = jobs[idx];
+                const res = await checkUrl(item.url);
+                const rec = Object.assign({}, item, res);
+                if (res.status === 'dead') deadList.push(rec);
+                else if (res.status === 'warn') warnList.push(rec);
+                else okList.push(rec);
+              }
+            }
+            await Promise.all(Array.from({ length: Math.min(5, Math.max(1, jobs.length)) }, () => worker()));
+
+            const elapsedSec = ((Date.now() - t0) / 1000).toFixed(1);
+            const dateStr = new Date().toLocaleString('ar-SA', { timeZone: 'Asia/Riyadh' });
+
+            let md = `## 🩺 تقرير فحص روابط سايرو (SAYRØ)\n\n`;
+            md += `- **التوقيت:** ${dateStr}\n`;
+            md += `- **إجمالي الروابط المفحوصة:** ${jobs.length} رابط (خلال ${elapsedSec} ثانية)\n`;
+            md += `- **🟢 شغّالة:** ${okList.length} | **🔴 معطّلة:** ${deadList.length} | **🟡 تحذيرات/ضغط:** ${warnList.length}\n\n`;
+            if (deadList.length) {
+              md += `### 🔴 الروابط المعطّلة (تحتاج استبدال)\n\n| الأنمي | الحلقة | السيرفر | السبب | الرابط |\n| :--- | :---: | :--- | :--- | :--- |\n`;
+              deadList.forEach(d => { md += `| ${escMd(d.animeTitle)} | ${escMd(d.epNum)} | ${escMd(d.serverName)} (${escMd(d.quality)}) | ${escMd(d.reason)} | ${escMd(d.url)} |\n`; });
+              md += `\n`;
+            } else {
+              md += `> ✅ **ممتاز!** لم يتم رصد أي رابط محذوف أو معطّل اليوم.\n\n`;
+            }
+            if (warnList.length) {
+              md += `### 🟡 تحذيرات مؤقتة\n\n| الأنمي | الحلقة | السيرفر | الملاحظة |\n| :--- | :---: | :--- | :--- |\n`;
+              warnList.slice(0, 40).forEach(w => { md += `| ${escMd(w.animeTitle)} | ${escMd(w.epNum)} | ${escMd(w.serverName)} (${escMd(w.quality)}) | ${escMd(w.reason)} |\n`; });
+            }
+
+            if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md, 'utf8');
+            console.log(md);
+            await syncGitHubIssue(deadList, warnList, md);
+
+            const deadRows = deadList.map(d =>
+              `<tr><td style="padding:8px;border:1px solid #2a2f3d;">${escHtml(d.animeTitle)}</td><td style="padding:8px;border:1px solid #2a2f3d;text-align:center;">${escHtml(d.epNum)}</td><td style="padding:8px;border:1px solid #2a2f3d;">${escHtml(d.serverName)}</td><td style="padding:8px;border:1px solid #2a2f3d;color:#fda4af;">${escHtml(d.reason)}</td></tr>`
+            ).join('');
+            const warnRows = warnList.slice(0, 30).map(w =>
+              `<tr><td style="padding:8px;border:1px solid #2a2f3d;">${escHtml(w.animeTitle)}</td><td style="padding:8px;border:1px solid #2a2f3d;text-align:center;">${escHtml(w.epNum)}</td><td style="padding:8px;border:1px solid #2a2f3d;">${escHtml(w.serverName)}</td><td style="padding:8px;border:1px solid #2a2f3d;color:#fde68a;">${escHtml(w.reason)}</td></tr>`
+            ).join('');
+
+            const emailHtml = `
+              <div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;background:#0a0b0f;color:#f4f4f5;padding:20px;border-radius:14px;">
+                <h2 style="margin:0 0 12px;color:#fff;">🩺 تقرير فحص روابط سايرو (SAYRØ)</h2>
+                <p style="margin:0 0 14px;color:#a1a1aa;font-size:13px;">التوقيت: ${escHtml(dateStr)} • مدة الفحص: ${elapsedSec} ثانية</p>
+                <div style="background:#12141c;padding:12px;border-radius:10px;margin-bottom:16px;font-size:14px;">
+                  <b>المجموع:</b> ${jobs.length} &nbsp;|&nbsp;
+                  <span style="color:#34d399;">🟢 شغّالة: ${okList.length}</span> &nbsp;|&nbsp;
+                  <span style="color:#fb7185;">🔴 معطّلة: ${deadList.length}</span> &nbsp;|&nbsp;
+                  <span style="color:#fbbf24;">🟡 تحذيرات: ${warnList.length}</span>
+                </div>
+                ${deadList.length ? `<h3 style="color:#fb7185;">🔴 روابط معطّلة تحتاج استبدال</h3><table style="width:100%;border-collapse:collapse;font-size:13px;background:#12141c;"><thead><tr><th style="padding:8px;border:1px solid #2a2f3d;">الأنمي</th><th style="padding:8px;border:1px solid #2a2f3d;">الحلقة</th><th style="padding:8px;border:1px solid #2a2f3d;">السيرفر</th><th style="padding:8px;border:1px solid #2a2f3d;">السبب</th></tr></thead><tbody>${deadRows}</tbody></table>` : `<p style="color:#34d399;font-weight:bold;">✅ ممتاز! جميع روابط الحلقات في سايرو سليمة اليوم.</p>`}
+                ${warnList.length ? `<h3 style="color:#fbbf24;margin-top:18px;">🟡 تحذيرات مؤقتة (ضغط أو Cloudflare)</h3><table style="width:100%;border-collapse:collapse;font-size:13px;background:#12141c;"><thead><tr><th style="padding:8px;border:1px solid #2a2f3d;">الأنمي</th><th style="padding:8px;border:1px solid #2a2f3d;">الحلقة</th><th style="padding:8px;border:1px solid #2a2f3d;">السيرفر</th><th style="padding:8px;border:1px solid #2a2f3d;">الملاحظة</th></tr></thead><tbody>${warnRows}</tbody></table>` : ''}
+              </div>`;
+
+            fs.writeFileSync('sayro-report.html', emailHtml, 'utf8');
+
+            const shouldEmail = deadList.length > 0 || SEND_IF_ALL_OK;
+            const subject = deadList.length > 0
+              ? `🚨 تنبيه سايرو: ${deadList.length} رابط معطّل يحتاج استبدال`
+              : `✅ تقرير سايرو اليومي: كل الروابط سليمة (${okList.length}/${jobs.length})`;
+
+            if (process.env.GITHUB_OUTPUT) {
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, `should_email=${shouldEmail ? 'true' : 'false'}\n`, 'utf8');
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, `email_subject=${subject}\n`, 'utf8');
+            }
+          })();
+          EOF
+
+      - name: Send Email Report via Gmail
+        if: steps.scan.outputs.should_email == 'true' && env.GMAIL_APP_PASSWORD != ''
+        uses: dawidd6/action-send-mail@v3
+        env:
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          secure: true
+          username: ${{ secrets.GMAIL_ADDRESS }}
+          password: ${{ secrets.GMAIL_APP_PASSWORD }}
+          subject: ${{ steps.scan.outputs.email_subject }}
+          to: ${{ secrets.GMAIL_ADDRESS }}
+          from: SAYRØ Health Bot <${{ secrets.GMAIL_ADDRESS }}>
+          html_body: file://sayro-report.html
