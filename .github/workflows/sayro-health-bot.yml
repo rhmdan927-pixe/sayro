@@ -101,13 +101,35 @@ jobs:
           }
 
           async function fetchCatalog() {
-            const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(PROJECT_ID)}/databases/(default)/documents/catalog/main`;
-            const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+            const base = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(PROJECT_ID)}/databases/(default)/documents`;
+            const res = await fetch(`${base}/catalog/main`, { headers: { 'Accept': 'application/json' } });
             if (!res.ok) throw new Error(`Firestore HTTP ${res.status}`);
             const json = await res.json();
             const fields = json.fields || {};
             const doc = {};
             for (const k of Object.keys(fields)) doc[k] = decodeFsVal(fields[k]);
+            if (!doc.animeEpisodes || typeof doc.animeEpisodes !== 'object') doc.animeEpisodes = {};
+
+            // قراءة مستندات الحلقات المنفصلة (animeEpisodes/{workId}) مع دعم الترقيم الكامل
+            try {
+              let pageToken = '';
+              for (let page = 0; page < 20; page++) {
+                const qs = pageToken
+                  ? `?pageSize=300&pageToken=${encodeURIComponent(pageToken)}`
+                  : '?pageSize=300';
+                const epRes = await fetch(`${base}/animeEpisodes${qs}`, { headers: { 'Accept': 'application/json' } });
+                if (!epRes.ok) break;
+                const epJson = await epRes.json();
+                for (const d of (epJson.documents || [])) {
+                  const id = d.name.split('/').pop();
+                  const eps = decodeFsVal(d.fields && d.fields.episodes);
+                  if (Array.isArray(eps)) doc.animeEpisodes[id] = eps;
+                }
+                if (!epJson.nextPageToken) break;
+                pageToken = epJson.nextPageToken;
+              }
+            } catch {}
+
             return doc;
           }
 
