@@ -11890,6 +11890,77 @@
         : `📦 Loaded ${ownerBatchQueue.length} episodes (${ownerBatchQuality}) into preview — tap Save & Sync below!`, undefined, 6000);
     }
 
+
+    // ---- ARCHIVE.ORG UPLOADER LIBRARY EXPLORER (Discover all anime uploaded by the same user) ----
+    let ownerArchUploaderBusy = false;
+    let ownerArchUploaderName = '';
+    let ownerArchUploaderStatus = '';
+    let ownerArchUploaderItems = [];
+
+    async function ownerExploreArchiveUploader() {
+      ownerSyncBatchInputsFromDom();
+      const isAr = state.lang === 'ar';
+      const id = parseArchiveFolderIdentifier(ownerBatchArchiveInput);
+      if (!id) {
+        showToast(isAr ? 'الصق رابط حلقة أو مجلد من Archive.org أولاً لاكتشاف مكتبة صاحبه' : 'Paste an Archive.org link first to explore its uploader library', 'danger');
+        return;
+      }
+      if (ownerArchUploaderBusy) return;
+      ownerArchUploaderBusy = true;
+      ownerArchUploaderName = '';
+      ownerArchUploaderItems = [];
+      ownerArchUploaderStatus = isAr ? '🔎 جاري معرفة حساب رافع هذا المجلد وجلب مكتبة أنمياته...' : '🔎 Fetching uploader account & library...';
+      renderOwnerModal();
+
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 16000);
+      try {
+        const metaRes = await fetch(`https://archive.org/metadata/${encodeURIComponent(id)}`, { signal: ctrl.signal });
+        if (!metaRes.ok) throw new Error('META_HTTP_' + metaRes.status);
+        const metaJson = await metaRes.json();
+        const md = (metaJson && metaJson.metadata) || {};
+        const uploaderRaw = Array.isArray(md.uploader) ? md.uploader[0] : (md.uploader || '');
+        const creatorRaw = Array.isArray(md.creator) ? md.creator[0] : (md.creator || '');
+        const uploader = String(uploaderRaw || '').trim();
+        const creator = String(creatorRaw || '').trim();
+        if (!uploader && !creator) {
+          ownerArchUploaderStatus = isAr ? 'لم يُسجّل اسم رافع عام لهذا المجلد في Archive.org.' : 'No public uploader found for this folder.';
+          return;
+        }
+        ownerArchUploaderName = uploader || creator;
+        const field = uploader ? 'uploader' : 'creator';
+        const qVal = escapeArchiveQueryStr(ownerArchUploaderName);
+        const searchUrl = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(`${field}:("${qVal}") AND mediatype:(movies)`)}&fl[]=identifier&fl[]=title&fl[]=downloads&fl[]=date&sort[]=downloads+desc&rows=40&page=1&output=json`;
+        const sRes = await fetch(searchUrl, { signal: ctrl.signal });
+        if (!sRes.ok) throw new Error('SEARCH_HTTP_' + sRes.status);
+        const sJson = await sRes.json();
+        const docs = (sJson && sJson.response && Array.isArray(sJson.response.docs)) ? sJson.response.docs : [];
+        ownerArchUploaderItems = docs.filter(d => d && d.identifier).map(d => ({
+          identifier: String(d.identifier).trim(),
+          title: (Array.isArray(d.title) ? d.title.join(' ') : String(d.title || d.identifier)).replace(/<[^>]*>/g, '').trim().slice(0, 110),
+          downloads: Number(d.downloads || 0)
+        }));
+        ownerArchUploaderStatus = ownerArchUploaderItems.length
+          ? (isAr ? `✅ تم العثور على ${ownerArchUploaderItems.length} مجلد في مكتبة «${ownerArchUploaderName}» — اضغط «📦 سحب» لأي موسم!` : `✅ Found ${ownerArchUploaderItems.length} folders by "${ownerArchUploaderName}"!`)
+          : (isAr ? `لم يُعثر على مجلدات فيديو أخرى في حساب «${ownerArchUploaderName}».` : `No other video folders found for "${ownerArchUploaderName}".`);
+      } catch {
+        ownerArchUploaderStatus = isAr ? 'تعذّر الاتصال بـ Archive.org حالياً — حاول مجدداً.' : 'Failed to reach Archive.org — please retry.';
+        showToast(ownerArchUploaderStatus, 'danger');
+      } finally {
+        clearTimeout(timer);
+        ownerArchUploaderBusy = false;
+        renderOwnerModal();
+      }
+    }
+
+    async function ownerImportFromUploaderItem(identifier) {
+      if (!identifier) return;
+      ownerBatchArchiveInput = `https://archive.org/details/${identifier}`;
+      const inp = document.getElementById('ob-archive-url');
+      if (inp) inp.value = ownerBatchArchiveInput;
+      await ownerFetchArchiveFolder();
+    }
+
     async function ownerFetchArchiveFolder() {
       ownerSyncBatchInputsFromDom();
       const isAr = state.lang === 'ar';
@@ -13387,13 +13458,31 @@
               ${archiveResultsHTML}
             </div>
 
-            <!-- 2) Direct Archive.org Folder Link Import (Manual) -->
-            <div class="space-y-2 p-3 rounded-xl bg-[#12141c] border border-white/[0.08]">
-              <p class="text-[11px] text-zinc-300 leading-relaxed">${isAr ? 'أو الصق رابط حلقة/مجلد مباشر من Archive.org (مثل: https://archive.org/download/7.5_20250704/12.mp4) لسحب كل حلقات المجلد تلقائياً:' : 'Or paste any single Archive.org episode link to fetch all episodes in that folder:'}</p>
+            <!-- 2) Direct Archive.org Folder Link Import + Uploader Library Explorer -->
+            <div class="space-y-2.5 p-3 rounded-xl bg-[#12141c] border border-white/[0.08]">
+              <p class="text-[11px] text-zinc-300 leading-relaxed">${isAr ? 'أو الصق رابط حلقة/مجلد مباشر من Archive.org (مثل: https://archive.org/download/21_20261102_202611/1.mp4) لسحب كل حلقاته أو استكشاف مكتبة صاحب الحساب:' : 'Or paste any single Archive.org episode link to fetch all episodes or explore the uploader library:'}</p>
               <div class="flex flex-col sm:flex-row gap-2">
                 <input id="ob-archive-url" type="url" dir="ltr" value="${escapeHTML(ownerBatchArchiveInput)}" placeholder="https://archive.org/download/FOLDER/1.mp4" class="flex-1 bg-[#0a0b0f] border border-white/15 rounded-xl px-3 py-2 text-xs text-white font-latin" />
-                <button type="button" ${ownerBatchBusy ? 'disabled' : ''} onclick="ownerFetchArchiveFolder()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-extrabold shrink-0 active:scale-95">${ownerBatchBusy ? '...' : (isAr ? '📦 سحب المجلد' : '📦 Fetch Folder')}</button>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" ${ownerBatchBusy ? 'disabled' : ''} onclick="ownerFetchArchiveFolder()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-extrabold active:scale-95">${ownerBatchBusy ? '...' : (isAr ? '📦 سحب المجلد' : '📦 Fetch Folder')}</button>
+                  <button type="button" ${ownerArchUploaderBusy ? 'disabled' : ''} onclick="ownerExploreArchiveUploader()" class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-200 text-xs font-extrabold active:scale-95">${ownerArchUploaderBusy ? '...' : (isAr ? '👤 مكتبة الرافع' : '👤 Uploader')}</button>
+                </div>
               </div>
+              ${ownerArchUploaderStatus ? `<p class="text-[11px] font-bold ${ownerArchUploaderItems.length ? 'text-sky-300' : 'text-amber-200'}">${escapeHTML(ownerArchUploaderStatus)}</p>` : ''}
+              ${ownerArchUploaderItems.length ? `
+                <div class="space-y-1.5 max-h-64 overflow-y-auto pe-1 pt-1">
+                  ${ownerArchUploaderItems.map(uItem => `
+                    <div class="p-2 rounded-xl bg-[#0a0b0f] border border-white/[0.08] flex items-center justify-between gap-2 text-xs">
+                      <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5">
+                          <span class="font-extrabold text-white truncate">${escapeHTML(uItem.title)}</span>
+                          <a href="https://archive.org/details/${encodeURIComponent(uItem.identifier)}" target="_blank" rel="noopener noreferrer" class="text-[10px] text-zinc-400 hover:text-white shrink-0">↗</a>
+                        </div>
+                        <span class="text-[10px] text-zinc-400 font-latin truncate block">${escapeHTML(uItem.identifier)}${uItem.downloads ? ' • ⬇ ' + uItem.downloads : ''}</span>
+                      </div>
+                      <button type="button" ${ownerBatchBusy ? 'disabled' : ''} data-arch-id="${escapeHTML(uItem.identifier)}" onclick="ownerImportFromUploaderItem(this.dataset.archId)" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black text-[11px] font-extrabold shrink-0 active:scale-95">📦 ${isAr ? 'سحب' : 'Fetch'}</button>
+                    </div>`).join('')}
+                </div>` : ''}
             </div>
           </div>`;
 
@@ -16944,7 +17033,7 @@
       openGroupPollModal, closeGroupPollModal, togglePollCandidate, launchGroupPoll, voteGroupPoll, closeGroupPoll, toggleGroupPollCollapse, launchWinningPollAnime,
       setSleepTimer, cycleQuickSleepTimer,
       openScheduleModal, closeScheduleModal, setScheduleDayTab, toggleAiringReminder, ownerAddScheduleItem, ownerRemoveScheduleItem,
-      openLeaderboardModal, closeLeaderboardModal, setLeaderboardTab, openGroupTasteModal, closeGroupTasteModal, testOwnerProxyUrl, copyGroupInviteCode, handleForgotPassword, sendAccountVerificationEmail, refreshEmailVerificationStatus, requestDeleteComment, cancelDeleteComment, scrollToCommentNode, resyncOwnerChapter, openDeleteAccountModal, closeDeleteAccountModal, onDeleteAccountInput, confirmDeleteAccount, openWelcomeAuthModal, closeWelcomeAuthModal, toggleModalEmailForm, toggleProfileEmailForm, loadMoreBrowseResults, setBulkImpOption, runOwnerBulkImport, cancelBulkImport, toggleBulkPreviewItem, clearBulkPreviewQueue, commitBulkImportQueue, undoLastBulkImportBatch, ownerToggleArchPreferArabic, ownerAutoSearchArchiveForAnime, cancelOwnerArchiveSearch, ownerToggleArchivePreview, ownerSeekArchivePreview, ownerImportArchiveSearchResult, ownerOnAnimeSearchInput, ownerClearAnimeSearch, ownerCloseAnimeSuggestions, ownerCopySafariBookmarklet, ownerToggleBookmarkletGuide, ownerPasteClipboardIntoBulk, ownerClearBatchPasteInput, ownerSetShelvesTargetFilter, ownerToggleBatchItemPreview, ownerQuickTrustHost, ownerAddCustomTrustedHostFromInput, ownerRemoveTrustedHost, ownerBridgeCommitAndSync, ownerBridgeCreateAnimeFromAniList, ownerBridgeSelectAnime, ownerBridgeDismiss, ownerBridgePasteClipboard
+      openLeaderboardModal, closeLeaderboardModal, setLeaderboardTab, openGroupTasteModal, closeGroupTasteModal, testOwnerProxyUrl, copyGroupInviteCode, handleForgotPassword, sendAccountVerificationEmail, refreshEmailVerificationStatus, requestDeleteComment, cancelDeleteComment, scrollToCommentNode, resyncOwnerChapter, openDeleteAccountModal, closeDeleteAccountModal, onDeleteAccountInput, confirmDeleteAccount, openWelcomeAuthModal, closeWelcomeAuthModal, toggleModalEmailForm, toggleProfileEmailForm, loadMoreBrowseResults, setBulkImpOption, runOwnerBulkImport, cancelBulkImport, toggleBulkPreviewItem, clearBulkPreviewQueue, commitBulkImportQueue, undoLastBulkImportBatch, ownerToggleArchPreferArabic, ownerAutoSearchArchiveForAnime, cancelOwnerArchiveSearch, ownerToggleArchivePreview, ownerSeekArchivePreview, ownerImportArchiveSearchResult, ownerOnAnimeSearchInput, ownerClearAnimeSearch, ownerCloseAnimeSuggestions, ownerCopySafariBookmarklet, ownerToggleBookmarkletGuide, ownerPasteClipboardIntoBulk, ownerClearBatchPasteInput, ownerSetShelvesTargetFilter, ownerToggleBatchItemPreview, ownerQuickTrustHost, ownerAddCustomTrustedHostFromInput, ownerRemoveTrustedHost, ownerBridgeCommitAndSync, ownerBridgeCreateAnimeFromAniList, ownerBridgeSelectAnime, ownerBridgeDismiss, ownerBridgePasteClipboard, ownerExploreArchiveUploader, ownerImportFromUploaderItem
     });
 
     // --- UNIVERSAL RIGHT-EDGE SWIPE-BACK GESTURE (Chat, Work Detail, Anime Player, Profiles, Settings) ---
