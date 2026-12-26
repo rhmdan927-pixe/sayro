@@ -9,10 +9,10 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="SAYRØ" />
-  <link rel="manifest" href="./manifest.json?v=71" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=71" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=71" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=71" />
+  <link rel="manifest" href="./manifest.json?v=72" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=72" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=72" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=72" />
   <title>سايرو / SAYRØ — منصة المانجا والمانهوا والأنمي</title>
   <meta name="description" content="سايرو / SAYRØ — منصة عربية وإنجليزية لقراءة المانجا والمانهوا ومشاهدة الأنمي مع قارئ عمودي سلس، مشغل فيديو داخلي، ترجمة ذكية، ومجتمع قراء." />
   <meta name="keywords" content="سايرو, SAYRØ, مانجا, مانهوا, أنمي, قراءة مانجا, ترجمة مانجا, manga, manhwa, anime, webtoon" />
@@ -17479,7 +17479,7 @@
       onChatBubbleTouchStart, onChatBubbleTouchMove, onChatBubbleTouchEnd, handleChatTypingInput,
       openNotificationsCenter, closeNotificationsCenter, setNotificationFilter, markAllNotificationsRead, clearAllNotifications, openNotificationTarget,
       openWatchPartyPicker, closeWatchPartyPicker, selectWatchPartyAnime, launchGroupWatchParty, endGroupWatchParty, toggleWatchPartyCollapse, manualResyncWatchParty,
-      sendWatchPartyReaction, toggleWatchPartyHostOnly, watchPartyNextEpisode, watchPartyCycleServer,
+      sendWatchPartyReaction, toggleWatchPartyHostOnly, watchPartyNextEpisode, watchPartyCycleServer, wpStartIframeCountdown, wpToggleIframeClock, wpNudgeIframeClock, wpResetIframeClock,
       toggleChapterOffline, saveAllChaptersOffline, removeOfflineChapter, clearAllOfflineChapters,
       openDailyGuessModal, closeDailyGuessModal, startPracticeGuessRound, onDailyGuessSearch, submitDailyGuess, shareDailyGuessResult,
       openReadAlongPicker, closeReadAlongPicker, selectReadAlongManga, launchGroupReadAlong, endGroupReadAlong, toggleReadAlongCollapse, toggleReadAlongTall, toggleReadAlongHostOnly, stepReadAlongPage, sendReadAlongReaction,
@@ -18096,11 +18096,65 @@
     let wpSuppressLocalPush = false;
     let wpPickerGroupId = null;
     let wpPickerAnimeId = '';
+    let wpClockInterval = null;
+    let wpActiveGroupId = '';
+    let wpIsIframeMode = false;
+
+    function formatWpClock(sec) {
+      const s = Math.max(0, Math.floor(Number(sec) || 0));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const r = s % 60;
+      const mm = String(m).padStart(2, '0');
+      const rr = String(r).padStart(2, '0');
+      return h > 0 ? `${h}:${mm}:${rr}` : `${mm}:${rr}`;
+    }
+
+    function findBestDirectServerIdxForWp(ep) {
+      const servers = (ep && Array.isArray(ep.servers)) ? ep.servers : [];
+      for (let i = 0; i < servers.length; i++) {
+        const quals = (servers[i] && Array.isArray(servers[i].qualities)) ? servers[i].qualities.filter(q => sanitizeURL(q && q.url)) : [];
+        if (quals.length) {
+          const info = classifyVideoUrl(quals[0].url);
+          if (info.kind === 'direct' || info.kind === 'hls') return i;
+        }
+      }
+      return 0;
+    }
+
+    function episodeHasDirectWpServer(ep) {
+      const servers = (ep && Array.isArray(ep.servers)) ? ep.servers : [];
+      return servers.some(s => {
+        const quals = (s && Array.isArray(s.qualities)) ? s.qualities.filter(q => sanitizeURL(q && q.url)) : [];
+        if (!quals.length) return false;
+        const info = classifyVideoUrl(quals[0].url);
+        return info.kind === 'direct' || info.kind === 'hls';
+      });
+    }
+
+    function getWpCurrentClockSeconds(wp) {
+      if (!wp || !wp.active) return 0;
+      const now = Date.now();
+      const base = Math.max(0, Number(wp.currentTime || 0));
+      if (!wp.isPlaying) return base;
+      const refTs = Number(wp.updatedAt || now);
+      if (wp.countdownUntil && now < Number(wp.countdownUntil)) return base;
+      return Math.max(0, base + Math.max(0, (now - refTs) / 1000));
+    }
+
+    function stopWpIframeClockTicker() {
+      if (wpClockInterval) { clearInterval(wpClockInterval); wpClockInterval = null; }
+    }
 
     function destroyWatchPartyMedia() {
+      stopWpIframeClockTicker();
+      wpIsIframeMode = false;
+      wpActiveGroupId = '';
       if (wpHlsInstance) { try { wpHlsInstance.destroy(); } catch {} wpHlsInstance = null; }
       if (wpVideoEl) { try { wpVideoEl.muted = true; wpVideoEl.pause(); wpVideoEl.removeAttribute('src'); wpVideoEl.load(); } catch {} wpVideoEl = null; }
-      killMediaContainer('wp-video-stage');
+      killMediaContainer('wp-video-mount');
+      const cd = document.getElementById('wp-countdown-badge');
+      if (cd) cd.classList.add('hidden');
     }
 
     function openWatchPartyPicker(groupId) {
@@ -18159,7 +18213,7 @@
           <div class="space-y-1.5">
             <label class="font-bold text-zinc-300 block">${isAr ? 'اختر الحلقة:' : 'Select Episode:'}</label>
             <select id="wp-ep-sel" class="w-full bg-[#0a0b0f] border border-white/15 rounded-xl px-3 py-2.5 text-xs font-bold text-white">
-              ${eps.map(ep => `<option value="${escapeHTML(ep.id)}">${t('episode')} ${escapeHTML(ep.number)}${ep.title ? ' — ' + escapeHTML(ep.title) : ''}</option>`).join('')}
+              ${eps.map(ep => `<option value="${escapeHTML(ep.id)}">${episodeHasDirectWpServer(ep) ? '⚡ ' : '🌐 '}${t('episode')} ${escapeHTML(ep.number)}${ep.title ? ' — ' + escapeHTML(ep.title) : ''}</option>`).join('')}
             </select>
           </div>
           <button type="button" onclick="launchGroupWatchParty()" class="w-full py-3 rounded-xl accent-bg text-white text-xs sm:text-sm font-extrabold shadow-lg active:scale-95">🎬 ${isAr ? 'بدء المشاهدة الجماعية الآن' : 'Start Watch Party Now'}</button>
@@ -18167,16 +18221,17 @@
         </div>`;
     }
 
-    async function launchGroupWatchParty() {
-      const groupId = wpPickerGroupId || activeChatId;
-      const animeId = document.getElementById('wp-anime-sel')?.value;
-      const episodeId = document.getElementById('wp-ep-sel')?.value;
+    async function launchGroupWatchParty(optGroupId = '', optAnimeId = '', optEpisodeId = '') {
+      const groupId = optGroupId || wpPickerGroupId || activeChatId;
+      const animeId = optAnimeId || document.getElementById('wp-anime-sel')?.value;
+      const episodeId = optEpisodeId || document.getElementById('wp-ep-sel')?.value;
       if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لبدء جلسة مشاهدة جماعية.', 'Sign in with a verified account to start a Watch Party.')) return;
       const me = getActiveUser();
       if (!groupId || !animeId || !episodeId || !me) return;
       const anime = getAllManga().find(w => w.id === animeId);
       const ep = ((state.animeEpisodes && state.animeEpisodes[animeId]) || []).find(e => e.id === episodeId);
       if (!anime || !ep) return;
+      const bestServerIdx = findBestDirectServerIdxForWp(ep);
 
       const wpObj = {
         active: true,
@@ -18184,10 +18239,11 @@
         episodeId,
         animeTitle: loc(anime.title),
         episodeNumber: ep.number,
-        serverIdx: 0,
+        serverIdx: bestServerIdx,
         qualityIdx: 0,
         isPlaying: false,
         currentTime: 0,
+        countdownUntil: 0,
         hostUid: me.uid,
         hostName: me.name,
         hostOnly: false,
@@ -18319,7 +18375,25 @@
           </div>
           <div id="wp-video-stage" class="${wpCollapsed ? 'hidden' : ''}">
             <div id="wp-video-mount" class="w-full h-full"></div>
+            <div id="wp-countdown-badge" class="hidden pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-black/85 backdrop-blur-md border border-emerald-400/60 text-white text-xs sm:text-sm font-black shadow-2xl whitespace-nowrap"></div>
             <div id="wp-reactions-layer"></div>
+          </div>
+          <!-- Smart Sync Bar for External Iframe Servers (Host Live Timer + 3-2-1 Countdown) -->
+          <div id="wp-iframe-sync-bar" class="hidden px-3 py-2 bg-[#0d1018] border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/30 text-sky-300 font-extrabold shrink-0">🌐 ${isAr ? 'تزامن ذكي' : 'Smart Sync'}</span>
+              <span class="text-zinc-300 font-bold truncate">${isAr ? 'توقيت المضيف:' : 'Host:'} <b id="wp-iframe-clock-val" class="text-white font-latin text-xs">00:00</b></span>
+              <span id="wp-iframe-clock-state" class="text-[10px] font-bold text-zinc-400 shrink-0"></span>
+            </div>
+            ${(!hostOnly || isHost) ? `
+            <div class="flex flex-wrap items-center gap-1 shrink-0">
+              <button type="button" data-arg="${escapeHTML(groupId)}" onclick="wpStartIframeCountdown(this.dataset.arg)" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/45 text-emerald-200 font-extrabold active:scale-95">🚀 ${isAr ? 'عدّ 3-2-1' : '3-2-1 Go'}</button>
+              <button type="button" id="wp-iframe-toggle-btn" data-arg="${escapeHTML(groupId)}" onclick="wpToggleIframeClock(this.dataset.arg)" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-extrabold active:scale-95">▶</button>
+              <button type="button" data-arg="${escapeHTML(groupId)}" onclick="wpNudgeIframeClock(this.dataset.arg, -15)" class="px-2 py-1 rounded-lg bg-white/[0.07] hover:bg-white/15 text-zinc-200 font-bold font-latin active:scale-95">-15s</button>
+              <button type="button" data-arg="${escapeHTML(groupId)}" onclick="wpNudgeIframeClock(this.dataset.arg, 15)" class="px-2 py-1 rounded-lg bg-white/[0.07] hover:bg-white/15 text-zinc-200 font-bold font-latin active:scale-95">+15s</button>
+              <button type="button" data-arg="${escapeHTML(groupId)}" onclick="wpNudgeIframeClock(this.dataset.arg, 85)" title="${isAr ? 'تخطي الشارة (+85 ثانية)' : 'Skip Intro (+85s)'}" class="px-2 py-1 rounded-lg bg-violet-500/20 hover:bg-violet-500/35 text-violet-200 font-bold font-latin active:scale-95">+85s</button>
+              <button type="button" data-arg="${escapeHTML(groupId)}" onclick="wpResetIframeClock(this.dataset.arg)" title="${isAr ? 'تصفير العداد' : 'Reset clock'}" class="px-1.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/15 text-zinc-400 font-bold active:scale-95">↺</button>
+            </div>` : ''}
           </div>
           <!-- Live Floating Reaction Bar -->
           <div class="px-3 py-1.5 bg-[#0b0d14] border-t border-white/[0.06] flex items-center justify-between gap-2">
@@ -18399,10 +18473,11 @@
       const nextWp = Object.assign({}, g.watchParty, {
         episodeId: nextEp.id,
         episodeNumber: nextEp.number,
-        serverIdx: 0,
+        serverIdx: findBestDirectServerIdxForWp(nextEp),
         qualityIdx: 0,
         isPlaying: false,
         currentTime: 0,
+        countdownUntil: 0,
         updatedAt: Date.now()
       });
       const ok = await pushWatchPartyState(groupId, nextWp);
@@ -18459,10 +18534,18 @@
         mount.innerHTML = `<div class="w-full h-full flex flex-col items-center justify-center p-4 text-center space-y-1.5 text-zinc-300"><span class="text-xl">🛡️</span><p class="text-xs font-extrabold text-amber-300">${state.lang === 'ar' ? 'نطاق التضمين غير مسموح به أمنياً' : 'Embed domain blocked for security'}</p><p class="text-[10px] text-zinc-400">${escapeHTML(info.host || '')}</p></div>`;
         return;
       }
+      wpActiveGroupId = groupId;
+      const syncBarEl = document.getElementById('wp-iframe-sync-bar');
       if (info.kind === 'iframe') {
+        wpIsIframeMode = true;
+        if (syncBarEl) syncBarEl.classList.remove('hidden');
         mount.innerHTML = `<iframe src="${escapeHTML(info.src)}" title="Watch Party Player" allowfullscreen allow="autoplay; fullscreen" referrerpolicy="no-referrer" sandbox="allow-scripts allow-same-origin allow-presentation"></iframe>`;
+        startWpIframeClockTicker(groupId);
+        updateWpIframeSyncUI(wp);
         return;
       }
+      wpIsIframeMode = false;
+      if (syncBarEl) syncBarEl.classList.add('hidden');
 
       mount.innerHTML = `<video id="wp-video-el" controls playsinline webkit-playsinline preload="auto" controlsList="nodownload"></video>`;
       const vid = document.getElementById('wp-video-el');
@@ -18526,6 +18609,102 @@
       vid.addEventListener('seeked', () => broadcastSync(!vid.paused));
     }
 
+    function updateWpIframeSyncUI(wp) {
+      if (!wp || !wp.active) return;
+      const isAr = state.lang === 'ar';
+      const now = Date.now();
+      const clockEl = document.getElementById('wp-iframe-clock-val');
+      const stEl = document.getElementById('wp-iframe-clock-state');
+      const togBtn = document.getElementById('wp-iframe-toggle-btn');
+      const cdEl = document.getElementById('wp-countdown-badge');
+      const curSec = getWpCurrentClockSeconds(wp);
+      if (clockEl) clockEl.textContent = formatWpClock(curSec);
+      if (togBtn) togBtn.textContent = wp.isPlaying ? '⏸' : '▶';
+      const cdUntil = Number(wp.countdownUntil || 0);
+      const diffMs = cdUntil - now;
+      if (cdEl) {
+        if (diffMs > 0) {
+          const secsLeft = Math.ceil(diffMs / 1000);
+          cdEl.classList.remove('hidden');
+          cdEl.textContent = isAr ? `🚀 استعد للتشغيل معاً: ${secsLeft}...` : `🚀 Press Play together in ${secsLeft}...`;
+        } else if (cdUntil > 0 && diffMs > -2400) {
+          cdEl.classList.remove('hidden');
+          cdEl.textContent = isAr ? '▶ اضغط تشغيل الآن! (بدأ التوقيت)' : '▶ Press Play NOW!';
+        } else {
+          cdEl.classList.add('hidden');
+        }
+      }
+      if (stEl) {
+        if (diffMs > 0) stEl.textContent = isAr ? '⏳ عدّ تنازلي...' : '⏳ Counting...';
+        else stEl.textContent = wp.isPlaying ? (isAr ? '🟢 يعمل' : '🟢 Live') : (isAr ? '⏸ متوقف' : '⏸ Paused');
+      }
+    }
+
+    function startWpIframeClockTicker(groupId) {
+      stopWpIframeClockTicker();
+      wpClockInterval = setInterval(() => {
+        if (!wpIsIframeMode || !groupId) { stopWpIframeClockTicker(); return; }
+        const g = state.groups[groupId];
+        if (!g || !g.watchParty || !g.watchParty.active) { stopWpIframeClockTicker(); return; }
+        updateWpIframeSyncUI(g.watchParty);
+      }, 350);
+    }
+
+    async function wpStartIframeCountdown(groupId) {
+      const g = state.groups[groupId];
+      if (!g || !g.watchParty || !g.watchParty.active) return;
+      const curSec = getWpCurrentClockSeconds(g.watchParty);
+      const goAt = Date.now() + 3400;
+      const nextWp = Object.assign({}, g.watchParty, {
+        isPlaying: true,
+        currentTime: curSec,
+        countdownUntil: goAt,
+        updatedAt: goAt
+      });
+      const ok = await pushWatchPartyState(groupId, nextWp);
+      if (ok) updateWpIframeSyncUI(nextWp);
+    }
+
+    async function wpToggleIframeClock(groupId) {
+      const g = state.groups[groupId];
+      if (!g || !g.watchParty || !g.watchParty.active) return;
+      const curSec = getWpCurrentClockSeconds(g.watchParty);
+      const nextWp = Object.assign({}, g.watchParty, {
+        isPlaying: !g.watchParty.isPlaying,
+        currentTime: curSec,
+        countdownUntil: 0,
+        updatedAt: Date.now()
+      });
+      const ok = await pushWatchPartyState(groupId, nextWp);
+      if (ok) updateWpIframeSyncUI(nextWp);
+    }
+
+    async function wpNudgeIframeClock(groupId, deltaSec) {
+      const g = state.groups[groupId];
+      if (!g || !g.watchParty || !g.watchParty.active) return;
+      const curSec = Math.max(0, getWpCurrentClockSeconds(g.watchParty) + Number(deltaSec || 0));
+      const nextWp = Object.assign({}, g.watchParty, {
+        currentTime: curSec,
+        countdownUntil: 0,
+        updatedAt: Date.now()
+      });
+      const ok = await pushWatchPartyState(groupId, nextWp);
+      if (ok) updateWpIframeSyncUI(nextWp);
+    }
+
+    async function wpResetIframeClock(groupId) {
+      const g = state.groups[groupId];
+      if (!g || !g.watchParty || !g.watchParty.active) return;
+      const nextWp = Object.assign({}, g.watchParty, {
+        isPlaying: false,
+        currentTime: 0,
+        countdownUntil: 0,
+        updatedAt: Date.now()
+      });
+      const ok = await pushWatchPartyState(groupId, nextWp);
+      if (ok) updateWpIframeSyncUI(nextWp);
+    }
+
     function syncWatchPartyRemoteState(wp) {
       if (!wp || !wp.active) return;
       if (wp.lastReaction && wp.lastReaction.id && wp.lastReaction.id !== wpLastShownReactionId && (Date.now() - Number(wp.lastReaction.ts || 0)) < 9000) {
@@ -18535,8 +18714,12 @@
       const statusEl = document.getElementById('wp-sync-status');
       if (statusEl) {
         statusEl.textContent = state.lang === 'ar'
-          ? `بواسطة ${wp.hostName || ''} • ${wp.hostOnly ? '🔒 تحكم المضيف فقط' : 'متزامن'}`
-          : `Hosted by ${wp.hostName || ''} • ${wp.hostOnly ? '🔒 Host Control' : 'Synced'}`;
+          ? `بواسطة ${wp.hostName || ''} • ${wp.hostOnly ? '🔒 تحكم المضيف فقط' : (wpIsIframeMode ? '🌐 تزامن ذكي' : '⚡ متزامن')}`
+          : `Hosted by ${wp.hostName || ''} • ${wp.hostOnly ? '🔒 Host Control' : (wpIsIframeMode ? '🌐 Smart Sync' : '⚡ Synced')}`;
+      }
+      if (wpIsIframeMode) {
+        updateWpIframeSyncUI(wp);
+        return;
       }
       if (!wpVideoEl) return;
       const vid = wpVideoEl;
@@ -18557,7 +18740,12 @@
       const g = state.groups[groupId];
       if (g && g.watchParty && g.watchParty.active) {
         syncWatchPartyRemoteState(g.watchParty);
-        showToast(state.lang === 'ar' ? '🔄 تمت مزامنة التوقيت مع المجموعة' : '🔄 Synced with group');
+        if (wpIsIframeMode) {
+          const tStr = formatWpClock(getWpCurrentClockSeconds(g.watchParty));
+          showToast(state.lang === 'ar' ? `⏱️ قدّم المشغّل إلى ${tStr} لتتزامن مع المجموعة` : `⏱️ Seek player to ${tStr} to sync with group`);
+        } else {
+          showToast(state.lang === 'ar' ? '🔄 تمت مزامنة التوقيت مع المجموعة' : '🔄 Synced with group');
+        }
       }
     }
 
@@ -21757,12 +21945,12 @@ ${squares}`;
       if (skipBtn) skipBtn.textContent = state.lang === 'ar' ? 'تخطي ✕' : 'Skip ✕';
       let seen = false;
       const isBridgeHash = /^#import(?:_clip)?=/i.test(String(location.hash || ''));
-      try { seen = isBridgeHash || sessionStorage.getItem('sayro_intro_seen_v71') === '1'; } catch {}
+      try { seen = isBridgeHash || sessionStorage.getItem('sayro_intro_seen_v72') === '1'; } catch {}
       if (seen) {
         sayroSplashDismissed = true;
         document.getElementById('sayro-splash')?.classList.add('is-gone');
       } else {
-        try { sessionStorage.setItem('sayro_intro_seen_v71', '1'); } catch {}
+        try { sessionStorage.setItem('sayro_intro_seen_v72', '1'); } catch {}
         startSayroMarvelIntro();
       }
     })();
