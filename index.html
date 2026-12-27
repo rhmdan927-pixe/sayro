@@ -10,10 +10,10 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="SAYRØ" />
-  <link rel="manifest" href="./manifest.json?v=85" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=85" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=85" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=85" />
+  <link rel="manifest" href="./manifest.json?v=86" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=86" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=86" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=86" />
   <title>سايرو / SAYRØ — منصة المانجا والمانهوا والأنمي</title>
   <meta name="description" content="سايرو / SAYRØ — منصة عربية وإنجليزية لقراءة المانجا والمانهوا ومشاهدة الأنمي مع قارئ عمودي سلس، مشغل فيديو داخلي، ترجمة ذكية، ومجتمع قراء." />
   <meta name="keywords" content="سايرو, SAYRØ, مانجا, مانهوا, أنمي, قراءة مانجا, ترجمة مانجا, manga, manhwa, anime, webtoon" />
@@ -272,10 +272,114 @@
       background: var(--accent-hover); cursor: pointer;
     }
 
-    /* Reader Auto-Hide HUD */
-    #reader-top-hud, #reader-bottom-hud { transition: transform 0.26s var(--ease), opacity 0.22s ease; }
-    #reader-top-hud.hud-hidden { transform: translateY(-135%); opacity: 0; pointer-events: none; }
-    #reader-bottom-hud.hud-hidden { transform: translateY(135%); opacity: 0; pointer-events: none; }
+    /* Reader Editorial Obsidian-Ink HUD & Spatial Bottom Sheets (v86) */
+    #reader-top-hud, #reader-bottom-hud {
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+      will-change: transform, opacity;
+    }
+    #reader-top-hud.hud-hidden { transform: translateY(-140%); opacity: 0; pointer-events: none; }
+    #reader-bottom-hud.hud-hidden { transform: translateY(140%); opacity: 0; pointer-events: none; }
+    .rdr-glass-capsule {
+      background: linear-gradient(180deg, rgba(19, 22, 31, 0.88) 0%, rgba(11, 13, 19, 0.94) 100%);
+      backdrop-filter: blur(26px) saturate(185%);
+      -webkit-backdrop-filter: blur(26px) saturate(185%);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    .rdr-icon-btn {
+      width: 36px; height: 36px; border-radius: 9999px;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      color: #e4e4e7;
+      transition: background-color 0.2s ease, color 0.18s ease, transform 0.18s var(--ease), border-color 0.2s ease;
+    }
+    .rdr-icon-btn:hover { background: rgba(255, 255, 255, 0.13); color: #ffffff; border-color: rgba(255, 255, 255, 0.18); }
+    .rdr-icon-btn:active { transform: scale(0.9); }
+    .rdr-icon-btn.is-active { background: var(--accent); border-color: transparent; color: #ffffff; }
+    .rdr-dock-action {
+      flex: 1 1 0; min-width: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+      padding: 6px 4px; border-radius: 14px;
+      color: #a1a1aa; font-size: 10px; font-weight: 700;
+      transition: background-color 0.2s ease, color 0.18s ease, transform 0.16s var(--ease);
+    }
+    .rdr-dock-action:hover:not(:disabled) { background: rgba(255, 255, 255, 0.07); color: #ffffff; }
+    .rdr-dock-action:active:not(:disabled) { transform: scale(0.92); }
+    .rdr-dock-action:disabled { opacity: 0.3; pointer-events: none; }
+    .rdr-dock-action.is-active { background: var(--accent-soft); color: var(--accent-hover); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+    .rdr-dock-action.is-primary { background: var(--accent); color: #ffffff; box-shadow: 0 6px 18px var(--accent-soft); }
+    .rdr-dock-action.is-primary:hover:not(:disabled) { background: var(--accent-hover); color: #ffffff; }
+    /* Precision Magnetic Page Scrubber */
+    input[type="range"].rdr-scrubber {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 5px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.13); outline: none; cursor: pointer;
+    }
+    input[type="range"].rdr-scrubber::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 16px; height: 16px; border-radius: 999px;
+      background: #ffffff; border: 3px solid var(--accent-hover);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+      transition: transform 0.15s var(--ease);
+    }
+    input[type="range"].rdr-scrubber:active::-webkit-slider-thumb { transform: scale(1.25); }
+    #reader-scrub-bubble {
+      position: absolute; bottom: calc(100% + 10px); left: 50%;
+      transform: translateX(-50%) translateY(6px) scale(0.94);
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.16s ease, transform 0.18s var(--ease);
+    }
+    #reader-scrub-bubble.is-visible {
+      opacity: 1; transform: translateX(-50%) translateY(0) scale(1);
+    }
+    /* Whisper-Quiet Floating Page Indicator when HUD is hidden */
+    #reader-whisper-pill {
+      position: fixed;
+      bottom: max(14px, calc(env(safe-area-inset-bottom, 0px) + 10px));
+      inset-inline-end: 14px;
+      z-index: 79;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      background: rgba(10, 11, 16, 0.56);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: rgba(244, 244, 245, 0.72);
+      font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em;
+      pointer-events: none;
+      opacity: 0; transform: translateY(8px);
+      transition: opacity 0.28s ease, transform 0.28s var(--ease);
+    }
+    #reader-whisper-pill.is-shown { opacity: 1; transform: translateY(0); }
+    /* Editorial Slide-Up Sheets (Chapters & Studio Settings) */
+    .rdr-sheet-backdrop {
+      position: fixed; inset: 0; z-index: 86;
+      background: rgba(4, 5, 10, 0.72);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      display: flex; align-items: flex-end; justify-content: center;
+      padding: 0;
+      animation: rdrFadeIn 0.2s ease both;
+    }
+    @media (min-width: 640px) { .rdr-sheet-backdrop { align-items: center; padding: 16px; } }
+    .rdr-sheet-panel {
+      width: 100%; max-width: 520px; max-height: 82dvh;
+      background: linear-gradient(180deg, #131620 0%, #0b0d13 100%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-bottom: 0;
+      border-radius: 28px 28px 0 0;
+      box-shadow: 0 -18px 60px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      padding-bottom: max(14px, env(safe-area-inset-bottom, 14px));
+      display: flex; flex-direction: column; overflow: hidden;
+      animation: rdrSheetUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @media (min-width: 640px) { .rdr-sheet-panel { border-radius: 26px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); padding-bottom: 0; } }
+    @keyframes rdrFadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes rdrSheetUp { from { opacity: 0; transform: translateY(38px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    .rdr-page-gap-on .manga-page-stage { margin-bottom: 10px; border-radius: 6px; overflow: hidden; }
+    .rdr-end-card {
+      background: linear-gradient(160deg, rgba(22, 25, 36, 0.92) 0%, rgba(12, 14, 21, 0.96) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
 
     /* Ultra-slim 28px Divider Strip Between Pages (ONLY shown when Translator is active on English Raw chapters) */
     .page-divider-strip {
@@ -853,8 +957,8 @@
       top: calc(var(--safe-top) + 10px) !important;
     }
     #reader-scroll-area {
-      padding-top: calc(var(--safe-top) + 84px) !important;
-      padding-bottom: calc(var(--safe-bot) + 92px) !important;
+      padding-top: calc(var(--safe-top) + 70px) !important;
+      padding-bottom: calc(var(--safe-bot) + 124px) !important;
       -webkit-overflow-scrolling: touch;
       overscroll-behavior: contain;
     }
@@ -1556,17 +1660,20 @@
     </div>
   </div>
 
-  <!-- ============================ IMMERSIVE FULLSCREEN READER ============================ -->
+  <!-- ============================ IMMERSIVE FULLSCREEN READER (EDITORIAL OBSIDIAN STUDIO v86) ============================ -->
   <div id="reader-overlay" role="dialog" aria-modal="true" tabindex="-1" aria-label="قارئ المانجا / Manga Reader" class="hidden fixed inset-0 z-[75] bg-[#06070a] flex flex-col">
-    <!-- Top Scroll Progress -->
-    <div class="fixed top-0 left-0 right-0 h-0.5 bg-white/10 z-[90]">
+    <!-- Top Hairline Scroll Progress -->
+    <div class="fixed top-0 left-0 right-0 h-[2.5px] bg-white/[0.06] z-[90]">
       <div id="reader-progress-bar" class="h-full accent-bg transition-all duration-150" style="width: 0%"></div>
     </div>
 
-    <!-- Always-Accessible Floating Back Arrow (Top-Right in AR / Top-Left in EN when HUD is hidden) -->
+    <!-- Always-Accessible Floating Back Arrow (when HUD is hidden) -->
     <button type="button" id="reader-floating-back" onclick="closeReader()" aria-label="Exit Chapter" class="hud-is-open">
       <svg id="reader-floating-back-icon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
     </button>
+
+    <!-- Whisper-Quiet Floating Page Indicator (visible ONLY when HUD hides) -->
+    <div id="reader-whisper-pill" class="font-latin">1 / 1</div>
 
     <!-- iOS Edge-Swipe Exit Visual Pill -->
     <div id="reader-edge-exit-pill">
@@ -1574,40 +1681,41 @@
       <span id="reader-edge-exit-lbl">خروج</span>
     </div>
 
-    <!-- Auto-Hiding Top HUD -->
+    <!-- Auto-Hiding Single-Row Editorial Top Capsule -->
     <div id="reader-top-hud" class="fixed top-2 left-0 right-0 z-[80] px-2.5 sm:px-5">
-      <div class="max-w-6xl mx-auto surface-panel rounded-xl px-2.5 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 shadow-2xl">
-        <div class="flex items-center gap-2 min-w-0">
-          <button type="button" id="reader-back-btn" onclick="closeReader()" class="px-2.5 py-1.5 rounded-lg bg-[#181b25] hover:bg-white/15 border border-white/10 text-white text-xs font-bold active:scale-95 shrink-0 flex items-center gap-1.5"></button>
-          <div class="min-w-0">
-            <h3 id="reader-manga-title" class="text-xs sm:text-sm font-bold text-white truncate max-w-[130px] sm:max-w-[240px]"></h3>
-            <p id="reader-chapter-label" class="text-[11px] accent-text font-semibold truncate"></p>
-          </div>
-        </div>
+      <div class="max-w-3xl mx-auto rdr-glass-capsule rounded-full px-2 py-1.5 flex items-center justify-between gap-2">
+        <button type="button" id="reader-back-btn" onclick="closeReader()" aria-label="خروج / Exit" class="rdr-icon-btn shrink-0"></button>
 
-        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+        <!-- Center Tappable Chapter Selector Trigger (replaces ugly native <select>) -->
+        <button type="button" onclick="toggleReaderChaptersSheet()" class="flex-1 min-w-0 px-2.5 py-1 rounded-full hover:bg-white/[0.06] active:scale-[0.98] transition text-center group">
+          <h3 id="reader-manga-title" class="text-xs sm:text-[13px] font-extrabold text-white truncate leading-tight"></h3>
+          <p class="text-[10.5px] font-bold accent-text truncate leading-tight mt-0.5 flex items-center justify-center gap-1">
+            <span id="reader-chapter-label" class="truncate"></span>
+            <svg class="w-3 h-3 opacity-75 shrink-0 transition-transform group-hover:translate-y-0.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+          </p>
+        </button>
+
+        <div class="flex items-center gap-1.5 shrink-0">
           <!-- Single clean Translator Toggle (STRICTLY HIDDEN on Arabic chapters!) -->
-          <button type="button" id="rdr-translator-toggle-btn" onclick="toggleTranslatorMode()" class="hidden px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#181b25] hover:bg-white/15 border border-white/10 text-white text-[11px] sm:text-xs font-bold active:scale-95 items-center gap-1.5">
-            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129" /></svg>
-            <span id="rdr-translator-toggle-lbl"></span>
+          <button type="button" id="rdr-translator-toggle-btn" onclick="toggleTranslatorMode()" aria-label="أدوات الترجمة / Translator" class="hidden rdr-icon-btn relative" title="Translator">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129" /></svg>
+            <span id="rdr-translator-toggle-lbl" class="sr-only"></span>
           </button>
 
-          <!-- Chapter Comments Drawer Button -->
-          <button type="button" id="rdr-comments-btn" onclick="toggleChapterCommentsDrawer()" class="px-2.5 py-1.5 rounded-lg bg-[#181b25] hover:bg-white/15 border border-white/10 text-[11px] font-bold text-zinc-200 active:scale-95 flex items-center gap-1">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
-            <span id="rdr-comments-lbl"></span>
+          <!-- Chapter Comments Button with Micro-Badge -->
+          <button type="button" id="rdr-comments-btn" onclick="toggleChapterCommentsDrawer()" aria-label="تعليقات الفصل / Comments" class="rdr-icon-btn relative" title="Comments">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+            <span id="rdr-comments-lbl" class="absolute -top-1 -end-1 min-w-[16px] h-[16px] px-1 rounded-full accent-bg text-white text-[9px] font-black font-latin flex items-center justify-center ring-2 ring-[#0c0e14]">0</span>
           </button>
 
-          <button type="button" id="reader-mode-btn" onclick="toggleReaderMode()" class="px-2.5 py-1.5 rounded-lg bg-[#181b25] hover:bg-white/15 border border-white/10 text-[11px] font-bold text-zinc-200 active:scale-95"></button>
-          <select id="reader-chapter-select" onchange="jumpToChapterById(this.value)" class="bg-[#181b25] border border-white/10 rounded-lg px-2 py-1.5 text-[11px] font-bold text-white focus:outline-none max-w-[105px]"></select>
-
-          <button type="button" onclick="toggleReaderSettings()" aria-label="إعدادات القارئ / Reader Settings" class="p-1.5 rounded-lg bg-[#181b25] hover:bg-white/15 text-zinc-200 active:scale-95" title="Settings">
+          <!-- Reader Studio Settings Sheet Trigger -->
+          <button type="button" id="rdr-settings-btn" onclick="toggleReaderSettings()" aria-label="إعدادات القارئ / Reader Settings" class="rdr-icon-btn" title="Settings">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>
           </button>
         </div>
       </div>
 
-      <!-- Modern Redesigned On-Demand AI Translation Sheet (ONLY shown on English Raw chapters) -->
+      <!-- Modern On-Demand AI Translation Sheet (ONLY shown on English Raw chapters) -->
       <div id="reader-translator-bar" class="hidden max-w-3xl mx-auto mt-2 glass-sheet rounded-2xl p-3 sm:p-3.5 shadow-2xl animate-modal-in space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-1.5">
@@ -1677,38 +1785,109 @@
           </div>
         </div>
       </div>
-
-      <!-- Reader Display Settings Panel -->
-      <div id="reader-settings-panel" class="hidden max-w-md mx-auto mt-2 surface-panel rounded-xl p-4 shadow-2xl space-y-3.5 animate-modal-in">
-        <div>
-          <div class="flex items-center justify-between text-xs mb-1.5">
-            <span id="rdr-zoom-lbl" class="text-zinc-300 font-semibold"></span>
-            <span id="reader-width-val" class="accent-text font-bold font-latin">94%</span>
-          </div>
-          <input id="reader-width-slider" type="range" min="50" max="100" value="94" oninput="updateReaderWidth(this.value)" class="w-full sayro-range" />
-        </div>
-        <div>
-          <div class="flex items-center justify-between text-xs mb-1.5">
-            <span id="rdr-bright-lbl" class="text-zinc-300 font-semibold"></span>
-            <span id="reader-brightness-val" class="accent-text font-bold font-latin">100%</span>
-          </div>
-          <input id="reader-brightness-slider" type="range" min="45" max="110" value="100" oninput="updateReaderBrightness(this.value)" class="w-full sayro-range" />
-        </div>
-        <div class="pt-2.5 border-t border-white/[0.08]">
-          <div class="flex items-center justify-between text-xs mb-2">
-            <span id="rdr-tint-lbl" class="text-zinc-300 font-semibold">راحة العين (فلتر القراءة)</span>
-            <span id="rdr-tint-active-lbl" class="text-[11px] accent-text font-bold"></span>
-          </div>
-          <div id="rdr-tint-pills" class="grid grid-cols-4 gap-1.5 text-[11px]"></div>
-        </div>
-      </div>
     </div>
 
     <!-- Reader Scroll Viewport -->
     <div id="reader-scroll-area" dir="ltr" class="flex-1 overflow-y-auto overflow-x-hidden px-0 sm:px-4" onscroll="handleReaderScroll()">
       <div id="reader-pages-container" class="mx-auto flex flex-col items-center" style="width: 94%; max-width: 94%;"></div>
+      <!-- Editorial End-of-Chapter Transition Card -->
+      <div id="reader-end-card" dir="auto" class="max-w-2xl mx-auto px-3 sm:px-4 pt-6"></div>
       <!-- End-of-Chapter Dedicated Comments Section -->
-      <div id="reader-end-comments" dir="auto" class="max-w-3xl mx-auto px-3 sm:px-4 pt-8 pb-10"></div>
+      <div id="reader-end-comments" dir="auto" class="max-w-3xl mx-auto px-3 sm:px-4 pt-6 pb-10"></div>
+    </div>
+
+    <!-- Slide-Up Editorial Chapter Switcher Sheet -->
+    <div id="reader-chapters-sheet" class="hidden rdr-sheet-backdrop" onclick="if(event.target===this)closeReaderChaptersSheet()">
+      <div class="rdr-sheet-panel">
+        <div class="pt-2.5 pb-2 px-4 flex flex-col items-center gap-2 border-b border-white/[0.08] shrink-0">
+          <span class="w-10 h-1 rounded-full bg-white/20"></span>
+          <div class="w-full flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <h4 id="rdr-chs-sheet-title" class="text-sm font-extrabold text-white truncate">فصول العمل</h4>
+              <p id="rdr-chs-sheet-sub" class="text-[11px] text-zinc-400 truncate"></p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" id="rdr-chs-sort-btn" onclick="toggleReaderChaptersSort()" class="px-2.5 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] font-bold text-zinc-200 active:scale-95">↕ ترتيب</button>
+              <button type="button" onclick="closeReaderChaptersSheet()" aria-label="إغلاق" class="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/15 text-zinc-300 flex items-center justify-center text-xs">✕</button>
+            </div>
+          </div>
+          <input id="rdr-chs-search" type="text" oninput="renderReaderChaptersSheetList()" placeholder="ابحث برقم أو اسم الفصل..." class="w-full bg-[#0a0b0f] border border-white/10 focus:border-white/25 rounded-xl px-3.5 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none" />
+        </div>
+        <div id="rdr-chs-list" class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 space-y-1.5"></div>
+      </div>
+    </div>
+
+    <!-- Slide-Up Reader Studio Settings Sheet -->
+    <div id="reader-settings-panel" class="hidden rdr-sheet-backdrop" onclick="if(event.target===this)toggleReaderSettings(false)">
+      <div class="rdr-sheet-panel">
+        <div class="pt-2.5 pb-3 px-5 flex flex-col items-center gap-2 border-b border-white/[0.08] shrink-0">
+          <span class="w-10 h-1 rounded-full bg-white/20"></span>
+          <div class="w-full flex items-center justify-between">
+            <h4 id="rdr-settings-sheet-title" class="text-sm font-extrabold text-white">إعدادات استوديو القراءة</h4>
+            <button type="button" onclick="toggleReaderSettings(false)" aria-label="إغلاق" class="w-8 h-8 rounded-full bg-white/[0.06] hover:bg-white/15 text-zinc-300 flex items-center justify-center text-xs">✕</button>
+          </div>
+        </div>
+        <div class="p-5 space-y-4 overflow-y-auto overscroll-contain">
+          <!-- Mode Visual Cards -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" id="rdr-card-mode-vert" onclick="setReaderModeExplicit('vertical')" class="p-3 rounded-2xl border text-start transition active:scale-[0.98]">
+              <div class="text-base mb-1">↕️</div>
+              <div id="rdr-card-vert-lbl" class="text-xs font-extrabold text-white">ويبتون عمودي</div>
+              <div id="rdr-card-vert-sub" class="text-[10px] text-zinc-400 mt-0.5">تمرير مستمر ناعم</div>
+            </button>
+            <button type="button" id="rdr-card-mode-page" onclick="setReaderModeExplicit('page')" class="p-3 rounded-2xl border text-start transition active:scale-[0.98]">
+              <div class="text-base mb-1">📖</div>
+              <div id="rdr-card-page-lbl" class="text-xs font-extrabold text-white">صفحة بصفحة</div>
+              <div id="rdr-card-page-sub" class="text-[10px] text-zinc-400 mt-0.5">تقليب باللمس أو السحب</div>
+            </button>
+          </div>
+
+          <!-- Vertical Page Gap + Auto-Scroll Speed -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div class="p-3 rounded-2xl bg-[#0a0b0f]/80 border border-white/[0.07] flex items-center justify-between gap-2">
+              <div>
+                <div id="rdr-gap-lbl" class="text-xs font-bold text-zinc-200">فواصل الصفحات</div>
+                <div id="rdr-gap-sub" class="text-[10px] text-zinc-500">في الوضع العمودي</div>
+              </div>
+              <button type="button" id="rdr-gap-toggle" onclick="toggleReaderPageGap()" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition active:scale-95"></button>
+            </div>
+            <div class="p-3 rounded-2xl bg-[#0a0b0f]/80 border border-white/[0.07] flex items-center justify-between gap-2">
+              <div>
+                <div id="rdr-autoscroll-spd-lbl" class="text-xs font-bold text-zinc-200">سرعة التمرير التلقائي</div>
+                <div class="text-[10px] text-zinc-500">Auto-Scroll</div>
+              </div>
+              <div id="rdr-autoscroll-spd-pills" class="inline-flex items-center gap-1"></div>
+            </div>
+          </div>
+
+          <!-- Width Slider -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span id="rdr-zoom-lbl" class="text-zinc-300 font-semibold"></span>
+              <span id="reader-width-val" class="accent-text font-extrabold font-latin">94%</span>
+            </div>
+            <input id="reader-width-slider" type="range" min="50" max="100" value="94" oninput="updateReaderWidth(this.value)" class="w-full rdr-scrubber" />
+          </div>
+
+          <!-- Brightness Slider -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between text-xs">
+              <span id="rdr-bright-lbl" class="text-zinc-300 font-semibold"></span>
+              <span id="reader-brightness-val" class="accent-text font-extrabold font-latin">100%</span>
+            </div>
+            <input id="reader-brightness-slider" type="range" min="45" max="110" value="100" oninput="updateReaderBrightness(this.value)" class="w-full rdr-scrubber" />
+          </div>
+
+          <!-- Eye-Comfort Paper Tints -->
+          <div class="pt-2 border-t border-white/[0.08]">
+            <div class="flex items-center justify-between text-xs mb-2.5">
+              <span id="rdr-tint-lbl" class="text-zinc-300 font-semibold">راحة العين (فلتر الورق)</span>
+              <span id="rdr-tint-active-lbl" class="text-[11px] accent-text font-bold"></span>
+            </div>
+            <div id="rdr-tint-pills" class="grid grid-cols-4 gap-2 text-[11px]"></div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- Full-Screen Standalone Chapter Comments View -->
@@ -1728,16 +1907,35 @@
       <div id="ch-comments-drawer-body" class="flex-1 min-h-0 overflow-y-auto overscroll-contain max-w-3xl w-full mx-auto px-3 sm:px-6 py-5 pb-16 space-y-4"></div>
     </div>
 
-    <!-- Auto-Hiding Bottom HUD -->
-    <div id="reader-bottom-hud" class="fixed bottom-3 left-0 right-0 z-[80] px-3 sm:px-6">
-      <div class="max-w-xl mx-auto surface-panel rounded-xl px-3 py-2 flex items-center justify-between gap-2 shadow-2xl">
-        <button type="button" id="rdr-prev-ch" onclick="prevChapter()" class="px-3 py-2 rounded-lg bg-[#181b25] hover:bg-white/15 text-xs font-bold text-white active:scale-95"></button>
-        <div class="flex items-center gap-2">
-          <button type="button" id="rdr-prev-pg-btn" onclick="prevPage()" aria-label="الصفحة السابقة / Previous Page" class="px-2 py-1 rounded bg-[#181b25] text-xs font-bold text-zinc-300 hover:text-white">‹</button>
-          <span id="reader-page-indicator" class="text-xs font-bold text-zinc-200 font-latin">1 / 1</span>
-          <button type="button" id="rdr-next-pg-btn" onclick="nextPage()" aria-label="الصفحة التالية / Next Page" class="px-2 py-1 rounded bg-[#181b25] text-xs font-bold text-zinc-300 hover:text-white">›</button>
+    <!-- Auto-Hiding 2-Tier Spatial Bottom Dock with Magnetic Page Scrubber -->
+    <div id="reader-bottom-hud" class="fixed bottom-3 left-0 right-0 z-[80] px-2.5 sm:px-6" style="bottom: max(12px, calc(env(safe-area-inset-bottom, 0px) + 8px));">
+      <div class="relative max-w-xl mx-auto rdr-glass-capsule rounded-[26px] px-3 pt-2.5 pb-2 space-y-2">
+        <!-- Floating Live Scrub Preview Bubble -->
+        <div id="reader-scrub-bubble" class="rdr-glass-capsule rounded-full px-3.5 py-1 text-xs font-extrabold text-white shadow-2xl whitespace-nowrap"></div>
+
+        <!-- Tier 1: Magnetic Page Scrubber -->
+        <div class="flex items-center gap-2 px-1" dir="ltr">
+          <button type="button" id="rdr-prev-pg-btn" onclick="prevPage()" aria-label="الصفحة السابقة / Previous Page" class="w-7 h-7 rounded-full bg-white/[0.07] hover:bg-white/15 text-xs font-bold text-zinc-200 flex items-center justify-center shrink-0 active:scale-90">‹</button>
+          <span id="reader-page-indicator" class="text-[11px] font-extrabold text-zinc-200 font-latin min-w-[54px] text-center shrink-0">1 / 1</span>
+          <input id="reader-page-scrubber" type="range" min="1" max="1" value="1" oninput="onReaderScrubInput(this.value)" onchange="onReaderScrubCommit(this.value)" onpointerup="hideReaderScrubBubble()" ontouchend="hideReaderScrubBubble()" class="flex-1 rdr-scrubber" aria-label="شريط الصفحات" />
+          <span id="reader-pct-indicator" class="text-[10.5px] font-bold text-zinc-400 font-latin min-w-[34px] text-end shrink-0">0%</span>
+          <button type="button" id="rdr-next-pg-btn" onclick="nextPage()" aria-label="الصفحة التالية / Next Page" class="w-7 h-7 rounded-full bg-white/[0.07] hover:bg-white/15 text-xs font-bold text-zinc-200 flex items-center justify-center shrink-0 active:scale-90">›</button>
         </div>
-        <button type="button" id="rdr-next-ch" onclick="nextChapter()" class="px-3 py-2 rounded-lg accent-bg text-xs font-bold text-white active:scale-95"></button>
+
+        <!-- Tier 2: Ergonomic Thumb Action Row -->
+        <div class="flex items-center gap-1 pt-0.5 border-t border-white/[0.06]">
+          <button type="button" id="rdr-prev-ch" onclick="prevChapter()" class="rdr-dock-action"></button>
+          <button type="button" id="rdr-chapters-btn" onclick="toggleReaderChaptersSheet()" class="rdr-dock-action">
+            <svg class="w-[17px] h-[17px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
+            <span id="rdr-chapters-btn-lbl">الفصول</span>
+          </button>
+          <button type="button" id="reader-mode-btn" onclick="toggleReaderMode()" class="rdr-dock-action"></button>
+          <button type="button" id="rdr-autoscroll-btn" onclick="toggleReaderAutoScroll()" class="rdr-dock-action">
+            <svg id="rdr-autoscroll-icon" class="w-[17px] h-[17px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 13l-7 7-7-7m14-8l-7 7-7-7"/></svg>
+            <span id="rdr-autoscroll-lbl">تلقائي</span>
+          </button>
+          <button type="button" id="rdr-next-ch" onclick="nextChapter()" class="rdr-dock-action is-primary"></button>
+        </div>
       </div>
     </div>
   </div>
@@ -6179,6 +6377,8 @@
       currentDetailId = mangaId;
       detailLangOverride = null;
       detailChTab = 'ar';
+      detailChSearchQuery = '';
+      detailChRenderLimit = 40;
       // Close creator-works-overlay (z-77) if open so detail-modal (z-50) is never hidden behind it
       document.getElementById('creator-works-overlay')?.classList.add('hidden');
       const dm = document.getElementById('detail-modal');
@@ -6221,8 +6421,32 @@
       const m = getAllManga().find(x => x.id === currentDetailId);
       if (m) renderDetailModal(m);
     }
+    let detailChSortDesc = false;
+    let detailChLayout = 'list';
+    let detailChSearchQuery = '';
+    let detailChRenderLimit = 40;
+
     function setDetailChTab(tab) {
       detailChTab = tab;
+      detailChRenderLimit = 40;
+      updateDetailChaptersBox(currentDetailId);
+    }
+    function toggleDetailChSort() {
+      detailChSortDesc = !detailChSortDesc;
+      detailChRenderLimit = 40;
+      updateDetailChaptersBox(currentDetailId);
+    }
+    function toggleDetailChLayout() {
+      detailChLayout = detailChLayout === 'list' ? 'grid' : 'list';
+      updateDetailChaptersBox(currentDetailId);
+    }
+    function setDetailChSearch(v) {
+      detailChSearchQuery = v || '';
+      detailChRenderLimit = 40;
+      updateDetailChaptersBox(currentDetailId);
+    }
+    function loadMoreDetailChapters() {
+      detailChRenderLimit += 40;
       updateDetailChaptersBox(currentDetailId);
     }
     function setLibraryStatus(mangaId, status, selectEl = null) {
@@ -7239,33 +7463,97 @@
         return;
       }
 
+      const isAr = state.lang === 'ar';
       const allCh = await idbGetChaptersByManga(mangaId);
       const arCh = allCh.filter(c => (c.lang || 'ar') === 'ar');
       const enCh = allCh.filter(c => c.lang === 'en');
       const activeChList = detailChTab === 'ar' ? arCh : enCh;
+
+      const histMatch = (state.history || []).find(h => h.mangaId === mangaId);
+      const resumeCh = histMatch ? allCh.find(c => c.id === histMatch.chapterId) : null;
+      const startCh = resumeCh || activeChList[0] || allCh[0] || null;
+      const arrowGo = document.documentElement.dir === 'rtl' ? 'M15 19l-7-7 7-7' : 'M9 5l7 7-7 7';
+
+      let filteredChs = activeChList.slice();
+      if (detailChSortDesc) filteredChs.reverse();
+      const qCh = normalizeArabic((detailChSearchQuery || '').trim());
+      if (qCh) {
+        filteredChs = filteredChs.filter(c => normalizeArabic(`${c.number} ${c.title || ''}`).includes(qCh));
+      }
+      const visibleChs = filteredChs.slice(0, detailChRenderLimit);
+      const remChs = filteredChs.length - visibleChs.length;
+
       box.innerHTML = `
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
-          <div class="flex flex-wrap gap-2">
-            <button type="button" onclick="setDetailChTab('ar')" class="px-4 py-2 rounded-xl text-xs font-bold border transition ${detailChTab === 'ar' ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300'}">${t('arChaptersTab')} (${arCh.length})</button>
-            <button type="button" onclick="setDetailChTab('en')" class="px-4 py-2 rounded-xl text-xs font-bold border transition ${detailChTab === 'en' ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300'}">${t('enChaptersTab')} (${enCh.length})</button>
+        <div class="space-y-3.5">
+          ${startCh ? `
+            <button type="button" data-a="${escapeHTML(mangaId)}" data-b="${escapeHTML(startCh.id)}" onclick="openRealChapter(this.dataset.a, this.dataset.b)" class="w-full p-3.5 rounded-2xl accent-bg text-white flex items-center justify-between gap-3 shadow-lg active:scale-[0.99] transition group text-start">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-10 h-10 rounded-xl bg-black/20 flex items-center justify-center text-base shrink-0">📖</span>
+                <div class="min-w-0">
+                  <span class="text-[10.5px] font-bold text-white/80 block">${resumeCh ? (isAr ? 'أكمل القراءة من حيث توقفت' : 'Continue Reading') : (isAr ? 'ابدأ القراءة الآن' : 'Start Reading Now')}</span>
+                  <span class="text-sm font-black block truncate">${t('chapter')} ${escapeHTML(startCh.number)}${startCh.title ? ` — ${escapeHTML(startCh.title)}` : ''}${resumeCh && histMatch.page ? ` (${t('page')} ${histMatch.page})` : ''}</span>
+                </div>
+              </div>
+              <span class="w-9 h-9 rounded-full bg-black/20 flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${arrowGo}"/></svg>
+              </span>
+            </button>` : ''}
+
+          <!-- Segmented Glass Language Switcher & Controls -->
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+            <div class="inline-flex items-center p-1 rounded-2xl bg-[#0a0b0f] border border-white/[0.08] gap-1">
+              <button type="button" onclick="setDetailChTab('ar')" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition active:scale-95 ${detailChTab === 'ar' ? 'accent-bg text-white shadow' : 'text-zinc-400 hover:text-white'}">${isAr ? 'العربية' : 'Arabic'} <span class="opacity-80 font-latin">(${arCh.length})</span></button>
+              <button type="button" onclick="setDetailChTab('en')" class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition active:scale-95 ${detailChTab === 'en' ? 'accent-bg text-white shadow' : 'text-zinc-400 hover:text-white'}">${isAr ? 'English Raw' : 'English'} <span class="opacity-80 font-latin">(${enCh.length})</span></button>
+            </div>
+            ${activeChList.length ? `
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="toggleDetailChSort()" class="px-2.5 py-1.5 rounded-xl bg-[#0a0b0f] hover:bg-white/[0.08] border border-white/10 text-[11px] font-bold text-zinc-200 active:scale-95">${detailChSortDesc ? (isAr ? '↓ الأحدث' : '↓ Newest') : (isAr ? '↑ البداية' : '↑ First')}</button>
+                <button type="button" onclick="toggleDetailChLayout()" class="px-2.5 py-1.5 rounded-xl bg-[#0a0b0f] hover:bg-white/[0.08] border border-white/10 text-[11px] font-bold text-zinc-200 active:scale-95">${detailChLayout === 'list' ? '☰' : '⊞'}</button>
+                <button type="button" data-work-id="${escapeHTML(mangaId)}" data-tab="${escapeHTML(detailChTab)}" onclick="saveAllChaptersOffline(this.dataset.workId, this.dataset.tab)" class="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-extrabold active:scale-95">⬇️ ${isAr ? 'أوفلاين' : 'Offline'}</button>
+              </div>` : ''}
           </div>
-          ${activeChList.length ? `<button type="button" data-work-id="${escapeHTML(mangaId)}" data-tab="${escapeHTML(detailChTab)}" onclick="saveAllChaptersOffline(this.dataset.workId, this.dataset.tab)" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-extrabold active:scale-95">⬇️ ${state.lang === 'ar' ? 'حفظ الكل أوفلاين' : 'Save All Offline'}</button>` : ''}
+
+          ${activeChList.length > 8 ? `
+            <input type="text" value="${escapeHTML(detailChSearchQuery)}" oninput="setDetailChSearch(this.value)" placeholder="${escapeHTML(isAr ? 'ابحث برقم أو اسم الفصل...' : 'Search chapter number or title...')}" class="w-full bg-[#0a0b0f] border border-white/10 focus:border-white/25 rounded-xl px-3.5 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none" />
+          ` : ''}
+
+          ${detailChTab === 'en' ? `<div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-100 text-xs leading-relaxed space-y-1"><p class="font-bold">ℹ️ ${t('enRawNotice')}</p><p class="text-[11px] text-amber-200/85">${t('aiTranslatorNotice')}</p></div>` : ''}
+
+          ${visibleChs.length ? (detailChLayout === 'list' ? `
+            <div class="space-y-1.5 max-h-[380px] overflow-y-auto pe-1">
+              ${visibleChs.map(ch => {
+                const isOff = Boolean(state.offlineChapters && state.offlineChapters[ch.id]);
+                const isLast = Boolean(resumeCh && resumeCh.id === ch.id);
+                const pCnt = ch.pageCount || (Array.isArray(ch.pages) ? ch.pages.length : 0);
+                return `
+                  <div class="flex items-center gap-2 rounded-2xl p-2 border transition ${isLast ? 'bg-white/[0.07] accent-border' : (isOff ? 'bg-[#12151f] border-emerald-500/30 hover:border-emerald-400/50' : 'bg-[#0e1017] hover:bg-[#161925] border-white/[0.07] hover:border-white/15')}">
+                    <button type="button" data-a="${escapeHTML(mangaId)}" data-b="${escapeHTML(ch.id)}" onclick="openRealChapter(this.dataset.a, this.dataset.b)" class="flex-1 min-w-0 flex items-center gap-3 text-start active:scale-[0.99]">
+                      <span class="min-w-[42px] h-10 px-2 rounded-xl flex items-center justify-center text-xs font-black font-latin shrink-0 ${isLast ? 'accent-bg text-white shadow' : 'bg-white/[0.06] text-zinc-100'}">${escapeHTML(ch.number)}</span>
+                      <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5">
+                          <span class="text-xs sm:text-[13px] font-extrabold text-white truncate">${ch.title ? escapeHTML(ch.title) : `${t('chapter')} ${escapeHTML(ch.number)}`}</span>
+                          ${isLast ? `<span class="px-1.5 py-0.5 rounded-full accent-soft-bg accent-text text-[9px] font-extrabold shrink-0">${isAr ? 'آخر قراءة' : 'Last Read'}</span>` : ''}
+                        </div>
+                        <p class="text-[10.5px] text-zinc-400 mt-0.5 font-latin">${ch.title ? `${t('chapter')} ${escapeHTML(ch.number)} • ` : ''}${pCnt ? `${pCnt} ${t('page')}` : ''}</p>
+                      </div>
+                    </button>
+                    <button type="button" data-a="${escapeHTML(mangaId)}" data-b="${escapeHTML(ch.id)}" onclick="toggleChapterOffline(this.dataset.a, this.dataset.b)" title="${isOff ? (isAr ? 'محفوظ أوفلاين (اضغط للإزالة)' : 'Saved offline') : (isAr ? 'حفظ أوفلاين' : 'Save offline')}" class="w-9 h-9 rounded-xl flex items-center justify-center text-xs font-bold shrink-0 active:scale-90 transition ${isOff ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35' : 'bg-white/[0.05] hover:bg-white/15 text-zinc-400 hover:text-white'}">${isOff ? '✓' : '⬇️'}</button>
+                  </div>`;
+              }).join('')}
+            </div>` : `
+            <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2 max-h-[360px] overflow-y-auto pe-1">
+              ${visibleChs.map(ch => {
+                const isLast = Boolean(resumeCh && resumeCh.id === ch.id);
+                return `
+                  <button type="button" data-a="${escapeHTML(mangaId)}" data-b="${escapeHTML(ch.id)}" onclick="openRealChapter(this.dataset.a, this.dataset.b)" class="p-2.5 rounded-xl border text-center transition active:scale-95 ${isLast ? 'accent-bg border-transparent text-white shadow' : 'bg-[#0e1017] hover:bg-[#181b25] border-white/[0.08] text-zinc-100'}">
+                    <span class="text-xs font-black font-latin block">${escapeHTML(ch.number)}</span>
+                    ${ch.title ? `<span class="text-[9.5px] text-zinc-400 block truncate mt-0.5">${escapeHTML(ch.title)}</span>` : ''}
+                  </button>`;
+              }).join('')}
+            </div>`) : `<div class="p-6 rounded-2xl bg-[#0a0b0f] border border-white/[0.06] text-center text-xs text-zinc-400">${qCh ? t('noResults') : (detailChTab === 'ar' ? t('noArChapters') : t('noEnChapters'))}</div>`}
+
+          ${remChs > 0 ? `<button type="button" onclick="loadMoreDetailChapters()" class="w-full py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-extrabold text-zinc-200 active:scale-[0.99] transition">${isAr ? `عرض المزيد (+${Math.min(40, remChs)} من أصل ${remChs} فصل متبقّي)` : `Show More (+${Math.min(40, remChs)} of ${remChs} left)`}</button>` : ''}
         </div>
-        ${detailChTab === 'en' ? `<div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-100 text-xs leading-relaxed space-y-1"><p class="font-bold">ℹ️ ${t('enRawNotice')}</p><p class="text-[11px] text-amber-200/85">${t('aiTranslatorNotice')}</p></div>` : ''}
-        ${activeChList.length ? `
-          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-64 overflow-y-auto">
-            ${activeChList.map(ch => {
-              const isOff = Boolean(state.offlineChapters && state.offlineChapters[ch.id]);
-              return `
-                <div class="flex items-center gap-1.5 rounded-xl bg-[#181b25] hover:bg-[#202432] border ${isOff ? 'border-emerald-500/35' : 'border-white/[0.08]'} px-2.5 py-1.5">
-                  <button type="button" data-a="${escapeHTML(mangaId)}" data-b="${escapeHTML(ch.id)}" onclick="openRealChapter(this.dataset.a, this.dataset.b)" class="flex-1 min-w-0 flex items-center justify-between gap-2 py-1 text-start">
-                    <span class="text-xs font-bold text-white truncate">${t('chapter')} ${escapeHTML(ch.number)}${ch.title ? ' — ' + escapeHTML(ch.title) : ''}</span>
-                    <span class="text-[10px] px-1.5 py-0.5 rounded font-latin shrink-0 ${ch.lang === 'en' ? 'bg-amber-500/15 text-amber-300' : 'bg-emerald-500/15 text-emerald-300'}">${ch.lang === 'en' ? 'EN' : 'AR'}</span>
-                  </button>
-                  <button type="button" data-a="${escapeHTML(mangaId)}" data-b="${escapeHTML(ch.id)}" onclick="toggleChapterOffline(this.dataset.a, this.dataset.b)" title="${isOff ? (state.lang === 'ar' ? 'محفوظ أوفلاين (اضغط للإزالة)' : 'Saved offline (tap to remove)') : (state.lang === 'ar' ? 'حفظ للقراءة بدون إنترنت' : 'Save for offline reading')}" class="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 active:scale-90 transition ${isOff ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35' : 'bg-white/[0.06] hover:bg-white/15 text-zinc-300'}">${isOff ? '✓' : '⬇️'}</button>
-                </div>`;
-            }).join('')}
-          </div>` : `<div class="p-6 rounded-xl bg-[#0a0b0f] border border-white/[0.06] text-center text-xs text-zinc-400">${detailChTab === 'ar' ? t('noArChapters') : t('noEnChapters')}</div>`}
         ${work ? renderSeasonNavCards(work) : ''}`;
     }
 
@@ -9206,13 +9494,283 @@
       saveState();
 
       checkAndAwardNightOwl();
-      launchReader(mangaId, ch.id, ch.number, ch.lang || 'ar', m ? loc(m.title) : '', ch.pages, chapters);
+      launchReader(mangaId, ch.id, ch.number, ch.lang || 'ar', m ? loc(m.title) : '', ch.pages, chapters, ch.title || '');
     }
 
-    function launchReader(mangaId, chapterId, chapterNumber, chapterLang, titleText, pages, chaptersList) {
+    let readerAutoScrollRaf = null;
+    let readerAutoScrollActive = false;
+    let readerAutoScrollLastTs = 0;
+    let readerChaptersSortDesc = false;
+
+    function stopReaderAutoScroll() {
+      readerAutoScrollActive = false;
+      if (readerAutoScrollRaf) { cancelAnimationFrame(readerAutoScrollRaf); readerAutoScrollRaf = null; }
+      const btn = document.getElementById('rdr-autoscroll-btn');
+      if (btn) btn.classList.remove('is-active');
+      const lbl = document.getElementById('rdr-autoscroll-lbl');
+      if (lbl) lbl.textContent = state.lang === 'ar' ? 'تلقائي' : 'Auto';
+    }
+
+    function toggleReaderAutoScroll() {
+      const isAr = state.lang === 'ar';
+      if (readerState.mode !== 'vertical') {
+        showToast(isAr ? 'التمرير التلقائي يعمل في الوضع العمودي فقط' : 'Auto-Scroll works in Vertical mode');
+        return;
+      }
+      if (readerAutoScrollActive) {
+        stopReaderAutoScroll();
+        return;
+      }
+      readerAutoScrollActive = true;
+      readerAutoScrollLastTs = performance.now();
+      setReaderHudVisible(false);
+      const btn = document.getElementById('rdr-autoscroll-btn');
+      if (btn) btn.classList.add('is-active');
+      const lbl = document.getElementById('rdr-autoscroll-lbl');
+      if (lbl) lbl.textContent = isAr ? 'إيقاف ⏸' : 'Pause ⏸';
+      const speeds = [0, 38, 72, 120];
+      const step = (now) => {
+        if (!readerAutoScrollActive) return;
+        const dt = Math.min(0.08, Math.max(0.004, (now - readerAutoScrollLastTs) / 1000));
+        readerAutoScrollLastTs = now;
+        const scroller = document.getElementById('reader-scroll-area');
+        if (!scroller) { stopReaderAutoScroll(); return; }
+        const spdIdx = Number(state.readerAutoScrollSpeed) || 2;
+        const pxPerSec = speeds[spdIdx] || 72;
+        scroller.scrollTop += pxPerSec * dt;
+        if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4) {
+          stopReaderAutoScroll();
+          setReaderHudVisible(true);
+          return;
+        }
+        readerAutoScrollRaf = requestAnimationFrame(step);
+      };
+      readerAutoScrollRaf = requestAnimationFrame(step);
+    }
+
+    function setReaderAutoScrollSpeed(spd) {
+      state.readerAutoScrollSpeed = Math.max(1, Math.min(3, Number(spd) || 2));
+      saveState();
+      renderReaderStudioSettingsUI();
+    }
+
+    function toggleReaderPageGap() {
+      state.readerPageGap = !state.readerPageGap;
+      saveState();
+      const box = document.getElementById('reader-pages-container');
+      if (box) box.classList.toggle('rdr-page-gap-on', Boolean(state.readerPageGap));
+      renderReaderStudioSettingsUI();
+    }
+
+    function setReaderModeExplicit(mode) {
+      if (mode !== 'vertical' && mode !== 'page') return;
+      if (readerState.mode === mode) return;
+      stopReaderAutoScroll();
+      readerState.mode = mode;
+      if (state.userProfile) state.userProfile.defaultReaderMode = mode;
+      saveState();
+      updateReaderLabels();
+      renderReaderPages();
+      renderReaderStudioSettingsUI();
+      if (mode === 'page') showToast(t('pageModeHint'));
+    }
+
+    function updateReaderPageTrackUI(pageNum) {
+      const tot = Math.max(1, Number(readerState.totalPages) || 1);
+      const p = Math.max(1, Math.min(tot, Number(pageNum) || 1));
+      const pct = Math.round((p / tot) * 100);
+      const ind = document.getElementById('reader-page-indicator');
+      if (ind) ind.textContent = `${p} / ${tot}`;
+      const wh = document.getElementById('reader-whisper-pill');
+      if (wh) wh.textContent = `${p} / ${tot}`;
+      const pctEl = document.getElementById('reader-pct-indicator');
+      if (pctEl) pctEl.textContent = `${pct}%`;
+      const scr = document.getElementById('reader-page-scrubber');
+      if (scr) {
+        scr.max = String(tot);
+        scr.value = String(p);
+        const fillPct = tot > 1 ? ((p - 1) / (tot - 1)) * 100 : 100;
+        scr.style.background = `linear-gradient(to right, var(--accent-hover) ${fillPct}%, rgba(255,255,255,0.14) ${fillPct}%)`;
+      }
+    }
+
+    function onReaderScrubInput(val) {
+      stopReaderAutoScroll();
+      const tot = Math.max(1, Number(readerState.totalPages) || 1);
+      const p = Math.max(1, Math.min(tot, Number(val) || 1));
+      const pct = Math.round((p / tot) * 100);
+      updateReaderPageTrackUI(p);
+      const bub = document.getElementById('reader-scrub-bubble');
+      if (bub) {
+        bub.textContent = state.lang === 'ar' ? `صفحة ${p} من ${tot} • ${pct}%` : `Page ${p} of ${tot} • ${pct}%`;
+        bub.classList.add('is-visible');
+      }
+      if (readerState.mode === 'page') {
+        readerState.page = p;
+        renderReaderPages();
+      } else {
+        const target = document.querySelector(`#reader-pages-container .manga-page-stage[data-page-num="${p}"]`);
+        const scroller = document.getElementById('reader-scroll-area');
+        if (target && scroller) {
+          _suppressReaderScrollHud = true;
+          scroller.scrollTop = Math.max(0, target.offsetTop - 72);
+          lastReaderScrollTop = scroller.scrollTop;
+          requestAnimationFrame(() => { _suppressReaderScrollHud = false; });
+        }
+      }
+    }
+
+    function onReaderScrubCommit(val) {
+      onReaderScrubInput(val);
+      hideReaderScrubBubble();
+    }
+
+    function hideReaderScrubBubble() {
+      setTimeout(() => {
+        document.getElementById('reader-scrub-bubble')?.classList.remove('is-visible');
+      }, 220);
+    }
+
+    function toggleReaderChaptersSheet() {
+      const sheet = document.getElementById('reader-chapters-sheet');
+      if (!sheet) return;
+      const willOpen = sheet.classList.contains('hidden');
+      if (willOpen) {
+        stopReaderAutoScroll();
+        document.getElementById('reader-settings-panel')?.classList.add('hidden');
+        const inp = document.getElementById('rdr-chs-search');
+        if (inp) inp.value = '';
+        sheet.classList.remove('hidden');
+        renderReaderChaptersSheetList(true);
+      } else {
+        sheet.classList.add('hidden');
+      }
+    }
+
+    function closeReaderChaptersSheet() {
+      document.getElementById('reader-chapters-sheet')?.classList.add('hidden');
+    }
+
+    function toggleReaderChaptersSort() {
+      readerChaptersSortDesc = !readerChaptersSortDesc;
+      renderReaderChaptersSheetList(false);
+    }
+
+    function renderReaderChaptersSheetList(scrollToActive = false) {
+      const isAr = state.lang === 'ar';
+      const listEl = document.getElementById('rdr-chs-list');
+      if (!listEl) return;
+      const titleEl = document.getElementById('rdr-chs-sheet-title');
+      if (titleEl) titleEl.textContent = isAr ? 'قائمة الفصول' : 'Chapters';
+      const subEl = document.getElementById('rdr-chs-sheet-sub');
+      const allChs = (readerState.chaptersList || []).filter(c => (c.lang || 'ar') === readerState.chapterLang);
+      const listSrc = allChs.length ? allChs : (readerState.chaptersList || []);
+      if (subEl) subEl.textContent = isAr ? `${listSrc.length} فصل متاح` : `${listSrc.length} chapters available`;
+      const sortBtn = document.getElementById('rdr-chs-sort-btn');
+      if (sortBtn) sortBtn.textContent = readerChaptersSortDesc ? (isAr ? '↓ الأحدث أولاً' : '↓ Newest') : (isAr ? '↑ من البداية' : '↑ Oldest');
+      const q = normalizeArabic((document.getElementById('rdr-chs-search')?.value || '').trim());
+      let items = listSrc.slice();
+      if (readerChaptersSortDesc) items.reverse();
+      if (q) {
+        items = items.filter(c => {
+          const hay = normalizeArabic(`${c.number} ${c.title || ''}`);
+          return hay.includes(q);
+        });
+      }
+      if (!items.length) {
+        listEl.innerHTML = `<p class="py-10 text-center text-xs text-zinc-500">${isAr ? 'لا توجد فصول مطابقة' : 'No matching chapters'}</p>`;
+        return;
+      }
+      listEl.innerHTML = items.map(c => {
+        const isCur = c.id === readerState.chapterId;
+        const pCnt = c.pageCount || (Array.isArray(c.pages) ? c.pages.length : 0);
+        return `
+          <button type="button" data-ch-id="${escapeHTML(c.id)}" onclick="closeReaderChaptersSheet();jumpToChapterById(this.dataset.chId)" class="w-full p-2.5 rounded-2xl border text-start flex items-center gap-3 transition active:scale-[0.985] ${isCur ? 'bg-white/[0.08] accent-border' : 'bg-[#0c0e15] hover:bg-white/[0.05] border-white/[0.06]'}">
+            <span class="min-w-[44px] h-10 px-2 rounded-xl flex items-center justify-center text-xs font-black font-latin shrink-0 ${isCur ? 'accent-bg text-white shadow' : 'bg-white/[0.06] text-zinc-200'}">${escapeHTML(c.number)}</span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-extrabold ${isCur ? 'text-white' : 'text-zinc-100'} truncate">${c.title ? escapeHTML(c.title) : `${t('chapter')} ${escapeHTML(c.number)}`}</span>
+                ${isCur ? `<span class="px-1.5 py-0.5 rounded-full accent-soft-bg accent-text text-[9px] font-extrabold shrink-0">${isAr ? 'الآن' : 'Now'}</span>` : ''}
+              </div>
+              <p class="text-[10.5px] text-zinc-400 mt-0.5 font-latin">${c.title ? `${t('chapter')} ${escapeHTML(c.number)} • ` : ''}${pCnt ? `${pCnt} ${t('page')}` : ''}</p>
+            </div>
+            <svg class="w-4 h-4 text-zinc-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${document.documentElement.dir === 'rtl' ? 'M15 19l-7-7 7-7' : 'M9 5l7 7-7 7'}"/></svg>
+          </button>`;
+      }).join('');
+      if (scrollToActive) {
+        setTimeout(() => {
+          const activeEl = listEl.querySelector(`[data-ch-id="${CSS.escape(String(readerState.chapterId || ''))}"]`);
+          if (activeEl) activeEl.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }, 30);
+      }
+    }
+
+    function renderReaderStudioSettingsUI() {
+      const isAr = state.lang === 'ar';
+      const titleEl = document.getElementById('rdr-settings-sheet-title');
+      if (titleEl) titleEl.textContent = isAr ? 'إعدادات استوديو القراءة' : 'Reading Studio Settings';
+      const isVert = readerState.mode === 'vertical';
+      const vCard = document.getElementById('rdr-card-mode-vert');
+      const pCard = document.getElementById('rdr-card-mode-page');
+      if (vCard) vCard.className = `p-3 rounded-2xl border text-start transition active:scale-[0.98] ${isVert ? 'accent-soft-bg accent-border shadow-lg' : 'bg-[#0a0b0f]/80 border-white/[0.08] hover:border-white/20'}`;
+      if (pCard) pCard.className = `p-3 rounded-2xl border text-start transition active:scale-[0.98] ${!isVert ? 'accent-soft-bg accent-border shadow-lg' : 'bg-[#0a0b0f]/80 border-white/[0.08] hover:border-white/20'}`;
+      const gapBtn = document.getElementById('rdr-gap-toggle');
+      if (gapBtn) {
+        const on = Boolean(state.readerPageGap);
+        gapBtn.textContent = on ? (isAr ? 'بفواصل' : 'Spaced') : (isAr ? 'متصل' : 'Seamless');
+        gapBtn.className = `px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition active:scale-95 ${on ? 'accent-bg border-transparent text-white' : 'bg-[#181b25] border-white/10 text-zinc-300'}`;
+      }
+      const spdWrap = document.getElementById('rdr-autoscroll-spd-pills');
+      if (spdWrap) {
+        const curSpd = Number(state.readerAutoScrollSpeed) || 2;
+        spdWrap.innerHTML = [1, 2, 3].map(n => `
+          <button type="button" onclick="setReaderAutoScrollSpeed(${n})" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold font-latin transition active:scale-95 ${curSpd === n ? 'accent-bg text-white' : 'bg-[#181b25] text-zinc-400 hover:text-white'}">${n}x</button>`).join('');
+      }
+    }
+
+    function renderReaderEndCardHTML() {
+      const isAr = state.lang === 'ar';
+      const list = readerState.chaptersList || [];
+      const curIdx = list.findIndex(c => c.id === readerState.chapterId);
+      const nextCh = (curIdx >= 0 && curIdx < list.length - 1) ? list[curIdx + 1] : null;
+      const prevCh = (curIdx > 0) ? list[curIdx - 1] : null;
+      const arrowNext = document.documentElement.dir === 'rtl' ? 'M15 19l-7-7 7-7' : 'M9 5l7 7-7 7';
+      const showEnPeekTip = readerState.chapterLang === 'en' && readerState.translatorActive;
+
+      return `
+        <div class="rdr-end-card rounded-3xl p-5 sm:p-6 space-y-4 text-center">
+          ${showEnPeekTip ? `<p class="text-[11px] text-amber-200/80 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2">${t('holdToPeek')}</p>` : ''}
+          <div class="space-y-1">
+            <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-extrabold text-zinc-400 tracking-wider uppercase">${isAr ? 'نهاية الفصل' : 'End of Chapter'}</span>
+            <h4 class="text-base sm:text-lg font-extrabold text-white">${t('chapter')} ${escapeHTML(readerState.chapterNumber)}${readerState.chapterTitle ? ` — ${escapeHTML(readerState.chapterTitle)}` : ''}</h4>
+          </div>
+          ${nextCh ? `
+            <button type="button" onclick="nextChapter()" class="w-full p-4 rounded-2xl accent-bg text-white flex items-center justify-between gap-3 shadow-xl active:scale-[0.98] transition group text-start">
+              <div class="min-w-0">
+                <span class="text-[10.5px] font-bold text-white/80 block">${isAr ? 'الانتقال إلى الفصل التالي' : 'Continue to Next Chapter'}</span>
+                <span class="text-sm sm:text-base font-black block truncate mt-0.5">${t('chapter')} ${escapeHTML(nextCh.number)}${nextCh.title ? ` — ${escapeHTML(nextCh.title)}` : ''}</span>
+              </div>
+              <span class="w-10 h-10 rounded-full bg-black/20 flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${arrowNext}"/></svg>
+              </span>
+            </button>
+          ` : `
+            <div class="py-3 px-4 rounded-2xl bg-white/[0.04] border border-white/[0.07] text-xs font-bold text-zinc-400">
+              ${isAr ? '✨ وصلت إلى أحدث فصل متاح حالياً في سايرو' : '✨ You have reached the latest available chapter'}
+            </div>`}
+          <div class="flex items-center justify-center gap-2 pt-1">
+            ${prevCh ? `<button type="button" onclick="prevChapter()" class="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-bold text-zinc-200 active:scale-95">${isAr ? `الفصل السابق (${prevCh.number})` : `Prev (Ch. ${prevCh.number})`}</button>` : ''}
+            <button type="button" onclick="closeReader()" class="px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-bold text-zinc-200 active:scale-95">${isAr ? 'العودة لصفحة العمل' : 'Back to Work'}</button>
+          </div>
+        </div>`;
+    }
+
+    function launchReader(mangaId, chapterId, chapterNumber, chapterLang, titleText, pages, chaptersList, chapterTitle = '') {
+      stopReaderAutoScroll();
       const prefMode = (state.userProfile && state.userProfile.defaultReaderMode) || 'vertical';
       Object.assign(readerState, {
-        mangaId, chapterId, chapterNumber, chapterLang: chapterLang || 'ar',
+        mangaId, chapterId, chapterNumber, chapterTitle: String(chapterTitle || '').trim(),
+        chapterLang: chapterLang || 'ar',
         chaptersList: chaptersList || [], pages: pages || [], page: 1, totalPages: (pages || []).length,
         mode: prefMode, hudVisible: true, zoom: 1,
         translatorActive: false, autoTranslate: false, showOriginal: false, commentsDrawerOpen: false
@@ -9221,25 +9779,28 @@
       setReaderHudVisible(true);
 
       document.getElementById('reader-manga-title').textContent = titleText;
-      document.getElementById('reader-chapter-label').textContent = `${t('chapter')} ${chapterNumber} • ${readerState.totalPages} ${t('page')} ${readerState.chapterLang === 'en' ? '(EN Raw)' : '(AR)'}`;
+      const chLbl = readerState.chapterTitle
+        ? `${t('chapter')} ${chapterNumber} — ${readerState.chapterTitle}`
+        : `${t('chapter')} ${chapterNumber} • ${readerState.totalPages} ${t('page')}`;
+      document.getElementById('reader-chapter-label').textContent = chLbl;
 
       // STRICT LANGUAGE SEPARATION: Hide Translator button completely on Arabic chapters
       const trToggleBtn = document.getElementById('rdr-translator-toggle-btn');
       const trBar = document.getElementById('reader-translator-bar');
       if (readerState.chapterLang === 'en') {
-        trToggleBtn.classList.remove('hidden'); trToggleBtn.classList.add('flex');
+        trToggleBtn.classList.remove('hidden'); trToggleBtn.classList.add('inline-flex');
       } else {
-        trToggleBtn.classList.add('hidden'); trToggleBtn.classList.remove('flex');
+        trToggleBtn.classList.add('hidden'); trToggleBtn.classList.remove('inline-flex');
       }
+      trToggleBtn.classList.remove('is-active');
       trBar.classList.add('hidden');
-
-      const sel = document.getElementById('reader-chapter-select');
-      sel.innerHTML = chaptersList.length
-        ? chaptersList.map(c => `<option value="${escapeHTML(c.id)}"${c.id === chapterId ? ' selected' : ''}>${t('chapter')} ${escapeHTML(c.number)}</option>`).join('')
-        : '<option value="local">Local</option>';
+      document.getElementById('reader-chapters-sheet')?.classList.add('hidden');
+      document.getElementById('reader-settings-panel')?.classList.add('hidden');
 
       updateReaderLabels();
       document.getElementById('reader-overlay').classList.remove('hidden');
+      const scroller = document.getElementById('reader-scroll-area');
+      if (scroller) scroller.scrollTop = 0;
       lockBodyScroll();
       renderReaderPages();
       renderChapterComments();
@@ -9250,32 +9811,61 @@
       readerState.translatorActive = !readerState.translatorActive;
       document.getElementById('reader-translator-bar').classList.toggle('hidden', !readerState.translatorActive);
       document.getElementById('rdr-translator-toggle-lbl').textContent = readerState.translatorActive ? t('hideTranslator') : t('translatorTools');
-      document.getElementById('rdr-translator-toggle-btn').classList.toggle('accent-bg', readerState.translatorActive);
+      document.getElementById('rdr-translator-toggle-btn').classList.toggle('is-active', readerState.translatorActive);
       renderReaderPages();
     }
 
     function updateReaderLabels() {
+      const isAr = state.lang === 'ar';
       const isRtlDir = document.documentElement.dir === 'rtl';
       const backArrowPath = isRtlDir ? 'M9 5l7 7-7 7' : 'M15 19l-7-7 7-7';
+      const prevChArrow = isRtlDir ? 'M9 5l7 7-7 7' : 'M15 19l-7-7 7-7';
+      const nextChArrow = isRtlDir ? 'M15 19l-7-7 7-7' : 'M9 5l7 7-7 7';
       const backBtn = document.getElementById('reader-back-btn');
       if (backBtn) {
-        backBtn.innerHTML = `<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${backArrowPath}"/></svg><span>${t('exitChapter')}</span>`;
+        backBtn.innerHTML = `<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${backArrowPath}"/></svg>`;
       }
       const floatIcon = document.getElementById('reader-floating-back-icon');
       if (floatIcon) floatIcon.innerHTML = `<path stroke-linecap="round" stroke-linejoin="round" d="${backArrowPath}"/>`;
       const edgeLbl = document.getElementById('reader-edge-exit-lbl');
       if (edgeLbl) edgeLbl.textContent = t('exitChapter');
-      document.getElementById('reader-mode-btn').textContent = readerState.mode === 'vertical' ? t('vertical') : t('singlePage');
+
+      const modeBtn = document.getElementById('reader-mode-btn');
+      if (modeBtn) {
+        const isVert = readerState.mode === 'vertical';
+        modeBtn.innerHTML = isVert
+          ? `<svg class="w-[17px] h-[17px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7l4-4 4 4m0 10l-4 4-4-4M12 3v18"/></svg><span>${t('vertical')}</span>`
+          : `<svg class="w-[17px] h-[17px]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg><span>${t('singlePage')}</span>`;
+      }
+
+      const list = readerState.chaptersList || [];
+      const curIdx = list.findIndex(c => c.id === readerState.chapterId);
+      const hasPrev = curIdx > 0;
+      const hasNext = curIdx >= 0 && curIdx < list.length - 1;
+      const prevBtn = document.getElementById('rdr-prev-ch');
+      if (prevBtn) {
+        prevBtn.disabled = !hasPrev;
+        prevBtn.innerHTML = `<svg class="w-[17px] h-[17px]" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${prevChArrow}"/></svg><span>${t('prevCh')}</span>`;
+      }
+      const nextBtn = document.getElementById('rdr-next-ch');
+      if (nextBtn) {
+        nextBtn.disabled = !hasNext;
+        nextBtn.innerHTML = `<svg class="w-[17px] h-[17px]" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${nextChArrow}"/></svg><span>${t('nextCh')}</span>`;
+      }
+      const chsLbl = document.getElementById('rdr-chapters-btn-lbl');
+      if (chsLbl) chsLbl.textContent = isAr ? 'الفصول' : 'Chapters';
+      const asLbl = document.getElementById('rdr-autoscroll-lbl');
+      if (asLbl) asLbl.textContent = readerAutoScrollActive ? (isAr ? 'إيقاف ⏸' : 'Pause ⏸') : (isAr ? 'تلقائي' : 'Auto');
+
       document.getElementById('rdr-translator-toggle-lbl').textContent = readerState.translatorActive ? t('hideTranslator') : t('translatorTools');
       document.getElementById('rdr-translate-lbl').textContent = t('translatePage');
       document.getElementById('rdr-auto-lbl').textContent = t('autoTranslate');
       document.getElementById('rdr-orig-lbl').textContent = readerState.showOriginal ? t('showOriginal') : t('showTranslated');
       document.getElementById('rdr-orig-btn')?.classList.toggle('is-on', readerState.showOriginal);
-      document.getElementById('rdr-prev-ch').textContent = t('prevCh');
-      document.getElementById('rdr-next-ch').textContent = t('nextCh');
       document.getElementById('rdr-zoom-lbl').textContent = t('zoom');
       document.getElementById('rdr-bright-lbl').textContent = t('brightness');
       renderReaderTintPills();
+      renderReaderStudioSettingsUI();
       document.getElementById('rdr-sfx-checkbox').checked = state.translateSfx !== false;
       document.getElementById('reader-fontscale-val').textContent = (state.bubbleFontScale || 100) + '%';
       document.getElementById('reader-fontfamily-select').value = state.bubbleFontFamily || 'Tajawal';
@@ -9287,17 +9877,22 @@
       const padValEl = document.getElementById('reader-pad-val');
       if (padValEl) padValEl.textContent = padVal + '%';
       const chCount = (state.chapterComments[readerState.chapterId] || []).length;
-      document.getElementById('rdr-comments-lbl').textContent = `${t('chapterComments')} (${chCount})`;
+      const cBadge = document.getElementById('rdr-comments-lbl');
+      if (cBadge) {
+        cBadge.textContent = chCount > 99 ? '99+' : String(chCount);
+        cBadge.classList.toggle('hidden', chCount === 0);
+      }
       const aiNoticeTxt = document.getElementById('rdr-ai-notice-text');
       if (aiNoticeTxt) aiNoticeTxt.textContent = t('aiTranslatorNotice');
       const aiNoticeBox = document.getElementById('rdr-ai-notice');
       if (aiNoticeBox) aiNoticeBox.classList.toggle('hidden', Boolean(state.aiNoticeDismissed) && Date.now() >= aiCooldownUntil);
       const styleLbl = document.getElementById('rdr-style-lbl');
-      if (styleLbl) styleLbl.textContent = state.lang === 'ar' ? 'الخط والتنسيق' : 'Style';
+      if (styleLbl) styleLbl.textContent = isAr ? 'الخط والتنسيق' : 'Style';
       const fontTitle = document.getElementById('rdr-font-title-lbl');
-      if (fontTitle) fontTitle.textContent = state.lang === 'ar' ? 'نوع وحجم الخط' : 'Font & Size';
+      if (fontTitle) fontTitle.textContent = isAr ? 'نوع وحجم الخط' : 'Font & Size';
       document.getElementById('rdr-auto-btn')?.classList.toggle('is-on', Boolean(readerState.autoTranslate));
       document.getElementById('rdr-orig-btn')?.classList.toggle('is-on', Boolean(readerState.showOriginal));
+      updateReaderPageTrackUI(readerState.page);
     }
 
     function setReaderHudVisible(vis) {
@@ -9305,8 +9900,8 @@
       document.getElementById('reader-top-hud').classList.toggle('hud-hidden', !vis);
       document.getElementById('reader-bottom-hud').classList.toggle('hud-hidden', !vis);
       document.getElementById('reader-floating-back')?.classList.toggle('hud-is-open', vis);
+      document.getElementById('reader-whisper-pill')?.classList.toggle('is-shown', !vis);
       if (!vis) {
-        document.getElementById('reader-settings-panel').classList.add('hidden');
         document.getElementById('reader-translator-bar').classList.add('hidden');
       } else if (readerState.translatorActive && readerState.chapterLang === 'en') {
         document.getElementById('reader-translator-bar').classList.remove('hidden');
@@ -9329,6 +9924,7 @@
 
     function onPagePointerDown(p, e) {
       if (isInteractiveReaderTarget(e && e.target)) return;
+      if (readerAutoScrollActive) stopReaderAutoScroll();
       const isTouch = e && e.type && e.type.startsWith('touch');
       if (isTouch && e.touches && e.touches.length >= 2) {
         clearTimeout(peekTimer);
@@ -9610,10 +10206,12 @@
 
       if (pageObserver) { pageObserver.disconnect(); pageObserver = null; }
 
+      box.classList.toggle('rdr-page-gap-on', isVert && Boolean(state.readerPageGap));
+      const endCardBox = document.getElementById('reader-end-card');
       if (isVert) {
-        box.innerHTML = readerState.pages.map((src, i) => buildPageHTML(src, i + 1)).join('') +
-          `<p class="text-[11px] text-zinc-500 text-center py-5 px-3">${t('holdToPeek')}</p>`;
-        document.getElementById('reader-page-indicator').textContent = `${readerState.page} / ${readerState.totalPages}`;
+        box.innerHTML = readerState.pages.map((src, i) => buildPageHTML(src, i + 1)).join('');
+        if (endCardBox) endCardBox.innerHTML = renderReaderEndCardHTML();
+        updateReaderPageTrackUI(readerState.page);
 
         if (window.IntersectionObserver) {
           pageObserver = new IntersectionObserver(entries => {
@@ -9622,9 +10220,9 @@
                 const pNum = Number(en.target.dataset.pageNum);
                 if (pNum) {
                   readerState.page = pNum;
-                  document.getElementById('reader-page-indicator').textContent = `${pNum} / ${readerState.totalPages}`;
+                  updateReaderPageTrackUI(pNum);
                   const h = state.history.find(x => x.chapterId === readerState.chapterId);
-                  if (h) { h.page = pNum; saveState(); }
+                  if (h) { h.page = pNum; scheduleSaveState(600); }
                   if (readerState.chapterLang === 'en' && readerState.translatorActive && readerState.autoTranslate && !translationCache[getPageKey(pNum)] && !inFlightPages.has(getPageKey(pNum))) {
                     translatePageByNumber(pNum);
                   }
@@ -9637,7 +10235,8 @@
       } else {
         const p = readerState.page;
         box.innerHTML = buildPageHTML(readerState.pages[p - 1], p);
-        document.getElementById('reader-page-indicator').textContent = `${p} / ${readerState.totalPages}`;
+        if (endCardBox) endCardBox.innerHTML = (p >= readerState.totalPages) ? renderReaderEndCardHTML() : '';
+        updateReaderPageTrackUI(p);
         document.getElementById('reader-progress-bar').style.width = Math.round((p / Math.max(1, readerState.totalPages)) * 100) + '%';
       }
       applyReaderZoomLayout();
@@ -9739,6 +10338,7 @@
     }
 
     function closeReader(skipReturnDetail = false) {
+      stopReaderAutoScroll();
       const returnId = !skipReturnDetail ? readerState.returnToDetailId : null;
       readerState.returnToDetailId = null;
       if (pageObserver) { pageObserver.disconnect(); pageObserver = null; }
@@ -9746,6 +10346,7 @@
       resetEdgeExitPill();
       readerState.commentsDrawerOpen = false;
       document.getElementById('chapter-comments-drawer')?.classList.add('hidden');
+      document.getElementById('reader-chapters-sheet')?.classList.add('hidden');
       document.getElementById('reader-settings-panel')?.classList.add('hidden');
       document.getElementById('reader-translator-bar')?.classList.add('hidden');
       readerState.zoom = 1;
@@ -9758,12 +10359,23 @@
       unlockBodyScrollIfNoneOpen();
     }
     function toggleReaderMode() {
-      readerState.mode = readerState.mode === 'vertical' ? 'page' : 'vertical';
-      updateReaderLabels();
-      renderReaderPages();
-      if (readerState.mode === 'page') showToast(t('pageModeHint'));
+      setReaderModeExplicit(readerState.mode === 'vertical' ? 'page' : 'vertical');
     }
-    function toggleReaderSettings() { document.getElementById('reader-settings-panel').classList.toggle('hidden'); }
+    function toggleReaderSettings(forceState) {
+      const el = document.getElementById('reader-settings-panel');
+      if (!el) return;
+      const shouldOpen = typeof forceState === 'boolean' ? forceState : el.classList.contains('hidden');
+      if (shouldOpen) {
+        stopReaderAutoScroll();
+        document.getElementById('reader-chapters-sheet')?.classList.add('hidden');
+        renderReaderStudioSettingsUI();
+        renderReaderTintPills();
+        el.classList.remove('hidden');
+      } else {
+        el.classList.add('hidden');
+      }
+      document.getElementById('rdr-settings-btn')?.classList.toggle('is-active', shouldOpen);
+    }
     let _readerZoomRaf = null;
     let _suppressReaderScrollHud = false;
 
@@ -10242,9 +10854,9 @@
       }
       if (isAndroidBrowser) {
         let seenTip = false;
-        try { seenTip = sessionStorage.getItem('sayro_android_fs_tip_v85') === '1'; } catch {}
+        try { seenTip = sessionStorage.getItem('sayro_android_fs_tip_v86') === '1'; } catch {}
         if (!seenTip) {
-          try { sessionStorage.setItem('sayro_android_fs_tip_v85', '1'); } catch {}
+          try { sessionStorage.setItem('sayro_android_fs_tip_v86', '1'); } catch {}
           showToast(state.lang === 'ar'
             ? '💡 رسالة أندرويد تختفي تلقائياً خلال 3 ثوانٍ — لا تسحب من الحواف حتى يبقى شريط الإشعارات مخفياً'
             : '💡 Android’s banner disappears automatically in 3s — avoid swiping edges so the status bar stays hidden', undefined, 5200);
@@ -11376,9 +11988,9 @@
             : '🛡️ Uqload protected: tap Play 3–4 times to bypass blocked ad overlay, then playback runs cleanly', undefined, 5500);
         } else if (blockInnerCrossOriginFs) {
           let tipShown = false;
-          try { tipShown = sessionStorage.getItem('sayro_mobile_cinema_tip_v85') === '1'; } catch {}
+          try { tipShown = sessionStorage.getItem('sayro_mobile_cinema_tip_v86') === '1'; } catch {}
           if (!tipShown) {
-            try { sessionStorage.setItem('sayro_mobile_cinema_tip_v85', '1'); } catch {}
+            try { sessionStorage.setItem('sayro_mobile_cinema_tip_v86', '1'); } catch {}
             showToast(state.lang === 'ar'
               ? '⛶ لملء الشاشة بالكامل بدون رسائل مزعجة ومع بقاء الترجمة العربية: اضغط زر «⛶ ملء الشاشة» في سايرو أو أدر الجوال أفقياً'
               : '⛶ For clean fullscreen with Arabic subtitles: tap SAYRØ’s "⛶ Fullscreen" button or rotate horizontally', undefined, 6200);
@@ -15772,8 +16384,8 @@
       renderOwnerModal();
     }
 
-    // ---- SAYRØ MANGA BULK SAFARI BOOKMARKLET & BRIDGE (v85) ----
-    const SAYRO_MANGA_BOOKMARKLET = "javascript:(function(){var ex=document.getElementById('sayro-mg-bm');if(ex){ex.remove();return;}var SAYRO_BASE='https://rhmdan927-pixe.github.io/sayro/';var stopFlag=false;var BAD_IMG=/(?:^data:|\\/(?:logo|icon|favicon|avatar|emoji|smilies|spinner|loader|loading|banner|ads?|advert|promo|credit|patreon|kofi|paypal|discord|telegram|whatsapp|facebook|twitter|instagram|tiktok|badge|flag|star|rating|button|btn)[^\\/]*\\.(?:png|jpe?g|webp|gif)|wp-content\\/(?:themes|plugins)\\/|doubleclick|googlesyndication|googleadservices|gravatar\\.com|challenges\\.cloudflare|cdn-cgi|1x1|spacer|blank\\.gif|\\.(?:svg|ico)(?:$|\\?))/i;function cln(s){return String(s||'').replace(/\\s+/g,' ').trim();}function normImg(raw,base){if(!raw)return '';var u=String(raw).trim().replace(/\\\\u002F/gi,'/').replace(/\\\\u0026/gi,'&').replace(/\\\\\\//g,'/').replace(/&amp;/g,'&').replace(/^[\"'`]+|[\"'`]+$/g,'');if(!u||u.indexOf('data:')===0||u.indexOf('blob:')===0||u.indexOf('javascript:')===0)return '';try{u=new URL(u,base||location.href).href;}catch(e){return '';}if(!/^https?:\\/\\//i.test(u)||BAD_IMG.test(u))return '';return u;}function extractChNum(u,t,fb){var s=cln(t);var m=s.match(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*(\\d+(?:\\.\\d+)?)/i);if(m)return Number(m[1]);if(/^\\d{1,4}(?:\\.\\d+)?$/.test(s))return Number(s);var p='';try{p=decodeURIComponent((new URL(u,location.href)).pathname);}catch(e){p=String(u||'');}m=p.match(/(?:chapter|ch|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644)[-_./\\s]*(\\d+(?:\\.\\d+)?)(?:\\/|$|\\?|-|_)/i);if(m)return Number(m[1]);m=p.match(/\\/(\\d{1,4}(?:\\.\\d+)?)(?:\\/|$)/);if(m)return Number(m[1]);var ns=p.match(/\\d+(?:\\.\\d+)?/g);if(ns&&ns.length){var lv=Number(ns[ns.length-1]);if(lv>=0&&lv<4000)return lv;}return fb;}function extractChTitle(t){var s=cln(t).replace(/^(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*\\d+(?:\\.\\d+)?\\s*[-\u2013\u2014:|]?\\s*/i,'').trim();if(!s||/^\\d+(?:\\.\\d+)?$/.test(s)||s.length>60||/(?:\u0645\u0646\u0630|ago|\u0633\u0627\u0639\u0629|\u064a\u0648\u0645|\u0623\u0633\u0628\u0648\u0639|\u0634\u0647\u0631|new|\u062c\u062f\u064a\u062f)/i.test(s))return '';return s;}function isChapterUrlLike(u,curPath){var p='';try{var po=new URL(u,location.href);if(po.origin!==location.origin)return false;p=decodeURIComponent(po.pathname).toLowerCase();}catch(e){return false;}if(/\\/(?:wp-login|login|register|account|profile|genres?|genre|tags?|category|page\\/\\d+|search|blog|news|dmca|privacy|contact|about|manga-list|manhwa-list|az-list|bookmarks?)\\b/i.test(p))return false;if(/\\/(?:chapter|ch[-_\\/\\d]|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|read)\\b/i.test(p))return true;if(curPath&&curPath.length>4&&p.indexOf(curPath)===0&&p.length>curPath.length+1){var rest=p.slice(curPath.length).replace(/^\\/+|\\/+$/g,'');if(/^\\d+(?:[.-]\\d+)?(?:\\/|$)/.test(rest)||/^(?:ch|chapter|ep|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644)/i.test(rest))return true;}return false;}function extractImagesFromHtml(doc,htmlText,baseUrl){var out=[],seen={};function add(raw){var u=normImg(raw,baseUrl);if(!u||seen[u])return;seen[u]=1;out.push(u);}var rawHtml=String(htmlText||'');var tsM=rawHtml.match(/ts_reader\\.run\\s*\\(\\s*(\\{[\\s\\S]*?\\})\\s*\\)/i);if(tsM){try{var tsObj=JSON.parse(tsM[1]);var srcs=tsObj&&Array.isArray(tsObj.sources)?tsObj.sources:[];for(var si=0;si<srcs.length;si++){if(srcs[si]&&Array.isArray(srcs[si].images)&&srcs[si].images.length){srcs[si].images.forEach(add);if(out.length>=2)return out;}}}catch(e){}}var jsonImgM=rawHtml.match(/\"images\"\\s*:\\s*(\\[\\s*\"https?:\\\\?\\/\\\\?\\/[\\s\\S]*?\\])/i);if(jsonImgM&&!out.length){try{var arr=JSON.parse(jsonImgM[1]);if(Array.isArray(arr)&&arr.length>=2){arr.forEach(add);if(out.length>=2)return out;}}catch(e){}}var sels='.reading-content img,#readerarea img,.page-break img,.chapter-content img,.container-chapter-reader img,.vung-doc img,.reader-area img,.manga-reader img,img.wp-manga-chapter-img,.read-container img,.chapter-images img,[class*=\"reader\"] img,[id*=\"reader\"] img';var imgs=Array.from(doc.querySelectorAll(sels));if(imgs.length<2){imgs=Array.from(doc.querySelectorAll('main img,article img,.entry-content img,.post-content img')).filter(function(im){return !im.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.comments,.comment-list,.widget,.manga-excerpt,.summary_image,.thumb');});}imgs.forEach(function(im){if(im.closest&&im.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.comments,.widget'))return;var w=Number(im.getAttribute('width')||0),h=Number(im.getAttribute('height')||0);if((w>0&&w<120)||(h>0&&h<120))return;var attrs=['data-src','data-lazy-src','data-original','data-full-url','data-url','data-cfsrc','src'];for(var ai=0;ai<attrs.length;ai++){var v=im.getAttribute(attrs[ai]);if(v&&v.trim()&&v.indexOf('data:')!==0){var nu=normImg(v,baseUrl);if(nu){add(nu);break;}}}});return out;}function parseChaptersFromDoc(doc,curPath){var mp={},ls=[];function addLink(href,txt){if(!href)return;var abs='';try{abs=new URL(href,location.href).href.split('#')[0];}catch(e){return;}if(!abs||abs.indexOf(location.origin)!==0||mp[abs])return;if(abs.replace(/\\/+$/,'')===location.href.split('#')[0].replace(/\\/+$/,''))return;mp[abs]=1;ls.push({num:extractChNum(abs,txt,ls.length+1),title:extractChTitle(txt),url:abs});}var strictSels='li.wp-manga-chapter a,.listing-chapters_wrap a,.version-chap a,#chapterlist li a,.eplister ul li a,.clstyle li a,.bxcl li a,.eph-num a,.chapters-list a,.chapter-list a,.list-chapter a';Array.from(doc.querySelectorAll(strictSels)).forEach(function(a){if(a.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.widget'))return;addLink(a.getAttribute('href'),a.textContent||a.getAttribute('title')||'');});if(!ls.length){Array.from(doc.querySelectorAll('select.single-chapter-select option,select#chapter option,select[name*=\"chapter\" i] option')).forEach(function(op){var u=op.getAttribute('data-redirect')||op.getAttribute('data-url')||op.value||'';if(/^https?:\\/\\/|^\\//i.test(u))addLink(u,op.textContent||'');});}if(!ls.length){Array.from(doc.querySelectorAll('a[href]')).forEach(function(a){if(a.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.recommendations,.widget,.comments,[class*=\"latest\"],[class*=\"recent\"]'))return;var h=a.getAttribute('href')||'',tx=cln(a.textContent||'');if(isChapterUrlLike(h,curPath)||/^(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*\\d+/i.test(tx))addLink(h,tx);});}ls.sort(function(a,b){return a.num-b.num;});var dd=[],seenN={};ls.forEach(function(x){var k=String(x.num);if(!seenN[k]){seenN[k]=1;dd.push(x);}});return dd;}async function tryMadaraAjaxChapters(curPath){try{var ajaxUrl=location.href.split('#')[0].split('?')[0].replace(/\\/+$/,'')+'/ajax/chapters/';var r=await fetch(ajaxUrl,{method:'POST',credentials:'include',headers:{'X-Requested-With':'XMLHttpRequest'}});if(r.ok){var tx=await r.text();if(tx&&tx.length>80){var d=(new DOMParser()).parseFromString(tx,'text/html');var found=parseChaptersFromDoc(d,curPath);if(found.length)return found;}}}catch(e){}try{var midEl=document.querySelector('[data-id][id*=\"manga\"],.rating-post-id,input[name=\"manga_id\"],#manga-chapters-holder');var mid=midEl&&(midEl.getAttribute('data-id')||midEl.value||'');if(mid){var r2=await fetch(location.origin+'/wp-admin/admin-ajax.php',{method:'POST',credentials:'include',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Requested-With':'XMLHttpRequest'},body:'action=manga_get_chapters&manga='+encodeURIComponent(mid)});if(r2.ok){var tx2=await r2.text();if(tx2&&tx2.length>80){var d2=(new DOMParser()).parseFromString(tx2,'text/html');return parseChaptersFromDoc(d2,curPath);}}}}catch(e){}return [];}function guessMangaMeta(){var ogEl=document.querySelector('meta[property=\"og:title\"]');var ogT=(ogEl&&ogEl.getAttribute('content'))||'';var h1El=document.querySelector('.post-title h1,h1.entry-title,.entry-title h1,h1');var rawT=(h1El&&h1El.textContent)||ogT||document.title||'';var bc=Array.from(document.querySelectorAll('.breadcrumb a,.breadcrumbs a,[class*=\"bread\"] a')).map(function(a){return cln(a.textContent);}).filter(function(t){return t.length>2&&t.length<85&&!/^(?:\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629|home|\u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u0647\u0648\u0627|manga|manhwa|\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627)$/i.test(t);});if(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|chapter|ch\\.?)\\s*\\d+/i.test(rawT)&&bc.length)rawT=bc[bc.length-1];var slug='';try{var segs=decodeURIComponent(location.pathname).split('/').filter(Boolean);for(var i=segs.length-1;i>=0;i--){var sg=segs[i];if(!/^(?:manga|manhwa|series|comic|comics|read|chapter|chapters|ch|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\\d+(?:[.-]\\d+)?)$/i.test(sg)&&!/^(?:chapter|ch)[-_]?\\d+/i.test(sg)){slug=sg;break;}}slug=slug.replace(/[-_]+/g,' ').trim();}catch(e){}var cleanT=cln(rawT||slug).replace(/[\\|\\-\u2013\u2014]\\s*(?:\u0645\u0627\u0646\u062c\u0627 \u0644\u064a\u0643|\u0645\u0627\u0646\u062c\u0627\u0644\u064a\u0643|\u0644\u064a\u0643\u0645\u0627|\u0631\u0648\u0643\u0633 \u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u062c\u0627 \u0633\u062a\u0627\u0631\u0632|\u0627\u0632\u0648\u0631\u0627|\u0623\u0632\u0648\u0631\u0627|\u062a\u064a\u0645 \u0627\u0643\u0633|\u062a\u064a\u0645 \u0625\u0643\u0633|\u062f\u064a\u0644\u0627\u0631|\u0633\u0648\u0627\u062a \u0645\u0627\u0646\u062c\u0627|mangalek|lekmanga|rox|rocksmanga|mangastars|azora|teamx|swatmanga|dilar|olympus).*$/i,'').replace(/(?:\u0642\u0631\u0627\u0621\u0629|\u0645\u0634\u0627\u0647\u062f\u0629|\u062a\u062d\u0645\u064a\u0644|\u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u0647\u0648\u0627|\u0645\u062a\u0631\u062c\u0645\u0629?|\u0627\u0648\u0646 \u0644\u0627\u064a\u0646|\u0623\u0648\u0646 \u0644\u0627\u064a\u0646|\u0628\u0627\u0644\u0639\u0631\u0628\u064a|\u0639\u0631\u0628\u064a)/gi,' ').replace(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*\\d+.*$/i,'').replace(/\\s+/g,' ').trim();if(cleanT.length<2)cleanT=slug;return {t:cleanT.slice(0,95),sl:slug.slice(0,95),h:location.hostname};}function commonPrefix(arr){if(!arr||arr.length<2)return '';var p=arr[0];for(var i=1;i<arr.length;i++){while(p&&arr[i].indexOf(p)!==0)p=p.slice(0,-1);if(!p)break;}var slash=p.lastIndexOf('/');return slash>8?p.slice(0,slash+1):'';}function packMangaPayload(meta,lang,chapters){var compact=chapters.map(function(ch){var ps=ch.pages||[];var base=commonPrefix(ps);var rel=base?ps.map(function(u){return u.slice(base.length);}):ps;return [ch.num,ch.title||'',base,rel];});return {v:1,k:'mg',t:meta.t,sl:meta.sl,h:meta.h,l:lang||'ar',c:compact};}function toB64Url(obj){var b=btoa(unescape(encodeURIComponent(JSON.stringify(obj))));return b.replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');}async function reqHtml(url){for(var i=0;i<2;i++){try{var r=await fetch(url,{credentials:'include'});if(r.status===403||r.status===429){var tx='';try{tx=await r.text();}catch(e){}if(/just a moment|cf-challenge|cloudflare/i.test(tx))return {ok:false,cf:true,rl:false,text:''};if(r.status===429)return {ok:false,cf:false,rl:true,text:''};}if(r.ok)return {ok:true,cf:false,rl:false,text:await r.text()};}catch(e){}if(i===0)await new Promise(function(rs){setTimeout(rs,450);});}return {ok:false,cf:false,rl:false,text:''};}var curPath='';try{curPath=decodeURIComponent(location.pathname).toLowerCase().replace(/\\/+$/,'');}catch(e){}var curPageImgs=extractImagesFromHtml(document,document.documentElement.innerHTML,location.href);var chs=parseChaptersFromDoc(document,curPath);var meta=guessMangaMeta();var pulledChapters=[];var box=document.createElement('div');box.id='sayro-mg-bm';box.dir='rtl';box.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(5,6,10,.9);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:flex-end;justify-content:center;padding:10px;font-family:-apple-system,Tahoma,sans-serif;color:#f4f4f5;';box.innerHTML='<div style=\"width:100%;max-width:490px;max-height:92vh;overflow:auto;background:#12141c;border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:9px;\">'+'<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;\">'+'<div style=\"min-width:0;\"><div style=\"font-weight:900;font-size:14px;color:#fff;\">\ud83d\udcda \u0633\u062d\u0628 \u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u2014 \u0633\u0627\u064a\u0631\u0648 v1</div>'+'<div id=\"smg-sub\" style=\"font-size:11px;color:#a1a1aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\">'+meta.t+' \u2022 <b style=\"color:#fbbf24;\">'+chs.length+'</b> \u0641\u0635\u0644 \u2022 '+location.hostname+'</div></div>'+'<button id=\"smg-x\" type=\"button\" style=\"width:30px;height:30px;border-radius:99px;border:1px solid rgba(255,255,255,.15);background:#181b25;color:#fff;font-weight:800;flex-shrink:0;\">\u2715</button></div>'+'<div style=\"display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;background:#0a0b0f;border:1px solid rgba(255,255,255,.1);border-radius:11px;padding:7px 9px;font-size:11px;\">'+'<div style=\"display:flex;align-items:center;gap:4px;\"><span style=\"color:#a1a1aa;\">\u0645\u0646:</span><input id=\"smg-f\" type=\"number\" step=\"0.5\" min=\"0\" value=\"'+(chs.length?chs[0].num:1)+'\" style=\"width:52px;background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px;text-align:center;font-weight:800;\"/>'+'<span style=\"color:#a1a1aa;\">\u0625\u0644\u0649:</span><input id=\"smg-t\" type=\"number\" step=\"0.5\" min=\"0\" value=\"'+(chs.length?chs[chs.length-1].num:1)+'\" style=\"width:52px;background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px;text-align:center;font-weight:800;\"/></div>'+'<div style=\"display:flex;align-items:center;gap:7px;\"><select id=\"smg-lang\" style=\"background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px 6px;font-size:11px;font-weight:700;\"><option value=\"ar\">\u0639\u0631\u0628\u064a (AR)</option><option value=\"en\">\u0625\u0646\u062c\u0644\u064a\u0632\u064a (EN)</option></select>'+'<label style=\"display:flex;align-items:center;gap:3px;font-weight:800;color:#38bdf8;\"><input id=\"smg-turbo\" type=\"checkbox\" style=\"accent-color:#38bdf8;\"/><span>\u0633\u0631\u064a\u0639 \u00d72</span></label></div></div>'+'<div style=\"display:grid;grid-template-columns:1fr 1fr;gap:7px;\">'+'<button id=\"smg-one\" type=\"button\" style=\"padding:10px;border-radius:11px;border:1px solid rgba(255,255,255,.16);background:#181b25;color:#fff;font-size:12px;font-weight:800;\">\ud83c\udfaf \u0647\u0630\u0627 \u0627\u0644\u0641\u0635\u0644 ('+curPageImgs.length+'\u0635)</button>'+'<button id=\"smg-all\" type=\"button\" style=\"padding:10px;border-radius:11px;border:0;background:#e11d48;color:#fff;font-size:12px;font-weight:900;\">\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 ('+chs.length+')</button></div>'+'<div style=\"width:100%;height:5px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;\"><div id=\"smg-bar\" style=\"width:0%;height:100%;background:#10b981;transition:width .2s;\"></div></div>'+'<div id=\"smg-st\" style=\"font-size:11.5px;font-weight:700;color:#fbbf24;line-height:1.45;\">\u062c\u0627\u0647\u0632 \u2014 \u0627\u0641\u062a\u062d \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0648\u0627\u0636\u063a\u0637 \u00ab\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644\u00bb \u0644\u0646\u0642\u0644\u0647\u0627 \u0645\u0631\u062a\u0628\u0629 \u0644\u0633\u0627\u064a\u0631\u0648!</div>'+'<div id=\"smg-pv\" style=\"display:none;align-items:center;gap:8px;background:#0a0b0f;border:1px solid rgba(16,185,129,.32);border-radius:11px;padding:7px;\">'+'<img id=\"smg-pv-img\" referrerpolicy=\"no-referrer\" style=\"width:42px;height:58px;object-fit:cover;border-radius:7px;background:#181b25;flex-shrink:0;\"/>'+'<div id=\"smg-pv-txt\" style=\"font-size:11px;color:#d4d4d8;line-height:1.4;\"></div></div>'+'<div style=\"display:flex;gap:6px;\">'+'<button id=\"smg-cp\" type=\"button\" style=\"padding:10px 12px;border-radius:11px;border:1px solid rgba(255,255,255,.18);background:#181b25;color:#fff;font-size:12px;font-weight:800;\">\ud83d\udccb \u0646\u0633\u062e \u0627\u0644\u062d\u0632\u0645\u0629</button>'+'<button id=\"smg-send\" type=\"button\" style=\"flex:1;padding:10px;border-radius:11px;border:0;background:linear-gradient(135deg,#10b981,#059669);color:#03150e;font-size:13px;font-weight:900;\">\ud83d\ude80 \u0625\u0631\u0633\u0627\u0644 \u0644\u0633\u0627\u064a\u0631\u0648 \u0648\u0646\u0634\u0631</button>'+'<button id=\"smg-sp\" type=\"button\" style=\"display:none;padding:10px 12px;border-radius:11px;border:0;background:#be123c;color:#fff;font-size:12px;font-weight:800;\">\u23f9\ufe0f</button></div></div>';document.body.appendChild(box);var st=document.getElementById('smg-st'),bar=document.getElementById('smg-bar'),fr=document.getElementById('smg-f'),to=document.getElementById('smg-t'),lg=document.getElementById('smg-lang'),tb=document.getElementById('smg-turbo'),sp=document.getElementById('smg-sp'),allBtn=document.getElementById('smg-all'),subEl=document.getElementById('smg-sub'),pvBox=document.getElementById('smg-pv'),pvImg=document.getElementById('smg-pv-img'),pvTxt=document.getElementById('smg-pv-txt');if(!chs.length){st.textContent='\ud83d\udd0d \u062c\u0627\u0631\u064a \u0641\u062d\u0635 \u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u062d\u0645\u0651\u0644\u0629 \u0628\u0627\u0644\u0640 AJAX...';tryMadaraAjaxChapters(curPath).then(function(ax){if(ax&&ax.length){chs=ax;fr.value=chs[0].num;to.value=chs[chs.length-1].num;allBtn.textContent='\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 ('+chs.length+')';subEl.innerHTML=meta.t+' \u2022 <b style=\"color:#fbbf24;\">'+chs.length+'</b> \u0641\u0635\u0644 \u2022 '+location.hostname;st.textContent='\u2705 \u062a\u0645 \u0627\u0643\u062a\u0634\u0627\u0641 '+chs.length+' \u0641\u0635\u0644 \u2014 \u0627\u0636\u063a\u0637 \u00ab\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644\u00bb!';}else if(curPageImgs.length>=2){st.textContent='\ud83c\udfaf \u0623\u0646\u062a \u062f\u0627\u062e\u0644 \u0641\u0635\u0644 ('+curPageImgs.length+' \u0635\u0641\u062d\u0629) \u2014 \u0627\u0636\u063a\u0637 \u00ab\ud83c\udfaf \u0647\u0630\u0627 \u0627\u0644\u0641\u0635\u0644\u00bb \u0623\u0648 \u0627\u0641\u062a\u062d \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0644\u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644.';}else{st.textContent='\u26a0\ufe0f \u0644\u0645 \u062a\u064f\u0631\u0635\u062f \u0642\u0627\u0626\u0645\u0629 \u0641\u0635\u0648\u0644 \u0647\u0646\u0627 \u2014 \u062a\u0623\u0643\u062f \u0623\u0646\u0643 \u062f\u0627\u062e\u0644 \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0623\u0648 \u0635\u0641\u062d\u0629 \u0641\u0635\u0644.';}});}function updatePreviewCard(){if(!pulledChapters.length){pvBox.style.display='none';return;}var totalP=0;pulledChapters.forEach(function(c){totalP+=(c.pages||[]).length;});var firstImg=(pulledChapters[0].pages&&pulledChapters[0].pages[0])||'';pvBox.style.display='flex';if(firstImg)pvImg.src=firstImg;pvTxt.innerHTML='<b style=\"color:#6ee7b7;\">\u062c\u0627\u0647\u0632 \u0644\u0644\u0625\u0631\u0633\u0627\u0644: '+pulledChapters.length+' \u0641\u0635\u0644 ('+totalP+' \u0635\u0641\u062d\u0629)</b><br/>\u0645\u0646 \u0627\u0644\u0641\u0635\u0644 '+pulledChapters[0].num+' \u0625\u0644\u0649 \u0627\u0644\u0641\u0635\u0644 '+pulledChapters[pulledChapters.length-1].num;}function copyTextSafe(txt){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).catch(function(){});return true;}}catch(e){}try{var ta=document.createElement('textarea');ta.value=txt;ta.style.cssText='position:fixed;opacity:0;';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,999999);document.execCommand('copy');ta.remove();return true;}catch(e){}return false;}document.getElementById('smg-x').onclick=function(){stopFlag=true;box.remove();};sp.onclick=function(){stopFlag=true;sp.style.display='none';st.textContent='\u23f9\ufe0f \u062a\u0645 \u0627\u0644\u0625\u064a\u0642\u0627\u0641 \u2014 \u064a\u0645\u0643\u0646\u0643 \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u0633\u062d\u0648\u0628\u0629 \u0627\u0644\u0622\u0646 ('+pulledChapters.length+' \u0641\u0635\u0644)!';};document.getElementById('smg-one').onclick=function(){var imgs=extractImagesFromHtml(document,document.documentElement.innerHTML,location.href);if(imgs.length<1){st.textContent='\u26a0\ufe0f \u0644\u0645 \u064a\u064f\u0639\u062b\u0631 \u0639\u0644\u0649 \u0635\u0648\u0631 \u0641\u0635\u0644 \u0641\u064a \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629.';return;}var n=extractChNum(location.href,document.title,1);pulledChapters=[{num:n,title:'',pages:imgs}];bar.style.width='100%';updatePreviewCard();st.textContent='\u2705 \u062a\u0645 \u0633\u062d\u0628 \u0627\u0644\u0641\u0635\u0644 '+n+' ('+imgs.length+' \u0635\u0641\u062d\u0629) \u2014 \u0627\u0636\u063a\u0637 \u00ab\ud83d\ude80 \u0625\u0631\u0633\u0627\u0644 \u0644\u0633\u0627\u064a\u0631\u0648\u00bb!';};document.getElementById('smg-all').onclick=async function(){if(!chs.length){st.textContent='\u26a0\ufe0f \u0644\u0627 \u062a\u0648\u062c\u062f \u0642\u0627\u0626\u0645\u0629 \u0641\u0635\u0648\u0644 \u0641\u064a \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629 \u2014 \u0627\u0641\u062a\u062d \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0623\u0648\u0644\u0627\u064b.';return;}stopFlag=false;sp.style.display='inline-block';var fn=Number(fr.value),tn=Number(to.value);if(!isFinite(fn))fn=chs[0].num;if(!isFinite(tn))tn=chs[chs.length-1].num;var tg=chs.filter(function(c){return c.num>=fn&&c.num<=tn;});if(!tg.length)tg=chs.slice();var conc=(tb&&tb.checked)?2:1;var map={},done=0,okCnt=0,totPages=0,cfHit=false,rlHit=false,t0=Date.now();function syncArr(){pulledChapters=Object.keys(map).map(Number).sort(function(a,b){return a-b;}).map(function(k){return map[k];});updatePreviewCard();}async function grabCh(ch){if(stopFlag||cfHit||rlHit)return;var r=await reqHtml(ch.url);if(r.cf){cfHit=true;return;}if(r.rl){rlHit=true;return;}if(r.ok&&r.text){var d=(new DOMParser()).parseFromString(r.text,'text/html');var imgs=extractImagesFromHtml(d,r.text,ch.url);if(imgs.length>=1){map[ch.num]={num:ch.num,title:ch.title||'',pages:imgs};okCnt++;totPages+=imgs.length;}}done++;bar.style.width=Math.round((done/tg.length)*100)+'%';st.textContent='\u26a1 \u062c\u0627\u0631\u064a \u0627\u0644\u0633\u062d\u0628 ('+done+'/'+tg.length+') \u2022 \u0646\u062c\u062d: '+okCnt+' \u0641\u0635\u0644 ('+totPages+' \u0635\u0641\u062d\u0629) \u2022 '+((Date.now()-t0)/1000).toFixed(1)+'\u062b';if(done%3===0||done===tg.length)syncArr();}var idx=0;async function worker(){while(!stopFlag&&!cfHit&&!rlHit){var i=idx++;if(i>=tg.length)break;await grabCh(tg[i]);if(!stopFlag&&!cfHit&&!rlHit)await new Promise(function(rs){setTimeout(rs,conc===1?380:220);});}}var ws=[];for(var w=0;w<Math.min(conc,tg.length);w++)ws.push(worker());await Promise.all(ws);sp.style.display='none';syncArr();if(cfHit||rlHit){var miss=tg.find(function(c){return !map[c.num];});if(miss)fr.value=miss.num;st.textContent='\ud83d\udee1\ufe0f \u062a\u0648\u0642\u0641 \u0645\u0624\u0642\u062a ('+(rlHit?'429':'Cloudflare')+') \u2014 \u062a\u0645 \u0633\u062d\u0628 '+okCnt+' \u0641\u0635\u0644\u060c \u0623\u0631\u0633\u0644\u0647\u0627 \u0644\u0633\u0627\u064a\u0631\u0648 \u0627\u0644\u0622\u0646 \u062b\u0645 \u0623\u0643\u0645\u0644 \u0645\u0646 '+(miss?miss.num:'')+'!';}else if(okCnt){st.textContent='\u2705 \u0627\u0643\u062a\u0645\u0644 \u0633\u062d\u0628 '+okCnt+'/'+tg.length+' \u0641\u0635\u0644 ('+totPages+' \u0635\u0641\u062d\u0629) \u0628\u0646\u062c\u0627\u062d \u2014 \u0627\u0636\u063a\u0637 \u00ab\ud83d\ude80 \u0625\u0631\u0633\u0627\u0644 \u0644\u0633\u0627\u064a\u0631\u0648\u00bb!';}else{st.textContent='\u26a0\ufe0f \u0644\u0645 \u064a\u062a\u0645 \u0627\u0644\u0639\u062b\u0648\u0631 \u0639\u0644\u0649 \u0635\u0648\u0631 \u0635\u0641\u062d\u0627\u062a (\u0631\u0628\u0645\u0627 \u0627\u0644\u0645\u0648\u0642\u0639 \u064a\u0634\u0641\u0651\u0631 \u0635\u0648\u0631\u0647 \u0623\u0648 \u064a\u062d\u062a\u0627\u062c \u0641\u062a\u062d \u0627\u0644\u0641\u0635\u0644 \u064a\u062f\u0648\u064a\u0627\u064b).';}};document.getElementById('smg-cp').onclick=function(){if(!pulledChapters.length){st.textContent='\u0627\u0633\u062d\u0628 \u0641\u0635\u0644\u0627\u064b \u0648\u0627\u062d\u062f\u0627\u064b \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 \u0623\u0648\u0644\u0627\u064b.';return;}var pkg=packMangaPayload(meta,lg.value,pulledChapters);copyTextSafe('SAYRO_MANGA_V1:'+JSON.stringify(pkg));st.textContent='\u2705 \u062a\u0645 \u0646\u0633\u062e \u062d\u0632\u0645\u0629 '+pulledChapters.length+' \u0641\u0635\u0644 \u0644\u0644\u062d\u0627\u0641\u0638\u0629 \u2014 \u0627\u0644\u0635\u0642\u0647\u0627 \u0641\u064a \u0644\u0648\u062d\u0629 \u0627\u0644\u0645\u0627\u0644\u0643 \u0628\u0633\u0627\u064a\u0631\u0648!';};document.getElementById('smg-send').onclick=function(){if(!pulledChapters.length){st.textContent='\u0627\u0633\u062d\u0628 \u0641\u0635\u0644\u0627\u064b \u0648\u0627\u062d\u062f\u0627\u064b \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 \u0642\u0628\u0644 \u0627\u0644\u0625\u0631\u0633\u0627\u0644.';return;}var pkg=packMangaPayload(meta,lg.value,pulledChapters);copyTextSafe('SAYRO_MANGA_V1:'+JSON.stringify(pkg));var enc=toB64Url(pkg),targetUrl='';if(enc.length<=42000){targetUrl=SAYRO_BASE+'#import_manga='+enc;}else{var slim=toB64Url({v:1,k:'mg',t:meta.t,sl:meta.sl,h:meta.h,l:lg.value,cnt:pulledChapters.length});targetUrl=SAYRO_BASE+'#import_manga_clip='+slim;}st.textContent='\ud83d\ude80 \u062c\u0627\u0631\u064a \u0641\u062a\u062d \u0633\u0627\u064a\u0631\u0648 \u0648\u0625\u0631\u0633\u0627\u0644 '+pulledChapters.length+' \u0641\u0635\u0644...';var w=null;try{w=window.open(targetUrl,'_blank');}catch(e){}if(!w){try{location.href=targetUrl;}catch(e){}}};})();";
+    // ---- SAYRØ MANGA BULK SAFARI BOOKMARKLET & BRIDGE (v86) ----
+    const SAYRO_MANGA_BOOKMARKLET = "javascript:(function(){var ex=document.getElementById('sayro-mg-bm');if(ex){ex.remove();return;}var SAYRO_BASE='https://rhmdan927-pixe.github.io/sayro/';var stopFlag=false;var BAD_IMG=/(?:^data:|\\/(?:logo|icon|favicon|avatar|emoji|smilies|spinner|loader|loading|banner|ads?|advert|promo|credit|patreon|kofi|paypal|discord|telegram|whatsapp|facebook|twitter|instagram|tiktok|badge|flag|star|rating|button|btn)[^\\/]*\\.(?:png|jpe?g|webp|gif)|wp-content\\/(?:themes|plugins)\\/|doubleclick|googlesyndication|googleadservices|gravatar\\.com|challenges\\.cloudflare|cdn-cgi|1x1|spacer|blank\\.gif|\\.(?:svg|ico)(?:$|\\?))/i;function cln(s){return String(s||'').replace(/\\s+/g,' ').trim();}function normImg(raw,base){if(!raw)return '';var u=String(raw).trim().replace(/\\\\u002F/gi,'/').replace(/\\\\u0026/gi,'&').replace(/\\\\\\//g,'/').replace(/&amp;/g,'&').replace(/^[\"'`]+|[\"'`]+$/g,'');if(!u||u.indexOf('data:')===0||u.indexOf('blob:')===0||u.indexOf('javascript:')===0)return '';try{u=new URL(u,base||location.href).href;}catch(e){return '';}if(!/^https?:\\/\\//i.test(u)||BAD_IMG.test(u))return '';return u;}function cleanAnchorText(el){if(!el)return '';try{var clone=el.cloneNode(true);clone.querySelectorAll('.chapter-release-date,.chapterdate,.chapter-date,.date,time,small,.badge,.new,.views,i,svg').forEach(function(n){n.remove();});var tx=cln(clone.textContent||'');if(tx)return tx;}catch(e){}return cln(el.textContent||el.getAttribute('title')||'');}function stripDatesFromText(s){return cln(s).replace(/\\b\\d{1,2}\\s+(?:\u064a\u0646\u0627\u064a\u0631|\u0641\u0628\u0631\u0627\u064a\u0631|\u0645\u0627\u0631\u0633|\u0623\u0628\u0631\u064a\u0644|\u0627\u0628\u0631\u064a\u0644|\u0645\u0627\u064a\u0648|\u064a\u0648\u0646\u064a\u0648|\u064a\u0648\u0644\u064a\u0648|\u0623\u063a\u0633\u0637\u0633|\u0627\u063a\u0633\u0637\u0633|\u0633\u0628\u062a\u0645\u0628\u0631|\u0623\u0643\u062a\u0648\u0628\u0631|\u0627\u0643\u062a\u0648\u0628\u0631|\u0646\u0648\u0641\u0645\u0628\u0631|\u062f\u064a\u0633\u0645\u0628\u0631)[\u060c,\\s]+\\d{4}\\b/gi,'').replace(/\\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\s+\\d{1,2},?\\s+\\d{4}\\b/gi,'').replace(/\\b\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}\\b/g,'').replace(/(?:\u0645\u0646\u0630|\u0642\u0628\u0644)\\s+\\d+\\s*(?:\u062b\u0627\u0646\u064a\u0629|\u062f\u0642\u064a\u0642\u0629|\u062f\u0642\u0627\u0626\u0642|\u0633\u0627\u0639\u0629|\u0633\u0627\u0639\u0627\u062a|\u064a\u0648\u0645|\u0623\u064a\u0627\u0645|\u0627\u064a\u0627\u0645|\u0623\u0633\u0628\u0648\u0639|\u0627\u0633\u0628\u0648\u0639|\u0634\u0647\u0631|\u0623\u0634\u0647\u0631|\u0633\u0646\u0629).*/gi,'').replace(/\\b\\d+\\s+(?:secs?|mins?|hours?|days?|weeks?|months?|years?)\\s+ago\\b/gi,'').replace(/\\s+/g,' ').trim();}function extractChNum(u,t,fb){var s=stripDatesFromText(t);var m=s.match(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*(\\d+(?:\\.\\d+)?)/i);if(m)return Number(m[1]);m=s.match(/^(\\d{1,4}(?:\\.\\d+)?)(?:\\s*[-\u2013\u2014:|/\u2022]|\\s|$)/);if(m)return Number(m[1]);var p='';try{p=decodeURIComponent((new URL(u,location.href)).pathname);}catch(e){p=String(u||'');}m=p.match(/(?:chapter|ch|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644)[-_./\\s]*(\\d+(?:\\.\\d+)?)(?:\\/|$|\\?|-|_)/i);if(m)return Number(m[1]);m=p.match(/\\/(\\d{1,4}(?:\\.\\d+)?)(?:\\/|$)/);if(m)return Number(m[1]);var ns=p.match(/\\d+(?:\\.\\d+)?/g);if(ns&&ns.length){var lv=Number(ns[ns.length-1]);if(lv>=0&&lv<4000)return lv;}return fb;}function extractChTitle(t){var s=stripDatesFromText(t);s=s.replace(/^(?:(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*)?\\d+(?:\\.\\d+)?\\s*(?:[-\u2013\u2014:|/\u2022]\\s*)?/i,'');s=s.replace(/^[-\u2013\u2014:|/\u2022\\s]+|[-\u2013\u2014:|/\u2022\\s]+$/g,'').trim();if(!s||/^\\d+(?:\\.\\d+)?$/.test(s)||s.length>75||/^(?:new|\u062c\u062f\u064a\u062f|hot|\u0645\u062a\u0631\u062c\u0645|\u0639\u0631\u0628\u064a|raw)$/i.test(s))return '';return s;}function isChapterUrlLike(u,curPath){var p='';try{var po=new URL(u,location.href);if(po.origin!==location.origin)return false;p=decodeURIComponent(po.pathname).toLowerCase();}catch(e){return false;}if(/\\/(?:wp-login|login|register|account|profile|genres?|genre|tags?|category|page\\/\\d+|search|blog|news|dmca|privacy|contact|about|manga-list|manhwa-list|az-list|bookmarks?)\\b/i.test(p))return false;if(/\\/(?:chapter|ch[-_\\/\\d]|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|read)\\b/i.test(p))return true;if(curPath&&curPath.length>4&&p.indexOf(curPath)===0&&p.length>curPath.length+1){var rest=p.slice(curPath.length).replace(/^\\/+|\\/+$/g,'');if(/^\\d+(?:[.-]\\d+)?(?:\\/|$)/.test(rest)||/^(?:ch|chapter|ep|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644)/i.test(rest))return true;}return false;}function extractImagesFromHtml(doc,htmlText,baseUrl){var out=[],seen={};function add(raw){var u=normImg(raw,baseUrl);if(!u||seen[u])return;seen[u]=1;out.push(u);}var rawHtml=String(htmlText||'');var tsM=rawHtml.match(/ts_reader\\.run\\s*\\(\\s*(\\{[\\s\\S]*?\\})\\s*\\)/i);if(tsM){try{var tsObj=JSON.parse(tsM[1]);var srcs=tsObj&&Array.isArray(tsObj.sources)?tsObj.sources:[];for(var si=0;si<srcs.length;si++){if(srcs[si]&&Array.isArray(srcs[si].images)&&srcs[si].images.length){srcs[si].images.forEach(add);if(out.length>=2)return out;}}}catch(e){}}var jsonImgM=rawHtml.match(/\"images\"\\s*:\\s*(\\[\\s*\"https?:\\\\?\\/\\\\?\\/[\\s\\S]*?\\])/i);if(jsonImgM&&!out.length){try{var arr=JSON.parse(jsonImgM[1]);if(Array.isArray(arr)&&arr.length>=2){arr.forEach(add);if(out.length>=2)return out;}}catch(e){}}var sels='.reading-content img,#readerarea img,.page-break img,.chapter-content img,.container-chapter-reader img,.vung-doc img,.reader-area img,.manga-reader img,img.wp-manga-chapter-img,.read-container img,.chapter-images img,[class*=\"reader\"] img,[id*=\"reader\"] img';var imgs=Array.from(doc.querySelectorAll(sels));if(imgs.length<2){imgs=Array.from(doc.querySelectorAll('main img,article img,.entry-content img,.post-content img')).filter(function(im){return !im.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.comments,.comment-list,.widget,.manga-excerpt,.summary_image,.thumb');});}imgs.forEach(function(im){if(im.closest&&im.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.comments,.widget'))return;var w=Number(im.getAttribute('width')||0),h=Number(im.getAttribute('height')||0);if((w>0&&w<120)||(h>0&&h<120))return;var attrs=['data-src','data-lazy-src','data-original','data-full-url','data-url','data-cfsrc','src'];for(var ai=0;ai<attrs.length;ai++){var v=im.getAttribute(attrs[ai]);if(v&&v.trim()&&v.indexOf('data:')!==0){var nu=normImg(v,baseUrl);if(nu){add(nu);break;}}}});return out;}function parseChaptersFromDoc(doc,curPath){var mp={},ls=[];function addLink(href,txt){if(!href)return;var abs='';try{abs=new URL(href,location.href).href.split('#')[0];}catch(e){return;}if(!abs||abs.indexOf(location.origin)!==0||mp[abs])return;if(abs.replace(/\\/+$/,'')===location.href.split('#')[0].replace(/\\/+$/,''))return;mp[abs]=1;ls.push({num:extractChNum(abs,txt,ls.length+1),title:extractChTitle(txt),url:abs});}var strictSels='li.wp-manga-chapter a,.listing-chapters_wrap a,.version-chap a,#chapterlist li a,.eplister ul li a,.clstyle li a,.bxcl li a,.eph-num a,.chapters-list a,.chapter-list a,.list-chapter a';Array.from(doc.querySelectorAll(strictSels)).forEach(function(a){if(a.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.widget'))return;addLink(a.getAttribute('href'),cleanAnchorText(a));});if(!ls.length){Array.from(doc.querySelectorAll('select.single-chapter-select option,select#chapter option,select[name*=\"chapter\" i] option')).forEach(function(op){var u=op.getAttribute('data-redirect')||op.getAttribute('data-url')||op.value||'';if(/^https?:\\/\\/|^\\//i.test(u))addLink(u,op.textContent||'');});}if(!ls.length){Array.from(doc.querySelectorAll('a[href]')).forEach(function(a){if(a.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.recommendations,.widget,.comments,[class*=\"latest\"],[class*=\"recent\"]'))return;var h=a.getAttribute('href')||'',tx=cleanAnchorText(a);if(isChapterUrlLike(h,curPath)||/^(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*\\d+/i.test(tx))addLink(h,tx);});}ls.sort(function(a,b){return a.num-b.num;});var dd=[],seenN={};ls.forEach(function(x){var k=String(x.num);if(!seenN[k]){seenN[k]=1;dd.push(x);}});return dd;}async function tryMadaraAjaxChapters(curPath){try{var ajaxUrl=location.href.split('#')[0].split('?')[0].replace(/\\/+$/,'')+'/ajax/chapters/';var r=await fetch(ajaxUrl,{method:'POST',credentials:'include',headers:{'X-Requested-With':'XMLHttpRequest'}});if(r.ok){var tx=await r.text();if(tx&&tx.length>80){var d=(new DOMParser()).parseFromString(tx,'text/html');var found=parseChaptersFromDoc(d,curPath);if(found.length)return found;}}}catch(e){}try{var midEl=document.querySelector('[data-id][id*=\"manga\"],.rating-post-id,input[name=\"manga_id\"],#manga-chapters-holder');var mid=midEl&&(midEl.getAttribute('data-id')||midEl.value||'');if(mid){var r2=await fetch(location.origin+'/wp-admin/admin-ajax.php',{method:'POST',credentials:'include',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Requested-With':'XMLHttpRequest'},body:'action=manga_get_chapters&manga='+encodeURIComponent(mid)});if(r2.ok){var tx2=await r2.text();if(tx2&&tx2.length>80){var d2=(new DOMParser()).parseFromString(tx2,'text/html');return parseChaptersFromDoc(d2,curPath);}}}}catch(e){}return [];}function guessMangaMeta(){var ogEl=document.querySelector('meta[property=\"og:title\"]');var ogT=(ogEl&&ogEl.getAttribute('content'))||'';var h1El=document.querySelector('.post-title h1,h1.entry-title,.entry-title h1,h1');var rawT=(h1El&&h1El.textContent)||ogT||document.title||'';var bc=Array.from(document.querySelectorAll('.breadcrumb a,.breadcrumbs a,[class*=\"bread\"] a')).map(function(a){return cln(a.textContent);}).filter(function(t){return t.length>2&&t.length<85&&!/^(?:\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629|home|\u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u0647\u0648\u0627|manga|manhwa|\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627)$/i.test(t);});if(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|chapter|ch\\.?)\\s*\\d+/i.test(rawT)&&bc.length)rawT=bc[bc.length-1];var slug='';try{var segs=decodeURIComponent(location.pathname).split('/').filter(Boolean);for(var i=segs.length-1;i>=0;i--){var sg=segs[i];if(!/^(?:manga|manhwa|series|comic|comics|read|chapter|chapters|ch|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\\d+(?:[.-]\\d+)?)$/i.test(sg)&&!/^(?:chapter|ch)[-_]?\\d+/i.test(sg)){slug=sg;break;}}slug=slug.replace(/[-_]+/g,' ').trim();}catch(e){}var cleanT=cln(rawT||slug).replace(/[\\|\\-\u2013\u2014]\\s*(?:\u0645\u0627\u0646\u062c\u0627 \u0644\u064a\u0643|\u0645\u0627\u0646\u062c\u0627\u0644\u064a\u0643|\u0644\u064a\u0643\u0645\u0627|\u0631\u0648\u0643\u0633 \u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u062c\u0627 \u0633\u062a\u0627\u0631\u0632|\u0627\u0632\u0648\u0631\u0627|\u0623\u0632\u0648\u0631\u0627|\u062a\u064a\u0645 \u0627\u0643\u0633|\u062a\u064a\u0645 \u0625\u0643\u0633|\u062f\u064a\u0644\u0627\u0631|\u0633\u0648\u0627\u062a \u0645\u0627\u0646\u062c\u0627|mangalek|lekmanga|rox|rocksmanga|mangastars|starzmanga|azora|teamx|swatmanga|dilar|olympus).*$/i,'').replace(/(?:\u0642\u0631\u0627\u0621\u0629|\u0645\u0634\u0627\u0647\u062f\u0629|\u062a\u062d\u0645\u064a\u0644|\u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u0647\u0648\u0627|\u0645\u062a\u0631\u062c\u0645\u0629?|\u0627\u0648\u0646 \u0644\u0627\u064a\u0646|\u0623\u0648\u0646 \u0644\u0627\u064a\u0646|\u0628\u0627\u0644\u0639\u0631\u0628\u064a|\u0639\u0631\u0628\u064a)/gi,' ').replace(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*\\d+.*$/i,'').replace(/\\s+/g,' ').trim();if(cleanT.length<2)cleanT=slug;return {t:cleanT.slice(0,95),sl:slug.slice(0,95),h:location.hostname};}function commonPrefix(arr){if(!arr||arr.length<2)return '';var p=arr[0];for(var i=1;i<arr.length;i++){while(p&&arr[i].indexOf(p)!==0)p=p.slice(0,-1);if(!p)break;}var slash=p.lastIndexOf('/');return slash>8?p.slice(0,slash+1):'';}function packMangaPayload(meta,lang,chapters){var compact=chapters.map(function(ch){var ps=ch.pages||[];var base=commonPrefix(ps);var rel=base?ps.map(function(u){return u.slice(base.length);}):ps;return [ch.num,ch.title||'',base,rel];});return {v:1,k:'mg',t:meta.t,sl:meta.sl,h:meta.h,l:lang||'ar',c:compact};}function toB64Url(obj){var b=btoa(unescape(encodeURIComponent(JSON.stringify(obj))));return b.replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');}async function reqHtml(url){for(var i=0;i<2;i++){try{var r=await fetch(url,{credentials:'include'});if(r.status===403||r.status===429){var tx='';try{tx=await r.text();}catch(e){}if(/just a moment|cf-challenge|cloudflare/i.test(tx))return {ok:false,cf:true,rl:false,text:''};if(r.status===429)return {ok:false,cf:false,rl:true,text:''};}if(r.ok)return {ok:true,cf:false,rl:false,text:await r.text()};}catch(e){}if(i===0)await new Promise(function(rs){setTimeout(rs,450);});}return {ok:false,cf:false,rl:false,text:''};}var curPath='';try{curPath=decodeURIComponent(location.pathname).toLowerCase().replace(/\\/+$/,'');}catch(e){}var curPageImgs=extractImagesFromHtml(document,document.documentElement.innerHTML,location.href);var chs=parseChaptersFromDoc(document,curPath);var meta=guessMangaMeta();var pulledChapters=[];var titledCnt=chs.filter(function(c){return !!c.title;}).length;var box=document.createElement('div');box.id='sayro-mg-bm';box.dir='rtl';box.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(5,6,10,.9);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:flex-end;justify-content:center;padding:10px;font-family:-apple-system,Tahoma,sans-serif;color:#f4f4f5;';box.innerHTML='<div style=\"width:100%;max-width:490px;max-height:92vh;overflow:auto;background:#12141c;border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:9px;\">'+'<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;\">'+'<div style=\"min-width:0;\"><div style=\"font-weight:900;font-size:14px;color:#fff;\">\ud83d\udcda \u0633\u062d\u0628 \u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u2014 \u0633\u0627\u064a\u0631\u0648 v1.2</div>'+'<div id=\"smg-sub\" style=\"font-size:11px;color:#a1a1aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\">'+meta.t+' \u2022 <b style=\"color:#fbbf24;\">'+chs.length+'</b> \u0641\u0635\u0644'+(titledCnt?' ('+titledCnt+' \u0628\u0639\u0646\u0648\u0627\u0646)':'')+' \u2022 '+location.hostname+'</div></div>'+'<button id=\"smg-x\" type=\"button\" style=\"width:30px;height:30px;border-radius:99px;border:1px solid rgba(255,255,255,.15);background:#181b25;color:#fff;font-weight:800;flex-shrink:0;\">\u2715</button></div>'+'<div style=\"display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;background:#0a0b0f;border:1px solid rgba(255,255,255,.1);border-radius:11px;padding:7px 9px;font-size:11px;\">'+'<div style=\"display:flex;align-items:center;gap:4px;\"><span style=\"color:#a1a1aa;\">\u0645\u0646:</span><input id=\"smg-f\" type=\"number\" step=\"0.5\" min=\"0\" value=\"'+(chs.length?chs[0].num:1)+'\" style=\"width:52px;background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px;text-align:center;font-weight:800;\"/>'+'<span style=\"color:#a1a1aa;\">\u0625\u0644\u0649:</span><input id=\"smg-t\" type=\"number\" step=\"0.5\" min=\"0\" value=\"'+(chs.length?chs[chs.length-1].num:1)+'\" style=\"width:52px;background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px;text-align:center;font-weight:800;\"/></div>'+'<div style=\"display:flex;align-items:center;gap:7px;\"><select id=\"smg-lang\" style=\"background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px 6px;font-size:11px;font-weight:700;\"><option value=\"ar\">\u0639\u0631\u0628\u064a (AR)</option><option value=\"en\">\u0625\u0646\u062c\u0644\u064a\u0632\u064a (EN)</option></select>'+'<label style=\"display:flex;align-items:center;gap:3px;font-weight:800;color:#38bdf8;\"><input id=\"smg-turbo\" type=\"checkbox\" style=\"accent-color:#38bdf8;\"/><span>\u0633\u0631\u064a\u0639 \u00d72</span></label></div></div>'+'<div style=\"display:grid;grid-template-columns:1fr 1fr;gap:7px;\">'+'<button id=\"smg-one\" type=\"button\" style=\"padding:10px;border-radius:11px;border:1px solid rgba(255,255,255,.16);background:#181b25;color:#fff;font-size:12px;font-weight:800;\">\ud83c\udfaf \u0647\u0630\u0627 \u0627\u0644\u0641\u0635\u0644 ('+curPageImgs.length+'\u0635)</button>'+'<button id=\"smg-all\" type=\"button\" style=\"padding:10px;border-radius:11px;border:0;background:#e11d48;color:#fff;font-size:12px;font-weight:900;\">\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 ('+chs.length+')</button></div>'+'<div style=\"width:100%;height:5px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;\"><div id=\"smg-bar\" style=\"width:0%;height:100%;background:#10b981;transition:width .2s;\"></div></div>'+'<div id=\"smg-st\" style=\"font-size:11.5px;font-weight:700;color:#fbbf24;line-height:1.45;\">\u062c\u0627\u0647\u0632 \u2014 \u064a\u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 \u0645\u0639 \u0639\u0646\u0627\u0648\u064a\u0646\u0647\u0627 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b \u0628\u0627\u0644\u062a\u0631\u062a\u064a\u0628!</div>'+'<div id=\"smg-pv\" style=\"display:none;align-items:center;gap:8px;background:#0a0b0f;border:1px solid rgba(16,185,129,.32);border-radius:11px;padding:7px;\">'+'<img id=\"smg-pv-img\" referrerpolicy=\"no-referrer\" style=\"width:42px;height:58px;object-fit:cover;border-radius:7px;background:#181b25;flex-shrink:0;\"/>'+'<div id=\"smg-pv-txt\" style=\"font-size:11px;color:#d4d4d8;line-height:1.4;\"></div></div>'+'<div style=\"display:flex;gap:6px;\">'+'<button id=\"smg-cp\" type=\"button\" style=\"padding:10px 12px;border-radius:11px;border:1px solid rgba(255,255,255,.18);background:#181b25;color:#fff;font-size:12px;font-weight:800;\">\ud83d\udccb \u0646\u0633\u062e \u0627\u0644\u062d\u0632\u0645\u0629</button>'+'<button id=\"smg-send\" type=\"button\" style=\"flex:1;padding:10px;border-radius:11px;border:0;background:linear-gradient(135deg,#10b981,#059669);color:#03150e;font-size:13px;font-weight:900;\">\ud83d\ude80 \u0625\u0631\u0633\u0627\u0644 \u0644\u0633\u0627\u064a\u0631\u0648 \u0648\u0646\u0634\u0631</button>'+'<button id=\"smg-sp\" type=\"button\" style=\"display:none;padding:10px 12px;border-radius:11px;border:0;background:#be123c;color:#fff;font-size:12px;font-weight:800;\">\u23f9\ufe0f</button></div></div>';document.body.appendChild(box);var st=document.getElementById('smg-st'),bar=document.getElementById('smg-bar'),fr=document.getElementById('smg-f'),to=document.getElementById('smg-t'),lg=document.getElementById('smg-lang'),tb=document.getElementById('smg-turbo'),sp=document.getElementById('smg-sp'),allBtn=document.getElementById('smg-all'),subEl=document.getElementById('smg-sub'),pvBox=document.getElementById('smg-pv'),pvImg=document.getElementById('smg-pv-img'),pvTxt=document.getElementById('smg-pv-txt');if(!chs.length){st.textContent='\ud83d\udd0d \u062c\u0627\u0631\u064a \u0641\u062d\u0635 \u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u062d\u0645\u0651\u0644\u0629 \u0628\u0627\u0644\u0640 AJAX...';tryMadaraAjaxChapters(curPath).then(function(ax){if(ax&&ax.length){chs=ax;titledCnt=chs.filter(function(c){return !!c.title;}).length;fr.value=chs[0].num;to.value=chs[chs.length-1].num;allBtn.textContent='\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 ('+chs.length+')';subEl.innerHTML=meta.t+' \u2022 <b style=\"color:#fbbf24;\">'+chs.length+'</b> \u0641\u0635\u0644'+(titledCnt?' ('+titledCnt+' \u0628\u0639\u0646\u0648\u0627\u0646)':'')+' \u2022 '+location.hostname;st.textContent='\u2705 \u062a\u0645 \u0627\u0643\u062a\u0634\u0627\u0641 '+chs.length+' \u0641\u0635\u0644'+(titledCnt?' (\u0645\u0646\u0647\u0627 '+titledCnt+' \u0628\u0639\u0646\u0648\u0627\u0646)':'')+' \u2014 \u0627\u0636\u063a\u0637 \u00ab\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644\u00bb!';}else if(curPageImgs.length>=2){st.textContent='\ud83c\udfaf \u0623\u0646\u062a \u062f\u0627\u062e\u0644 \u0641\u0635\u0644 ('+curPageImgs.length+' \u0635\u0641\u062d\u0629) \u2014 \u0627\u0636\u063a\u0637 \u00ab\ud83c\udfaf \u0647\u0630\u0627 \u0627\u0644\u0641\u0635\u0644\u00bb \u0623\u0648 \u0627\u0641\u062a\u062d \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0644\u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644.';}else{st.textContent='\u26a0\ufe0f \u0644\u0645 \u062a\u064f\u0631\u0635\u062f \u0642\u0627\u0626\u0645\u0629 \u0641\u0635\u0648\u0644 \u0647\u0646\u0627 \u2014 \u062a\u0623\u0643\u062f \u0623\u0646\u0643 \u062f\u0627\u062e\u0644 \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0623\u0648 \u0635\u0641\u062d\u0629 \u0641\u0635\u0644.';}});}function updatePreviewCard(){if(!pulledChapters.length){pvBox.style.display='none';return;}var totalP=0,withT=0;pulledChapters.forEach(function(c){totalP+=(c.pages||[]).length;if(c.title)withT++;});var firstImg=(pulledChapters[0].pages&&pulledChapters[0].pages[0])||'';pvBox.style.display='flex';if(firstImg)pvImg.src=firstImg;pvTxt.innerHTML='<b style=\"color:#6ee7b7;\">\u062c\u0627\u0647\u0632: '+pulledChapters.length+' \u0641\u0635\u0644 ('+totalP+' \u0635\u0641\u062d\u0629)</b>'+(withT?' \u2022 '+withT+' \u0628\u0639\u0646\u0648\u0627\u0646':'')+'<br/>\u0645\u0646 \u0627\u0644\u0641\u0635\u0644 '+pulledChapters[0].num+' \u0625\u0644\u0649 \u0627\u0644\u0641\u0635\u0644 '+pulledChapters[pulledChapters.length-1].num;}function copyTextSafe(txt){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).catch(function(){});return true;}}catch(e){}try{var ta=document.createElement('textarea');ta.value=txt;ta.style.cssText='position:fixed;opacity:0;';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,999999);document.execCommand('copy');ta.remove();return true;}catch(e){}return false;}document.getElementById('smg-x').onclick=function(){stopFlag=true;box.remove();};sp.onclick=function(){stopFlag=true;sp.style.display='none';st.textContent='\u23f9\ufe0f \u062a\u0645 \u0627\u0644\u0625\u064a\u0642\u0627\u0641 \u2014 \u064a\u0645\u0643\u0646\u0643 \u0646\u0633\u062e \u0623\u0648 \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u0633\u062d\u0648\u0628\u0629 \u0627\u0644\u0622\u0646 ('+pulledChapters.length+' \u0641\u0635\u0644)!';};document.getElementById('smg-one').onclick=function(){var imgs=extractImagesFromHtml(document,document.documentElement.innerHTML,location.href);if(imgs.length<1){st.textContent='\u26a0\ufe0f \u0644\u0645 \u064a\u064f\u0639\u062b\u0631 \u0639\u0644\u0649 \u0635\u0648\u0631 \u0641\u0635\u0644 \u0641\u064a \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629.';return;}var h1Tx=cleanAnchorText(document.querySelector('h1.entry-title,h1,#chapter-heading'));var n=extractChNum(location.href,h1Tx||document.title,1);var ti=extractChTitle(h1Tx||'');pulledChapters=[{num:n,title:ti,pages:imgs}];bar.style.width='100%';updatePreviewCard();st.textContent='\u2705 \u062a\u0645 \u0633\u062d\u0628 \u0627\u0644\u0641\u0635\u0644 '+n+(ti?' ('+ti+')':'')+' \u2014 '+imgs.length+' \u0635\u0641\u062d\u0629!';};document.getElementById('smg-all').onclick=async function(){if(!chs.length){st.textContent='\u26a0\ufe0f \u0644\u0627 \u062a\u0648\u062c\u062f \u0642\u0627\u0626\u0645\u0629 \u0641\u0635\u0648\u0644 \u0641\u064a \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629 \u2014 \u0627\u0641\u062a\u062d \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0623\u0648\u0644\u0627\u064b.';return;}stopFlag=false;sp.style.display='inline-block';var fn=Number(fr.value),tn=Number(to.value);if(!isFinite(fn))fn=chs[0].num;if(!isFinite(tn))tn=chs[chs.length-1].num;var tg=chs.filter(function(c){return c.num>=fn&&c.num<=tn;});if(!tg.length)tg=chs.slice();var conc=(tb&&tb.checked)?2:1;var map={},done=0,okCnt=0,totPages=0,cfHit=false,rlHit=false,t0=Date.now();function syncArr(){pulledChapters=Object.keys(map).map(Number).sort(function(a,b){return a-b;}).map(function(k){return map[k];});updatePreviewCard();}async function grabCh(ch){if(stopFlag||cfHit||rlHit)return;var r=await reqHtml(ch.url);if(r.cf){cfHit=true;return;}if(r.rl){rlHit=true;return;}if(r.ok&&r.text){var d=(new DOMParser()).parseFromString(r.text,'text/html');var imgs=extractImagesFromHtml(d,r.text,ch.url);if(imgs.length>=1){var finalTitle=ch.title||'';if(!finalTitle){var chH=d.querySelector('#chapter-heading,h1.entry-title,.entry-title');if(chH)finalTitle=extractChTitle(cleanAnchorText(chH));}map[ch.num]={num:ch.num,title:finalTitle,pages:imgs};okCnt++;totPages+=imgs.length;}}done++;bar.style.width=Math.round((done/tg.length)*100)+'%';st.textContent='\u26a1 \u062c\u0627\u0631\u064a \u0627\u0644\u0633\u062d\u0628 ('+done+'/'+tg.length+') \u2022 \u0646\u062c\u062d: '+okCnt+' \u0641\u0635\u0644 ('+totPages+' \u0635\u0641\u062d\u0629) \u2022 '+((Date.now()-t0)/1000).toFixed(1)+'\u062b';if(done%3===0||done===tg.length)syncArr();}var idx=0;async function worker(){while(!stopFlag&&!cfHit&&!rlHit){var i=idx++;if(i>=tg.length)break;await grabCh(tg[i]);if(!stopFlag&&!cfHit&&!rlHit)await new Promise(function(rs){setTimeout(rs,conc===1?380:220);});}}var ws=[];for(var w=0;w<Math.min(conc,tg.length);w++)ws.push(worker());await Promise.all(ws);sp.style.display='none';syncArr();if(cfHit||rlHit){var miss=tg.find(function(c){return !map[c.num];});if(miss)fr.value=miss.num;st.textContent='\ud83d\udee1\ufe0f \u062a\u0648\u0642\u0641 \u0645\u0624\u0642\u062a ('+(rlHit?'429':'Cloudflare')+') \u2014 \u062a\u0645 \u0633\u062d\u0628 '+okCnt+' \u0641\u0635\u0644\u060c \u0627\u0646\u0633\u062e\u0647\u0627 \u0648\u0623\u0644\u0635\u0642\u0647\u0627 \u0641\u064a \u0633\u0627\u064a\u0631\u0648 \u062b\u0645 \u0623\u0643\u0645\u0644 \u0645\u0646 '+(miss?miss.num:'')+'!';}else if(okCnt){st.textContent='\u2705 \u0627\u0643\u062a\u0645\u0644 \u0633\u062d\u0628 '+okCnt+'/'+tg.length+' \u0641\u0635\u0644 ('+totPages+' \u0635\u0641\u062d\u0629) \u0645\u0639 \u0627\u0644\u0639\u0646\u0627\u0648\u064a\u0646 \u2014 \u0627\u0636\u063a\u0637 \u00ab\ud83d\udccb \u0646\u0633\u062e \u0627\u0644\u062d\u0632\u0645\u0629\u00bb \u0623\u0648 \u00ab\ud83d\ude80 \u0625\u0631\u0633\u0627\u0644\u00bb!';}else{st.textContent='\u26a0\ufe0f \u0644\u0645 \u064a\u062a\u0645 \u0627\u0644\u0639\u062b\u0648\u0631 \u0639\u0644\u0649 \u0635\u0648\u0631 \u0635\u0641\u062d\u0627\u062a.';}};document.getElementById('smg-cp').onclick=function(){if(!pulledChapters.length){st.textContent='\u0627\u0633\u062d\u0628 \u0641\u0635\u0644\u0627\u064b \u0648\u0627\u062d\u062f\u0627\u064b \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 \u0623\u0648\u0644\u0627\u064b.';return;}var pkg=packMangaPayload(meta,lg.value,pulledChapters);copyTextSafe('SAYRO_MANGA_V1:'+JSON.stringify(pkg));st.textContent='\u2705 \u062a\u0645 \u0646\u0633\u062e \u062d\u0632\u0645\u0629 '+pulledChapters.length+' \u0641\u0635\u0644 \u0644\u0644\u062d\u0627\u0641\u0638\u0629 \u2014 \u0627\u0641\u062a\u062d \u062a\u0637\u0628\u064a\u0642 \u0633\u0627\u064a\u0631\u0648 \u0648\u0623\u0644\u0635\u0642\u0647\u0627 \u0641\u064a \u062e\u0627\u0646\u0629 \u0627\u0644\u0644\u0635\u0642!';};document.getElementById('smg-send').onclick=function(){if(!pulledChapters.length){st.textContent='\u0627\u0633\u062d\u0628 \u0641\u0635\u0644\u0627\u064b \u0648\u0627\u062d\u062f\u0627\u064b \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 \u0642\u0628\u0644 \u0627\u0644\u0625\u0631\u0633\u0627\u0644.';return;}var pkg=packMangaPayload(meta,lg.value,pulledChapters);copyTextSafe('SAYRO_MANGA_V1:'+JSON.stringify(pkg));var enc=toB64Url(pkg),targetUrl='';if(enc.length<=42000){targetUrl=SAYRO_BASE+'#import_manga='+enc;}else{var slim=toB64Url({v:1,k:'mg',t:meta.t,sl:meta.sl,h:meta.h,l:lg.value,cnt:pulledChapters.length});targetUrl=SAYRO_BASE+'#import_manga_clip='+slim;}st.textContent='\ud83d\ude80 \u062c\u0627\u0631\u064a \u0641\u062a\u062d \u0633\u0627\u064a\u0631\u0648 \u0648\u0625\u0631\u0633\u0627\u0644 '+pulledChapters.length+' \u0641\u0635\u0644...';var w=null;try{w=window.open(targetUrl,'_blank');}catch(e){}if(!w){try{location.href=targetUrl;}catch(e){}}};})();";
     const SAYRO_MANGA_BRIDGE_KEY = 'sayro_pending_manga_bridge_v1';
     let ownerMangaBmGuideOpen = false;
     let ownerMangaBmCodeVisible = false;
@@ -16104,10 +16716,10 @@
       }
       const lang = pendingMangaBridge.lang === 'en' ? 'en' : 'ar';
       const existingChs = await idbGetChaptersByManga(mangaId);
-      const existingSet = new Set(existingChs.filter(c => (c.lang || 'ar') === lang).map(c => Number(c.number)));
+      const existingByNum = new Map(existingChs.filter(c => (c.lang || 'ar') === lang).map(c => [Number(c.number), c]));
       const chosen = (pendingMangaBridge.chapters || []).filter(c => {
         if (!c || !c.selected || !Array.isArray(c.pages) || !c.pages.length) return false;
-        if (ownerMangaSkipExisting && existingSet.has(Number(c.number))) return false;
+        if (ownerMangaSkipExisting && existingByNum.has(Number(c.number))) return false;
         return true;
       });
       if (!chosen.length) {
@@ -16137,18 +16749,19 @@
             const idx = ptr++;
             const ch = chosen[idx];
             const cleanNum = Number(ch.number);
-            const chId = `${mangaId}_${lang}_${String(cleanNum).replace('.', 'p')}_${baseTs + idx}`;
+            const prevCh = existingByNum.get(cleanNum);
+            const chId = prevCh ? prevCh.id : `${mangaId}_${lang}_${String(cleanNum).replace('.', 'p')}_${baseTs + idx}`;
             const chObj = {
               id: chId,
               mangaId,
               number: cleanNum,
-              title: ch.title || '',
+              title: ch.title || (prevCh && prevCh.title) || '',
               lang,
               pages: ch.pages,
               pageCount: ch.pages.length,
               sourceHost: pendingMangaBridge.sourceHost || '',
               cloudSynced: false,
-              createdAt: baseTs + idx
+              createdAt: prevCh ? (prevCh.createdAt || baseTs + idx) : (baseTs + idx)
             };
             await idbPut('chapters', chObj);
             const res = await syncChapterCloud(chObj);
@@ -18271,7 +18884,7 @@
                         return `
                           <label class="flex items-center gap-2 p-2 rounded-lg bg-[#0a0b0f] border ${alreadyExists ? 'border-amber-500/25 opacity-50' : (ch.selected ? 'border-emerald-500/35' : 'border-white/[0.06] opacity-55')} text-[11px] cursor-pointer">
                             <input type="checkbox" ${ch.selected && !alreadyExists ? 'checked' : ''} ${alreadyExists ? 'disabled' : ''} onchange="ownerToggleMangaBridgeChapter(${idx})" class="accent-emerald-500 shrink-0" />
-                            <span class="truncate font-bold text-white">${t('chapter')} ${escapeHTML(ch.number)}</span>
+                            <span class="truncate font-bold text-white">${t('chapter')} ${escapeHTML(ch.number)}${ch.title ? ` — ${escapeHTML(ch.title)}` : ''}</span>
                             <span class="ms-auto text-[10px] ${alreadyExists ? 'text-amber-300' : 'text-emerald-400'} font-latin shrink-0">${alreadyExists ? (isAr ? 'موجود' : 'Exists') : `${ch.pages.length}p`}</span>
                           </label>`;
                       }).join('')}
@@ -18858,7 +19471,7 @@
     }
 
     const groupMsgsMemCache = {};
-    const GROUP_MSGS_SESS_KEY = 'sayro_grp_msgs_cache_v85';
+    const GROUP_MSGS_SESS_KEY = 'sayro_grp_msgs_cache_v86';
 
     function getCachedGroupMsgs(groupId) {
       if (!groupId) return [];
@@ -21590,7 +22203,7 @@
       openAnimePlayer, closeAnimePlayer, setAnimeSpeed, toggleAnimeAutoNextPref, toggleAnimePlayerSettings,
       switchAnimeServer, switchAnimeQuality, prevAnimeEpisode, nextAnimeEpisode,
       reloadAnimeSource, switchAnimeToFastStream, switchAnimeToArchiveEmbed, tryNextAnimeServerOrQuality, openCurrentAnimeDirect,
-      enterAnimeCinemaMode, exitAnimeCinemaMode, toggleAnimeCinemaFit, toggleAnimeCinemaRotate, pulseCinemaExitButton, requestCinemaTrueFullscreen, enterWatchPartyCinemaMode, exitWatchPartyCinemaMode, toggleWatchPartyCinemaFit, toggleWatchPartyCinemaRotate, pulseWatchPartyCinemaBar, toggleAnimeViewerGuide, togglePlayerAdShield, onWatchPartySearchInput, onGroupPollSearchInput, ownerCycleArabicSubFlag, ownerRunDuplicateScan, ownerDismissDuplicateScan, ownerCleanAllDetectedDuplicates, ownerRunTitleFixScan, ownerToggleTitleFixItem, ownerEditTitleFixValue, ownerDismissTitleFixScan, ownerApplyTitleFixes, ownerToggleMangaBmGuide, ownerCopyMangaBookmarklet, ownerPasteMangaBridgeFromClipboard, ownerLoadMangaBridgeFromText, ownerSetMangaBridgeTarget, ownerSetMangaBridgeLang, ownerToggleMangaBridgeSkipExisting, ownerToggleMangaBridgeChapter, ownerSelectAllMangaBridgeChapters, ownerDismissMangaBridge, ownerSetChFilterManga, ownerDeleteAllChaptersForManga, ownerPublishMangaBridgeQueue, openShelfExplorer, closeShelfExplorer, setShelfExplorerQuery, setShelfExplorerSort, toggleShelfExplorerArOnly, loadMoreShelfExplorer, ownerHandleSubFileUpload, ownerParseSubTextArea, ownerDownloadDirectVtt, ownerCopySubPromptForAI, ownerAssembleTranslatedVtt, ownerApplyBulkSubtitlePattern, ownerShiftSubTiming, runOwnerScanMissingSeasons, skipDailyGuessForHint, startSayroTour, nextSayroTourStep, prevSayroTourStep, skipSayroTour, finishSayroTour, replayAllSayroTours, dismissSayroSplash,
+      enterAnimeCinemaMode, exitAnimeCinemaMode, toggleAnimeCinemaFit, toggleAnimeCinemaRotate, pulseCinemaExitButton, requestCinemaTrueFullscreen, enterWatchPartyCinemaMode, exitWatchPartyCinemaMode, toggleWatchPartyCinemaFit, toggleWatchPartyCinemaRotate, pulseWatchPartyCinemaBar, toggleAnimeViewerGuide, togglePlayerAdShield, onWatchPartySearchInput, onGroupPollSearchInput, ownerCycleArabicSubFlag, ownerRunDuplicateScan, ownerDismissDuplicateScan, ownerCleanAllDetectedDuplicates, ownerRunTitleFixScan, ownerToggleTitleFixItem, ownerEditTitleFixValue, ownerDismissTitleFixScan, ownerApplyTitleFixes, ownerToggleMangaBmGuide, ownerCopyMangaBookmarklet, ownerPasteMangaBridgeFromClipboard, ownerLoadMangaBridgeFromText, ownerSetMangaBridgeTarget, ownerSetMangaBridgeLang, ownerToggleMangaBridgeSkipExisting, ownerToggleMangaBridgeChapter, ownerSelectAllMangaBridgeChapters, ownerDismissMangaBridge, ownerSetChFilterManga, ownerDeleteAllChaptersForManga, ownerPublishMangaBridgeQueue, toggleReaderAutoScroll, setReaderAutoScrollSpeed, toggleReaderPageGap, setReaderModeExplicit, onReaderScrubInput, onReaderScrubCommit, hideReaderScrubBubble, toggleReaderChaptersSheet, closeReaderChaptersSheet, toggleReaderChaptersSort, toggleDetailChSort, toggleDetailChLayout, setDetailChSearch, loadMoreDetailChapters, openShelfExplorer, closeShelfExplorer, setShelfExplorerQuery, setShelfExplorerSort, toggleShelfExplorerArOnly, loadMoreShelfExplorer, ownerHandleSubFileUpload, ownerParseSubTextArea, ownerDownloadDirectVtt, ownerCopySubPromptForAI, ownerAssembleTranslatedVtt, ownerApplyBulkSubtitlePattern, ownerShiftSubTiming, runOwnerScanMissingSeasons, skipDailyGuessForHint, startSayroTour, nextSayroTourStep, prevSayroTourStep, skipSayroTour, finishSayroTour, replayAllSayroTours, dismissSayroSplash,
       toggleEpisodeCommentsDrawer, postEpisodeComment,
       ownerSelectAnimeForEps, ownerAddAnimeServerRow, ownerRemoveAnimeServerRow, ownerAddAnimeQualityRow, ownerRemoveAnimeQualityRow,
       ownerAutoFetchEpisodeTitle, ownerSaveAnimeEpisode, ownerEditAnimeEpisode, ownerDeleteAnimeEpisode,
@@ -26474,12 +27087,12 @@ ${squares}`;
       if (skipBtn) skipBtn.textContent = state.lang === 'ar' ? 'تخطي ✕' : 'Skip ✕';
       let seen = false;
       const isBridgeHash = /^#import(?:_clip|_manga|_manga_clip)?=/i.test(String(location.hash || ''));
-      try { seen = isBridgeHash || sessionStorage.getItem('sayro_intro_seen_v85') === '1'; } catch {}
+      try { seen = isBridgeHash || sessionStorage.getItem('sayro_intro_seen_v86') === '1'; } catch {}
       if (seen) {
         sayroSplashDismissed = true;
         document.getElementById('sayro-splash')?.classList.add('is-gone');
       } else {
-        try { sessionStorage.setItem('sayro_intro_seen_v85', '1'); } catch {}
+        try { sessionStorage.setItem('sayro_intro_seen_v86', '1'); } catch {}
         startSayroMarvelIntro();
       }
     })();
