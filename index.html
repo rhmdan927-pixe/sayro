@@ -10,10 +10,10 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="SAYRØ" />
-  <link rel="manifest" href="./manifest.json?v=86" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=86" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=86" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=86" />
+  <link rel="manifest" href="./manifest.json?v=87" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=87" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=87" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=87" />
   <title>سايرو / SAYRØ — منصة المانجا والمانهوا والأنمي</title>
   <meta name="description" content="سايرو / SAYRØ — منصة عربية وإنجليزية لقراءة المانجا والمانهوا ومشاهدة الأنمي مع قارئ عمودي سلس، مشغل فيديو داخلي، ترجمة ذكية، ومجتمع قراء." />
   <meta name="keywords" content="سايرو, SAYRØ, مانجا, مانهوا, أنمي, قراءة مانجا, ترجمة مانجا, manga, manhwa, anime, webtoon" />
@@ -154,10 +154,16 @@
 
     .surface-elevated { background-color: var(--bg-elevated); border: 1px solid var(--border-subtle); }
     .surface-header {
-      background-color: rgba(10, 11, 15, 0.9);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border-bottom: 1px solid var(--border-subtle);
+      background-color: rgba(10, 11, 15, 0.84);
+      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      transition: background-color 0.28s var(--ease), border-color 0.28s ease, box-shadow 0.28s ease;
+    }
+    #main-header.is-scrolled {
+      background-color: rgba(8, 9, 13, 0.95);
+      border-bottom-color: rgba(255, 255, 255, 0.13);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.48);
     }
 
     /* Strictly Isolated Brand Logo (Never Flips in RTL or LTR) */
@@ -178,19 +184,47 @@
       height: 2px; border-radius: 999px; background-color: var(--accent);
     }
 
-    /* Cards & Netflix Shelves */
+    /* Cards & Netflix Shelves (Obsidian Editorial Specular Craft) */
     .manga-card {
-      background-color: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      transition: transform 0.25s var(--ease), border-color 0.25s ease, box-shadow 0.25s ease;
+      background: linear-gradient(180deg, rgba(21, 24, 34, 0.96) 0%, rgba(14, 16, 23, 0.98) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 6px 18px rgba(0, 0, 0, 0.28);
+      transition: transform 0.28s var(--ease), border-color 0.25s ease, box-shadow 0.28s var(--ease);
     }
     .manga-card:hover {
-      transform: translateY(-4px);
-      border-color: var(--border-strong);
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+      transform: translateY(-5px);
+      border-color: rgba(255, 255, 255, 0.2);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 18px 38px rgba(0, 0, 0, 0.52);
     }
-    .cover-wrap img { transition: transform 0.45s var(--ease); }
-    .manga-card:hover .cover-wrap img { transform: scale(1.05); }
+    .cover-wrap {
+      background: linear-gradient(110deg, #121520 8%, #1a1e2e 18%, #121520 33%);
+      background-size: 200% 100%;
+    }
+    .cover-wrap img { transition: transform 0.52s var(--ease), opacity 0.35s ease; }
+    .manga-card:hover .cover-wrap img { transform: scale(1.06); }
+    /* Editorial Capsule Surface & Rating Pill Micro-Motion */
+    .obsidian-capsule {
+      background: linear-gradient(180deg, rgba(20, 23, 33, 0.88) 0%, rgba(11, 13, 19, 0.94) 100%);
+      backdrop-filter: blur(22px) saturate(175%);
+      -webkit-backdrop-filter: blur(22px) saturate(175%);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+    .score-chip {
+      transition: transform 0.18s var(--ease), background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+    }
+    .score-chip:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, 0.35); color: #fff; }
+    .score-chip:active { transform: scale(0.9); }
+    .genre-chip-btn {
+      transition: transform 0.18s var(--ease), background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+    .genre-chip-btn:hover {
+      background-color: var(--accent-soft);
+      border-color: var(--accent);
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+    .genre-chip-btn:active { transform: scale(0.94); }
 
     .shelf-track {
       display: flex;
@@ -272,7 +306,7 @@
       background: var(--accent-hover); cursor: pointer;
     }
 
-    /* Reader Editorial Obsidian-Ink HUD & Spatial Bottom Sheets (v86) */
+    /* Reader Editorial Obsidian-Ink HUD & Spatial Bottom Sheets (v87) */
     #reader-top-hud, #reader-bottom-hud {
       transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
       will-change: transform, opacity;
@@ -1660,7 +1694,7 @@
     </div>
   </div>
 
-  <!-- ============================ IMMERSIVE FULLSCREEN READER (EDITORIAL OBSIDIAN STUDIO v86) ============================ -->
+  <!-- ============================ IMMERSIVE FULLSCREEN READER (EDITORIAL OBSIDIAN STUDIO v87) ============================ -->
   <div id="reader-overlay" role="dialog" aria-modal="true" tabindex="-1" aria-label="قارئ المانجا / Manga Reader" class="hidden fixed inset-0 z-[75] bg-[#06070a] flex flex-col">
     <!-- Top Hairline Scroll Progress -->
     <div class="fixed top-0 left-0 right-0 h-[2.5px] bg-white/[0.06] z-[90]">
@@ -2486,6 +2520,33 @@
     function safeAttrURL(url) {
       return escapeHTML(sanitizeURL(url));
     }
+    function stripControlChars(str, maxLen = 1500) {
+      return String(str === null || str === undefined ? '' : str)
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202E\u202D\u2066-\u2069]/g, '')
+        .trim()
+        .slice(0, maxLen);
+    }
+
+    const _sayroRateBuckets = {};
+    function sayroCheckRateLimit(actionKey, maxHits = 6, windowMs = 10000) {
+      const now = Date.now();
+      const arr = (_sayroRateBuckets[actionKey] || []).filter(ts => now - ts < windowMs);
+      if (arr.length >= maxHits) {
+        _sayroRateBuckets[actionKey] = arr;
+        showToast(state.lang === 'ar'
+          ? '⏳ تمهل قليلاً — أرسلت عدة طلبات متتالية، حاول مجدداً بعد ثوانٍ.'
+          : '⏳ Slow down — please wait a few seconds before trying again.', 'danger', 3500);
+        return false;
+      }
+      arr.push(now);
+      _sayroRateBuckets[actionKey] = arr;
+      return true;
+    }
+
+    function sayroHaptic(ms = 8) {
+      try { if (navigator && typeof navigator.vibrate === 'function') navigator.vibrate(ms); } catch {}
+    }
+
 
     function fallbackHashHex(str) {
       let h1 = 0xdeadbeef ^ str.length, h2 = 0x41c6ce57 ^ str.length;
@@ -5946,49 +6007,62 @@
     // 11. ADVANCED BROWSE, LIBRARY, HISTORY, LISTS & INSTANT SEARCH
     // -----------------------------------------------------------------------
     function renderBrowseView() {
+      const isAr = state.lang === 'ar';
+      const activeCount = (filterState.query.trim() ? 1 : 0)
+        + (filterState.format !== 'all' ? 1 : 0)
+        + (filterState.status !== 'all' ? 1 : 0)
+        + (filterState.hasChapters ? 1 : 0)
+        + filterState.includeGenres.length
+        + filterState.excludeGenres.length;
       document.getElementById('app-content').innerHTML = `
-        <div class="space-y-6">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div><h1 class="text-xl sm:text-2xl font-extrabold text-white">${t('browse')}</h1><p class="text-xs text-zinc-400 mt-1">${t('browseHint')}</p></div>
-            <button type="button" onclick="resetFilters()" class="self-start sm:self-auto px-3.5 py-2 rounded-xl bg-[#12141c] hover:bg-[#181b25] border border-white/10 text-xs font-bold text-zinc-200">${t('resetFilters')}</button>
+        <div class="space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 class="text-xl sm:text-2xl font-extrabold text-white flex items-center gap-2.5"><span class="w-1.5 h-6 rounded-full accent-bg"></span>${t('browse')}</h1>
+              <p class="text-xs text-zinc-400 mt-1">${t('browseHint')}</p>
+            </div>
+            ${activeCount > 0 ? `<button type="button" onclick="resetFilters()" class="px-3.5 py-2 rounded-full bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-xs font-extrabold text-rose-200 active:scale-95 transition">✕ ${t('resetFilters')} (${activeCount})</button>` : ''}
           </div>
-          <div class="surface-panel rounded-2xl p-4 space-y-4">
+          <div class="obsidian-capsule rounded-3xl p-4 space-y-4">
             <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
-              <input id="browse-query" type="text" value="${escapeHTML(filterState.query)}" oninput="onBrowseQuery(this.value)" placeholder="${escapeHTML(t('searchPlaceholder'))}" class="md:col-span-5 bg-[#0a0b0f] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-white/25" />
-              <select onchange="onBrowseFilter('format', this.value)" class="md:col-span-2 bg-[#0a0b0f] border border-white/10 rounded-xl px-3 py-2.5 text-xs font-semibold text-white">
+              <div class="md:col-span-5 relative flex items-center">
+                <input id="browse-query" type="text" value="${escapeHTML(filterState.query)}" oninput="onBrowseQuery(this.value)" placeholder="${escapeHTML(t('searchPlaceholder'))}" class="w-full bg-[#0a0b0f] border border-white/10 rounded-2xl ps-3.5 pe-9 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-white/25" />
+                ${filterState.query ? `<button type="button" onclick="onBrowseQuery('');document.getElementById('browse-query').value='';" aria-label="Clear" class="absolute end-2.5 w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-zinc-300 text-[11px] flex items-center justify-center">✕</button>` : ''}
+              </div>
+              <select onchange="onBrowseFilter('format', this.value)" class="md:col-span-2 bg-[#0a0b0f] border border-white/10 rounded-2xl px-3 py-2.5 text-xs font-bold text-white">
                 <option value="all"${filterState.format === 'all' ? ' selected' : ''}>${t('typeLbl')}: ${t('all')}</option>
                 <option value="manga"${filterState.format === 'manga' ? ' selected' : ''}>Manga / مانجا</option>
                 <option value="manhwa"${filterState.format === 'manhwa' ? ' selected' : ''}>Manhwa / مانهوا</option>
                 <option value="anime"${filterState.format === 'anime' ? ' selected' : ''}>Anime / أنمي</option>
               </select>
-              <select onchange="onBrowseFilter('status', this.value)" class="md:col-span-2 bg-[#0a0b0f] border border-white/10 rounded-xl px-3 py-2.5 text-xs font-semibold text-white">
+              <select onchange="onBrowseFilter('status', this.value)" class="md:col-span-2 bg-[#0a0b0f] border border-white/10 rounded-2xl px-3 py-2.5 text-xs font-bold text-white">
                 <option value="all"${filterState.status === 'all' ? ' selected' : ''}>${t('statusLbl')}: ${t('all')}</option>
-                <option value="ongoing"${filterState.status === 'ongoing' ? ' selected' : ''}>${state.lang === 'ar' ? 'مستمر' : 'Ongoing'}</option>
-                <option value="completed"${filterState.status === 'completed' ? ' selected' : ''}>${state.lang === 'ar' ? 'مكتمل' : 'Completed'}</option>
-                <option value="hiatus"${filterState.status === 'hiatus' ? ' selected' : ''}>${state.lang === 'ar' ? 'متوقف' : 'Hiatus'}</option>
+                <option value="ongoing"${filterState.status === 'ongoing' ? ' selected' : ''}>${isAr ? 'مستمر' : 'Ongoing'}</option>
+                <option value="completed"${filterState.status === 'completed' ? ' selected' : ''}>${isAr ? 'مكتمل' : 'Completed'}</option>
+                <option value="hiatus"${filterState.status === 'hiatus' ? ' selected' : ''}>${isAr ? 'متوقف' : 'Hiatus'}</option>
               </select>
-              <select onchange="onBrowseFilter('sort', this.value)" class="md:col-span-2 bg-[#0a0b0f] border border-white/10 rounded-xl px-3 py-2.5 text-xs font-semibold text-white">
+              <select onchange="onBrowseFilter('sort', this.value)" class="md:col-span-2 bg-[#0a0b0f] border border-white/10 rounded-2xl px-3 py-2.5 text-xs font-bold text-white">
                 <option value="popular"${filterState.sort === 'popular' ? ' selected' : ''}>${t('sortPopular')}</option>
-                <option value="globalPop"${filterState.sort === 'globalPop' ? ' selected' : ''}>${state.lang === 'ar' ? '👥 الأكثر جماهيرية عالمياً' : '👥 Global Members'}</option>
+                <option value="globalPop"${filterState.sort === 'globalPop' ? ' selected' : ''}>${isAr ? '👥 الأكثر جماهيرية عالمياً' : '👥 Global Members'}</option>
                 <option value="sayro"${filterState.sort === 'sayro' ? ' selected' : ''}>${t('sortSayro')}</option>
                 <option value="mal"${filterState.sort === 'mal' ? ' selected' : ''}>${t('sortMal')}</option>
                 <option value="year"${filterState.sort === 'year' ? ' selected' : ''}>${t('sortYear')}</option>
                 <option value="title"${filterState.sort === 'title' ? ' selected' : ''}>${t('sortTitle')}</option>
               </select>
-              <label class="md:col-span-1 flex items-center justify-center gap-1.5 bg-[#0a0b0f] border border-white/10 rounded-xl px-2 py-2 text-[11px] font-semibold text-zinc-300 cursor-pointer">
+              <label class="md:col-span-1 flex items-center justify-center gap-1.5 bg-[#0a0b0f] border ${filterState.hasChapters ? 'accent-border accent-soft-bg text-white' : 'border-white/10 text-zinc-300'} rounded-2xl px-2 py-2 text-[11px] font-bold cursor-pointer transition">
                 <input type="checkbox" ${filterState.hasChapters ? 'checked' : ''} onchange="onBrowseFilter('hasChapters', this.checked)" class="accent-rose-600" />
                 <span class="truncate">${t('chapters')}</span>
               </label>
             </div>
-            <div class="flex flex-wrap gap-1.5 pt-2 border-t border-white/[0.06]">
+            <div class="flex flex-wrap gap-1.5 pt-2.5 border-t border-white/[0.06]">
               ${GENRES.map(g => {
-                const cls = filterState.includeGenres.includes(g.key) ? 'include' : (filterState.excludeGenres.includes(g.key) ? 'exclude' : 'bg-[#0a0b0f] text-zinc-300 border-white/10 hover:bg-[#181b25]');
+                const cls = filterState.includeGenres.includes(g.key) ? 'include shadow' : (filterState.excludeGenres.includes(g.key) ? 'exclude' : 'bg-[#0a0b0f] text-zinc-300 border-white/10 hover:bg-[#181b25] hover:text-white');
                 const sym = filterState.includeGenres.includes(g.key) ? '✓ ' : (filterState.excludeGenres.includes(g.key) ? '✕ ' : '');
-                return `<button type="button" onclick="cycleGenre('${g.key}')" class="genre-pill px-3 py-1 rounded-lg border text-xs font-semibold ${cls}">${sym}${escapeHTML(g[state.lang])}</button>`;
+                return `<button type="button" onclick="sayroHaptic(6);cycleGenre('${g.key}')" class="genre-pill px-3 py-1.5 rounded-full border text-[11px] font-bold active:scale-95 ${cls}">${sym}${escapeHTML(g[state.lang])}</button>`;
               }).join('')}
             </div>
           </div>
-          <div id="browse-results-meta" class="text-xs text-zinc-400 font-semibold"></div>
+          <div id="browse-results-meta" class="text-xs text-zinc-400 font-bold px-1"></div>
           <div id="browse-results-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-4"></div>
         </div>`;
       renderBrowseResults();
@@ -6073,13 +6147,22 @@
       const all = getAllManga();
       const offList = Object.values(state.offlineChapters || {}).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
       const offCount = offList.length;
+      const libMap = state.library || {};
+      const libIdsAll = Object.keys(libMap).filter(id => all.some(m => m.id === id));
+      const cntBySt = (st) => libIdsAll.filter(id => libMap[id] && libMap[id].status === st).length;
       const map = {
-        all: t('all'), reading: t('reading'), plan: t('plan'), completed: t('completed'), favorite: t('favorite'),
+        all: `${t('all')} (${libIdsAll.length})`,
+        reading: `${t('reading')} (${cntBySt('reading')})`,
+        plan: `${t('plan')} (${cntBySt('plan')})`,
+        completed: `${t('completed')} (${cntBySt('completed')})`,
+        favorite: `${t('favorite')} (${cntBySt('favorite')})`,
         offline: `${isAr ? '⬇️ أوفلاين' : '⬇️ Offline'} (${offCount})`
       };
-      const entries = Object.keys(state.library || {})
-        .filter(id => libraryFilter === 'all' || state.library[id].status === libraryFilter)
-        .map(id => all.find(m => m.id === id)).filter(Boolean);
+      const libQ = (librarySearchQuery || '').trim();
+      const entries = libIdsAll
+        .filter(id => libraryFilter === 'all' || libMap[id].status === libraryFilter)
+        .map(id => all.find(m => m.id === id)).filter(Boolean)
+        .filter(m => !libQ || smartMatches(m, libQ));
 
       let contentHTML = '';
       if (libraryFilter === 'offline') {
@@ -6126,13 +6209,25 @@
       }
 
       document.getElementById('app-content').innerHTML = `
-        <div class="space-y-6">
+        <div class="space-y-5">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h1 class="text-xl sm:text-2xl font-extrabold text-white">${t('myLibrary')}</h1>
-            <div class="flex flex-wrap gap-1.5">${Object.keys(map).map(k => `<button type="button" onclick="setLibraryFilter('${k}')" class="px-3 py-1.5 rounded-lg text-xs font-bold border ${libraryFilter === k ? 'accent-bg border-transparent text-white' : 'bg-[#12141c] border-white/10 text-zinc-300'}">${map[k]}</button>`).join('')}</div>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-white flex items-center gap-2.5"><span class="w-1.5 h-6 rounded-full accent-bg"></span>${t('myLibrary')}</h1>
+            <div class="flex flex-wrap gap-1.5">${Object.keys(map).map(k => `<button type="button" onclick="sayroHaptic(6);setLibraryFilter('${k}')" class="px-3 py-1.5 rounded-full text-[11px] font-extrabold border transition active:scale-95 ${libraryFilter === k ? 'accent-bg border-transparent text-white shadow' : 'bg-[#12141c] border-white/10 text-zinc-300 hover:text-white'}">${map[k]}</button>`).join('')}</div>
           </div>
+          ${libraryFilter !== 'offline' && libIdsAll.length > 4 ? `
+            <div class="relative flex items-center">
+              <input id="lib-search-inp" type="text" value="${escapeHTML(librarySearchQuery)}" oninput="setLibrarySearchQuery(this.value)" placeholder="${escapeHTML(isAr ? 'ابحث داخل مكتبتك...' : 'Search inside your library...')}" class="w-full bg-[#12141c] border border-white/10 focus:border-white/25 rounded-2xl ps-4 pe-9 py-2.5 text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none" />
+              ${librarySearchQuery ? `<button type="button" onclick="setLibrarySearchQuery('')" aria-label="Clear" class="absolute end-2.5 w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-zinc-300 text-[11px] flex items-center justify-center">✕</button>` : ''}
+            </div>` : ''}
           ${contentHTML}
         </div>`;
+    }
+    let librarySearchQuery = '';
+    function setLibrarySearchQuery(v) {
+      librarySearchQuery = v || '';
+      renderLibraryView();
+      const inp = document.getElementById('lib-search-inp');
+      if (inp) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch {} }
     }
     function setLibraryFilter(f) { libraryFilter = f; renderLibraryView(); }
 
@@ -6773,10 +6868,12 @@
     async function postScopedComment(scope, targetId, inputId, spoilerId) {
       const inp = document.getElementById(inputId);
       const sp = document.getElementById(spoilerId);
-      const text = (inp ? inp.value.trim() : '').slice(0, 1000);
+      const text = stripControlChars(inp ? inp.value : '', 1000);
       if (!text) return;
       if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لنشر تعليقاتك مع المجتمع.', 'Sign in with a verified account to post comments.')) return;
       if (Date.now() - lastCommentPostedAt < 400) return;
+      if (!sayroCheckRateLimit('comment', 5, 15000)) return;
+      sayroHaptic(10);
       lastCommentPostedAt = Date.now();
       const u = getActiveUser();
       const prof = state.userProfile || {};
@@ -7376,24 +7473,49 @@
     function likeWorkComment(mangaId, cid) { toggleCommentLike('work', mangaId, cid, null); }
     function deleteWorkComment(mangaId, cid) { deleteScopedComment('work', mangaId, cid, null); }
 
+    function getRatingVerdictLabel(score) {
+      const s = Number(score || 0);
+      if (!s) return '';
+      const isAr = state.lang === 'ar';
+      if (s === 10) return isAr ? 'أسطوري 🏆' : 'Masterpiece 🏆';
+      if (s === 9) return isAr ? 'تحفة فنية ✨' : 'Exceptional ✨';
+      if (s === 8) return isAr ? 'ممتاز 🔥' : 'Great 🔥';
+      if (s === 7) return isAr ? 'جيد جداً 👍' : 'Very Good 👍';
+      if (s >= 5) return isAr ? 'مقبول' : 'Decent';
+      return isAr ? 'دون التوقع' : 'Below Avg';
+    }
+
+    function jumpToBrowseGenre(genreKey) {
+      if (!genreKey) return;
+      sayroHaptic(8);
+      closeDetailModal();
+      Object.assign(filterState, {
+        query: '', format: 'all', status: 'all', hasChapters: false,
+        sort: 'popular', includeGenres: [genreKey], excludeGenres: []
+      });
+      switchView('browse');
+      showToast(state.lang === 'ar' ? `✨ عرض أعمال تصنيف: ${genreLabel(genreKey)}` : `✨ Browsing genre: ${genreLabel(genreKey)}`);
+    }
+
     function updateDetailRatingBox(mangaId) {
       const box = document.getElementById('detail-rating-box');
       if (!box) return;
       const rObj = state.sayroRatings[mangaId] || { sum: 0, count: 0, userScore: null };
       const sayroAvg = rObj.count ? (rObj.sum / rObj.count).toFixed(1) : '—';
+      const verdict = getRatingVerdictLabel(rObj.userScore);
       box.innerHTML = `
-        <div class="flex items-center gap-3">
-          <div class="px-3 py-1.5 rounded-xl accent-soft-bg border border-white/10 text-center">
-            <div class="text-lg font-extrabold accent-text font-latin leading-none">${sayroAvg}</div>
-            <div class="text-[10px] text-zinc-400 mt-0.5">${rObj.count} ${t('voters')}</div>
+        <div class="flex items-center gap-3.5">
+          <div class="min-w-[60px] px-3 py-2 rounded-2xl accent-soft-bg border accent-border/35 text-center shadow-inner">
+            <div class="text-xl font-black accent-text font-latin leading-none">${sayroAvg}</div>
+            <div class="text-[9.5px] font-bold text-zinc-400 mt-1">${rObj.count} ${t('voters')}</div>
           </div>
           <div>
-            <h3 class="text-xs sm:text-sm font-extrabold text-white">${t('sayroRating')}</h3>
-            <p class="text-[11px] text-zinc-400">${rObj.userScore ? `${t('yourScore')} ${rObj.userScore}/10` : t('rateWork')}</p>
+            <h3 class="text-xs sm:text-sm font-extrabold text-white flex items-center gap-1.5"><span>★</span><span>${t('sayroRating')}</span></h3>
+            <p class="text-[11px] font-semibold mt-0.5 ${rObj.userScore ? 'text-amber-300' : 'text-zinc-400'}">${rObj.userScore ? `${t('yourScore')} ${rObj.userScore}/10 • ${verdict}` : t('rateWork')}</p>
           </div>
         </div>
-        <div class="flex flex-wrap gap-1">
-          ${[1,2,3,4,5,6,7,8,9,10].map(n => `<button type="button" data-work-id="${escapeHTML(mangaId)}" data-score="${n}" onclick="rateWorkSayro(this.dataset.workId, Number(this.dataset.score))" class="w-8 h-8 rounded-lg text-xs font-bold font-latin border transition ${rObj.userScore === n ? 'accent-bg border-transparent text-white' : 'bg-[#12141c] border-white/10 text-zinc-300 hover:border-white/30'}">${n}</button>`).join('')}
+        <div class="flex flex-wrap gap-1.5">
+          ${[1,2,3,4,5,6,7,8,9,10].map(n => `<button type="button" data-work-id="${escapeHTML(mangaId)}" data-score="${n}" onclick="sayroHaptic(8);rateWorkSayro(this.dataset.workId, Number(this.dataset.score))" class="score-chip w-8 h-8 rounded-xl text-xs font-extrabold font-latin border ${rObj.userScore === n ? 'accent-bg border-transparent text-white shadow-lg scale-105' : 'bg-[#12141c] border-white/10 text-zinc-300'}">${n}</button>`).join('')}
         </div>`;
     }
 
@@ -7433,32 +7555,94 @@
       if (!box) return;
       const work = getAllManga().find(x => x.id === mangaId);
       if (work && work.format === 'anime') {
+        const isAr = state.lang === 'ar';
         const eps = getEffectiveAnimeEpisodes(work);
         const hasAniSrcEps = eps.some(ep => (ep.servers || []).some(s => s && s.isAniSrc));
+        const aHist = (state.animeHistory || []).find(h => h.animeId === mangaId);
+        const resumeEp = aHist ? eps.find(e => e.id === aHist.episodeId || Number(e.number) === Number(aHist.episodeNumber)) : null;
+        const startEp = resumeEp || eps[0] || null;
+        const resumePct = (aHist && aHist.duration) ? Math.min(100, Math.round(((aHist.currentTime || 0) / aHist.duration) * 100)) : 0;
+        const arrowGo = document.documentElement.dir === 'rtl' ? 'M15 19l-7-7 7-7' : 'M9 5l7 7-7 7';
+
+        let filteredEps = eps.slice();
+        if (detailChSortDesc) filteredEps.reverse();
+        const qEp = normalizeArabic((detailChSearchQuery || '').trim());
+        if (qEp) {
+          filteredEps = filteredEps.filter(e => normalizeArabic(`${e.number} ${e.title || ''}`).includes(qEp));
+        }
+        const visibleEps = filteredEps.slice(0, detailChRenderLimit);
+        const remEps = filteredEps.length - visibleEps.length;
+
         box.innerHTML = `
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
-            <div class="flex flex-wrap items-center gap-2">
-              <h3 class="text-sm sm:text-base font-extrabold text-white">🎬 ${t('episodes')} (${eps.length})</h3>
-              ${hasAniSrcEps ? `<span class="px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-400/30 text-violet-300 text-[10px] font-extrabold font-latin">⚡ AniSrc Ready</span>` : ''}
-            </div>
-            ${(ownerUnlocked || isCloudOwner()) ? `<button type="button" data-arg="${escapeHTML(mangaId)}" onclick="closeDetailModal();openOwnerAnimeEpisodes(this.dataset.arg);" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 text-amber-300 text-xs font-extrabold">👑 + ${state.lang === 'ar' ? 'إضافة حلقة' : 'Add Episode'}</button>` : ''}
-          </div>
-          ${eps.length ? `
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto pe-1">
-              ${eps.map(ep => {
-                const srvCount = (ep.servers || []).length;
-                const qBadges = Array.from(new Set((ep.servers || []).flatMap(s => (s.qualities || []).map(q => q.label)))).slice(0, 2);
-                const subTag = ep.subUrl ? ' • AR SUB' : '';
-                return `
-                  <button type="button" data-a="${escapeHTML(mangaId)}" data-b="${escapeHTML(ep.id)}" onclick="openAnimePlayer(this.dataset.a, this.dataset.b)" class="p-3 rounded-xl bg-[#181b25] hover:bg-[#202432] border border-white/[0.08] hover:border-white/20 text-start flex items-center justify-between gap-2 active:scale-[0.98]">
+          <div class="space-y-3.5">
+            ${startEp ? `
+              <button type="button" data-a="${escapeHTML(mangaId)}" data-b="${escapeHTML(startEp.id)}" onclick="sayroHaptic(10);openAnimePlayer(this.dataset.a, this.dataset.b)" class="w-full p-3.5 rounded-2xl accent-bg text-white flex flex-col gap-2 shadow-lg active:scale-[0.99] transition group text-start">
+                <div class="w-full flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <span class="w-10 h-10 rounded-xl bg-black/20 flex items-center justify-center text-base shrink-0">▶</span>
                     <div class="min-w-0">
-                      <span class="text-xs font-extrabold text-white block truncate">▶ ${t('episode')} ${escapeHTML(ep.number)}${ep.title ? ' — ' + escapeHTML(ep.title) : ''}</span>
-                      <span class="text-[10px] text-zinc-400 font-latin">${ep.isAniSrcVirtual ? '⚡ AniSrc' : `${srvCount} ${t('serversLbl')}`}${qBadges.length ? ' • ' + escapeHTML(qBadges.join('/')) : ''}${subTag}</span>
+                      <span class="text-[10.5px] font-bold text-white/80 block">${resumeEp ? (isAr ? 'أكمل المشاهدة من حيث توقفت' : 'Continue Watching') : (isAr ? 'ابدأ المشاهدة الآن' : 'Start Watching Now')}</span>
+                      <span class="text-sm font-black block truncate">${t('episode')} ${escapeHTML(startEp.number)}${startEp.title ? ` — ${escapeHTML(startEp.title)}` : ''}${resumeEp && resumePct > 0 ? ` (${resumePct}%)` : ''}</span>
                     </div>
-                    <span class="px-2 py-0.5 rounded-md accent-soft-bg accent-text text-[10px] font-bold shrink-0">${t('watch')}</span>
-                  </button>`;
-              }).join('')}
-            </div>` : `<div class="p-6 rounded-xl bg-[#0a0b0f] border border-white/[0.06] text-center text-xs text-zinc-400">${t('noEpisodesYet')}</div>`}
+                  </div>
+                  <span class="w-9 h-9 rounded-full bg-black/20 flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${arrowGo}"/></svg>
+                  </span>
+                </div>
+                ${resumeEp && resumePct > 0 ? `<div class="w-full h-1.5 rounded-full bg-black/25 overflow-hidden"><div class="h-full bg-white/90 rounded-full" style="width:${resumePct}%"></div></div>` : ''}
+              </button>` : ''}
+
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-sm sm:text-base font-extrabold text-white">🎬 ${t('episodes')} <span class="text-zinc-400 font-latin">(${eps.length})</span></h3>
+                ${hasAniSrcEps ? `<span class="px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-400/30 text-violet-300 text-[10px] font-extrabold font-latin">⚡ Multi-Server</span>` : ''}
+              </div>
+              <div class="flex items-center gap-1.5">
+                ${eps.length > 1 ? `
+                  <button type="button" onclick="toggleDetailChSort()" class="px-2.5 py-1.5 rounded-xl bg-[#0a0b0f] hover:bg-white/[0.08] border border-white/10 text-[11px] font-bold text-zinc-200 active:scale-95">${detailChSortDesc ? (isAr ? '↓ الأحدث' : '↓ Newest') : (isAr ? '↑ البداية' : '↑ First')}</button>
+                  <button type="button" onclick="toggleDetailChLayout()" class="px-2.5 py-1.5 rounded-xl bg-[#0a0b0f] hover:bg-white/[0.08] border border-white/10 text-[11px] font-bold text-zinc-200 active:scale-95">${detailChLayout === 'list' ? '☰' : '⊞'}</button>
+                ` : ''}
+                ${(ownerUnlocked || isCloudOwner()) ? `<button type="button" data-arg="${escapeHTML(mangaId)}" onclick="closeDetailModal();openOwnerAnimeEpisodes(this.dataset.arg);" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 text-amber-300 text-[11px] font-extrabold">👑 + ${isAr ? 'حلقة' : 'Add Ep'}</button>` : ''}
+              </div>
+            </div>
+
+            ${eps.length > 8 ? `
+              <input type="text" value="${escapeHTML(detailChSearchQuery)}" oninput="setDetailChSearch(this.value)" placeholder="${escapeHTML(isAr ? 'ابحث برقم أو اسم الحلقة...' : 'Search episode number or title...')}" class="w-full bg-[#0a0b0f] border border-white/10 focus:border-white/25 rounded-xl px-3.5 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none" />
+            ` : ''}
+
+            ${visibleEps.length ? (detailChLayout === 'list' ? `
+              <div class="space-y-1.5 max-h-[380px] overflow-y-auto pe-1">
+                ${visibleEps.map(ep => {
+                  const srvCount = (ep.servers || []).length;
+                  const isLast = Boolean(resumeEp && resumeEp.id === ep.id);
+                  const subTag = ep.subUrl ? ' • AR SUB' : '';
+                  return `
+                    <button type="button" data-a="${escapeHTML(mangaId)}" data-b="${escapeHTML(ep.id)}" onclick="openAnimePlayer(this.dataset.a, this.dataset.b)" class="w-full p-2 rounded-2xl border text-start flex items-center gap-3 active:scale-[0.99] transition ${isLast ? 'bg-white/[0.07] accent-border' : 'bg-[#0e1017] hover:bg-[#161925] border-white/[0.07] hover:border-white/15'}">
+                      <span class="min-w-[42px] h-10 px-2 rounded-xl flex items-center justify-center text-xs font-black font-latin shrink-0 ${isLast ? 'accent-bg text-white shadow' : 'bg-white/[0.06] text-zinc-100'}">${escapeHTML(ep.number)}</span>
+                      <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5">
+                          <span class="text-xs sm:text-[13px] font-extrabold text-white truncate">${ep.title ? escapeHTML(ep.title) : `${t('episode')} ${escapeHTML(ep.number)}`}</span>
+                          ${isLast ? `<span class="px-1.5 py-0.5 rounded-full accent-soft-bg accent-text text-[9px] font-extrabold shrink-0">${isAr ? 'آخر مشاهدة' : 'Last Watched'}</span>` : ''}
+                        </div>
+                        <p class="text-[10.5px] text-zinc-400 mt-0.5 font-latin">${ep.title ? `${t('episode')} ${escapeHTML(ep.number)} • ` : ''}${srvCount} ${t('serversLbl')}${subTag}</p>
+                      </div>
+                      <span class="px-2.5 py-1 rounded-xl accent-soft-bg accent-text text-[10px] font-extrabold shrink-0">▶ ${t('watch')}</span>
+                    </button>`;
+                }).join('')}
+              </div>` : `
+              <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2 max-h-[360px] overflow-y-auto pe-1">
+                ${visibleEps.map(ep => {
+                  const isLast = Boolean(resumeEp && resumeEp.id === ep.id);
+                  return `
+                    <button type="button" data-a="${escapeHTML(mangaId)}" data-b="${escapeHTML(ep.id)}" onclick="openAnimePlayer(this.dataset.a, this.dataset.b)" class="p-2.5 rounded-xl border text-center transition active:scale-95 ${isLast ? 'accent-bg border-transparent text-white shadow' : 'bg-[#0e1017] hover:bg-[#181b25] border-white/[0.08] text-zinc-100'}">
+                      <span class="text-xs font-black font-latin block">${escapeHTML(ep.number)}</span>
+                      ${ep.title ? `<span class="text-[9.5px] text-zinc-400 block truncate mt-0.5">${escapeHTML(ep.title)}</span>` : ''}
+                    </button>`;
+                }).join('')}
+              </div>`) : `<div class="p-6 rounded-2xl bg-[#0a0b0f] border border-white/[0.06] text-center text-xs text-zinc-400">${qEp ? t('noResults') : t('noEpisodesYet')}</div>`}
+
+            ${remEps > 0 ? `<button type="button" onclick="loadMoreDetailChapters()" class="w-full py-2.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-extrabold text-zinc-200 active:scale-[0.99] transition">${isAr ? `عرض المزيد (+${Math.min(40, remEps)} من أصل ${remEps} حلقة متبقّية)` : `Show More (+${Math.min(40, remEps)} of ${remEps} left)`}</button>` : ''}
+          </div>
           ${renderSeasonNavCards(work)}`;
         return;
       }
@@ -7662,63 +7846,73 @@
       const similar = getSimilarWorks(m, 8);
       const backdropUrl = sanitizeURL(m.bannerUrl || m.coverUrl);
 
+      const backArrowPath = document.documentElement.dir === 'rtl' ? 'M9 5l7 7-7 7' : 'M15 19l-7-7 7-7';
+      const commentCnt = getCommentBucket('work', m.id).length;
       document.getElementById('detail-modal-body').innerHTML = `
-        <div class="relative p-5 sm:p-8 overflow-hidden">
-          ${backdropUrl ? `<img src="${escapeHTML(backdropUrl)}" alt="" class="absolute inset-0 w-full h-full object-cover opacity-15 blur-sm pointer-events-none" />` : ''}
-          <div class="absolute inset-0 bg-gradient-to-t from-[#12141c] via-[#12141c]/85 to-[#12141c]/55 pointer-events-none"></div>
+        <div class="relative p-4 sm:p-8 overflow-hidden">
+          ${backdropUrl ? `<img src="${escapeHTML(backdropUrl)}" alt="" class="absolute inset-0 w-full h-full object-cover opacity-22 scale-105 blur-[14px] brightness-50 pointer-events-none" />` : ''}
+          <div class="absolute inset-0 bg-gradient-to-t from-[#12141c] via-[#12141c]/82 to-[#0a0b0f]/60 pointer-events-none"></div>
           <div class="relative z-10">
-            <div class="flex items-center justify-between mb-5">
-              <button type="button" onclick="toggleDetailDescLang()" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0a0b0f]/80 hover:bg-[#181b25] border border-white/10 text-xs font-bold text-white">
-                <span class="w-2 h-2 rounded-full accent-bg"></span><span>${dLang === 'ar' ? t('toggleDescEn') : t('toggleDescAr')}</span>
-              </button>
-              <div class="flex items-center gap-2">
-                <button type="button" data-arg="${escapeHTML(m.id)}" onclick="openFullCommentsPage(this.dataset.arg)" class="px-3.5 py-1.5 rounded-xl accent-soft-bg hover:bg-white/15 border accent-border/40 text-white text-xs font-extrabold flex items-center gap-1.5 active:scale-95">
-                  <svg class="w-3.5 h-3.5 accent-text" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
-                  <span>${t('workComments')}</span>
-                  <span id="detail-top-comments-count" class="px-1.5 py-0.5 rounded-full accent-bg text-[10px] font-latin text-white">${getCommentBucket('work', m.id).length}</span>
+            <!-- Floating Obsidian Editorial Action Bar -->
+            <div class="obsidian-capsule rounded-full px-2 py-1.5 flex items-center justify-between gap-2 mb-6">
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="closeDetailModal()" aria-label="${state.lang === 'ar' ? 'رجوع' : 'Back'}" class="rdr-icon-btn">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="${backArrowPath}"/></svg>
                 </button>
-                ${ownerUnlocked ? `<button type="button" data-arg="${escapeHTML(m.id)}" onclick="ownerQuickEditWork(this.dataset.arg)" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 text-amber-300 text-xs font-extrabold">👑 ${t('editWork')}</button>` : ''}
-                <button type="button" onclick="closeDetailModal()" aria-label="${state.lang === 'ar' ? 'إغلاق' : 'Close'}" class="w-8 h-8 rounded-lg bg-[#0a0b0f]/80 hover:bg-[#181b25] border border-white/10 text-white flex items-center justify-center text-xs">✕</button>
+                <button type="button" onclick="toggleDetailDescLang()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.13] border border-white/10 text-[11px] font-extrabold text-zinc-100 active:scale-95 transition">
+                  <span class="w-2 h-2 rounded-full accent-bg"></span><span>${dLang === 'ar' ? 'EN' : 'عربي'}</span>
+                </button>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-arg="${escapeHTML(m.id)}" onclick="openFullCommentsPage(this.dataset.arg)" class="px-3 py-1.5 rounded-full accent-soft-bg hover:bg-white/15 border accent-border/40 text-white text-[11px] font-extrabold flex items-center gap-1.5 active:scale-95 transition">
+                  <svg class="w-3.5 h-3.5 accent-text" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+                  <span class="hidden sm:inline">${t('workComments')}</span>
+                  <span id="detail-top-comments-count" class="px-1.5 py-0.5 rounded-full accent-bg text-[10px] font-latin text-white">${commentCnt}</span>
+                </button>
+                <button type="button" data-arg="${escapeHTML(m.id)}" onclick="openQuickShareToChat(this.dataset.arg)" aria-label="${state.lang === 'ar' ? 'مشاركة في الشات' : 'Share in Chat'}" title="${state.lang === 'ar' ? 'مشاركة في الشات' : 'Share in Chat'}" class="rdr-icon-btn">
+                  <svg class="w-4 h-4 accent-text" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+                </button>
+                <button type="button" data-arg="${escapeHTML(m.id)}" onclick="shareWorkDirectLink(this.dataset.arg)" aria-label="${state.lang === 'ar' ? 'نسخ الرابط' : 'Copy link'}" title="${state.lang === 'ar' ? 'نسخ الرابط' : 'Copy link'}" class="rdr-icon-btn">
+                  <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+                </button>
+                ${ownerUnlocked ? `<button type="button" data-arg="${escapeHTML(m.id)}" onclick="ownerQuickEditWork(this.dataset.arg)" class="px-2.5 py-1.5 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-[11px] font-extrabold active:scale-95">👑 ${t('editWork')}</button>` : ''}
               </div>
             </div>
+
             <div class="flex flex-col md:flex-row gap-6">
-              <div class="w-36 sm:w-44 aspect-[5/7] mx-auto md:mx-0 shrink-0 rounded-xl overflow-hidden border border-white/15 shadow-2xl">${renderCoverMedia(m)}</div>
+              <div class="w-36 sm:w-44 aspect-[5/7] mx-auto md:mx-0 shrink-0 rounded-2xl overflow-hidden border border-white/15 shadow-[0_24px_60px_rgba(0,0,0,0.72)] ring-1 ring-white/10">${renderCoverMedia(m)}</div>
               <div class="flex-1 space-y-3.5 text-start" dir="${dLang === 'ar' ? 'rtl' : 'ltr'}">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="px-2.5 py-0.5 rounded-md ${isAnime ? 'bg-violet-500/25 text-violet-200' : 'bg-white/[0.08] text-zinc-200'} text-[11px] font-semibold">${isAnime ? (dLang === 'ar' ? 'أنمي' : 'Anime') : (m.format === 'manhwa' ? 'Manhwa' : 'Manga')}</span>
-                  ${m.seasonLabel ? `<span class="px-2.5 py-0.5 rounded-md bg-white/[0.08] text-[11px] font-semibold text-zinc-200">${escapeHTML(loc(m.seasonLabel, dLang))}</span>` : ''}
-                  <span class="px-2.5 py-0.5 rounded-md bg-white/[0.08] text-[11px] font-semibold ${statusColorClass(m.status)}">${escapeHTML(statusLabel(m.status, dLang))}</span>
-                  <span class="px-2.5 py-0.5 rounded-md bg-white/[0.06] text-[11px] font-bold text-zinc-300 font-latin">${t('malRef')}: ★ ${m.malScore}</span>
-                  ${m.globalPop ? `<span class="px-2.5 py-0.5 rounded-md bg-white/[0.06] text-[11px] font-bold text-sky-300 font-latin">👥 ${escapeHTML(formatCompactCount(m.globalPop))} ${dLang === 'ar' ? 'متابع عالمياً' : 'members'}</span>` : ''}
-                  ${isAnime && getAnimeArabicSubState(m) === 'verified' ? `<span class="px-2.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/35 text-[11px] font-extrabold text-emerald-200">🇸🇦 ${dLang === 'ar' ? 'ترجمة عربية متوفرة ✓' : 'Arabic Sub ✓'}</span>` : ''}
-                  ${isAnime && (ownerUnlocked || isCloudOwner()) ? `<button type="button" data-arg="${escapeHTML(m.id)}" onclick="ownerCycleArabicSubFlag(this.dataset.arg)" class="px-2.5 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-[10.5px] font-extrabold text-amber-200 active:scale-95">👑 ${getAnimeArabicSubState(m) === 'verified' ? (dLang === 'ar' ? 'تغيير وسم العربي' : 'Edit AR Tag') : (dLang === 'ar' ? '+ وسم ترجمة عربية' : '+ Tag AR Sub')}</button>` : ''}
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2.5 py-0.5 rounded-full ${isAnime ? 'bg-violet-500/20 border border-violet-400/35 text-violet-200' : 'bg-white/[0.08] border border-white/10 text-zinc-200'} text-[11px] font-extrabold">${isAnime ? (dLang === 'ar' ? 'أنمي' : 'Anime') : (m.format === 'manhwa' ? 'Manhwa' : 'Manga')}</span>
+                  ${m.seasonLabel ? `<span class="px-2.5 py-0.5 rounded-full bg-white/[0.08] border border-white/10 text-[11px] font-bold text-zinc-200">${escapeHTML(loc(m.seasonLabel, dLang))}</span>` : ''}
+                  <span class="px-2.5 py-0.5 rounded-full bg-white/[0.08] border border-white/10 text-[11px] font-bold ${statusColorClass(m.status)}">${escapeHTML(statusLabel(m.status, dLang))}</span>
+                  <span class="px-2.5 py-0.5 rounded-full bg-amber-500/12 border border-amber-400/25 text-[11px] font-extrabold text-amber-300 font-latin">★ ${m.malScore} MAL</span>
+                  ${m.globalPop ? `<span class="px-2.5 py-0.5 rounded-full bg-sky-500/12 border border-sky-400/25 text-[11px] font-bold text-sky-300 font-latin">👥 ${escapeHTML(formatCompactCount(m.globalPop))}</span>` : ''}
+                  ${isAnime && getAnimeArabicSubState(m) === 'verified' ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-[11px] font-extrabold text-emerald-200">🇸🇦 ${dLang === 'ar' ? 'ترجمة عربية ✓' : 'Arabic Sub ✓'}</span>` : ''}
+                  ${isAnime && (ownerUnlocked || isCloudOwner()) ? `<button type="button" data-arg="${escapeHTML(m.id)}" onclick="ownerCycleArabicSubFlag(this.dataset.arg)" class="px-2.5 py-0.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-[10.5px] font-extrabold text-amber-200 active:scale-95">👑 ${getAnimeArabicSubState(m) === 'verified' ? (dLang === 'ar' ? 'تغيير وسم العربي' : 'Edit AR Tag') : (dLang === 'ar' ? '+ وسم عربي' : '+ Tag AR')}</button>` : ''}
                 </div>
                 <div>
-                  <h2 class="font-display text-3xl sm:text-4xl text-white">${escapeHTML(loc(m.title, dLang))}</h2>
-                  <div class="flex flex-wrap items-center gap-2 mt-1">
-                    <button type="button" data-author-en="${escapeHTML(loc(m.author, 'en'))}" data-author-ar="${escapeHTML(loc(m.author, 'ar'))}" onclick="openCreatorWorks(this.dataset.authorEn, this.dataset.authorAr)" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.07] hover:bg-white/[0.15] border border-white/10 text-xs font-bold text-zinc-200 hover:text-white active:scale-95 transition">
+                  <h2 class="font-display text-3xl sm:text-4xl text-white leading-tight">${escapeHTML(loc(m.title, dLang))}</h2>
+                  <div class="flex flex-wrap items-center gap-2 mt-1.5">
+                    <button type="button" data-author-en="${escapeHTML(loc(m.author, 'en'))}" data-author-ar="${escapeHTML(loc(m.author, 'ar'))}" onclick="openCreatorWorks(this.dataset.authorEn, this.dataset.authorAr)" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.07] hover:bg-white/[0.15] border border-white/10 text-xs font-bold text-zinc-200 hover:text-white active:scale-95 transition">
                       <span>${isAnime ? '🏢' : '✍️'}</span>
                       <span>${escapeHTML(loc(m.author, dLang))}</span>
                       <span class="text-[10px] accent-text">↗</span>
                     </button>
-                    <span class="text-xs text-zinc-400 font-latin">${m.year}</span>
+                    <span class="px-2.5 py-1 rounded-full bg-white/[0.05] text-xs font-bold text-zinc-400 font-latin">${m.year}</span>
                   </div>
                 </div>
-                <p class="text-xs sm:text-sm text-zinc-200 leading-relaxed">${escapeHTML(loc(m.synopsis, dLang))}</p>
-                <div class="flex flex-wrap gap-1.5">${(m.genres || []).map(g => `<span class="text-[11px] px-2.5 py-1 rounded-md bg-[#0a0b0f]/80 border border-white/[0.08] text-zinc-300">${escapeHTML(genreLabel(g))}</span>`).join('')}</div>
-                <div class="flex flex-wrap items-center gap-2 pt-1" dir="${state.lang === 'ar' ? 'rtl' : 'ltr'}">
-                  ${isAnime && animeEps.length ? `<button type="button" data-a="${escapeHTML(m.id)}" data-b="${escapeHTML(animeEps[0].id)}" onclick="openAnimePlayer(this.dataset.a, this.dataset.b)" class="px-5 py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold active:scale-95">▶ ${t('watch')} (${t('episode')} ${animeEps[0].number})</button>` : ''}
-                  ${!isAnime && allCh.length ? `<button type="button" data-a="${escapeHTML(m.id)}" data-b="${escapeHTML(allCh[0].id)}" onclick="openRealChapter(this.dataset.a, this.dataset.b)" class="px-5 py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold active:scale-95">${t('read')} (${t('chapter')} ${allCh[0].number})</button>` : ''}
-                  <select data-work-id="${escapeHTML(m.id)}" onchange="setLibraryStatus(this.dataset.workId, this.value, this)" class="bg-[#0a0b0f] border border-white/15 rounded-xl px-3 py-2.5 text-xs font-bold text-white">
-                    <option value=""${!libEntry ? ' selected' : ''}>${t('addLibrary')}</option>
-                    <option value="reading"${libEntry?.status === 'reading' ? ' selected' : ''}>${t('reading')}</option>
-                    <option value="plan"${libEntry?.status === 'plan' ? ' selected' : ''}>${t('plan')}</option>
-                    <option value="completed"${libEntry?.status === 'completed' ? ' selected' : ''}>${t('completed')}</option>
-                    <option value="favorite"${libEntry?.status === 'favorite' ? ' selected' : ''}>${t('favorite')}</option>
+                <p class="text-xs sm:text-sm text-zinc-200/95 leading-relaxed">${escapeHTML(loc(m.synopsis, dLang))}</p>
+                <div class="flex flex-wrap gap-1.5">${(m.genres || []).map(g => `<button type="button" data-genre="${escapeHTML(g)}" onclick="jumpToBrowseGenre(this.dataset.genre)" title="${state.lang === 'ar' ? 'استكشاف أعمال هذا التصنيف' : 'Browse this genre'}" class="genre-chip-btn text-[11px] font-bold px-3 py-1 rounded-full bg-[#0a0b0f]/85 border border-white/[0.1] text-zinc-300">${escapeHTML(genreLabel(g))}</button>`).join('')}</div>
+                <div class="flex flex-wrap items-center gap-2 pt-1.5" dir="${state.lang === 'ar' ? 'rtl' : 'ltr'}">
+                  <select data-work-id="${escapeHTML(m.id)}" onchange="setLibraryStatus(this.dataset.workId, this.value, this)" class="bg-[#0a0b0f] hover:bg-[#151822] border ${libEntry ? 'accent-border' : 'border-white/15'} rounded-2xl px-3.5 py-2.5 text-xs font-extrabold text-white transition cursor-pointer">
+                    <option value=""${!libEntry ? ' selected' : ''}>+ ${t('addLibrary')}</option>
+                    <option value="reading"${libEntry?.status === 'reading' ? ' selected' : ''}>📖 ${t('reading')}</option>
+                    <option value="plan"${libEntry?.status === 'plan' ? ' selected' : ''}>📌 ${t('plan')}</option>
+                    <option value="completed"${libEntry?.status === 'completed' ? ' selected' : ''}>✓ ${t('completed')}</option>
+                    <option value="favorite"${libEntry?.status === 'favorite' ? ' selected' : ''}>♥ ${t('favorite')}</option>
                   </select>
-                  <button type="button" data-arg="${escapeHTML(m.id)}" onclick="openListPicker(this.dataset.arg)" class="px-4 py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-xs font-bold text-white">${t('addToList')}</button>
-                  <button type="button" data-arg="${escapeHTML(m.id)}" onclick="openQuickShareToChat(this.dataset.arg)" class="px-3.5 py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-xs font-bold text-white flex items-center gap-1.5 active:scale-95" title="${state.lang === 'ar' ? 'إرسال العمل في الشات' : 'Share in Chat'}"><svg class="w-3.5 h-3.5 accent-text" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg><span>${state.lang === 'ar' ? 'مشاركة' : 'Share'}</span></button>
-                  <button type="button" data-arg="${escapeHTML(m.id)}" onclick="shareWorkDirectLink(this.dataset.arg)" class="px-3.5 py-2.5 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/10 text-xs font-bold text-zinc-200 hover:text-white flex items-center gap-1.5 active:scale-95" title="${state.lang === 'ar' ? 'نسخ الرابط المباشر للعمل' : 'Copy direct link'}"><svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg><span>${state.lang === 'ar' ? 'الرابط' : 'Link'}</span></button>
+                  <button type="button" data-arg="${escapeHTML(m.id)}" onclick="openListPicker(this.dataset.arg)" class="px-4 py-2.5 rounded-2xl bg-white/[0.06] hover:bg-white/[0.13] border border-white/12 text-xs font-extrabold text-white active:scale-95 transition">${t('addToList')}</button>
                 </div>
               </div>
             </div>
@@ -10854,9 +11048,9 @@
       }
       if (isAndroidBrowser) {
         let seenTip = false;
-        try { seenTip = sessionStorage.getItem('sayro_android_fs_tip_v86') === '1'; } catch {}
+        try { seenTip = sessionStorage.getItem('sayro_android_fs_tip_v87') === '1'; } catch {}
         if (!seenTip) {
-          try { sessionStorage.setItem('sayro_android_fs_tip_v86', '1'); } catch {}
+          try { sessionStorage.setItem('sayro_android_fs_tip_v87', '1'); } catch {}
           showToast(state.lang === 'ar'
             ? '💡 رسالة أندرويد تختفي تلقائياً خلال 3 ثوانٍ — لا تسحب من الحواف حتى يبقى شريط الإشعارات مخفياً'
             : '💡 Android’s banner disappears automatically in 3s — avoid swiping edges so the status bar stays hidden', undefined, 5200);
@@ -11988,9 +12182,9 @@
             : '🛡️ Uqload protected: tap Play 3–4 times to bypass blocked ad overlay, then playback runs cleanly', undefined, 5500);
         } else if (blockInnerCrossOriginFs) {
           let tipShown = false;
-          try { tipShown = sessionStorage.getItem('sayro_mobile_cinema_tip_v86') === '1'; } catch {}
+          try { tipShown = sessionStorage.getItem('sayro_mobile_cinema_tip_v87') === '1'; } catch {}
           if (!tipShown) {
-            try { sessionStorage.setItem('sayro_mobile_cinema_tip_v86', '1'); } catch {}
+            try { sessionStorage.setItem('sayro_mobile_cinema_tip_v87', '1'); } catch {}
             showToast(state.lang === 'ar'
               ? '⛶ لملء الشاشة بالكامل بدون رسائل مزعجة ومع بقاء الترجمة العربية: اضغط زر «⛶ ملء الشاشة» في سايرو أو أدر الجوال أفقياً'
               : '⛶ For clean fullscreen with Arabic subtitles: tap SAYRØ’s "⛶ Fullscreen" button or rotate horizontally', undefined, 6200);
@@ -12379,6 +12573,51 @@
       if (i >= 0 && i < eps.length - 1) openAnimePlayer(animePlayer.animeId, eps[i + 1].id);
     }
 
+
+    let apEpisodesSortDesc = false;
+    let apEpisodesSearch = '';
+
+    function toggleApEpisodesSort() {
+      apEpisodesSortDesc = !apEpisodesSortDesc;
+      const { anime, eps, ep } = getCurrentAnimeAndEp();
+      if (anime && ep) renderAnimePlayerChrome();
+    }
+
+    function onApEpisodesSearch(val) {
+      apEpisodesSearch = val || '';
+      const { anime, eps, ep } = getCurrentAnimeAndEp();
+      if (anime && ep) renderApEpisodesListItems(anime, eps, ep, false);
+    }
+
+    function renderApEpisodesListItems(anime, eps, ep, scrollToActive = false) {
+      const box = document.getElementById('ap-eps-list-scroll');
+      if (!box) return;
+      const isAr = state.lang === 'ar';
+      let items = (eps || []).slice();
+      if (apEpisodesSortDesc) items.reverse();
+      const q = normalizeArabic((apEpisodesSearch || '').trim());
+      if (q) items = items.filter(e => normalizeArabic(`${e.number} ${e.title || ''}`).includes(q));
+      if (!items.length) {
+        box.innerHTML = `<p class="py-6 text-center text-xs text-zinc-500">${t('noResults')}</p>`;
+        return;
+      }
+      box.innerHTML = items.map(e => {
+        const isCur = e.id === ep.id;
+        return `
+          <button type="button" data-ep-id="${escapeHTML(e.id)}" data-a="${escapeHTML(anime.id)}" data-b="${escapeHTML(e.id)}" onclick="openAnimePlayer(this.dataset.a, this.dataset.b)" class="w-full p-2 rounded-2xl border text-start flex items-center gap-2.5 transition active:scale-[0.985] ${isCur ? 'bg-white/[0.08] accent-border text-white' : 'bg-[#0a0b0f] border-white/[0.06] text-zinc-300 hover:bg-[#161925]'}">
+            <span class="min-w-[36px] h-8 px-1.5 rounded-xl flex items-center justify-center text-[11px] font-black font-latin shrink-0 ${isCur ? 'accent-bg text-white shadow' : 'bg-white/[0.06] text-zinc-200'}">${escapeHTML(e.number)}</span>
+            <span class="text-xs font-bold truncate flex-1">${e.title ? escapeHTML(e.title) : `${t('episode')} ${escapeHTML(e.number)}`}</span>
+            <span class="text-[10px] font-latin text-zinc-400 shrink-0">${isCur ? (isAr ? '▶ الآن' : '▶ Now') : `${(e.servers || []).length} srv`}</span>
+          </button>`;
+      }).join('');
+      if (scrollToActive) {
+        setTimeout(() => {
+          const activeBtn = box.querySelector(`[data-ep-id="${CSS.escape(String(ep.id || ''))}"]`);
+          if (activeBtn) activeBtn.scrollIntoView({ block: 'center', behavior: 'instant' });
+        }, 40);
+      }
+    }
+
     function renderAnimePlayerChrome() {
       const { anime, eps, ep } = getCurrentAnimeAndEp();
       if (!anime || !ep) return;
@@ -12454,18 +12693,18 @@
 
       const epPanel = document.getElementById('ap-episodes-panel');
       if (epPanel) {
+        const isAr = state.lang === 'ar';
         epPanel.innerHTML = `
-          <div class="flex items-center justify-between">
-            <h4 class="text-xs sm:text-sm font-extrabold text-white">🎬 ${t('episodes')} (${eps.length})</h4>
-            ${anime.seasonLabel ? `<span class="text-[10px] px-2 py-0.5 rounded bg-white/[0.08] text-zinc-300 font-bold">${escapeHTML(loc(anime.seasonLabel))}</span>` : ''}
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <h4 class="text-xs sm:text-sm font-extrabold text-white truncate">🎬 ${t('episodes')} <span class="text-zinc-400 font-latin">(${eps.length})</span></h4>
+              ${anime.seasonLabel ? `<span class="text-[10px] px-2 py-0.5 rounded-full bg-white/[0.08] text-zinc-300 font-bold shrink-0">${escapeHTML(loc(anime.seasonLabel))}</span>` : ''}
+            </div>
+            ${eps.length > 1 ? `<button type="button" onclick="toggleApEpisodesSort()" class="px-2.5 py-1 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[10.5px] font-bold text-zinc-200 shrink-0 active:scale-95">${apEpisodesSortDesc ? (isAr ? '↓ الأحدث' : '↓ Newest') : (isAr ? '↑ البداية' : '↑ First')}</button>` : ''}
           </div>
-          <div class="space-y-1.5 max-h-[340px] overflow-y-auto pe-1">
-            ${eps.map(e => `
-              <button type="button" data-a="${escapeHTML(anime.id)}" data-b="${escapeHTML(e.id)}" onclick="openAnimePlayer(this.dataset.a, this.dataset.b)" class="w-full px-3 py-2.5 rounded-xl border text-start flex items-center justify-between gap-2 transition ${e.id === ep.id ? 'accent-soft-bg accent-border text-white' : 'bg-[#0a0b0f] border-white/[0.06] text-zinc-300 hover:bg-[#181b25]'}">
-                <span class="text-xs font-bold truncate">${e.id === ep.id ? '▶ ' : ''}${t('episode')} ${escapeHTML(e.number)}${e.title ? ' — ' + escapeHTML(e.title) : ''}</span>
-                <span class="text-[10px] font-latin text-zinc-400 shrink-0">${(e.servers || []).length} srv</span>
-              </button>`).join('')}
-          </div>`;
+          ${eps.length > 10 ? `<input id="ap-eps-search" type="text" value="${escapeHTML(apEpisodesSearch)}" oninput="onApEpisodesSearch(this.value)" placeholder="${escapeHTML(isAr ? 'ابحث برقم أو اسم الحلقة...' : 'Search episode...')}" class="w-full bg-[#0a0b0f] border border-white/10 focus:border-white/25 rounded-xl px-3 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none" />` : ''}
+          <div id="ap-eps-list-scroll" class="space-y-1.5 max-h-[360px] overflow-y-auto pe-1"></div>`;
+        renderApEpisodesListItems(anime, eps, ep, true);
       }
 
       const simPanel = document.getElementById('ap-similar-panel');
@@ -16384,7 +16623,7 @@
       renderOwnerModal();
     }
 
-    // ---- SAYRØ MANGA BULK SAFARI BOOKMARKLET & BRIDGE (v86) ----
+    // ---- SAYRØ MANGA BULK SAFARI BOOKMARKLET & BRIDGE (v87) ----
     const SAYRO_MANGA_BOOKMARKLET = "javascript:(function(){var ex=document.getElementById('sayro-mg-bm');if(ex){ex.remove();return;}var SAYRO_BASE='https://rhmdan927-pixe.github.io/sayro/';var stopFlag=false;var BAD_IMG=/(?:^data:|\\/(?:logo|icon|favicon|avatar|emoji|smilies|spinner|loader|loading|banner|ads?|advert|promo|credit|patreon|kofi|paypal|discord|telegram|whatsapp|facebook|twitter|instagram|tiktok|badge|flag|star|rating|button|btn)[^\\/]*\\.(?:png|jpe?g|webp|gif)|wp-content\\/(?:themes|plugins)\\/|doubleclick|googlesyndication|googleadservices|gravatar\\.com|challenges\\.cloudflare|cdn-cgi|1x1|spacer|blank\\.gif|\\.(?:svg|ico)(?:$|\\?))/i;function cln(s){return String(s||'').replace(/\\s+/g,' ').trim();}function normImg(raw,base){if(!raw)return '';var u=String(raw).trim().replace(/\\\\u002F/gi,'/').replace(/\\\\u0026/gi,'&').replace(/\\\\\\//g,'/').replace(/&amp;/g,'&').replace(/^[\"'`]+|[\"'`]+$/g,'');if(!u||u.indexOf('data:')===0||u.indexOf('blob:')===0||u.indexOf('javascript:')===0)return '';try{u=new URL(u,base||location.href).href;}catch(e){return '';}if(!/^https?:\\/\\//i.test(u)||BAD_IMG.test(u))return '';return u;}function cleanAnchorText(el){if(!el)return '';try{var clone=el.cloneNode(true);clone.querySelectorAll('.chapter-release-date,.chapterdate,.chapter-date,.date,time,small,.badge,.new,.views,i,svg').forEach(function(n){n.remove();});var tx=cln(clone.textContent||'');if(tx)return tx;}catch(e){}return cln(el.textContent||el.getAttribute('title')||'');}function stripDatesFromText(s){return cln(s).replace(/\\b\\d{1,2}\\s+(?:\u064a\u0646\u0627\u064a\u0631|\u0641\u0628\u0631\u0627\u064a\u0631|\u0645\u0627\u0631\u0633|\u0623\u0628\u0631\u064a\u0644|\u0627\u0628\u0631\u064a\u0644|\u0645\u0627\u064a\u0648|\u064a\u0648\u0646\u064a\u0648|\u064a\u0648\u0644\u064a\u0648|\u0623\u063a\u0633\u0637\u0633|\u0627\u063a\u0633\u0637\u0633|\u0633\u0628\u062a\u0645\u0628\u0631|\u0623\u0643\u062a\u0648\u0628\u0631|\u0627\u0643\u062a\u0648\u0628\u0631|\u0646\u0648\u0641\u0645\u0628\u0631|\u062f\u064a\u0633\u0645\u0628\u0631)[\u060c,\\s]+\\d{4}\\b/gi,'').replace(/\\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\s+\\d{1,2},?\\s+\\d{4}\\b/gi,'').replace(/\\b\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}\\b/g,'').replace(/(?:\u0645\u0646\u0630|\u0642\u0628\u0644)\\s+\\d+\\s*(?:\u062b\u0627\u0646\u064a\u0629|\u062f\u0642\u064a\u0642\u0629|\u062f\u0642\u0627\u0626\u0642|\u0633\u0627\u0639\u0629|\u0633\u0627\u0639\u0627\u062a|\u064a\u0648\u0645|\u0623\u064a\u0627\u0645|\u0627\u064a\u0627\u0645|\u0623\u0633\u0628\u0648\u0639|\u0627\u0633\u0628\u0648\u0639|\u0634\u0647\u0631|\u0623\u0634\u0647\u0631|\u0633\u0646\u0629).*/gi,'').replace(/\\b\\d+\\s+(?:secs?|mins?|hours?|days?|weeks?|months?|years?)\\s+ago\\b/gi,'').replace(/\\s+/g,' ').trim();}function extractChNum(u,t,fb){var s=stripDatesFromText(t);var m=s.match(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*(\\d+(?:\\.\\d+)?)/i);if(m)return Number(m[1]);m=s.match(/^(\\d{1,4}(?:\\.\\d+)?)(?:\\s*[-\u2013\u2014:|/\u2022]|\\s|$)/);if(m)return Number(m[1]);var p='';try{p=decodeURIComponent((new URL(u,location.href)).pathname);}catch(e){p=String(u||'');}m=p.match(/(?:chapter|ch|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644)[-_./\\s]*(\\d+(?:\\.\\d+)?)(?:\\/|$|\\?|-|_)/i);if(m)return Number(m[1]);m=p.match(/\\/(\\d{1,4}(?:\\.\\d+)?)(?:\\/|$)/);if(m)return Number(m[1]);var ns=p.match(/\\d+(?:\\.\\d+)?/g);if(ns&&ns.length){var lv=Number(ns[ns.length-1]);if(lv>=0&&lv<4000)return lv;}return fb;}function extractChTitle(t){var s=stripDatesFromText(t);s=s.replace(/^(?:(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*)?\\d+(?:\\.\\d+)?\\s*(?:[-\u2013\u2014:|/\u2022]\\s*)?/i,'');s=s.replace(/^[-\u2013\u2014:|/\u2022\\s]+|[-\u2013\u2014:|/\u2022\\s]+$/g,'').trim();if(!s||/^\\d+(?:\\.\\d+)?$/.test(s)||s.length>75||/^(?:new|\u062c\u062f\u064a\u062f|hot|\u0645\u062a\u0631\u062c\u0645|\u0639\u0631\u0628\u064a|raw)$/i.test(s))return '';return s;}function isChapterUrlLike(u,curPath){var p='';try{var po=new URL(u,location.href);if(po.origin!==location.origin)return false;p=decodeURIComponent(po.pathname).toLowerCase();}catch(e){return false;}if(/\\/(?:wp-login|login|register|account|profile|genres?|genre|tags?|category|page\\/\\d+|search|blog|news|dmca|privacy|contact|about|manga-list|manhwa-list|az-list|bookmarks?)\\b/i.test(p))return false;if(/\\/(?:chapter|ch[-_\\/\\d]|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|read)\\b/i.test(p))return true;if(curPath&&curPath.length>4&&p.indexOf(curPath)===0&&p.length>curPath.length+1){var rest=p.slice(curPath.length).replace(/^\\/+|\\/+$/g,'');if(/^\\d+(?:[.-]\\d+)?(?:\\/|$)/.test(rest)||/^(?:ch|chapter|ep|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644)/i.test(rest))return true;}return false;}function extractImagesFromHtml(doc,htmlText,baseUrl){var out=[],seen={};function add(raw){var u=normImg(raw,baseUrl);if(!u||seen[u])return;seen[u]=1;out.push(u);}var rawHtml=String(htmlText||'');var tsM=rawHtml.match(/ts_reader\\.run\\s*\\(\\s*(\\{[\\s\\S]*?\\})\\s*\\)/i);if(tsM){try{var tsObj=JSON.parse(tsM[1]);var srcs=tsObj&&Array.isArray(tsObj.sources)?tsObj.sources:[];for(var si=0;si<srcs.length;si++){if(srcs[si]&&Array.isArray(srcs[si].images)&&srcs[si].images.length){srcs[si].images.forEach(add);if(out.length>=2)return out;}}}catch(e){}}var jsonImgM=rawHtml.match(/\"images\"\\s*:\\s*(\\[\\s*\"https?:\\\\?\\/\\\\?\\/[\\s\\S]*?\\])/i);if(jsonImgM&&!out.length){try{var arr=JSON.parse(jsonImgM[1]);if(Array.isArray(arr)&&arr.length>=2){arr.forEach(add);if(out.length>=2)return out;}}catch(e){}}var sels='.reading-content img,#readerarea img,.page-break img,.chapter-content img,.container-chapter-reader img,.vung-doc img,.reader-area img,.manga-reader img,img.wp-manga-chapter-img,.read-container img,.chapter-images img,[class*=\"reader\"] img,[id*=\"reader\"] img';var imgs=Array.from(doc.querySelectorAll(sels));if(imgs.length<2){imgs=Array.from(doc.querySelectorAll('main img,article img,.entry-content img,.post-content img')).filter(function(im){return !im.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.comments,.comment-list,.widget,.manga-excerpt,.summary_image,.thumb');});}imgs.forEach(function(im){if(im.closest&&im.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.comments,.widget'))return;var w=Number(im.getAttribute('width')||0),h=Number(im.getAttribute('height')||0);if((w>0&&w<120)||(h>0&&h<120))return;var attrs=['data-src','data-lazy-src','data-original','data-full-url','data-url','data-cfsrc','src'];for(var ai=0;ai<attrs.length;ai++){var v=im.getAttribute(attrs[ai]);if(v&&v.trim()&&v.indexOf('data:')!==0){var nu=normImg(v,baseUrl);if(nu){add(nu);break;}}}});return out;}function parseChaptersFromDoc(doc,curPath){var mp={},ls=[];function addLink(href,txt){if(!href)return;var abs='';try{abs=new URL(href,location.href).href.split('#')[0];}catch(e){return;}if(!abs||abs.indexOf(location.origin)!==0||mp[abs])return;if(abs.replace(/\\/+$/,'')===location.href.split('#')[0].replace(/\\/+$/,''))return;mp[abs]=1;ls.push({num:extractChNum(abs,txt,ls.length+1),title:extractChTitle(txt),url:abs});}var strictSels='li.wp-manga-chapter a,.listing-chapters_wrap a,.version-chap a,#chapterlist li a,.eplister ul li a,.clstyle li a,.bxcl li a,.eph-num a,.chapters-list a,.chapter-list a,.list-chapter a';Array.from(doc.querySelectorAll(strictSels)).forEach(function(a){if(a.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.widget'))return;addLink(a.getAttribute('href'),cleanAnchorText(a));});if(!ls.length){Array.from(doc.querySelectorAll('select.single-chapter-select option,select#chapter option,select[name*=\"chapter\" i] option')).forEach(function(op){var u=op.getAttribute('data-redirect')||op.getAttribute('data-url')||op.value||'';if(/^https?:\\/\\/|^\\//i.test(u))addLink(u,op.textContent||'');});}if(!ls.length){Array.from(doc.querySelectorAll('a[href]')).forEach(function(a){if(a.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.recommendations,.widget,.comments,[class*=\"latest\"],[class*=\"recent\"]'))return;var h=a.getAttribute('href')||'',tx=cleanAnchorText(a);if(isChapterUrlLike(h,curPath)||/^(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*\\d+/i.test(tx))addLink(h,tx);});}ls.sort(function(a,b){return a.num-b.num;});var dd=[],seenN={};ls.forEach(function(x){var k=String(x.num);if(!seenN[k]){seenN[k]=1;dd.push(x);}});return dd;}async function tryMadaraAjaxChapters(curPath){try{var ajaxUrl=location.href.split('#')[0].split('?')[0].replace(/\\/+$/,'')+'/ajax/chapters/';var r=await fetch(ajaxUrl,{method:'POST',credentials:'include',headers:{'X-Requested-With':'XMLHttpRequest'}});if(r.ok){var tx=await r.text();if(tx&&tx.length>80){var d=(new DOMParser()).parseFromString(tx,'text/html');var found=parseChaptersFromDoc(d,curPath);if(found.length)return found;}}}catch(e){}try{var midEl=document.querySelector('[data-id][id*=\"manga\"],.rating-post-id,input[name=\"manga_id\"],#manga-chapters-holder');var mid=midEl&&(midEl.getAttribute('data-id')||midEl.value||'');if(mid){var r2=await fetch(location.origin+'/wp-admin/admin-ajax.php',{method:'POST',credentials:'include',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Requested-With':'XMLHttpRequest'},body:'action=manga_get_chapters&manga='+encodeURIComponent(mid)});if(r2.ok){var tx2=await r2.text();if(tx2&&tx2.length>80){var d2=(new DOMParser()).parseFromString(tx2,'text/html');return parseChaptersFromDoc(d2,curPath);}}}}catch(e){}return [];}function guessMangaMeta(){var ogEl=document.querySelector('meta[property=\"og:title\"]');var ogT=(ogEl&&ogEl.getAttribute('content'))||'';var h1El=document.querySelector('.post-title h1,h1.entry-title,.entry-title h1,h1');var rawT=(h1El&&h1El.textContent)||ogT||document.title||'';var bc=Array.from(document.querySelectorAll('.breadcrumb a,.breadcrumbs a,[class*=\"bread\"] a')).map(function(a){return cln(a.textContent);}).filter(function(t){return t.length>2&&t.length<85&&!/^(?:\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629|home|\u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u0647\u0648\u0627|manga|manhwa|\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627)$/i.test(t);});if(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|chapter|ch\\.?)\\s*\\d+/i.test(rawT)&&bc.length)rawT=bc[bc.length-1];var slug='';try{var segs=decodeURIComponent(location.pathname).split('/').filter(Boolean);for(var i=segs.length-1;i>=0;i--){var sg=segs[i];if(!/^(?:manga|manhwa|series|comic|comics|read|chapter|chapters|ch|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\\d+(?:[.-]\\d+)?)$/i.test(sg)&&!/^(?:chapter|ch)[-_]?\\d+/i.test(sg)){slug=sg;break;}}slug=slug.replace(/[-_]+/g,' ').trim();}catch(e){}var cleanT=cln(rawT||slug).replace(/[\\|\\-\u2013\u2014]\\s*(?:\u0645\u0627\u0646\u062c\u0627 \u0644\u064a\u0643|\u0645\u0627\u0646\u062c\u0627\u0644\u064a\u0643|\u0644\u064a\u0643\u0645\u0627|\u0631\u0648\u0643\u0633 \u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u062c\u0627 \u0633\u062a\u0627\u0631\u0632|\u0627\u0632\u0648\u0631\u0627|\u0623\u0632\u0648\u0631\u0627|\u062a\u064a\u0645 \u0627\u0643\u0633|\u062a\u064a\u0645 \u0625\u0643\u0633|\u062f\u064a\u0644\u0627\u0631|\u0633\u0648\u0627\u062a \u0645\u0627\u0646\u062c\u0627|mangalek|lekmanga|rox|rocksmanga|mangastars|starzmanga|azora|teamx|swatmanga|dilar|olympus).*$/i,'').replace(/(?:\u0642\u0631\u0627\u0621\u0629|\u0645\u0634\u0627\u0647\u062f\u0629|\u062a\u062d\u0645\u064a\u0644|\u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u0647\u0648\u0627|\u0645\u062a\u0631\u062c\u0645\u0629?|\u0627\u0648\u0646 \u0644\u0627\u064a\u0646|\u0623\u0648\u0646 \u0644\u0627\u064a\u0646|\u0628\u0627\u0644\u0639\u0631\u0628\u064a|\u0639\u0631\u0628\u064a)/gi,' ').replace(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*\\d+.*$/i,'').replace(/\\s+/g,' ').trim();if(cleanT.length<2)cleanT=slug;return {t:cleanT.slice(0,95),sl:slug.slice(0,95),h:location.hostname};}function commonPrefix(arr){if(!arr||arr.length<2)return '';var p=arr[0];for(var i=1;i<arr.length;i++){while(p&&arr[i].indexOf(p)!==0)p=p.slice(0,-1);if(!p)break;}var slash=p.lastIndexOf('/');return slash>8?p.slice(0,slash+1):'';}function packMangaPayload(meta,lang,chapters){var compact=chapters.map(function(ch){var ps=ch.pages||[];var base=commonPrefix(ps);var rel=base?ps.map(function(u){return u.slice(base.length);}):ps;return [ch.num,ch.title||'',base,rel];});return {v:1,k:'mg',t:meta.t,sl:meta.sl,h:meta.h,l:lang||'ar',c:compact};}function toB64Url(obj){var b=btoa(unescape(encodeURIComponent(JSON.stringify(obj))));return b.replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');}async function reqHtml(url){for(var i=0;i<2;i++){try{var r=await fetch(url,{credentials:'include'});if(r.status===403||r.status===429){var tx='';try{tx=await r.text();}catch(e){}if(/just a moment|cf-challenge|cloudflare/i.test(tx))return {ok:false,cf:true,rl:false,text:''};if(r.status===429)return {ok:false,cf:false,rl:true,text:''};}if(r.ok)return {ok:true,cf:false,rl:false,text:await r.text()};}catch(e){}if(i===0)await new Promise(function(rs){setTimeout(rs,450);});}return {ok:false,cf:false,rl:false,text:''};}var curPath='';try{curPath=decodeURIComponent(location.pathname).toLowerCase().replace(/\\/+$/,'');}catch(e){}var curPageImgs=extractImagesFromHtml(document,document.documentElement.innerHTML,location.href);var chs=parseChaptersFromDoc(document,curPath);var meta=guessMangaMeta();var pulledChapters=[];var titledCnt=chs.filter(function(c){return !!c.title;}).length;var box=document.createElement('div');box.id='sayro-mg-bm';box.dir='rtl';box.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(5,6,10,.9);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:flex-end;justify-content:center;padding:10px;font-family:-apple-system,Tahoma,sans-serif;color:#f4f4f5;';box.innerHTML='<div style=\"width:100%;max-width:490px;max-height:92vh;overflow:auto;background:#12141c;border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:9px;\">'+'<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;\">'+'<div style=\"min-width:0;\"><div style=\"font-weight:900;font-size:14px;color:#fff;\">\ud83d\udcda \u0633\u062d\u0628 \u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u2014 \u0633\u0627\u064a\u0631\u0648 v1.2</div>'+'<div id=\"smg-sub\" style=\"font-size:11px;color:#a1a1aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\">'+meta.t+' \u2022 <b style=\"color:#fbbf24;\">'+chs.length+'</b> \u0641\u0635\u0644'+(titledCnt?' ('+titledCnt+' \u0628\u0639\u0646\u0648\u0627\u0646)':'')+' \u2022 '+location.hostname+'</div></div>'+'<button id=\"smg-x\" type=\"button\" style=\"width:30px;height:30px;border-radius:99px;border:1px solid rgba(255,255,255,.15);background:#181b25;color:#fff;font-weight:800;flex-shrink:0;\">\u2715</button></div>'+'<div style=\"display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;background:#0a0b0f;border:1px solid rgba(255,255,255,.1);border-radius:11px;padding:7px 9px;font-size:11px;\">'+'<div style=\"display:flex;align-items:center;gap:4px;\"><span style=\"color:#a1a1aa;\">\u0645\u0646:</span><input id=\"smg-f\" type=\"number\" step=\"0.5\" min=\"0\" value=\"'+(chs.length?chs[0].num:1)+'\" style=\"width:52px;background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px;text-align:center;font-weight:800;\"/>'+'<span style=\"color:#a1a1aa;\">\u0625\u0644\u0649:</span><input id=\"smg-t\" type=\"number\" step=\"0.5\" min=\"0\" value=\"'+(chs.length?chs[chs.length-1].num:1)+'\" style=\"width:52px;background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px;text-align:center;font-weight:800;\"/></div>'+'<div style=\"display:flex;align-items:center;gap:7px;\"><select id=\"smg-lang\" style=\"background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px 6px;font-size:11px;font-weight:700;\"><option value=\"ar\">\u0639\u0631\u0628\u064a (AR)</option><option value=\"en\">\u0625\u0646\u062c\u0644\u064a\u0632\u064a (EN)</option></select>'+'<label style=\"display:flex;align-items:center;gap:3px;font-weight:800;color:#38bdf8;\"><input id=\"smg-turbo\" type=\"checkbox\" style=\"accent-color:#38bdf8;\"/><span>\u0633\u0631\u064a\u0639 \u00d72</span></label></div></div>'+'<div style=\"display:grid;grid-template-columns:1fr 1fr;gap:7px;\">'+'<button id=\"smg-one\" type=\"button\" style=\"padding:10px;border-radius:11px;border:1px solid rgba(255,255,255,.16);background:#181b25;color:#fff;font-size:12px;font-weight:800;\">\ud83c\udfaf \u0647\u0630\u0627 \u0627\u0644\u0641\u0635\u0644 ('+curPageImgs.length+'\u0635)</button>'+'<button id=\"smg-all\" type=\"button\" style=\"padding:10px;border-radius:11px;border:0;background:#e11d48;color:#fff;font-size:12px;font-weight:900;\">\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 ('+chs.length+')</button></div>'+'<div style=\"width:100%;height:5px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;\"><div id=\"smg-bar\" style=\"width:0%;height:100%;background:#10b981;transition:width .2s;\"></div></div>'+'<div id=\"smg-st\" style=\"font-size:11.5px;font-weight:700;color:#fbbf24;line-height:1.45;\">\u062c\u0627\u0647\u0632 \u2014 \u064a\u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 \u0645\u0639 \u0639\u0646\u0627\u0648\u064a\u0646\u0647\u0627 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b \u0628\u0627\u0644\u062a\u0631\u062a\u064a\u0628!</div>'+'<div id=\"smg-pv\" style=\"display:none;align-items:center;gap:8px;background:#0a0b0f;border:1px solid rgba(16,185,129,.32);border-radius:11px;padding:7px;\">'+'<img id=\"smg-pv-img\" referrerpolicy=\"no-referrer\" style=\"width:42px;height:58px;object-fit:cover;border-radius:7px;background:#181b25;flex-shrink:0;\"/>'+'<div id=\"smg-pv-txt\" style=\"font-size:11px;color:#d4d4d8;line-height:1.4;\"></div></div>'+'<div style=\"display:flex;gap:6px;\">'+'<button id=\"smg-cp\" type=\"button\" style=\"padding:10px 12px;border-radius:11px;border:1px solid rgba(255,255,255,.18);background:#181b25;color:#fff;font-size:12px;font-weight:800;\">\ud83d\udccb \u0646\u0633\u062e \u0627\u0644\u062d\u0632\u0645\u0629</button>'+'<button id=\"smg-send\" type=\"button\" style=\"flex:1;padding:10px;border-radius:11px;border:0;background:linear-gradient(135deg,#10b981,#059669);color:#03150e;font-size:13px;font-weight:900;\">\ud83d\ude80 \u0625\u0631\u0633\u0627\u0644 \u0644\u0633\u0627\u064a\u0631\u0648 \u0648\u0646\u0634\u0631</button>'+'<button id=\"smg-sp\" type=\"button\" style=\"display:none;padding:10px 12px;border-radius:11px;border:0;background:#be123c;color:#fff;font-size:12px;font-weight:800;\">\u23f9\ufe0f</button></div></div>';document.body.appendChild(box);var st=document.getElementById('smg-st'),bar=document.getElementById('smg-bar'),fr=document.getElementById('smg-f'),to=document.getElementById('smg-t'),lg=document.getElementById('smg-lang'),tb=document.getElementById('smg-turbo'),sp=document.getElementById('smg-sp'),allBtn=document.getElementById('smg-all'),subEl=document.getElementById('smg-sub'),pvBox=document.getElementById('smg-pv'),pvImg=document.getElementById('smg-pv-img'),pvTxt=document.getElementById('smg-pv-txt');if(!chs.length){st.textContent='\ud83d\udd0d \u062c\u0627\u0631\u064a \u0641\u062d\u0635 \u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u062d\u0645\u0651\u0644\u0629 \u0628\u0627\u0644\u0640 AJAX...';tryMadaraAjaxChapters(curPath).then(function(ax){if(ax&&ax.length){chs=ax;titledCnt=chs.filter(function(c){return !!c.title;}).length;fr.value=chs[0].num;to.value=chs[chs.length-1].num;allBtn.textContent='\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 ('+chs.length+')';subEl.innerHTML=meta.t+' \u2022 <b style=\"color:#fbbf24;\">'+chs.length+'</b> \u0641\u0635\u0644'+(titledCnt?' ('+titledCnt+' \u0628\u0639\u0646\u0648\u0627\u0646)':'')+' \u2022 '+location.hostname;st.textContent='\u2705 \u062a\u0645 \u0627\u0643\u062a\u0634\u0627\u0641 '+chs.length+' \u0641\u0635\u0644'+(titledCnt?' (\u0645\u0646\u0647\u0627 '+titledCnt+' \u0628\u0639\u0646\u0648\u0627\u0646)':'')+' \u2014 \u0627\u0636\u063a\u0637 \u00ab\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644\u00bb!';}else if(curPageImgs.length>=2){st.textContent='\ud83c\udfaf \u0623\u0646\u062a \u062f\u0627\u062e\u0644 \u0641\u0635\u0644 ('+curPageImgs.length+' \u0635\u0641\u062d\u0629) \u2014 \u0627\u0636\u063a\u0637 \u00ab\ud83c\udfaf \u0647\u0630\u0627 \u0627\u0644\u0641\u0635\u0644\u00bb \u0623\u0648 \u0627\u0641\u062a\u062d \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0644\u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644.';}else{st.textContent='\u26a0\ufe0f \u0644\u0645 \u062a\u064f\u0631\u0635\u062f \u0642\u0627\u0626\u0645\u0629 \u0641\u0635\u0648\u0644 \u0647\u0646\u0627 \u2014 \u062a\u0623\u0643\u062f \u0623\u0646\u0643 \u062f\u0627\u062e\u0644 \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0623\u0648 \u0635\u0641\u062d\u0629 \u0641\u0635\u0644.';}});}function updatePreviewCard(){if(!pulledChapters.length){pvBox.style.display='none';return;}var totalP=0,withT=0;pulledChapters.forEach(function(c){totalP+=(c.pages||[]).length;if(c.title)withT++;});var firstImg=(pulledChapters[0].pages&&pulledChapters[0].pages[0])||'';pvBox.style.display='flex';if(firstImg)pvImg.src=firstImg;pvTxt.innerHTML='<b style=\"color:#6ee7b7;\">\u062c\u0627\u0647\u0632: '+pulledChapters.length+' \u0641\u0635\u0644 ('+totalP+' \u0635\u0641\u062d\u0629)</b>'+(withT?' \u2022 '+withT+' \u0628\u0639\u0646\u0648\u0627\u0646':'')+'<br/>\u0645\u0646 \u0627\u0644\u0641\u0635\u0644 '+pulledChapters[0].num+' \u0625\u0644\u0649 \u0627\u0644\u0641\u0635\u0644 '+pulledChapters[pulledChapters.length-1].num;}function copyTextSafe(txt){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).catch(function(){});return true;}}catch(e){}try{var ta=document.createElement('textarea');ta.value=txt;ta.style.cssText='position:fixed;opacity:0;';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,999999);document.execCommand('copy');ta.remove();return true;}catch(e){}return false;}document.getElementById('smg-x').onclick=function(){stopFlag=true;box.remove();};sp.onclick=function(){stopFlag=true;sp.style.display='none';st.textContent='\u23f9\ufe0f \u062a\u0645 \u0627\u0644\u0625\u064a\u0642\u0627\u0641 \u2014 \u064a\u0645\u0643\u0646\u0643 \u0646\u0633\u062e \u0623\u0648 \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u0633\u062d\u0648\u0628\u0629 \u0627\u0644\u0622\u0646 ('+pulledChapters.length+' \u0641\u0635\u0644)!';};document.getElementById('smg-one').onclick=function(){var imgs=extractImagesFromHtml(document,document.documentElement.innerHTML,location.href);if(imgs.length<1){st.textContent='\u26a0\ufe0f \u0644\u0645 \u064a\u064f\u0639\u062b\u0631 \u0639\u0644\u0649 \u0635\u0648\u0631 \u0641\u0635\u0644 \u0641\u064a \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629.';return;}var h1Tx=cleanAnchorText(document.querySelector('h1.entry-title,h1,#chapter-heading'));var n=extractChNum(location.href,h1Tx||document.title,1);var ti=extractChTitle(h1Tx||'');pulledChapters=[{num:n,title:ti,pages:imgs}];bar.style.width='100%';updatePreviewCard();st.textContent='\u2705 \u062a\u0645 \u0633\u062d\u0628 \u0627\u0644\u0641\u0635\u0644 '+n+(ti?' ('+ti+')':'')+' \u2014 '+imgs.length+' \u0635\u0641\u062d\u0629!';};document.getElementById('smg-all').onclick=async function(){if(!chs.length){st.textContent='\u26a0\ufe0f \u0644\u0627 \u062a\u0648\u062c\u062f \u0642\u0627\u0626\u0645\u0629 \u0641\u0635\u0648\u0644 \u0641\u064a \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629 \u2014 \u0627\u0641\u062a\u062d \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0623\u0648\u0644\u0627\u064b.';return;}stopFlag=false;sp.style.display='inline-block';var fn=Number(fr.value),tn=Number(to.value);if(!isFinite(fn))fn=chs[0].num;if(!isFinite(tn))tn=chs[chs.length-1].num;var tg=chs.filter(function(c){return c.num>=fn&&c.num<=tn;});if(!tg.length)tg=chs.slice();var conc=(tb&&tb.checked)?2:1;var map={},done=0,okCnt=0,totPages=0,cfHit=false,rlHit=false,t0=Date.now();function syncArr(){pulledChapters=Object.keys(map).map(Number).sort(function(a,b){return a-b;}).map(function(k){return map[k];});updatePreviewCard();}async function grabCh(ch){if(stopFlag||cfHit||rlHit)return;var r=await reqHtml(ch.url);if(r.cf){cfHit=true;return;}if(r.rl){rlHit=true;return;}if(r.ok&&r.text){var d=(new DOMParser()).parseFromString(r.text,'text/html');var imgs=extractImagesFromHtml(d,r.text,ch.url);if(imgs.length>=1){var finalTitle=ch.title||'';if(!finalTitle){var chH=d.querySelector('#chapter-heading,h1.entry-title,.entry-title');if(chH)finalTitle=extractChTitle(cleanAnchorText(chH));}map[ch.num]={num:ch.num,title:finalTitle,pages:imgs};okCnt++;totPages+=imgs.length;}}done++;bar.style.width=Math.round((done/tg.length)*100)+'%';st.textContent='\u26a1 \u062c\u0627\u0631\u064a \u0627\u0644\u0633\u062d\u0628 ('+done+'/'+tg.length+') \u2022 \u0646\u062c\u062d: '+okCnt+' \u0641\u0635\u0644 ('+totPages+' \u0635\u0641\u062d\u0629) \u2022 '+((Date.now()-t0)/1000).toFixed(1)+'\u062b';if(done%3===0||done===tg.length)syncArr();}var idx=0;async function worker(){while(!stopFlag&&!cfHit&&!rlHit){var i=idx++;if(i>=tg.length)break;await grabCh(tg[i]);if(!stopFlag&&!cfHit&&!rlHit)await new Promise(function(rs){setTimeout(rs,conc===1?380:220);});}}var ws=[];for(var w=0;w<Math.min(conc,tg.length);w++)ws.push(worker());await Promise.all(ws);sp.style.display='none';syncArr();if(cfHit||rlHit){var miss=tg.find(function(c){return !map[c.num];});if(miss)fr.value=miss.num;st.textContent='\ud83d\udee1\ufe0f \u062a\u0648\u0642\u0641 \u0645\u0624\u0642\u062a ('+(rlHit?'429':'Cloudflare')+') \u2014 \u062a\u0645 \u0633\u062d\u0628 '+okCnt+' \u0641\u0635\u0644\u060c \u0627\u0646\u0633\u062e\u0647\u0627 \u0648\u0623\u0644\u0635\u0642\u0647\u0627 \u0641\u064a \u0633\u0627\u064a\u0631\u0648 \u062b\u0645 \u0623\u0643\u0645\u0644 \u0645\u0646 '+(miss?miss.num:'')+'!';}else if(okCnt){st.textContent='\u2705 \u0627\u0643\u062a\u0645\u0644 \u0633\u062d\u0628 '+okCnt+'/'+tg.length+' \u0641\u0635\u0644 ('+totPages+' \u0635\u0641\u062d\u0629) \u0645\u0639 \u0627\u0644\u0639\u0646\u0627\u0648\u064a\u0646 \u2014 \u0627\u0636\u063a\u0637 \u00ab\ud83d\udccb \u0646\u0633\u062e \u0627\u0644\u062d\u0632\u0645\u0629\u00bb \u0623\u0648 \u00ab\ud83d\ude80 \u0625\u0631\u0633\u0627\u0644\u00bb!';}else{st.textContent='\u26a0\ufe0f \u0644\u0645 \u064a\u062a\u0645 \u0627\u0644\u0639\u062b\u0648\u0631 \u0639\u0644\u0649 \u0635\u0648\u0631 \u0635\u0641\u062d\u0627\u062a.';}};document.getElementById('smg-cp').onclick=function(){if(!pulledChapters.length){st.textContent='\u0627\u0633\u062d\u0628 \u0641\u0635\u0644\u0627\u064b \u0648\u0627\u062d\u062f\u0627\u064b \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 \u0623\u0648\u0644\u0627\u064b.';return;}var pkg=packMangaPayload(meta,lg.value,pulledChapters);copyTextSafe('SAYRO_MANGA_V1:'+JSON.stringify(pkg));st.textContent='\u2705 \u062a\u0645 \u0646\u0633\u062e \u062d\u0632\u0645\u0629 '+pulledChapters.length+' \u0641\u0635\u0644 \u0644\u0644\u062d\u0627\u0641\u0638\u0629 \u2014 \u0627\u0641\u062a\u062d \u062a\u0637\u0628\u064a\u0642 \u0633\u0627\u064a\u0631\u0648 \u0648\u0623\u0644\u0635\u0642\u0647\u0627 \u0641\u064a \u062e\u0627\u0646\u0629 \u0627\u0644\u0644\u0635\u0642!';};document.getElementById('smg-send').onclick=function(){if(!pulledChapters.length){st.textContent='\u0627\u0633\u062d\u0628 \u0641\u0635\u0644\u0627\u064b \u0648\u0627\u062d\u062f\u0627\u064b \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 \u0642\u0628\u0644 \u0627\u0644\u0625\u0631\u0633\u0627\u0644.';return;}var pkg=packMangaPayload(meta,lg.value,pulledChapters);copyTextSafe('SAYRO_MANGA_V1:'+JSON.stringify(pkg));var enc=toB64Url(pkg),targetUrl='';if(enc.length<=42000){targetUrl=SAYRO_BASE+'#import_manga='+enc;}else{var slim=toB64Url({v:1,k:'mg',t:meta.t,sl:meta.sl,h:meta.h,l:lg.value,cnt:pulledChapters.length});targetUrl=SAYRO_BASE+'#import_manga_clip='+slim;}st.textContent='\ud83d\ude80 \u062c\u0627\u0631\u064a \u0641\u062a\u062d \u0633\u0627\u064a\u0631\u0648 \u0648\u0625\u0631\u0633\u0627\u0644 '+pulledChapters.length+' \u0641\u0635\u0644...';var w=null;try{w=window.open(targetUrl,'_blank');}catch(e){}if(!w){try{location.href=targetUrl;}catch(e){}}};})();";
     const SAYRO_MANGA_BRIDGE_KEY = 'sayro_pending_manga_bridge_v1';
     let ownerMangaBmGuideOpen = false;
@@ -19471,7 +19710,7 @@
     }
 
     const groupMsgsMemCache = {};
-    const GROUP_MSGS_SESS_KEY = 'sayro_grp_msgs_cache_v86';
+    const GROUP_MSGS_SESS_KEY = 'sayro_grp_msgs_cache_v87';
 
     function getCachedGroupMsgs(groupId) {
       if (!groupId) return [];
@@ -20954,12 +21193,13 @@
     async function sendSocialMessage(e, overridePayload = null) {
       if (e && e.preventDefault) e.preventDefault();
       const inp = document.getElementById('sh-msg-inp');
-      const text = (overridePayload ? String(overridePayload.text || '') : (inp ? inp.value : '')).trim().slice(0, 1500);
+      const text = stripControlChars(overridePayload ? String(overridePayload.text || '') : (inp ? inp.value : ''), 1500);
       const sharedWork = overridePayload && overridePayload.sharedWork ? overridePayload.sharedWork : null;
       const targetRoomId = (overridePayload && overridePayload.roomId) || activeChatId;
       const targetRoomType = (overridePayload && overridePayload.roomType) || activeChatType;
       if ((!text && !sharedWork) || !targetRoomId) return;
       if (Date.now() - lastMsgSentAt < 350) return;
+      if (!sayroCheckRateLimit('chat_msg', 12, 12000)) return;
       if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لإرسال الرسائل.', 'Sign in with a verified account to send messages.')) return;
       const me = getActiveUser();
       if (!me) return;
@@ -22203,7 +22443,7 @@
       openAnimePlayer, closeAnimePlayer, setAnimeSpeed, toggleAnimeAutoNextPref, toggleAnimePlayerSettings,
       switchAnimeServer, switchAnimeQuality, prevAnimeEpisode, nextAnimeEpisode,
       reloadAnimeSource, switchAnimeToFastStream, switchAnimeToArchiveEmbed, tryNextAnimeServerOrQuality, openCurrentAnimeDirect,
-      enterAnimeCinemaMode, exitAnimeCinemaMode, toggleAnimeCinemaFit, toggleAnimeCinemaRotate, pulseCinemaExitButton, requestCinemaTrueFullscreen, enterWatchPartyCinemaMode, exitWatchPartyCinemaMode, toggleWatchPartyCinemaFit, toggleWatchPartyCinemaRotate, pulseWatchPartyCinemaBar, toggleAnimeViewerGuide, togglePlayerAdShield, onWatchPartySearchInput, onGroupPollSearchInput, ownerCycleArabicSubFlag, ownerRunDuplicateScan, ownerDismissDuplicateScan, ownerCleanAllDetectedDuplicates, ownerRunTitleFixScan, ownerToggleTitleFixItem, ownerEditTitleFixValue, ownerDismissTitleFixScan, ownerApplyTitleFixes, ownerToggleMangaBmGuide, ownerCopyMangaBookmarklet, ownerPasteMangaBridgeFromClipboard, ownerLoadMangaBridgeFromText, ownerSetMangaBridgeTarget, ownerSetMangaBridgeLang, ownerToggleMangaBridgeSkipExisting, ownerToggleMangaBridgeChapter, ownerSelectAllMangaBridgeChapters, ownerDismissMangaBridge, ownerSetChFilterManga, ownerDeleteAllChaptersForManga, ownerPublishMangaBridgeQueue, toggleReaderAutoScroll, setReaderAutoScrollSpeed, toggleReaderPageGap, setReaderModeExplicit, onReaderScrubInput, onReaderScrubCommit, hideReaderScrubBubble, toggleReaderChaptersSheet, closeReaderChaptersSheet, toggleReaderChaptersSort, toggleDetailChSort, toggleDetailChLayout, setDetailChSearch, loadMoreDetailChapters, openShelfExplorer, closeShelfExplorer, setShelfExplorerQuery, setShelfExplorerSort, toggleShelfExplorerArOnly, loadMoreShelfExplorer, ownerHandleSubFileUpload, ownerParseSubTextArea, ownerDownloadDirectVtt, ownerCopySubPromptForAI, ownerAssembleTranslatedVtt, ownerApplyBulkSubtitlePattern, ownerShiftSubTiming, runOwnerScanMissingSeasons, skipDailyGuessForHint, startSayroTour, nextSayroTourStep, prevSayroTourStep, skipSayroTour, finishSayroTour, replayAllSayroTours, dismissSayroSplash,
+      enterAnimeCinemaMode, exitAnimeCinemaMode, toggleAnimeCinemaFit, toggleAnimeCinemaRotate, pulseCinemaExitButton, requestCinemaTrueFullscreen, enterWatchPartyCinemaMode, exitWatchPartyCinemaMode, toggleWatchPartyCinemaFit, toggleWatchPartyCinemaRotate, pulseWatchPartyCinemaBar, toggleAnimeViewerGuide, togglePlayerAdShield, onWatchPartySearchInput, onGroupPollSearchInput, ownerCycleArabicSubFlag, ownerRunDuplicateScan, ownerDismissDuplicateScan, ownerCleanAllDetectedDuplicates, ownerRunTitleFixScan, ownerToggleTitleFixItem, ownerEditTitleFixValue, ownerDismissTitleFixScan, ownerApplyTitleFixes, ownerToggleMangaBmGuide, ownerCopyMangaBookmarklet, ownerPasteMangaBridgeFromClipboard, ownerLoadMangaBridgeFromText, ownerSetMangaBridgeTarget, ownerSetMangaBridgeLang, ownerToggleMangaBridgeSkipExisting, ownerToggleMangaBridgeChapter, ownerSelectAllMangaBridgeChapters, ownerDismissMangaBridge, ownerSetChFilterManga, ownerDeleteAllChaptersForManga, ownerPublishMangaBridgeQueue, toggleReaderAutoScroll, setReaderAutoScrollSpeed, toggleReaderPageGap, setReaderModeExplicit, onReaderScrubInput, onReaderScrubCommit, hideReaderScrubBubble, toggleReaderChaptersSheet, closeReaderChaptersSheet, toggleReaderChaptersSort, toggleDetailChSort, toggleDetailChLayout, setDetailChSearch, loadMoreDetailChapters, renderReaderChaptersSheetList, jumpToBrowseGenre, toggleApEpisodesSort, onApEpisodesSearch, setLibrarySearchQuery, sayroHaptic, openShelfExplorer, closeShelfExplorer, setShelfExplorerQuery, setShelfExplorerSort, toggleShelfExplorerArOnly, loadMoreShelfExplorer, ownerHandleSubFileUpload, ownerParseSubTextArea, ownerDownloadDirectVtt, ownerCopySubPromptForAI, ownerAssembleTranslatedVtt, ownerApplyBulkSubtitlePattern, ownerShiftSubTiming, runOwnerScanMissingSeasons, skipDailyGuessForHint, startSayroTour, nextSayroTourStep, prevSayroTourStep, skipSayroTour, finishSayroTour, replayAllSayroTours, dismissSayroSplash,
       toggleEpisodeCommentsDrawer, postEpisodeComment,
       ownerSelectAnimeForEps, ownerAddAnimeServerRow, ownerRemoveAnimeServerRow, ownerAddAnimeQualityRow, ownerRemoveAnimeQualityRow,
       ownerAutoFetchEpisodeTitle, ownerSaveAnimeEpisode, ownerEditAnimeEpisode, ownerDeleteAnimeEpisode,
@@ -27087,12 +27327,12 @@ ${squares}`;
       if (skipBtn) skipBtn.textContent = state.lang === 'ar' ? 'تخطي ✕' : 'Skip ✕';
       let seen = false;
       const isBridgeHash = /^#import(?:_clip|_manga|_manga_clip)?=/i.test(String(location.hash || ''));
-      try { seen = isBridgeHash || sessionStorage.getItem('sayro_intro_seen_v86') === '1'; } catch {}
+      try { seen = isBridgeHash || sessionStorage.getItem('sayro_intro_seen_v87') === '1'; } catch {}
       if (seen) {
         sayroSplashDismissed = true;
         document.getElementById('sayro-splash')?.classList.add('is-gone');
       } else {
-        try { sessionStorage.setItem('sayro_intro_seen_v86', '1'); } catch {}
+        try { sessionStorage.setItem('sayro_intro_seen_v87', '1'); } catch {}
         startSayroMarvelIntro();
       }
     })();
@@ -27488,9 +27728,11 @@ ${squares}`;
         const st = sayroTourState.steps[sayroTourState.index];
         if (st) positionSayroTourCard(findTourTargetEl(st.selector, sayroTourState.screen));
       }
+      const y = window.scrollY || 0;
+      document.getElementById('main-header')?.classList.toggle('is-scrolled', y > 24);
       const btn = document.getElementById('sayro-scroll-top-btn');
       if (!btn) return;
-      const show = (window.scrollY || 0) > 520 && !isBodyScrollLocked;
+      const show = y > 520 && !isBodyScrollLocked;
       btn.classList.toggle('is-visible', show);
     }, { passive: true });
     initFirebase();
