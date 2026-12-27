@@ -9,10 +9,10 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="SAYRØ" />
-  <link rel="manifest" href="./manifest.json?v=73" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=73" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=73" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=73" />
+  <link rel="manifest" href="./manifest.json?v=74" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=74" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=74" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=74" />
   <title>سايرو / SAYRØ — منصة المانجا والمانهوا والأنمي</title>
   <meta name="description" content="سايرو / SAYRØ — منصة عربية وإنجليزية لقراءة المانجا والمانهوا ومشاهدة الأنمي مع قارئ عمودي سلس، مشغل فيديو داخلي، ترجمة ذكية، ومجتمع قراء." />
   <meta name="keywords" content="سايرو, SAYRØ, مانجا, مانهوا, أنمي, قراءة مانجا, ترجمة مانجا, manga, manhwa, anime, webtoon" />
@@ -474,7 +474,14 @@
       border: 0;
       display: block;
     }
-    /* Edge-to-Edge Cinema Mode (Fixes Android Chrome stuck Fullscreen API banner in landscape!) */
+    /* Universal Edge-to-Edge Cinema Mode (iOS Safari/PWA Subtitles Safe + Zero Android Fullscreen Banner!) */
+    #anime-player-overlay.ap-cinema-active {
+      overflow: hidden !important;
+      padding: 0 !important;
+    }
+    #anime-player-overlay.ap-cinema-active .ap-topbar {
+      display: none !important;
+    }
     #anime-stage.ap-cinema-full {
       position: fixed !important;
       inset: 0 !important;
@@ -487,9 +494,27 @@
       z-index: 999 !important;
       margin: 0 !important;
       background: #000 !important;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px) !important;
+    }
+    #anime-stage.ap-cinema-full.ap-cinema-cover {
+      padding: 0 !important;
     }
     #anime-stage.ap-cinema-full.ap-cinema-cover video {
       object-fit: cover !important;
+    }
+    #anime-stage.ap-cinema-full.ap-cinema-rot90 {
+      width: 100vh !important;
+      width: 100dvh !important;
+      height: 100vw !important;
+      top: 50% !important;
+      left: 50% !important;
+      right: auto !important;
+      bottom: auto !important;
+      transform: translate(-50%, -50%) rotate(90deg) !important;
+      padding: 0 env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px) !important;
+    }
+    #anime-stage.ap-cinema-full.ap-cinema-rot90.ap-cinema-cover {
+      padding: 0 !important;
     }
     #anime-stage.ap-cinema-full #ap-cinema-bar {
       display: flex !important;
@@ -498,49 +523,54 @@
       display: none;
       position: absolute;
       top: max(10px, env(safe-area-inset-top, 10px));
-      inset-inline-end: max(12px, env(safe-area-inset-right, 12px));
-      z-index: 35;
+      inset-inline-end: max(14px, env(safe-area-inset-right, 14px));
+      z-index: 45;
       align-items: center;
       gap: 6px;
-      transition: opacity 0.28s ease;
+      transition: opacity 0.25s ease;
     }
     #ap-cinema-bar.is-dim {
-      opacity: 0.16;
+      opacity: 0.46;
+    }
+    #ap-cinema-bar:hover, #ap-cinema-bar:active, #ap-cinema-bar:focus-within {
+      opacity: 1 !important;
     }
     .ap-cinema-pill {
       padding: 6px 12px;
       border-radius: 9999px;
-      background: rgba(10, 11, 16, 0.74);
+      background: rgba(10, 11, 16, 0.78);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.24);
       color: #fff;
       font-size: 11px;
       font-weight: 800;
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
     }
     #ap-cinema-enter-btn {
       position: absolute;
       top: 10px;
       inset-inline-end: 10px;
       z-index: 22;
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      background: rgba(10, 11, 16, 0.68);
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: rgba(10, 11, 16, 0.72);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       color: #fff;
-      display: none;
+      display: flex;
       align-items: center;
       justify-content: center;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
       transition: opacity 0.2s ease, transform 0.16s ease;
     }
-    #anime-stage.ap-android-cinema-ready #ap-cinema-enter-btn {
-      display: flex;
+    #ap-cinema-enter-btn:active {
+      transform: scale(0.92);
     }
     #anime-stage.ap-cinema-full #ap-cinema-enter-btn {
       display: none !important;
@@ -831,7 +861,7 @@
     .typing-dot:nth-child(2) { animation-delay: 0.16s; }
     .typing-dot:nth-child(3) { animation-delay: 0.32s; }
 
-    /* Watch Party Synced Theater inside Group Chat */
+    /* Watch Party Synced Theater inside Group Chat + Edge-to-Edge Cinema Mode */
     #wp-video-stage {
       position: relative;
       width: 100%;
@@ -841,7 +871,102 @@
       overflow: hidden;
     }
     #wp-video-stage video, #wp-video-stage iframe {
-      width: 100%; height: 100%; object-fit: contain; border: 0; background: #000;
+      width: 100%; height: 100%; object-fit: contain; border: 0; background: #000; display: block;
+    }
+    #social-hub-overlay.wp-cinema-active {
+      animation: none !important;
+      transform: none !important;
+      top: 0 !important;
+      bottom: 0 !important;
+      height: 100vh !important;
+      height: 100dvh !important;
+      overflow: hidden !important;
+    }
+    #social-hub-overlay.wp-cinema-active #sh-main-topbar,
+    #social-hub-overlay.wp-cinema-active #sh-room-header,
+    #social-hub-overlay.wp-cinema-active #sh-msgs-scroll,
+    #social-hub-overlay.wp-cinema-active .sh-composer-bar,
+    #social-hub-overlay.wp-cinema-active #sh-reply-banner-slot,
+    #social-hub-overlay.wp-cinema-active #sh-group-poll-slot,
+    #social-hub-overlay.wp-cinema-active #wp-iframe-sync-bar,
+    #social-hub-overlay.wp-cinema-active #wp-theater-header,
+    #social-hub-overlay.wp-cinema-active #wp-reaction-footer {
+      display: none !important;
+    }
+    #wp-video-stage.wp-cinema-full {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      height: 100dvh !important;
+      max-height: none !important;
+      aspect-ratio: auto !important;
+      z-index: 999 !important;
+      background: #000 !important;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px) !important;
+    }
+    #wp-video-stage.wp-cinema-full.wp-cinema-cover {
+      padding: 0 !important;
+    }
+    #wp-video-stage.wp-cinema-full.wp-cinema-cover video {
+      object-fit: cover !important;
+    }
+    #wp-video-stage.wp-cinema-full.wp-cinema-rot90 {
+      width: 100vh !important;
+      width: 100dvh !important;
+      height: 100vw !important;
+      top: 50% !important;
+      left: 50% !important;
+      right: auto !important;
+      bottom: auto !important;
+      transform: translate(-50%, -50%) rotate(90deg) !important;
+      padding: 0 env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px) !important;
+    }
+    #wp-video-stage.wp-cinema-full.wp-cinema-rot90.wp-cinema-cover {
+      padding: 0 !important;
+    }
+    #wp-cinema-enter-btn {
+      position: absolute;
+      top: 8px;
+      inset-inline-end: 8px;
+      z-index: 22;
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: rgba(10, 11, 16, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+    #wp-video-stage.wp-cinema-full #wp-cinema-enter-btn {
+      display: none !important;
+    }
+    #wp-cinema-bar {
+      display: none;
+      position: absolute;
+      top: max(10px, env(safe-area-inset-top, 10px));
+      inset-inline-end: max(14px, env(safe-area-inset-right, 14px));
+      z-index: 45;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 6px;
+      max-width: calc(100% - 28px);
+      transition: opacity 0.25s ease;
+    }
+    #wp-video-stage.wp-cinema-full #wp-cinema-bar {
+      display: flex !important;
+    }
+    #wp-cinema-bar.is-dim {
+      opacity: 0.46;
+    }
+    #wp-cinema-bar:hover, #wp-cinema-bar:active, #wp-cinema-bar:focus-within {
+      opacity: 1 !important;
     }
 
     /* Watch Party Pro: Live Floating Reactions Overlay */
@@ -1359,11 +1484,14 @@
             <button type="button" id="ap-cinema-enter-btn" onclick="enterAnimeCinemaMode()" aria-label="ملء الشاشة السينمائي / Cinema Fullscreen" title="ملء الشاشة">
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/></svg>
             </button>
-            <div id="ap-cinema-bar">
-              <button type="button" id="ap-cinema-fit-btn" class="ap-cinema-pill" onclick="toggleAnimeCinemaFit()">
-                <span id="ap-cinema-fit-lbl">تعبئة</span>
+            <div id="ap-cinema-bar" onpointerdown="pulseCinemaExitButton()">
+              <button type="button" id="ap-cinema-rot-btn" class="ap-cinema-pill hidden" onclick="toggleAnimeCinemaRotate()" aria-label="تدوير الشاشة / Rotate 90">
+                <span>↻</span><span id="ap-cinema-rot-lbl">تدوير</span>
               </button>
-              <button type="button" id="ap-cinema-exit-btn" class="ap-cinema-pill" onclick="exitAnimeCinemaMode()" aria-label="خروج من ملء الشاشة / Exit Fullscreen">
+              <button type="button" id="ap-cinema-fit-btn" class="ap-cinema-pill" onclick="toggleAnimeCinemaFit()">
+                <span id="ap-cinema-fit-lbl">تمديد</span>
+              </button>
+              <button type="button" id="ap-cinema-exit-btn" class="ap-cinema-pill" onclick="exitAnimeCinemaMode(true)" aria-label="خروج من ملء الشاشة / Exit Fullscreen">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
                 <span id="ap-cinema-exit-lbl">تصغير</span>
               </button>
@@ -8806,7 +8934,9 @@
     // 16B. INTERNAL ANIME VIDEO PLAYER (2x Long-Press, Double-Tap Seek, Multi-Server, Multi-Quality, Episode Comments)
     // -----------------------------------------------------------------------
     const isAndroidBrowser = /Android/i.test(navigator.userAgent || '');
-    const isIOSBrowser = /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isIOSPhone = /iPhone|iPod/i.test(navigator.userAgent || '');
+    const isIOSBrowser = isIOSPhone || /iPad/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isMobilePhone = isAndroidBrowser || isIOSPhone || (isIOSBrowser && Math.min(window.screen?.width || 999, window.screen?.height || 999) <= 540);
 
     const animePlayer = {
       animeId: null, episodeId: null, serverIdx: 0, qualityIdx: 0,
@@ -8819,11 +8949,15 @@
       mirrorUrls: [],
       mirrorIdx: 0,
       currentRawUrl: '',
+      currentResolvedUrl: '',
+      lastAniSrcTime: 0,
       usingArchiveEmbed: false,
       usingFastStream: false,
       fastStreamUrl: '',
       hasStartedPlaying: false,
       cinemaFull: false,
+      cinemaManualExit: false,
+      cinemaManualPortrait: false,
       cinemaDimTimer: null
     };
 
@@ -9006,17 +9140,53 @@
       bar.classList.remove('hidden');
     }
 
-    // ---- Android Edge-to-Edge Cinema Mode (Zero Chrome Fullscreen API Toast!) ----
-    function enterAnimeCinemaMode() {
+    // ---- Universal Edge-to-Edge Cinema Mode (iOS Safari/PWA + Android + Desktop) ----
+    function isPhoneLandscapeViewport() {
+      const vw = (window.visualViewport && window.visualViewport.width) || window.innerWidth || 0;
+      const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 0;
+      return vw > vh && vh <= 540;
+    }
+
+    function updateAnimeCinemaRotateBtn() {
       const stage = document.getElementById('anime-stage');
+      const rotBtn = document.getElementById('ap-cinema-rot-btn');
+      const rotLbl = document.getElementById('ap-cinema-rot-lbl');
+      if (!stage || !rotBtn) return;
+      const isPortraitMobile = isMobilePhone && !isPhoneLandscapeViewport();
+      rotBtn.classList.toggle('hidden', !isPortraitMobile);
+      if (!isPortraitMobile) stage.classList.remove('ap-cinema-rot90');
+      const isRot = stage.classList.contains('ap-cinema-rot90');
+      if (rotLbl) rotLbl.textContent = isRot
+        ? (state.lang === 'ar' ? 'عمودي' : 'Portrait')
+        : (state.lang === 'ar' ? 'تدوير' : 'Rotate');
+    }
+
+    function toggleAnimeCinemaRotate() {
+      const stage = document.getElementById('anime-stage');
+      if (!stage || !animePlayer.cinemaFull) return;
+      stage.classList.toggle('ap-cinema-rot90');
+      updateAnimeCinemaRotateBtn();
+      pulseCinemaExitButton();
+    }
+
+    function enterAnimeCinemaMode(fromManualTap = true) {
+      const stage = document.getElementById('anime-stage');
+      const overlay = document.getElementById('anime-player-overlay');
       if (!stage) return;
       if (document.fullscreenElement) { try { document.exitFullscreen(); } catch {} }
       animePlayer.cinemaFull = true;
+      animePlayer.cinemaManualExit = false;
+      animePlayer.cinemaManualPortrait = Boolean(fromManualTap && !isPhoneLandscapeViewport());
       stage.classList.add('ap-cinema-full');
+      if (overlay) overlay.classList.add('ap-cinema-active');
       const exitLbl = document.getElementById('ap-cinema-exit-lbl');
       if (exitLbl) exitLbl.textContent = state.lang === 'ar' ? 'تصغير' : 'Exit';
       updateAnimeCinemaFitLabel();
+      updateAnimeCinemaRotateBtn();
       pulseCinemaExitButton();
+      if (fromManualTap && isAndroidBrowser && !isPhoneLandscapeViewport() && screen.orientation && screen.orientation.lock) {
+        try { screen.orientation.lock('landscape').catch(() => {}); } catch {}
+      }
     }
 
     function toggleAnimeCinemaFit() {
@@ -9032,17 +9202,32 @@
       const lbl = document.getElementById('ap-cinema-fit-lbl');
       if (!stage || !lbl) return;
       const isCover = stage.classList.contains('ap-cinema-cover');
-      lbl.textContent = isCover
-        ? (state.lang === 'ar' ? 'أصلي' : 'Fit')
-        : (state.lang === 'ar' ? 'تعبئة' : 'Fill');
+      if (animePlayer.isDirect) {
+        lbl.textContent = isCover
+          ? (state.lang === 'ar' ? 'أصلي' : 'Fit')
+          : (state.lang === 'ar' ? 'تعبئة' : 'Fill');
+      } else {
+        lbl.textContent = isCover
+          ? (state.lang === 'ar' ? 'حواف آمنة' : 'Safe Area')
+          : (state.lang === 'ar' ? 'تمديد' : 'Full Bleed');
+      }
     }
 
-    function exitAnimeCinemaMode() {
+    function exitAnimeCinemaMode(isManual = false) {
       const stage = document.getElementById('anime-stage');
+      const overlay = document.getElementById('anime-player-overlay');
       animePlayer.cinemaFull = false;
+      animePlayer.cinemaManualPortrait = false;
+      if (isManual && isPhoneLandscapeViewport()) {
+        animePlayer.cinemaManualExit = true;
+      }
       clearTimeout(animePlayer.cinemaDimTimer);
-      if (stage) stage.classList.remove('ap-cinema-full', 'ap-cinema-cover');
+      if (stage) stage.classList.remove('ap-cinema-full', 'ap-cinema-cover', 'ap-cinema-rot90');
+      if (overlay) overlay.classList.remove('ap-cinema-active');
       document.getElementById('ap-cinema-bar')?.classList.remove('is-dim');
+      if (isAndroidBrowser && screen.orientation && screen.orientation.unlock) {
+        try { screen.orientation.unlock(); } catch {}
+      }
     }
 
     function pulseCinemaExitButton() {
@@ -9052,32 +9237,61 @@
       clearTimeout(animePlayer.cinemaDimTimer);
       animePlayer.cinemaDimTimer = setTimeout(() => {
         if (animePlayer.cinemaFull) bar.classList.add('is-dim');
-      }, 2400);
+      }, 2800);
     }
 
-    function syncAndroidLandscapeCinema() {
+    function syncMobileLandscapeCinema() {
+      const isLand = isPhoneLandscapeViewport();
+
+      // 1) Regular Anime Player
       const overlay = document.getElementById('anime-player-overlay');
       const stage = document.getElementById('anime-stage');
-      if (!overlay || overlay.classList.contains('hidden') || !stage) return;
-      if (!isAndroidBrowser) return;
-      stage.classList.add('ap-android-cinema-ready');
-      const isLandscapePhone = window.innerWidth > window.innerHeight && window.innerHeight <= 540;
-      if (isLandscapePhone && !animePlayer.cinemaFull) {
-        enterAnimeCinemaMode();
-      } else if (!isLandscapePhone && animePlayer.cinemaFull) {
-        exitAnimeCinemaMode();
+      if (overlay && !overlay.classList.contains('hidden') && stage) {
+        if (!isLand) animePlayer.cinemaManualExit = false;
+        if (isMobilePhone) {
+          if (isLand && !animePlayer.cinemaFull && !animePlayer.cinemaManualExit) {
+            enterAnimeCinemaMode(false);
+          } else if (!isLand && animePlayer.cinemaFull && !animePlayer.cinemaManualPortrait) {
+            exitAnimeCinemaMode(false);
+          } else if (animePlayer.cinemaFull) {
+            updateAnimeCinemaRotateBtn();
+          }
+        }
+      }
+
+      // 2) Watch Party inside Group Chat
+      const shOverlay = document.getElementById('social-hub-overlay');
+      const wpStage = document.getElementById('wp-video-stage');
+      if (shOverlay && !shOverlay.classList.contains('hidden') && wpStage && !wpStage.classList.contains('hidden') && wpActiveGroupId) {
+        const isTypingInChat = document.activeElement && document.activeElement.id === 'sh-msg-inp';
+        if (!isLand) wpCinemaManualExit = false;
+        if (isMobilePhone && !isTypingInChat) {
+          if (isLand && !wpCinemaFull && !wpCinemaManualExit) {
+            enterWatchPartyCinemaMode(false);
+          } else if (!isLand && wpCinemaFull && !wpCinemaManualPortrait) {
+            exitWatchPartyCinemaMode(false);
+          } else if (wpCinemaFull) {
+            updateWatchPartyCinemaRotateBtn();
+          }
+        }
       }
     }
+    const syncAndroidLandscapeCinema = syncMobileLandscapeCinema;
 
-    window.addEventListener('resize', () => { syncAndroidLandscapeCinema(); });
-    window.addEventListener('orientationchange', () => { setTimeout(syncAndroidLandscapeCinema, 120); });
+    window.addEventListener('resize', () => { syncMobileLandscapeCinema(); });
+    window.addEventListener('orientationchange', () => { setTimeout(syncMobileLandscapeCinema, 160); });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', () => { syncMobileLandscapeCinema(); });
+    }
+    if (screen.orientation && screen.orientation.addEventListener) {
+      try { screen.orientation.addEventListener('change', () => { setTimeout(syncMobileLandscapeCinema, 160); }); } catch {}
+    }
     document.addEventListener('fullscreenchange', () => {
-      // If Android Chrome somehow entered native fullscreen (e.g., via iframe), prevent stuck overlay conflict
       if (isAndroidBrowser && document.fullscreenElement) {
         const fsEl = document.fullscreenElement;
         if (fsEl && fsEl.id === 'ap-video-el') {
           try { document.exitFullscreen(); } catch {}
-          enterAnimeCinemaMode();
+          enterAnimeCinemaMode(false);
         }
       }
     });
@@ -9669,7 +9883,7 @@
       const host = document.getElementById('ap-video-host');
       const stage = document.getElementById('anime-stage');
       if (!host || !ep) return;
-      if (stage && isAndroidBrowser) stage.classList.add('ap-android-cinema-ready');
+      if (stage) stage.classList.add('ap-cinema-ready');
 
       const servers = ep.servers || [];
       const srv = servers[animePlayer.serverIdx] || servers[0];
@@ -9677,6 +9891,7 @@
       const qObj = qualities[animePlayer.qualityIdx] || qualities[0];
       const rawUrl = qObj ? sanitizeURL(qObj.url) : '';
       animePlayer.currentRawUrl = rawUrl;
+      animePlayer.currentResolvedUrl = rawUrl;
       animePlayer.usingArchiveEmbed = false;
       animePlayer.usingFastStream = false;
       animePlayer.fastStreamUrl = '';
@@ -9718,16 +9933,30 @@
         const finalSrc = isAS
           ? applyAniSrcDynamicParams(info.src, { startAt: resumeTime, subUrl: ep.subUrl || '' })
           : info.src;
+        animePlayer.currentResolvedUrl = finalSrc;
         const sbAttr = info.strictSandbox
           ? 'allow-scripts allow-same-origin allow-presentation'
           : 'allow-scripts allow-same-origin allow-presentation allow-forms';
-        host.innerHTML = `<iframe src="${escapeHTML(finalSrc)}" title="${escapeHTML(anime ? loc(anime.title) : 'Episode Player')}" allowfullscreen allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="no-referrer" sandbox="${sbAttr}"></iframe>`;
+        const blockNativeFsOnIOS = Boolean(isIOSPhone && isAS);
+        const fsAttrs = blockNativeFsOnIOS
+          ? 'allow="autoplay; encrypted-media"'
+          : 'allowfullscreen allow="autoplay; fullscreen; encrypted-media; picture-in-picture"';
+        host.innerHTML = `<iframe src="${escapeHTML(finalSrc)}" title="${escapeHTML(anime ? loc(anime.title) : 'Episode Player')}" ${fsAttrs} referrerpolicy="no-referrer" sandbox="${sbAttr}"></iframe>`;
         if (info.isUqload) {
           showToast(state.lang === 'ar'
             ? '🛡️ سيرفر Uqload محمي: اضغط زر التشغيل 3–4 مرات لتجاوز طبقة الإعلان المحجوبة وسيعمل الفيديو بنظافة تامة'
             : '🛡️ Uqload protected: tap Play 3–4 times to bypass blocked ad overlay, then playback runs cleanly', undefined, 5500);
+        } else if (blockNativeFsOnIOS) {
+          let tipShown = false;
+          try { tipShown = sessionStorage.getItem('sayro_ios_cinema_tip_v74') === '1'; } catch {}
+          if (!tipShown) {
+            try { sessionStorage.setItem('sayro_ios_cinema_tip_v74', '1'); } catch {}
+            showToast(state.lang === 'ar'
+              ? '⛶ لملء الشاشة مع بقاء الترجمة العربية على الآيفون: أدر الجوال أفقياً أو اضغط زر «⛶ ملء الشاشة» في سايرو'
+              : '⛶ For fullscreen with Arabic subtitles on iPhone: rotate horizontally or tap SAYRØ’s "⛶ Fullscreen" button', undefined, 6200);
+          }
         }
-        syncAndroidLandscapeCinema();
+        syncMobileLandscapeCinema();
         return;
       }
 
@@ -9748,10 +9977,8 @@
       vid.playbackRate = animePlayer.speed || 1;
       setAnimeLoadStatus(isAr ? 'جاري تحميل الحلقة...' : 'Loading episode...');
 
-      if (isAndroidBrowser) {
-        vid.addEventListener('click', () => { if (animePlayer.cinemaFull) pulseCinemaExitButton(); });
-        vid.addEventListener('touchstart', () => { if (animePlayer.cinemaFull) pulseCinemaExitButton(); }, { passive: true });
-      }
+      vid.addEventListener('click', () => { if (animePlayer.cinemaFull) pulseCinemaExitButton(); });
+      vid.addEventListener('touchstart', () => { if (animePlayer.cinemaFull) pulseCinemaExitButton(); }, { passive: true });
 
       // Non-destructive Watchdog: NEVER kills an actively downloading buffer!
       const startWatchdog = (ms) => {
@@ -9911,7 +10138,7 @@
     }
 
     function reloadAnimeSource() {
-      const resume = animePlayer.videoEl ? (animePlayer.videoEl.currentTime || 0) : 0;
+      const resume = animePlayer.videoEl ? (animePlayer.videoEl.currentTime || 0) : (animePlayer.lastAniSrcTime || 0);
       loadCurrentAnimeSource(resume, { forceArchiveEmbed: false, forceOriginalRaw: true });
       renderAnimePlayerChrome();
     }
@@ -9944,7 +10171,11 @@
     }
 
     function openCurrentAnimeDirect() {
-      const targetUrl = (animePlayer.mirrorUrls && animePlayer.mirrorUrls[animePlayer.mirrorIdx]) || animePlayer.currentRawUrl;
+      let targetUrl = animePlayer.currentResolvedUrl || (animePlayer.mirrorUrls && animePlayer.mirrorUrls[animePlayer.mirrorIdx]) || animePlayer.currentRawUrl;
+      if (isAniSrcUrl(targetUrl) && animePlayer.lastAniSrcTime > 10) {
+        const { ep } = getCurrentAnimeAndEp();
+        targetUrl = applyAniSrcDynamicParams(targetUrl, { startAt: animePlayer.lastAniSrcTime, subUrl: (ep && ep.subUrl) || '' });
+      }
       const safe = sanitizeURL(targetUrl);
       if (safe) window.open(safe, '_blank', 'noopener,noreferrer');
     }
@@ -10093,7 +10324,7 @@
               <button type="button" onclick="nextAnimeEpisode()" ${epIdx < 0 || epIdx >= eps.length - 1 ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl accent-bg text-xs font-bold text-white disabled:opacity-35">${t('nextCh')}</button>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
-              ${isAndroidBrowser ? `<button type="button" onclick="enterAnimeCinemaMode()" class="px-2.5 py-1 rounded-lg accent-soft-bg hover:bg-white/15 border accent-border/40 text-white text-[11px] font-extrabold active:scale-95">⛶ ${state.lang === 'ar' ? 'ملء الشاشة' : 'Fullscreen'}</button>` : ''}
+              <button type="button" onclick="enterAnimeCinemaMode(true)" class="px-2.5 py-1 rounded-lg accent-soft-bg hover:bg-white/15 border accent-border/40 text-white text-[11px] font-extrabold active:scale-95">⛶ ${state.lang === 'ar' ? 'ملء الشاشة' : 'Fullscreen'}</button>
               <button type="button" onclick="reloadAnimeSource()" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/15 border border-white/10 text-[11px] font-bold text-zinc-200 active:scale-95">🔄 ${state.lang === 'ar' ? 'تحديث' : 'Reload'}</button>
               ${animePlayer.fastStreamUrl ? `<button type="button" onclick="${animePlayer.usingFastStream ? 'reloadAnimeSource()' : 'switchAnimeToFastStream()'}" class="px-2.5 py-1 rounded-lg ${animePlayer.usingFastStream ? 'bg-emerald-500 text-black border-transparent' : 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/35 text-emerald-300'} border text-[11px] font-extrabold active:scale-95">⚡ ${animePlayer.usingFastStream ? (state.lang === 'ar' ? 'الجودة الأصلية' : 'Original Raw') : (state.lang === 'ar' ? 'بث سريع' : 'Fast Stream')}</button>` : ''}
               ${parseArchiveDownloadParts(animePlayer.currentRawUrl) ? `<button type="button" onclick="${animePlayer.usingArchiveEmbed ? 'reloadAnimeSource()' : 'switchAnimeToArchiveEmbed()'}" class="px-2.5 py-1 rounded-lg ${animePlayer.usingArchiveEmbed ? 'accent-bg text-white border-transparent' : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/35 text-amber-200'} border text-[11px] font-extrabold active:scale-95">📺 ${animePlayer.usingArchiveEmbed ? (state.lang === 'ar' ? 'المشغّل المباشر' : 'Direct Player') : (state.lang === 'ar' ? 'مشغّل Archive' : 'Archive Player')}</button>` : ''}
@@ -17783,7 +18014,7 @@
       openAnimePlayer, closeAnimePlayer, setAnimeSpeed, toggleAnimeAutoNextPref, toggleAnimePlayerSettings,
       switchAnimeServer, switchAnimeQuality, prevAnimeEpisode, nextAnimeEpisode,
       reloadAnimeSource, switchAnimeToFastStream, switchAnimeToArchiveEmbed, tryNextAnimeServerOrQuality, openCurrentAnimeDirect,
-      enterAnimeCinemaMode, exitAnimeCinemaMode, toggleAnimeCinemaFit, dismissSayroSplash,
+      enterAnimeCinemaMode, exitAnimeCinemaMode, toggleAnimeCinemaFit, toggleAnimeCinemaRotate, pulseCinemaExitButton, enterWatchPartyCinemaMode, exitWatchPartyCinemaMode, toggleWatchPartyCinemaFit, toggleWatchPartyCinemaRotate, pulseWatchPartyCinemaBar, dismissSayroSplash,
       toggleEpisodeCommentsDrawer, postEpisodeComment,
       ownerSelectAnimeForEps, ownerAddAnimeServerRow, ownerRemoveAnimeServerRow, ownerAddAnimeQualityRow, ownerRemoveAnimeQualityRow,
       ownerAutoFetchEpisodeTitle, ownerSaveAnimeEpisode, ownerEditAnimeEpisode, ownerDeleteAnimeEpisode,
@@ -17858,12 +18089,16 @@
         if (isOpen('notifications-overlay')) return { label: isAr ? 'رجوع' : 'Back', fn: closeNotificationsCenter };
         if (isOpen('profile-settings-overlay')) return { label: isAr ? 'رجوع' : 'Back', fn: closeProfileSettingsMenu };
         if (isOpen('social-hub-overlay')) {
+          if (wpCinemaFull) return { label: isAr ? 'تصغير' : 'Exit Full', fn: () => exitWatchPartyCinemaMode(true) };
           if (activeChatId) return { label: isAr ? 'المحادثات' : 'Chats', fn: exitSocialChatRoom };
           return { label: isAr ? 'خروج' : 'Exit', fn: closeSocialHub };
         }
         if (isOpen('full-comments-overlay')) return { label: isAr ? 'رجوع' : 'Back', fn: closeFullCommentsPage };
         if (isOpen('creator-works-overlay')) return { label: isAr ? 'رجوع' : 'Back', fn: closeCreatorWorks };
-        if (isOpen('anime-player-overlay') && !animePlayer.locked) return { label: isAr ? 'خروج' : 'Exit', fn: closeAnimePlayer };
+        if (isOpen('anime-player-overlay') && !animePlayer.locked) {
+          if (animePlayer.cinemaFull) return { label: isAr ? 'تصغير' : 'Exit Full', fn: () => exitAnimeCinemaMode(true) };
+          return { label: isAr ? 'خروج' : 'Exit', fn: closeAnimePlayer };
+        }
         if (isOpen('detail-modal')) return { label: isAr ? 'رجوع' : 'Back', fn: closeDetailModal };
         return null;
       }
@@ -17981,10 +18216,10 @@
         if (isVis('public-profile-overlay')) { closePublicProfile(); return; }
         if (isVis('notifications-overlay')) { closeNotificationsCenter(); return; }
         if (isVis('profile-settings-overlay')) { closeProfileSettingsMenu(); return; }
-        if (isVis('social-hub-overlay')) { if (activeChatId) exitSocialChatRoom(); else closeSocialHub(); return; }
+        if (isVis('social-hub-overlay')) { if (wpCinemaFull) exitWatchPartyCinemaMode(true); else if (activeChatId) exitSocialChatRoom(); else closeSocialHub(); return; }
         if (isVis('creator-works-overlay')) { closeCreatorWorks(); return; }
         if (isVis('full-comments-overlay')) { closeFullCommentsPage(); return; }
-        if (isVis('anime-player-overlay')) { closeAnimePlayer(); return; }
+        if (isVis('anime-player-overlay')) { if (animePlayer.cinemaFull) exitAnimeCinemaMode(true); else closeAnimePlayer(); return; }
         if (readerOpen) { closeReader(); return; }
         if (isVis('detail-modal')) { closeDetailModal(); return; }
       } else if (e.key === 'Tab') {
@@ -18438,6 +18673,11 @@
     let wpIsIframeMode = false;
     let wpIsAniSrcMode = false;
     let wpAniSrcBaseUrl = '';
+    let wpAniSrcSubUrl = '';
+    let wpCinemaFull = false;
+    let wpCinemaManualExit = false;
+    let wpCinemaManualPortrait = false;
+    let wpCinemaDimTimer = null;
 
     function formatWpClock(sec) {
       const s = Math.max(0, Math.floor(Number(sec) || 0));
@@ -18485,11 +18725,105 @@
       if (wpClockInterval) { clearInterval(wpClockInterval); wpClockInterval = null; }
     }
 
+    function updateWatchPartyCinemaRotateBtn() {
+      const stage = document.getElementById('wp-video-stage');
+      const rotBtn = document.getElementById('wp-cinema-rot-btn');
+      const rotLbl = document.getElementById('wp-cinema-rot-lbl');
+      if (!stage || !rotBtn) return;
+      const isPortraitMobile = isMobilePhone && !isPhoneLandscapeViewport();
+      rotBtn.classList.toggle('hidden', !isPortraitMobile);
+      if (!isPortraitMobile) stage.classList.remove('wp-cinema-rot90');
+      const isRot = stage.classList.contains('wp-cinema-rot90');
+      if (rotLbl) rotLbl.textContent = isRot
+        ? (state.lang === 'ar' ? 'عمودي' : 'Portrait')
+        : (state.lang === 'ar' ? 'تدوير' : 'Rotate');
+    }
+
+    function updateWatchPartyCinemaFitLabel() {
+      const stage = document.getElementById('wp-video-stage');
+      const lbl = document.getElementById('wp-cinema-fit-lbl');
+      if (!stage || !lbl) return;
+      const isCover = stage.classList.contains('wp-cinema-cover');
+      if (!wpIsIframeMode) {
+        lbl.textContent = isCover
+          ? (state.lang === 'ar' ? 'أصلي' : 'Fit')
+          : (state.lang === 'ar' ? 'تعبئة' : 'Fill');
+      } else {
+        lbl.textContent = isCover
+          ? (state.lang === 'ar' ? 'حواف آمنة' : 'Safe Area')
+          : (state.lang === 'ar' ? 'تمديد' : 'Full Bleed');
+      }
+    }
+
+    function pulseWatchPartyCinemaBar() {
+      const bar = document.getElementById('wp-cinema-bar');
+      if (!bar) return;
+      bar.classList.remove('is-dim');
+      clearTimeout(wpCinemaDimTimer);
+      wpCinemaDimTimer = setTimeout(() => {
+        if (wpCinemaFull) bar.classList.add('is-dim');
+      }, 2800);
+    }
+
+    function enterWatchPartyCinemaMode(fromManualTap = true) {
+      const stage = document.getElementById('wp-video-stage');
+      const overlay = document.getElementById('social-hub-overlay');
+      if (!stage) return;
+      if (wpCollapsed) toggleWatchPartyCollapse();
+      if (document.fullscreenElement) { try { document.exitFullscreen(); } catch {} }
+      wpCinemaFull = true;
+      wpCinemaManualExit = false;
+      wpCinemaManualPortrait = Boolean(fromManualTap && !isPhoneLandscapeViewport());
+      stage.classList.add('wp-cinema-full');
+      if (overlay) overlay.classList.add('wp-cinema-active');
+      updateWatchPartyCinemaFitLabel();
+      updateWatchPartyCinemaRotateBtn();
+      pulseWatchPartyCinemaBar();
+      if (fromManualTap && isAndroidBrowser && !isPhoneLandscapeViewport() && screen.orientation && screen.orientation.lock) {
+        try { screen.orientation.lock('landscape').catch(() => {}); } catch {}
+      }
+    }
+
+    function exitWatchPartyCinemaMode(isManual = false) {
+      const stage = document.getElementById('wp-video-stage');
+      const overlay = document.getElementById('social-hub-overlay');
+      wpCinemaFull = false;
+      wpCinemaManualPortrait = false;
+      if (isManual && isPhoneLandscapeViewport()) {
+        wpCinemaManualExit = true;
+      }
+      clearTimeout(wpCinemaDimTimer);
+      if (stage) stage.classList.remove('wp-cinema-full', 'wp-cinema-cover', 'wp-cinema-rot90');
+      if (overlay) overlay.classList.remove('wp-cinema-active');
+      document.getElementById('wp-cinema-bar')?.classList.remove('is-dim');
+      if (isAndroidBrowser && screen.orientation && screen.orientation.unlock) {
+        try { screen.orientation.unlock(); } catch {}
+      }
+    }
+
+    function toggleWatchPartyCinemaFit() {
+      const stage = document.getElementById('wp-video-stage');
+      if (!stage) return;
+      stage.classList.toggle('wp-cinema-cover');
+      updateWatchPartyCinemaFitLabel();
+      pulseWatchPartyCinemaBar();
+    }
+
+    function toggleWatchPartyCinemaRotate() {
+      const stage = document.getElementById('wp-video-stage');
+      if (!stage || !wpCinemaFull) return;
+      stage.classList.toggle('wp-cinema-rot90');
+      updateWatchPartyCinemaRotateBtn();
+      pulseWatchPartyCinemaBar();
+    }
+
     function destroyWatchPartyMedia() {
+      exitWatchPartyCinemaMode(false);
       stopWpIframeClockTicker();
       wpIsIframeMode = false;
       wpIsAniSrcMode = false;
       wpAniSrcBaseUrl = '';
+      wpAniSrcSubUrl = '';
       wpActiveGroupId = '';
       if (wpHlsInstance) { try { wpHlsInstance.destroy(); } catch {} wpHlsInstance = null; }
       if (wpVideoEl) { try { wpVideoEl.muted = true; wpVideoEl.pause(); wpVideoEl.removeAttribute('src'); wpVideoEl.load(); } catch {} wpVideoEl = null; }
@@ -18698,7 +19032,7 @@
       const hostOnly = Boolean(wp.hostOnly);
       return `
         <div id="wp-theater-shell" data-wp-key="${escapeHTML(wpKey)}" class="shrink-0 border-b border-white/15 bg-[#07080d]">
-          <div class="px-3 py-2 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-violet-600/20 via-[#12141c] to-rose-600/20 border-b border-white/[0.08]">
+          <div id="wp-theater-header" class="px-3 py-2 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-violet-600/20 via-[#12141c] to-rose-600/20 border-b border-white/[0.08]">
             <div class="flex items-center gap-2 min-w-0">
               <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse shrink-0"></span>
               <div class="min-w-0">
@@ -18711,6 +19045,7 @@
               ${srvList.length > 1 && (!hostOnly || isHost) ? `<button type="button" data-arg="${escapeHTML(groupId)}" onclick="watchPartyCycleServer(this.dataset.arg)" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-100 font-bold active:scale-95">🖥️ ${escapeHTML((srvList[wp.serverIdx || 0] && srvList[wp.serverIdx || 0].name) || 'S' + ((wp.serverIdx || 0) + 1))}</button>` : ''}
               ${isHost ? `<button type="button" id="wp-hostlock-btn" data-arg="${escapeHTML(groupId)}" onclick="toggleWatchPartyHostOnly(this.dataset.arg)" title="${isAr ? 'قفل التحكم للمضيف فقط' : 'Host-only control'}" class="px-2 py-1 rounded-lg border font-bold active:scale-95 ${hostOnly ? 'bg-amber-500/25 border-amber-400/50 text-amber-200' : 'bg-white/10 border-white/10 text-zinc-300'}">${hostOnly ? '🔒' : '🔓'}</button>` : ''}
               <button type="button" onclick="cycleQuickSleepTimer()" title="${isAr ? 'مؤقّت النوم' : 'Sleep Timer'}" class="px-2 py-1 rounded-lg border font-bold active:scale-95 ${sleepTimerEndsAt > Date.now() ? 'bg-indigo-500/30 border-indigo-400/60 text-indigo-200' : 'bg-white/10 border-white/10 text-zinc-200'}">🌙${sleepTimerEndsAt > Date.now() ? ' ' + Math.max(1, Math.ceil((sleepTimerEndsAt - Date.now()) / 60000)) + 'm' : ''}</button>
+              <button type="button" onclick="enterWatchPartyCinemaMode(true)" title="${isAr ? 'ملء الشاشة السينمائي' : 'Cinema Fullscreen'}" class="px-2 py-1 rounded-lg accent-soft-bg hover:bg-white/20 border accent-border/40 text-white font-extrabold active:scale-95">⛶ ${isAr ? 'ملء' : 'Full'}</button>
               <button type="button" data-arg="${escapeHTML(groupId)}" onclick="manualResyncWatchParty(this.dataset.arg)" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold active:scale-95">🔄 ${isAr ? 'مزامنة' : 'Sync'}</button>
               <button type="button" id="wp-collapse-btn" onclick="toggleWatchPartyCollapse()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 font-bold active:scale-95">${wpCollapsed ? (isAr ? 'إظهار' : 'Show') : (isAr ? 'طيّ' : 'Hide')}</button>
               <button type="button" data-arg="${escapeHTML(groupId)}" onclick="endGroupWatchParty(this.dataset.arg)" class="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 font-bold active:scale-95">✕</button>
@@ -18718,6 +19053,21 @@
           </div>
           <div id="wp-video-stage" class="${wpCollapsed ? 'hidden' : ''}">
             <div id="wp-video-mount" class="w-full h-full"></div>
+            <button type="button" id="wp-cinema-enter-btn" onclick="enterWatchPartyCinemaMode(true)" aria-label="${isAr ? 'ملء الشاشة السينمائي' : 'Cinema Fullscreen'}" title="${isAr ? 'ملء الشاشة' : 'Fullscreen'}">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/></svg>
+            </button>
+            <div id="wp-cinema-bar" onpointerdown="pulseWatchPartyCinemaBar()">
+              <div class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-black/75 border border-white/20 backdrop-blur-md">
+                ${WP_LIVE_REACTIONS.slice(0, 4).map(em => `<button type="button" data-group-id="${escapeHTML(groupId)}" data-emoji="${escapeHTML(em)}" onclick="sendWatchPartyReaction(this.dataset.groupId, this.dataset.emoji);pulseWatchPartyCinemaBar();" class="w-6 h-6 rounded-full hover:bg-white/15 active:scale-125 text-xs flex items-center justify-center">${em}</button>`).join('')}
+              </div>
+              <button type="button" data-arg="${escapeHTML(groupId)}" onclick="manualResyncWatchParty(this.dataset.arg);pulseWatchPartyCinemaBar();" class="ap-cinema-pill">🔄 ${isAr ? 'مزامنة' : 'Sync'}</button>
+              <button type="button" id="wp-cinema-rot-btn" class="ap-cinema-pill hidden" onclick="toggleWatchPartyCinemaRotate()"><span>↻</span><span id="wp-cinema-rot-lbl">${isAr ? 'تدوير' : 'Rotate'}</span></button>
+              <button type="button" id="wp-cinema-fit-btn" class="ap-cinema-pill" onclick="toggleWatchPartyCinemaFit()"><span id="wp-cinema-fit-lbl">${isAr ? 'تمديد' : 'Full Bleed'}</span></button>
+              <button type="button" onclick="exitWatchPartyCinemaMode(true)" class="ap-cinema-pill">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
+                <span>${isAr ? 'تصغير' : 'Exit'}</span>
+              </button>
+            </div>
             <div id="wp-countdown-badge" class="hidden pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-black/85 backdrop-blur-md border border-emerald-400/60 text-white text-xs sm:text-sm font-black shadow-2xl whitespace-nowrap"></div>
             <div id="wp-reactions-layer"></div>
           </div>
@@ -18739,7 +19089,7 @@
             </div>` : ''}
           </div>
           <!-- Live Floating Reaction Bar -->
-          <div class="px-3 py-1.5 bg-[#0b0d14] border-t border-white/[0.06] flex items-center justify-between gap-2">
+          <div id="wp-reaction-footer" class="px-3 py-1.5 bg-[#0b0d14] border-t border-white/[0.06] flex items-center justify-between gap-2">
             <span class="text-[10px] font-bold text-zinc-500 truncate">${isAr ? 'تفاعل حي فوق الفيديو:' : 'Live reactions:'}</span>
             <div class="flex items-center gap-1 shrink-0">
               ${WP_LIVE_REACTIONS.map(em => `<button type="button" data-group-id="${escapeHTML(groupId)}" data-emoji="${escapeHTML(em)}" onclick="sendWatchPartyReaction(this.dataset.groupId, this.dataset.emoji)" class="w-8 h-7 rounded-full bg-white/[0.06] hover:bg-white/15 active:scale-125 text-sm flex items-center justify-center transition">${em}</button>`).join('')}
@@ -18892,25 +19242,40 @@
         wpIsIframeMode = true;
         wpIsAniSrcMode = isAniSrcUrl(info.src);
         wpAniSrcBaseUrl = wpIsAniSrcMode ? info.src : '';
+        wpAniSrcSubUrl = (ep && ep.subUrl) || '';
         const startSec = wpIsAniSrcMode ? Math.floor(getWpCurrentClockSeconds(wp)) : 0;
         const finalWpSrc = wpIsAniSrcMode
-          ? applyAniSrcDynamicParams(info.src, { startAt: startSec, subUrl: (ep && ep.subUrl) || '' })
+          ? applyAniSrcDynamicParams(info.src, { startAt: startSec, subUrl: wpAniSrcSubUrl })
           : info.src;
         if (syncBarEl) syncBarEl.classList.remove('hidden');
         const sbWp = wpIsAniSrcMode
           ? 'allow-scripts allow-same-origin allow-presentation allow-forms'
           : 'allow-scripts allow-same-origin allow-presentation';
-        mount.innerHTML = `<iframe id="wp-iframe-el" src="${escapeHTML(finalWpSrc)}" title="Watch Party Player" allowfullscreen allow="autoplay; encrypted-media; fullscreen" referrerpolicy="no-referrer" sandbox="${sbWp}"></iframe>`;
+        const wpFsAttrs = (isIOSPhone && wpIsAniSrcMode)
+          ? 'allow="autoplay; encrypted-media"'
+          : 'allowfullscreen allow="autoplay; encrypted-media; fullscreen"';
+        mount.innerHTML = `<iframe id="wp-iframe-el" src="${escapeHTML(finalWpSrc)}" title="Watch Party Player" ${wpFsAttrs} referrerpolicy="no-referrer" sandbox="${sbWp}"></iframe>`;
         startWpIframeClockTicker(groupId);
         updateWpIframeSyncUI(wp);
+        syncMobileLandscapeCinema();
         return;
       }
       wpIsIframeMode = false;
+      wpIsAniSrcMode = false;
+      wpAniSrcBaseUrl = '';
+      wpAniSrcSubUrl = '';
       if (syncBarEl) syncBarEl.classList.add('hidden');
 
-      mount.innerHTML = `<video id="wp-video-el" controls playsinline webkit-playsinline preload="auto" controlsList="nodownload"></video>`;
+      const wpSubUrl = sanitizeURL((ep && ep.subUrl) || '');
+      const wpHasVtt = Boolean(wpSubUrl && /\.vtt(\?|#|$)/i.test(wpSubUrl));
+      const wpTrackHtml = wpHasVtt ? `<track kind="subtitles" srclang="ar" label="العربية" src="${escapeHTML(wpSubUrl)}" default />` : '';
+      const wpCtrlList = isAndroidBrowser ? 'nodownload nofullscreen' : 'nodownload';
+      mount.innerHTML = `<video id="wp-video-el" controls playsinline webkit-playsinline preload="auto" controlsList="${wpCtrlList}"${wpHasVtt ? ' crossorigin="anonymous"' : ''}>${wpTrackHtml}</video>`;
       const vid = document.getElementById('wp-video-el');
       wpVideoEl = vid;
+      vid.addEventListener('click', () => { if (wpCinemaFull) pulseWatchPartyCinemaBar(); });
+      vid.addEventListener('touchstart', () => { if (wpCinemaFull) pulseWatchPartyCinemaBar(); }, { passive: true });
+      syncMobileLandscapeCinema();
 
       const onReady = () => syncWatchPartyRemoteState(wp);
       const attachWpStream = (streamUrl) => {
@@ -19106,7 +19471,7 @@
           const tStr = formatWpClock(targetSec);
           const fr = document.getElementById('wp-iframe-el');
           if (wpIsAniSrcMode && wpAniSrcBaseUrl && fr) {
-            const jumpedSrc = applyAniSrcDynamicParams(wpAniSrcBaseUrl, { startAt: targetSec, autoplay: true });
+            const jumpedSrc = applyAniSrcDynamicParams(wpAniSrcBaseUrl, { startAt: targetSec, autoplay: true, subUrl: wpAniSrcSubUrl });
             fr.src = jumpedSrc;
             showToast(state.lang === 'ar' ? `⚡ تم القفز تلقائياً إلى ${tStr} في مشغّل AniSrc` : `⚡ Jumped to ${tStr} in AniSrc`);
           } else {
@@ -22314,12 +22679,12 @@ ${squares}`;
       if (skipBtn) skipBtn.textContent = state.lang === 'ar' ? 'تخطي ✕' : 'Skip ✕';
       let seen = false;
       const isBridgeHash = /^#import(?:_clip)?=/i.test(String(location.hash || ''));
-      try { seen = isBridgeHash || sessionStorage.getItem('sayro_intro_seen_v73') === '1'; } catch {}
+      try { seen = isBridgeHash || sessionStorage.getItem('sayro_intro_seen_v74') === '1'; } catch {}
       if (seen) {
         sayroSplashDismissed = true;
         document.getElementById('sayro-splash')?.classList.add('is-gone');
       } else {
-        try { sessionStorage.setItem('sayro_intro_seen_v73', '1'); } catch {}
+        try { sessionStorage.setItem('sayro_intro_seen_v74', '1'); } catch {}
         startSayroMarvelIntro();
       }
     })();
