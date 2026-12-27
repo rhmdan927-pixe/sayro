@@ -10,10 +10,10 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="SAYRØ" />
-  <link rel="manifest" href="./manifest.json?v=89" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=89" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=89" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=89" />
+  <link rel="manifest" href="./manifest.json?v=90" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=90" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=90" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=90" />
   <title>سايرو / SAYRØ — منصة المانجا والمانهوا والأنمي</title>
   <meta name="description" content="سايرو / SAYRØ — منصة عربية وإنجليزية لقراءة المانجا والمانهوا ومشاهدة الأنمي مع قارئ عمودي سلس، مشغل فيديو داخلي، ترجمة ذكية، ومجتمع قراء." />
   <meta name="keywords" content="سايرو, SAYRØ, مانجا, مانهوا, أنمي, قراءة مانجا, ترجمة مانجا, manga, manhwa, anime, webtoon" />
@@ -308,7 +308,7 @@
       background: var(--accent-hover); cursor: pointer;
     }
 
-    /* Reader Editorial Obsidian-Ink HUD & Spatial Bottom Sheets (v89) */
+    /* Reader Editorial Obsidian-Ink HUD & Spatial Bottom Sheets (v90) */
     #reader-top-hud, #reader-bottom-hud {
       transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
       will-change: transform, opacity;
@@ -1769,7 +1769,7 @@
     </div>
   </div>
 
-  <!-- ============================ IMMERSIVE FULLSCREEN READER (EDITORIAL OBSIDIAN STUDIO v89) ============================ -->
+  <!-- ============================ IMMERSIVE FULLSCREEN READER (EDITORIAL OBSIDIAN STUDIO v90) ============================ -->
   <div id="reader-overlay" role="dialog" aria-modal="true" tabindex="-1" aria-label="قارئ المانجا / Manga Reader" class="hidden fixed inset-0 z-[75] bg-[#06070a] flex flex-col">
     <!-- Top Hairline Scroll Progress -->
     <div class="fixed top-0 left-0 right-0 h-[2.5px] bg-white/[0.06] z-[90]">
@@ -3782,16 +3782,325 @@
       return 1;
     }
 
+    const RELATIONS_CACHE_KEY = 'sayro_v90_relations';
+    let relationsCache = (() => { try { return JSON.parse(localStorage.getItem(RELATIONS_CACHE_KEY) || '{}'); } catch { return {}; } })();
+    const _relationsInFlight = new Set();
+
     function extractWorkFranchiseKey(work) {
-      const en = String(loc(work.title, 'en') || '').toLowerCase()
-        .replace(/['’`]/g, '')
-        .replace(/\b(?:the\s+final\s+season|final\s+season|season\s*\d+|\d+(?:st|nd|rd|th)\s+season|part\s*\d+|cour\s*\d+|s\d+|movie|film|ova|specials?|recap)\b.*$/i, '')
-        .replace(/\s+(?:ii|iii|iv|v|vi|vii|[2-9])\s*$/i, '')
-        .replace(/[:\-—–].*$/, '')
+      if (!work) return '';
+      let en = String(loc(work.title, 'en') || '').toLowerCase()
+        .replace(/['’`´]/g, '')
+        .replace(/\((?:anime|manga|manhwa|tv|ova|ona|movie|film|special|dub|sub|\d{4})\)/gi, ' ')
+        .replace(/\b(?:the\s+final\s+season|final\s+season|the\s+final\s+chapters?|season\s*\d+|\d+(?:st|nd|rd|th)\s+season|part\s*\d+|cour\s*\d+|s\d+|the\s+movie|movie\s*\d*|film\s*\d*|gekijouban|ova\s*\d*|oad\s*\d*|ona\s*\d*|specials?|recap|episode\s+of\s+\w+)\b.*$/i, '')
+        .replace(/\s+(?:ii|iii|iv|v|vi|vii|viii)\s*$/i, '')
+        .trim();
+      const sepMatch = en.match(/^([^:—–]+?)(?:\s*[:—–]|\s+-\s+)/);
+      if (sepMatch && sepMatch[1].replace(/[^a-z0-9]/g, '').length >= 4) {
+        en = sepMatch[1];
+      }
+      en = en
+        .replace(/\b(?:the\s+final|final|zero|0)\s*$/i, (m, off, full) => (full.replace(/[^a-z0-9]/g, '').length > 8 ? '' : m))
+        .replace(/\s+[2-9]\s*$/i, (m, off, full) => (full.replace(/[^a-z0-9]/g, '').length > 5 ? '' : m))
         .replace(/[^a-z0-9\s]/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
-      return en || normalizeArabic(loc(work.title, 'ar'));
+      if (en.length >= 3) return en;
+      let ar = normalizeArabic(loc(work.title, 'ar'))
+        .replace(/(?:الموسم|سيزون|سيسون|الجزء|فيلم|فلم|اوفا|حلقه خاصه|انمي|مانجا).*$/i, '')
+        .replace(/\s+[2-9]\s*$/, '')
+        .trim();
+      return ar || en;
+    }
+
+    function classifyFranchiseRole(work) {
+      if (!work) return { kind: 'main', badgeAr: 'سلسلة', badgeEn: 'Series', tone: 'bg-white/[0.08] text-zinc-200 border-white/15' };
+      const en = String(loc(work.title, 'en') || '').toLowerCase();
+      const ar = String(loc(work.title, 'ar') || '');
+      const lbl = String(loc(work.seasonLabel, 'en') || '') + ' ' + String(loc(work.seasonLabel, 'ar') || '');
+      const hay = `${en} ${ar} ${lbl}`;
+      const relMeta = work.anilistId ? relationsCache[work.anilistId] : null;
+      const alFmt = String((relMeta && relMeta.format) || '').toUpperCase();
+
+      if (alFmt === 'MOVIE' || /\b(?:movie|film|gekijouban)\b/i.test(hay) || /فيلم|فلم/.test(hay)) {
+        return { kind: 'movie', badgeAr: '🎬 فيلم', badgeEn: '🎬 Movie', tone: 'bg-amber-500/20 text-amber-200 border-amber-400/35' };
+      }
+      if (alFmt === 'OVA' || /\b(?:ova|oad)\b/i.test(hay) || /أوفا|اوفا/.test(hay)) {
+        return { kind: 'ova', badgeAr: '💿 أوفا (OVA)', badgeEn: '💿 OVA', tone: 'bg-violet-500/20 text-violet-200 border-violet-400/35' };
+      }
+      if (alFmt === 'SPECIAL' || /\b(?:specials?|recap|picture drama|episode of)\b/i.test(hay) || /خاصة|سبيشل|سبيسيال|ملخص/.test(hay)) {
+        return { kind: 'special', badgeAr: '✨ حلقة خاصة', badgeEn: '✨ Special', tone: 'bg-sky-500/20 text-sky-200 border-sky-400/35' };
+      }
+      if (/\b(?:final\s*season|the\s*final)\b/i.test(hay) || /(?:الموسم\s*الأخير|الموسم\s*الاخير|الجزء\s*الأخير)/.test(hay)) {
+        return { kind: 'main', badgeAr: 'الموسم الأخير', badgeEn: 'Final Season', tone: 'accent-soft-bg accent-text accent-border/40' };
+      }
+      const rank = extractWorkSeasonRank(work);
+      if (rank >= 2 && rank <= 20) {
+        return { kind: 'main', badgeAr: `الموسم ${rank}`, badgeEn: `Season ${rank}`, tone: 'bg-emerald-500/15 text-emerald-200 border-emerald-400/30' };
+      }
+      if (work.seasonLabel && (work.seasonLabel.ar || work.seasonLabel.en)) {
+        return { kind: 'main', badgeAr: loc(work.seasonLabel, 'ar'), badgeEn: loc(work.seasonLabel, 'en'), tone: 'bg-white/[0.08] text-zinc-200 border-white/15' };
+      }
+      return { kind: 'main', badgeAr: 'الموسم 1', badgeEn: 'Season 1', tone: 'bg-white/[0.08] text-zinc-200 border-white/15' };
+    }
+
+    const _franchiseIndex = { dirty: true, byId: new Map(), groups: [], adaptById: new Map(), srcLen: -1, relCount: -1 };
+    function invalidateFranchiseIndex() { _franchiseIndex.dirty = true; }
+
+    function getFranchiseIndex() {
+      const all = getAllManga();
+      const relCount = Object.keys(relationsCache || {}).length;
+      if (!_franchiseIndex.dirty && _franchiseIndex.srcLen === all.length && _franchiseIndex.relCount === relCount) {
+        return _franchiseIndex;
+      }
+      const byId = new Map();
+      const byAnilistId = new Map();
+      all.forEach(w => {
+        byId.set(w.id, w);
+        if (w.anilistId) byAnilistId.set(Number(w.anilistId), w);
+      });
+
+      const parent = new Map();
+      const find = (id) => {
+        let cur = id;
+        while (parent.get(cur) !== cur) {
+          parent.set(cur, parent.get(parent.get(cur)));
+          cur = parent.get(cur);
+        }
+        return cur;
+      };
+      const union = (a, b) => {
+        if (!a || !b || a === b || !parent.has(a) || !parent.has(b)) return;
+        const ra = find(a), rb = find(b);
+        if (ra !== rb) parent.set(rb, ra);
+      };
+      all.forEach(w => parent.set(w.id, w.id));
+
+      const sameMedium = (a, b) => (a.format === 'anime') === (b.format === 'anime');
+      const SAME_FRANCHISE_REL_TYPES = new Set(['PREQUEL', 'SEQUEL', 'SIDE_STORY', 'PARENT', 'SUMMARY', 'ALTERNATIVE', 'SPIN_OFF', 'COMPILATION', 'CONTAINS']);
+
+      // 1) Explicit manual prevSeasonId / nextSeasonId links
+      all.forEach(w => {
+        if (w.prevSeasonId && byId.has(w.prevSeasonId) && sameMedium(w, byId.get(w.prevSeasonId))) union(w.id, w.prevSeasonId);
+        if (w.nextSeasonId && byId.has(w.nextSeasonId) && sameMedium(w, byId.get(w.nextSeasonId))) union(w.id, w.nextSeasonId);
+      });
+
+      // 2) Cached AniList official relations + Cross-medium adaptations
+      const adaptById = new Map();
+      const addAdapt = (idA, idB) => {
+        if (!idA || !idB || idA === idB) return;
+        if (!adaptById.has(idA)) adaptById.set(idA, new Set());
+        adaptById.get(idA).add(idB);
+      };
+      all.forEach(w => {
+        const meta = w.anilistId ? relationsCache[w.anilistId] : null;
+        if (!meta || !Array.isArray(meta.edges)) return;
+        meta.edges.forEach(edge => {
+          const other = byAnilistId.get(Number(edge.id));
+          if (!other || other.id === w.id) return;
+          if (sameMedium(w, other) && SAME_FRANCHISE_REL_TYPES.has(edge.relationType)) {
+            union(w.id, other.id);
+          } else if (!sameMedium(w, other) && (edge.relationType === 'ADAPTATION' || edge.relationType === 'SOURCE')) {
+            addAdapt(w.id, other.id);
+            addAdapt(other.id, w.id);
+          }
+        });
+      });
+
+      // 3) Smart Franchise Key grouping (instant offline & online for all works!)
+      const keyBuckets = new Map();
+      all.forEach(w => {
+        const fk = extractWorkFranchiseKey(w);
+        if (!fk || fk.length < 4) return;
+        const med = w.format === 'anime' ? 'anime' : 'print';
+        const bk = `${med}::${fk}`;
+        if (!keyBuckets.has(bk)) keyBuckets.set(bk, []);
+        keyBuckets.get(bk).push(w);
+      });
+      keyBuckets.forEach(bucket => {
+        if (bucket.length < 2) return;
+        const head = bucket[0];
+        for (let i = 1; i < bucket.length; i++) union(head.id, bucket[i].id);
+      });
+
+      // Detect cross-medium adaptations via identical franchise key (Anime <-> Manga/Manhwa)
+      const printByKey = new Map();
+      const animeByKey = new Map();
+      all.forEach(w => {
+        const fk = extractWorkFranchiseKey(w);
+        if (!fk || fk.length < 4) return;
+        const map = w.format === 'anime' ? animeByKey : printByKey;
+        if (!map.has(fk)) map.set(fk, []);
+        map.get(fk).push(w);
+      });
+      animeByKey.forEach((aList, fk) => {
+        const pList = printByKey.get(fk);
+        if (!pList || !pList.length) return;
+        const mainPrint = pList[0];
+        const firstAnime = aList.slice().sort((x, y) => (Number(x.year || 9999) - Number(y.year || 9999)) || (extractWorkSeasonRank(x) - extractWorkSeasonRank(y)))[0];
+        aList.forEach(aw => addAdapt(aw.id, mainPrint.id));
+        pList.forEach(pw => addAdapt(pw.id, firstAnime.id));
+      });
+
+      const compMap = new Map();
+      all.forEach(w => {
+        const root = find(w.id);
+        if (!compMap.has(root)) compMap.set(root, []);
+        compMap.get(root).push(w);
+      });
+
+      const workToChain = new Map();
+      const groups = [];
+      compMap.forEach(members => {
+        if (members.length === 1) {
+          workToChain.set(members[0].id, members);
+          return;
+        }
+        const memberSet = new Set(members.map(m => m.id));
+        const directNext = new Map();
+        const directPrev = new Map();
+        members.forEach(w => {
+          if (w.nextSeasonId && memberSet.has(w.nextSeasonId)) {
+            directNext.set(w.id, w.nextSeasonId);
+            directPrev.set(w.nextSeasonId, w.id);
+          }
+          if (w.prevSeasonId && memberSet.has(w.prevSeasonId)) {
+            directPrev.set(w.id, w.prevSeasonId);
+            directNext.set(w.prevSeasonId, w.id);
+          }
+          const meta = w.anilistId ? relationsCache[w.anilistId] : null;
+          if (meta && Array.isArray(meta.edges)) {
+            meta.edges.forEach(e => {
+              const other = byAnilistId.get(Number(e.id));
+              if (!other || !memberSet.has(other.id) || other.id === w.id) return;
+              if (e.relationType === 'SEQUEL' && !directNext.has(w.id)) {
+                directNext.set(w.id, other.id);
+                directPrev.set(other.id, w.id);
+              } else if (e.relationType === 'PREQUEL' && !directPrev.has(w.id)) {
+                directPrev.set(w.id, other.id);
+                directNext.set(other.id, w.id);
+              }
+            });
+          }
+        });
+
+        const getDateNum = (w) => {
+          const meta = w.anilistId ? relationsCache[w.anilistId] : null;
+          if (meta && Number(meta.startDateNum) > 19000000) return Number(meta.startDateNum);
+          const y = Number(w.year || 0);
+          return y > 1900 ? y * 10000 : 99999999;
+        };
+        const getKindPriority = (w) => {
+          const role = classifyFranchiseRole(w);
+          if (role.kind === 'main') return 0;
+          if (role.kind === 'ova') return 1;
+          if (role.kind === 'special') return 2;
+          return 3;
+        };
+
+        const sorted = members.slice().sort((a, b) => {
+          if (directNext.get(a.id) === b.id || directPrev.get(b.id) === a.id) return -1;
+          if (directNext.get(b.id) === a.id || directPrev.get(a.id) === b.id) return 1;
+          const da = getDateNum(a), db = getDateNum(b);
+          const ya = Math.floor(da / 10000), yb = Math.floor(db / 10000);
+          if (da !== db && (ya !== yb || (da % 10000 !== 0 && db % 10000 !== 0))) return da - db;
+          const ka = getKindPriority(a), kb = getKindPriority(b);
+          if (ka !== kb) return ka - kb;
+          const ra = extractWorkSeasonRank(a), rb = extractWorkSeasonRank(b);
+          if (ra !== rb) return ra - rb;
+          return loc(a.title, 'en').localeCompare(loc(b.title, 'en'));
+        });
+
+        groups.push(sorted);
+        sorted.forEach(w => workToChain.set(w.id, sorted));
+      });
+
+      _franchiseIndex.byId = workToChain;
+      _franchiseIndex.groups = groups;
+      _franchiseIndex.adaptById = adaptById;
+      _franchiseIndex.srcLen = all.length;
+      _franchiseIndex.relCount = relCount;
+      _franchiseIndex.dirty = false;
+      return _franchiseIndex;
+    }
+
+    function getFranchiseWatchOrder(work) {
+      if (!work || !work.id) return [];
+      const idx = getFranchiseIndex();
+      return idx.byId.get(work.id) || [work];
+    }
+
+    function isSameFranchise(workA, workB) {
+      if (!workA || !workB) return false;
+      if (workA.id === workB.id) return true;
+      const chainA = getFranchiseWatchOrder(workA);
+      if (chainA.some(x => x.id === workB.id)) return true;
+      const ka = extractWorkFranchiseKey(workA);
+      const kb = extractWorkFranchiseKey(workB);
+      return Boolean(ka && kb && ka.length >= 4 && ka === kb);
+    }
+
+    function getRelatedAdaptations(work) {
+      if (!work || !work.id) return [];
+      const idx = getFranchiseIndex();
+      const idSet = idx.adaptById.get(work.id);
+      if (!idSet || !idSet.size) return [];
+      const all = getAllManga();
+      return Array.from(idSet).map(id => all.find(x => x.id === id)).filter(Boolean);
+    }
+
+    async function hydrateAniListRelations(work) {
+      if (!work || !work.anilistId) return false;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+      const alId = Number(work.anilistId);
+      if (!alId || relationsCache[alId] || _relationsInFlight.has(alId)) return false;
+      _relationsInFlight.add(alId);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      try {
+        const query = `query ($id: Int) { Media(id: $id) { id format startDate { year month day } relations { edges { relationType node { id type format startDate { year month day } } } } } }`;
+        const res = await fetch('https://graphql.anilist.co', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ query, variables: { id: alId } }),
+          signal: controller.signal
+        });
+        if (!res.ok) return false;
+        const json = await res.json();
+        const media = json?.data?.Media;
+        if (!media) return false;
+        const toDateNum = (sd) => {
+          if (!sd || !sd.year) return 0;
+          return Number(sd.year) * 10000 + Number(sd.month || 0) * 100 + Number(sd.day || 0);
+        };
+        const edges = (media.relations?.edges || [])
+          .filter(e => e && e.node && e.node.id)
+          .map(e => ({
+            id: Number(e.node.id),
+            relationType: String(e.relationType || ''),
+            type: String(e.node.type || ''),
+            format: String(e.node.format || ''),
+            startDateNum: toDateNum(e.node.startDate)
+          }));
+        relationsCache[alId] = {
+          format: String(media.format || ''),
+          startDateNum: toDateNum(media.startDate),
+          edges,
+          ts: Date.now()
+        };
+        edges.forEach(e => {
+          if (!relationsCache[e.id] && (e.startDateNum || e.format)) {
+            relationsCache[e.id] = { format: e.format, startDateNum: e.startDateNum, edges: [], partial: true, ts: Date.now() };
+          }
+        });
+        invalidateFranchiseIndex();
+        try { localStorage.setItem(RELATIONS_CACHE_KEY, JSON.stringify(relationsCache)); } catch {}
+        return true;
+      } catch {
+        return false;
+      } finally {
+        clearTimeout(timer);
+        _relationsInFlight.delete(alId);
+      }
     }
 
     function sortSearchMatchesSmart(list, rawQuery) {
@@ -3881,21 +4190,34 @@
     // 7. SIMILARITY ENGINE & EDITORIAL COVERS
     // -----------------------------------------------------------------------
     function getSimilarWorks(target, limit = 10) {
+      if (!target) return [];
       const setA = new Set(target.genres || []);
       const isAnime = target.format === 'anime';
-      return getAllManga()
-        .filter(m => m.id !== target.id && (isAnime ? m.format === 'anime' : m.format !== 'anime'))
+      const scored = getAllManga()
+        .filter(m => m.id !== target.id && (isAnime ? m.format === 'anime' : m.format !== 'anime') && !isSameFranchise(target, m))
         .map(m => {
           const setB = new Set(m.genres || []);
           let inter = 0;
           setB.forEach(g => { if (setA.has(g)) inter++; });
           const union = new Set([...setA, ...setB]).size || 1;
           const bonus = m.format === target.format ? 0.14 : 0;
-          return { m, score: inter / union + bonus };
+          const firstSeasonBonus = extractWorkSeasonRank(m) === 1 ? 0.08 : 0;
+          return { m, score: inter / union + bonus + firstSeasonBonus };
         })
-        .sort((a, b) => b.score - a.score || b.m.pop - a.m.pop)
-        .slice(0, limit)
-        .map(x => x.m);
+        .sort((a, b) => b.score - a.score || (b.m.globalPop || b.m.pop || 0) - (a.m.globalPop || a.m.pop || 0));
+
+      const seenFranchise = new Set();
+      const uniqueList = [];
+      for (const item of scored) {
+        const chain = getFranchiseWatchOrder(item.m);
+        const rep = chain[0] || item.m;
+        const fk = (chain.length > 1 ? `chain:${rep.id}` : '') || extractWorkFranchiseKey(item.m) || item.m.id;
+        if (seenFranchise.has(fk)) continue;
+        seenFranchise.add(fk);
+        uniqueList.push(rep);
+        if (uniqueList.length >= limit) break;
+      }
+      return uniqueList;
     }
 
     function renderCoverMedia(manga) {
@@ -5593,7 +5915,19 @@
       else if (shelf.type === 'action') base = all.filter(m => (m.genres || []).includes('action') || (m.genres || []).includes('dark_fantasy')).sort((a, b) => popMetric(b) - popMetric(a));
       else if (shelf.type === 'anime_pop') base = all.filter(m => m.format === 'anime').sort((a, b) => popMetric(b) - popMetric(a));
       else if (shelf.type === 'anime_top') base = all.filter(m => m.format === 'anime').sort((a, b) => scoreMetric(b) - scoreMetric(a));
-      else if (shelf.type === 'anime_seasons') base = all.filter(m => m.format === 'anime' && (m.prevSeasonId || m.nextSeasonId)).sort((a, b) => popMetric(b) - popMetric(a));
+      else if (shelf.type === 'anime_seasons') {
+        const fIdx = getFranchiseIndex();
+        const multiHeads = [];
+        const seenHead = new Set();
+        fIdx.groups.forEach(chain => {
+          const animeChain = chain.filter(x => x.format === 'anime');
+          if (animeChain.length >= 2 && !seenHead.has(animeChain[0].id)) {
+            seenHead.add(animeChain[0].id);
+            multiHeads.push(animeChain[0]);
+          }
+        });
+        base = multiHeads.sort((a, b) => popMetric(b) - popMetric(a));
+      }
       else if (shelf.type === 'anime_action') base = all.filter(m => m.format === 'anime' && ((m.genres || []).includes('action') || (m.genres || []).includes('dark_fantasy') || (m.genres || []).includes('fantasy'))).sort((a, b) => popMetric(b) - popMetric(a));
       else if (shelf.type === 'anime_mystery') base = all.filter(m => m.format === 'anime' && ((m.genres || []).includes('mystery') || (m.genres || []).includes('psychological') || (m.genres || []).includes('scifi') || (m.genres || []).includes('thriller'))).sort((a, b) => popMetric(b) - popMetric(a));
       else if (shelf.type === 'anime_adventure') base = all.filter(m => m.format === 'anime' && ((m.genres || []).includes('adventure') || (m.genres || []).includes('shonen') || (m.genres || []).includes('supernatural'))).sort((a, b) => popMetric(b) - popMetric(a));
@@ -6381,33 +6715,90 @@
       let contentHTML = '';
       if (libraryFilter === 'offline') {
         const totalKB = offList.reduce((s, x) => s + Number(x.sizeKB || 0), 0);
-        const totalLbl = totalKB >= 1024 ? `${(totalKB / 1024).toFixed(1)} MB` : `${Math.round(totalKB)} KB`;
-        contentHTML = offList.length ? `
-          <div class="surface-panel rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div class="flex items-center gap-2 text-emerald-300 font-bold">
-              <span>✈️</span>
-              <span>${isAr ? `جاهز للقراءة بدون إنترنت • ${offCount} فصل (${totalLbl})` : `Ready offline • ${offCount} chapters (${totalLbl})`}</span>
+        const fmtSize = (kb) => kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${Math.round(kb)} KB`;
+        const totalLbl = fmtSize(totalKB);
+        const byManga = new Map();
+        offList.forEach(oc => {
+          if (!byManga.has(oc.mangaId)) byManga.set(oc.mangaId, []);
+          byManga.get(oc.mangaId).push(oc);
+        });
+        const groupedWorks = Array.from(byManga.entries()).map(([mId, chs]) => {
+          chs.sort((a, b) => Number(a.number) - Number(b.number));
+          const kb = chs.reduce((s, x) => s + Number(x.sizeKB || 0), 0);
+          return { mangaId: mId, work: all.find(x => x.id === mId) || null, chapters: chs, totalKB: kb };
+        }).sort((a, b) => b.totalKB - a.totalKB);
+
+        contentHTML = groupedWorks.length ? `
+          <div class="obsidian-capsule rounded-3xl p-4 space-y-3 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-9 h-9 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-base shrink-0">✈️</span>
+                <div class="min-w-0">
+                  <p class="text-sm font-extrabold text-white truncate">${isAr ? 'مدير التخزين أوفلاين' : 'Offline Storage Manager'}</p>
+                  <p class="text-[11px] text-emerald-300 font-bold mt-0.5">${isAr ? `${groupedWorks.length} عمل • ${offCount} فصل محفوظ • الإجمالي ${totalLbl}` : `${groupedWorks.length} titles • ${offCount} chapters • Total ${totalLbl}`}</p>
+                </div>
+              </div>
+              ${pendingOfflineClearAll ? `
+                <div class="inline-flex items-center gap-1.5 bg-rose-500/15 border border-rose-500/40 rounded-full px-2.5 py-1 animate-modal-in">
+                  <span class="text-rose-200 font-bold text-[11px]">${isAr ? 'حذف الكل؟' : 'Clear all?'}</span>
+                  <button type="button" onclick="clearAllOfflineChapters()" class="px-2.5 py-0.5 rounded-full bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-[11px]">${isAr ? 'نعم' : 'Yes'}</button>
+                  <button type="button" onclick="setOfflineClearAllConfirm(false)" class="px-2 py-0.5 rounded-full bg-white/10 text-zinc-200 font-bold text-[11px]">${isAr ? 'إلغاء' : 'No'}</button>
+                </div>` : `
+                <button type="button" onclick="setOfflineClearAllConfirm(true)" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-extrabold active:scale-95">🗑️ ${isAr ? 'تفريغ الكل' : 'Clear All'}</button>`}
             </div>
-            <button type="button" onclick="clearAllOfflineChapters()" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-bold">${isAr ? 'مسح الكل' : 'Clear All'}</button>
+            <div class="h-2 rounded-full bg-white/[0.07] overflow-hidden flex gap-0.5">
+              ${groupedWorks.map((g, gi) => {
+                const pct = Math.max(4, Math.round((g.totalKB / Math.max(1, totalKB)) * 100));
+                const colors = ['bg-emerald-400', 'bg-sky-400', 'bg-violet-400', 'bg-amber-400', 'bg-rose-400'];
+                return `<div class="${colors[gi % colors.length]} h-full" style="width:${pct}%" title="${escapeHTML(g.work ? loc(g.work.title) : g.mangaId)} (${fmtSize(g.totalKB)})"></div>`;
+              }).join('')}
+            </div>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            ${offList.map(oc => {
-              const w = all.find(x => x.id === oc.mangaId);
-              const sizeStr = oc.sizeKB >= 1024 ? `${(oc.sizeKB / 1024).toFixed(1)} MB` : `${Math.round(oc.sizeKB || 0)} KB`;
+
+          <div class="space-y-3">
+            ${groupedWorks.map(g => {
+              const w = g.work;
+              const isExpanded = Boolean(expandedOfflineMangaIds[g.mangaId]);
+              const isConfirmDel = pendingOfflineDelMangaId === g.mangaId;
+              const histM = (state.history || []).find(h => h.mangaId === g.mangaId);
+              const resumeCh = (histM && g.chapters.find(c => c.chapterId === histM.chapterId)) || g.chapters[0];
+              const pctShare = Math.min(100, Math.round((g.totalKB / Math.max(1, totalKB)) * 100));
               return `
-                <div class="manga-card rounded-2xl p-3 flex items-center justify-between gap-3">
-                  <div data-a="${escapeHTML(oc.mangaId)}" data-b="${escapeHTML(oc.chapterId)}" onclick="openRealChapter(this.dataset.a, this.dataset.b)" class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer">
-                    ${w ? `<div class="w-11 h-16 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(w)}</div>` : '<div class="w-11 h-16 rounded-lg bg-[#181b25] flex items-center justify-center shrink-0">📖</div>'}
-                    <div class="min-w-0">
-                      <h4 class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHTML(w ? loc(w.title) : oc.mangaId)}</h4>
-                      <p class="text-xs accent-text font-bold mt-0.5">${t('chapter')} ${escapeHTML(oc.number)}${oc.title ? ' — ' + escapeHTML(oc.title) : ''}</p>
-                      <p class="text-[10px] text-emerald-400 font-latin mt-0.5">✓ ${oc.pagesCount || 0} ${t('page')} • ${sizeStr}</p>
+                <div class="surface-panel rounded-2xl overflow-hidden border-white/[0.09]">
+                  <div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div data-a="${escapeHTML(g.mangaId)}" data-b="${escapeHTML(resumeCh.chapterId)}" onclick="openRealChapter(this.dataset.a, this.dataset.b)" class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer">
+                      ${w ? `<div class="w-12 h-16 rounded-xl overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(w)}</div>` : '<div class="w-12 h-16 rounded-xl bg-[#181b25] flex items-center justify-center shrink-0">📖</div>'}
+                      <div class="min-w-0 flex-1 space-y-1">
+                        <h4 class="text-sm font-extrabold text-white truncate">${escapeHTML(w ? loc(w.title) : g.mangaId)}</h4>
+                        <div class="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                          <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-extrabold font-latin">✓ ${g.chapters.length} ${t('chapters')}</span>
+                          <span class="px-2 py-0.5 rounded-full bg-white/[0.06] text-zinc-300 font-bold font-latin">${fmtSize(g.totalKB)} (${pctShare}%)</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                      <button type="button" data-a="${escapeHTML(g.mangaId)}" data-b="${escapeHTML(resumeCh.chapterId)}" onclick="openRealChapter(this.dataset.a, this.dataset.b)" class="px-3.5 py-2 rounded-xl accent-bg text-white text-xs font-extrabold active:scale-95">▶ ${histM && resumeCh.chapterId === histM.chapterId ? (isAr ? `أكمل (${resumeCh.number})` : `Resume (${resumeCh.number})`) : (isAr ? `اقرأ (${resumeCh.number})` : `Read (${resumeCh.number})`)}</button>
+                      <button type="button" data-arg="${escapeHTML(g.mangaId)}" onclick="toggleOfflineMangaExpand(this.dataset.arg)" class="px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-zinc-200 text-xs font-bold active:scale-95">${isExpanded ? (isAr ? 'إخفاء الفصول ▴' : 'Hide ▴') : (isAr ? `الفصول (${g.chapters.length}) ▾` : `Chapters (${g.chapters.length}) ▾`)}</button>
+                      ${isConfirmDel ? `
+                        <div class="inline-flex items-center gap-1 bg-rose-500/15 border border-rose-500/40 rounded-xl px-2 py-1 text-[11px] animate-modal-in">
+                          <span class="text-rose-200 font-bold">${isAr ? 'حذف الكل؟' : 'Delete?'}</span>
+                          <button type="button" data-arg="${escapeHTML(g.mangaId)}" onclick="removeOfflineManga(this.dataset.arg)" class="px-2 py-0.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-extrabold">${isAr ? 'نعم' : 'Yes'}</button>
+                          <button type="button" onclick="cancelRemoveOfflineManga()" class="px-1.5 py-0.5 rounded-lg bg-white/10 text-zinc-200 font-bold">${isAr ? 'لا' : 'No'}</button>
+                        </div>` : `
+                        <button type="button" data-arg="${escapeHTML(g.mangaId)}" onclick="requestRemoveOfflineManga(this.dataset.arg)" title="${isAr ? 'حذف جميع فصول هذا العمل من الأوفلاين' : 'Delete all offline chapters for this manga'}" class="px-2.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-extrabold active:scale-95">🗑️</button>`}
                     </div>
                   </div>
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" data-a="${escapeHTML(oc.mangaId)}" data-b="${escapeHTML(oc.chapterId)}" onclick="openRealChapter(this.dataset.a, this.dataset.b)" class="px-3 py-1.5 rounded-xl accent-bg text-white text-xs font-bold active:scale-95">${t('read')}</button>
-                    <button type="button" data-arg="${escapeHTML(oc.chapterId)}" onclick="removeOfflineChapter(this.dataset.arg)" class="w-8 h-8 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-bold flex items-center justify-center">✕</button>
-                  </div>
+                  ${isExpanded ? `
+                    <div class="border-t border-white/[0.07] bg-[#0a0b0f]/75 p-3 grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto">
+                      ${g.chapters.map(oc => `
+                        <div class="p-2.5 rounded-xl bg-[#12151f] border border-white/[0.07] flex items-center justify-between gap-2">
+                          <button type="button" data-a="${escapeHTML(oc.mangaId)}" data-b="${escapeHTML(oc.chapterId)}" onclick="openRealChapter(this.dataset.a, this.dataset.b)" class="flex-1 min-w-0 text-start">
+                            <p class="text-xs font-extrabold text-white truncate">${t('chapter')} ${escapeHTML(oc.number)}${oc.title ? ' — ' + escapeHTML(oc.title) : ''}</p>
+                            <p class="text-[10px] text-emerald-400 font-latin">${oc.pagesCount || 0} ${t('page')} • ${fmtSize(oc.sizeKB || 0)}</p>
+                          </button>
+                          <button type="button" data-arg="${escapeHTML(oc.chapterId)}" onclick="removeOfflineChapter(this.dataset.arg)" class="w-7 h-7 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs font-bold flex items-center justify-center shrink-0">✕</button>
+                        </div>`).join('')}
+                    </div>` : ''}
                 </div>`;
             }).join('')}
           </div>` : `
@@ -6701,12 +7092,31 @@
         Promise.all([
           loadAnimeEpisodesFromCloud(m.id),
           ensureAniSrcIndexLoaded(),
-          ensureAnimeMalId(m)
-        ]).then(() => {
+          ensureAnimeMalId(m),
+          hydrateAniListRelations(m)
+        ]).then(([, , , relChanged]) => {
           if (currentDetailId === m.id && !document.getElementById('detail-modal')?.classList.contains('hidden')) {
             updateDetailChaptersBox(m.id);
+            if (relChanged) {
+              const simTrack = document.getElementById('detail-similar-track');
+              if (simTrack) {
+                const updatedM = getAllManga().find(x => x.id === m.id) || m;
+                simTrack.innerHTML = getSimilarWorks(updatedM, 8).map(s => mangaCardHTML(s, true)).join('');
+              }
+            }
           }
           if (typeof prefetchArchiveMirrorsForAnime === 'function') prefetchArchiveMirrorsForAnime(m.id);
+        });
+      } else if (m.anilistId) {
+        hydrateAniListRelations(m).then((relChanged) => {
+          if (relChanged && currentDetailId === m.id && !document.getElementById('detail-modal')?.classList.contains('hidden')) {
+            updateDetailChaptersBox(m.id);
+            const simTrack = document.getElementById('detail-similar-track');
+            if (simTrack) {
+              const updatedM = getAllManga().find(x => x.id === m.id) || m;
+              simTrack.innerHTML = getSimilarWorks(updatedM, 8).map(s => mangaCardHTML(s, true)).join('');
+            }
+          }
         });
       }
     }
@@ -7743,34 +8153,123 @@
     }
 
     function renderSeasonNavCards(work) {
-      const all = getAllManga();
-      const prevM = work.prevSeasonId ? all.find(x => x.id === work.prevSeasonId) : null;
-      const nextM = work.nextSeasonId ? all.find(x => x.id === work.nextSeasonId) : null;
-      if (!prevM && !nextM) return '';
-      return `
-        <div class="p-4 sm:p-5 rounded-2xl bg-[#0e1017] border border-white/[0.08] space-y-3">
-          <h4 class="text-xs sm:text-sm font-extrabold text-white flex items-center gap-2"><span>🎞️</span>${t('seasonsChain')}</h4>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            ${prevM ? `
-              <button type="button" data-arg="${escapeHTML(prevM.id)}" onclick="closeAnimePlayer(true);openDetailModal(this.dataset.arg)" class="p-3 rounded-xl bg-[#181b25] hover:bg-[#202432] border border-white/10 flex items-center gap-3 text-start active:scale-[0.98]">
-                <div class="w-11 h-16 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(prevM)}</div>
-                <div class="min-w-0 flex-1">
-                  <span class="text-[10px] font-extrabold text-zinc-400 block">← ${t('prevSeason')}</span>
-                  <h5 class="text-xs sm:text-sm font-bold text-white truncate mt-0.5">${escapeHTML(loc(prevM.title))}</h5>
-                  ${prevM.seasonLabel ? `<span class="text-[10px] accent-text font-semibold">${escapeHTML(loc(prevM.seasonLabel))}</span>` : ''}
-                </div>
-              </button>` : '<div></div>'}
-            ${nextM ? `
-              <button type="button" data-arg="${escapeHTML(nextM.id)}" onclick="closeAnimePlayer(true);openDetailModal(this.dataset.arg)" class="p-3 rounded-xl bg-[#181b25] hover:bg-[#202432] border accent-border/40 flex items-center gap-3 text-start active:scale-[0.98]">
-                <div class="w-11 h-16 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(nextM)}</div>
-                <div class="min-w-0 flex-1">
-                  <span class="text-[10px] font-extrabold accent-text block">${t('nextSeason')} →</span>
-                  <h5 class="text-xs sm:text-sm font-bold text-white truncate mt-0.5">${escapeHTML(loc(nextM.title))}</h5>
-                  ${nextM.seasonLabel ? `<span class="text-[10px] text-zinc-400 font-semibold">${escapeHTML(loc(nextM.seasonLabel))}</span>` : ''}
-                </div>
-              </button>` : ''}
+      if (!work) return '';
+      const isAr = state.lang === 'ar';
+      const chain = getFranchiseWatchOrder(work);
+      const adaptations = getRelatedAdaptations(work);
+      const hasChain = chain.length >= 2;
+      if (!hasChain && !adaptations.length) return '';
+
+      const curIdx = chain.findIndex(x => x.id === work.id);
+      const prevM = (curIdx > 0) ? chain[curIdx - 1] : null;
+      const nextM = (curIdx >= 0 && curIdx < chain.length - 1) ? chain[curIdx + 1] : null;
+      const years = chain.map(x => Number(x.year || 0)).filter(y => y > 1900);
+      const yearRange = years.length >= 2 && Math.min(...years) !== Math.max(...years)
+        ? `${Math.min(...years)} – ${Math.max(...years)}`
+        : (years[0] ? String(years[0]) : '');
+
+      const getStepLabel = (item, direction) => {
+        const role = classifyFranchiseRole(item);
+        const dirLbl = direction === 'prev' ? (isAr ? 'السابق' : 'Previous') : (isAr ? 'التالي' : 'Up Next');
+        const roleTxt = isAr ? role.badgeAr : role.badgeEn;
+        if (role.kind === 'ova' || role.kind === 'movie' || role.kind === 'special') {
+          return `${dirLbl} (${roleTxt})`;
+        }
+        return `${dirLbl} • ${roleTxt}`;
+      };
+
+      const chainHTML = hasChain ? `
+        <div class="obsidian-capsule p-4 sm:p-5 rounded-2xl space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-8 h-8 rounded-xl accent-soft-bg border accent-border/35 flex items-center justify-center text-sm shrink-0">🎞️</span>
+              <div class="min-w-0">
+                <h4 class="text-xs sm:text-sm font-extrabold text-white truncate">${isAr ? 'ترتيب المشاهدة وأجزاء السلسلة' : 'Watch Order & Series Timeline'}</h4>
+                <p class="text-[10.5px] text-zinc-400 font-semibold">${isAr ? `مرتّبة زمنياً لتعرف بالضبط ماذا تتابع بعد ذلك${yearRange ? ` • ${yearRange}` : ''}` : `Chronological watch order${yearRange ? ` • ${yearRange}` : ''}`}</p>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-full accent-soft-bg border accent-border/35 text-[10.5px] font-black accent-text font-latin shrink-0">${isAr ? `الجزء ${curIdx + 1} من ${chain.length}` : `#${curIdx + 1} of ${chain.length}`}</span>
           </div>
-        </div>`;
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            ${prevM ? `
+              <button type="button" data-arg="${escapeHTML(prevM.id)}" onclick="sayroHaptic(8);closeAnimePlayer(true);openDetailModal(this.dataset.arg)" class="p-3 rounded-2xl bg-[#141722] hover:bg-[#1c2030] border border-white/10 hover:border-white/25 flex items-center gap-3 text-start active:scale-[0.98] transition group">
+                <div class="w-11 h-16 rounded-xl overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(prevM)}</div>
+                <div class="min-w-0 flex-1 space-y-0.5">
+                  <span class="text-[10.5px] font-extrabold text-zinc-400 block truncate">← ${escapeHTML(getStepLabel(prevM, 'prev'))}</span>
+                  <h5 class="text-xs sm:text-sm font-extrabold text-white truncate group-hover:text-white">${escapeHTML(loc(prevM.title))}</h5>
+                  <span class="text-[10px] text-zinc-400 font-latin block">${prevM.year || ''}${prevM.realChaptersCount ? ` • ${prevM.realChaptersCount} ${prevM.format === 'anime' ? t('episodes') : t('chapters')}` : ''}</span>
+                </div>
+              </button>` : `
+              <div class="p-3 rounded-2xl bg-[#0a0b0f]/70 border border-white/[0.06] flex items-center gap-2.5 text-zinc-400 text-xs font-bold">
+                <span class="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 flex items-center justify-center text-sm shrink-0">🏁</span>
+                <span class="leading-snug">${isAr ? 'أنت في نقطة البداية الرسمية لهذه السلسلة' : 'Official starting point of this series'}</span>
+              </div>`}
+
+            ${nextM ? `
+              <button type="button" data-arg="${escapeHTML(nextM.id)}" onclick="sayroHaptic(8);closeAnimePlayer(true);openDetailModal(this.dataset.arg)" class="p-3 rounded-2xl bg-gradient-to-br from-[#1b1522] to-[#121520] hover:brightness-110 border accent-border/60 flex items-center gap-3 text-start active:scale-[0.98] transition shadow-lg group">
+                <div class="w-11 h-16 rounded-xl overflow-hidden shrink-0 border border-white/15 shadow">${renderCoverMedia(nextM)}</div>
+                <div class="min-w-0 flex-1 space-y-0.5">
+                  <span class="text-[10.5px] font-black accent-text block truncate">${escapeHTML(getStepLabel(nextM, 'next'))} →</span>
+                  <h5 class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHTML(loc(nextM.title))}</h5>
+                  <span class="text-[10px] text-zinc-300 font-latin block">${nextM.year || ''}${nextM.realChaptersCount ? ` • ${nextM.realChaptersCount} ${nextM.format === 'anime' ? t('episodes') : t('chapters')}` : ''}</span>
+                </div>
+              </button>` : `
+              <div class="p-3 rounded-2xl bg-[#0a0b0f]/70 border border-white/[0.06] flex items-center gap-2.5 text-zinc-400 text-xs font-bold">
+                <span class="w-8 h-8 rounded-xl bg-sky-500/15 border border-sky-400/30 text-sky-300 flex items-center justify-center text-sm shrink-0">✓</span>
+                <span class="leading-snug">${isAr ? 'هذا أحدث جزء متوفر في السلسلة حالياً' : 'Latest available installment in this series'}</span>
+              </div>`}
+          </div>
+
+          <div class="space-y-2 pt-2 border-t border-white/[0.07]">
+            <p class="text-[11px] font-bold text-zinc-400">${isAr ? 'خط السلسلة الكامل بالترتيب:' : 'Full Watch Order Timeline:'}</p>
+            <div class="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar pb-1">
+              ${chain.map((item, idx) => {
+                const isCur = item.id === work.id;
+                const role = classifyFranchiseRole(item);
+                const roleTxt = isAr ? role.badgeAr : role.badgeEn;
+                const isNextStep = idx === curIdx + 1;
+                return `
+                  <button type="button" data-arg="${escapeHTML(item.id)}" onclick="${isCur ? '' : 'sayroHaptic(6);closeAnimePlayer(true);openDetailModal(this.dataset.arg)'}" class="flex-none w-[205px] sm:w-[225px] p-2.5 rounded-2xl border text-start flex items-center gap-2.5 transition ${isCur ? 'bg-white/[0.09] accent-border shadow-lg cursor-default' : (isNextStep ? 'bg-[#171522] hover:bg-[#1f1c2d] border-rose-400/40 active:scale-[0.98]' : 'bg-[#0b0d14] hover:bg-[#151824] border-white/[0.08] hover:border-white/20 active:scale-[0.98]')}">
+                    <div class="relative w-11 h-16 rounded-xl overflow-hidden shrink-0 border border-white/10">
+                      ${renderCoverMedia(item)}
+                      <span class="absolute top-1 start-1 z-[2] min-w-[20px] h-5 px-1 rounded-md ${isCur ? 'accent-bg text-white' : 'bg-black/80 text-zinc-100'} text-[10px] font-black font-latin flex items-center justify-center shadow">${idx + 1}</span>
+                    </div>
+                    <div class="min-w-0 flex-1 space-y-1">
+                      <div class="flex items-center gap-1 flex-wrap">
+                        <span class="px-1.5 py-0.5 rounded-md border text-[9.5px] font-extrabold ${role.tone}">${escapeHTML(roleTxt)}</span>
+                        ${item.year ? `<span class="text-[10px] font-bold text-zinc-400 font-latin">${item.year}</span>` : ''}
+                      </div>
+                      <h5 class="text-[11.5px] font-extrabold text-white line-clamp-2 leading-snug">${escapeHTML(loc(item.title))}</h5>
+                      ${isCur
+                        ? `<span class="inline-flex items-center gap-1 text-[9.5px] font-black accent-text">● ${isAr ? 'تشاهده الآن' : 'Viewing Now'}</span>`
+                        : (isNextStep ? `<span class="inline-flex items-center gap-1 text-[9.5px] font-black text-emerald-300">→ ${isAr ? 'التالي في الترتيب' : 'Next in Order'}</span>` : (item.realChaptersCount ? `<span class="text-[9.5px] text-zinc-500 font-latin">${item.realChaptersCount} ${item.format === 'anime' ? t('episodes') : t('chapters')}</span>` : ''))}
+                    </div>
+                  </button>`;
+              }).join('')}
+            </div>
+          </div>
+        </div>` : '';
+
+      const adaptHTML = adaptations.length ? `
+        <div class="p-3.5 sm:p-4 rounded-2xl bg-[#0e1017] border border-white/[0.08] space-y-2.5 mt-3">
+          <h4 class="text-xs font-extrabold text-zinc-300 flex items-center gap-2">
+            <span>${work.format === 'anime' ? '📖' : '🎬'}</span>
+            <span>${work.format === 'anime' ? (isAr ? 'المانجا / المانهوا المرتبطة بهذا الأنمي' : 'Related Manga / Manhwa') : (isAr ? 'الأنمي المقتبس من هذا العمل' : 'Related Anime Adaptation')}</span>
+          </h4>
+          <div class="flex flex-wrap gap-2.5">
+            ${adaptations.slice(0, 3).map(ad => `
+              <button type="button" data-arg="${escapeHTML(ad.id)}" onclick="sayroHaptic(6);closeAnimePlayer(true);openDetailModal(this.dataset.arg)" class="flex-1 min-w-[210px] p-2.5 rounded-xl bg-[#161925] hover:bg-[#1f2436] border border-white/10 flex items-center gap-3 text-start active:scale-[0.98] transition">
+                <div class="w-10 h-14 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(ad)}</div>
+                <div class="min-w-0 flex-1">
+                  <span class="text-[10px] font-extrabold ${ad.format === 'anime' ? 'text-violet-300' : 'text-emerald-300'} block">${ad.format === 'anime' ? (isAr ? '🎬 أنمي' : '🎬 Anime') : (ad.format === 'manhwa' ? (isAr ? '📖 مانهوا' : '📖 Manhwa') : (isAr ? '📖 مانجا' : '📖 Manga'))} • ${ad.year || ''}</span>
+                  <h5 class="text-xs font-extrabold text-white truncate mt-0.5">${escapeHTML(loc(ad.title))}</h5>
+                </div>
+              </button>`).join('')}
+          </div>
+        </div>` : '';
+
+      return chainHTML + adaptHTML;
     }
 
     async function updateDetailChaptersBox(mangaId) {
@@ -7976,7 +8475,7 @@
         .slice()
         .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.votes || 0) - (a.votes || 0) || (b.ts || 0) - (a.ts || 0));
       const curWork = getAllManga().find(x => x.id === mangaId);
-      const candidates = getAllManga().filter(x => x.id !== mangaId && (!curWork || (curWork.format === 'anime' ? x.format === 'anime' : x.format !== 'anime')));
+      const candidates = getAllManga().filter(x => x.id !== mangaId && (!curWork || ((curWork.format === 'anime' ? x.format === 'anime' : x.format !== 'anime') && !isSameFranchise(curWork, x))));
 
       box.innerHTML = `
         <h3 class="text-sm sm:text-base font-extrabold text-white">${t('readerRecs')} (${recs.length})</h3>
@@ -8151,10 +8650,10 @@
         <!-- Chapters OR Anime Episodes + Linked Seasons -->
         <div id="detail-chapters-box" class="p-5 sm:p-8 border-t border-white/[0.08] space-y-4"></div>
 
-        <!-- Similar Works / Similar Anime Carousel -->
-        <div class="p-5 sm:p-8 border-t border-white/[0.08] space-y-3">
+        <!-- Similar Works / Similar Anime Carousel (Strictly Excludes Same-Franchise Seasons/OVAs) -->
+        <div id="detail-similar-box" class="p-5 sm:p-8 border-t border-white/[0.08] space-y-3">
           <h3 class="text-sm sm:text-base font-extrabold text-white">${isAnime ? t('similarAnime') : t('similarWorks')}</h3>
-          <div class="shelf-track no-scrollbar">${similar.map(s => mangaCardHTML(s, true)).join('')}</div>
+          <div id="detail-similar-track" class="shelf-track no-scrollbar">${similar.map(s => mangaCardHTML(s, true)).join('')}</div>
         </div>
 
         <!-- Reader Recommendations (Sorted by Likes) -->
@@ -11293,9 +11792,9 @@
       }
       if (isAndroidBrowser) {
         let seenTip = false;
-        try { seenTip = sessionStorage.getItem('sayro_android_fs_tip_v89') === '1'; } catch {}
+        try { seenTip = sessionStorage.getItem('sayro_android_fs_tip_v90') === '1'; } catch {}
         if (!seenTip) {
-          try { sessionStorage.setItem('sayro_android_fs_tip_v89', '1'); } catch {}
+          try { sessionStorage.setItem('sayro_android_fs_tip_v90', '1'); } catch {}
           showToast(state.lang === 'ar'
             ? '💡 رسالة أندرويد تختفي تلقائياً خلال 3 ثوانٍ — لا تسحب من الحواف حتى يبقى شريط الإشعارات مخفياً'
             : '💡 Android’s banner disappears automatically in 3s — avoid swiping edges so the status bar stays hidden', undefined, 5200);
@@ -12431,9 +12930,9 @@
             : '🛡️ Uqload protected: tap Play 3–4 times to bypass blocked ad overlay, then playback runs cleanly', undefined, 5500);
         } else if (blockInnerCrossOriginFs) {
           let tipShown = false;
-          try { tipShown = sessionStorage.getItem('sayro_mobile_cinema_tip_v89') === '1'; } catch {}
+          try { tipShown = sessionStorage.getItem('sayro_mobile_cinema_tip_v90') === '1'; } catch {}
           if (!tipShown) {
-            try { sessionStorage.setItem('sayro_mobile_cinema_tip_v89', '1'); } catch {}
+            try { sessionStorage.setItem('sayro_mobile_cinema_tip_v90', '1'); } catch {}
             showToast(state.lang === 'ar'
               ? '⛶ لملء الشاشة بالكامل بدون رسائل مزعجة ومع بقاء الترجمة العربية: اضغط زر «⛶ ملء الشاشة» في سايرو أو أدر الجوال أفقياً'
               : '⛶ For clean fullscreen with Arabic subtitles: tap SAYRØ’s "⛶ Fullscreen" button or rotate horizontally', undefined, 6200);
@@ -16875,7 +17374,7 @@
       renderOwnerModal();
     }
 
-    // ---- SAYRØ MANGA BULK SAFARI BOOKMARKLET & BRIDGE (v89) ----
+    // ---- SAYRØ MANGA BULK SAFARI BOOKMARKLET & BRIDGE (v90) ----
     const SAYRO_MANGA_BOOKMARKLET = "javascript:(function(){var ex=document.getElementById('sayro-mg-bm');if(ex){ex.remove();return;}var SAYRO_BASE='https://rhmdan927-pixe.github.io/sayro/';var stopFlag=false;var BAD_IMG=/(?:^data:|\\/(?:logo|icon|favicon|avatar|emoji|smilies|spinner|loader|loading|banner|ads?|advert|promo|credit|patreon|kofi|paypal|discord|telegram|whatsapp|facebook|twitter|instagram|tiktok|badge|flag|star|rating|button|btn)[^\\/]*\\.(?:png|jpe?g|webp|gif)|wp-content\\/(?:themes|plugins)\\/|doubleclick|googlesyndication|googleadservices|gravatar\\.com|challenges\\.cloudflare|cdn-cgi|1x1|spacer|blank\\.gif|\\.(?:svg|ico)(?:$|\\?))/i;function cln(s){return String(s||'').replace(/\\s+/g,' ').trim();}function normImg(raw,base){if(!raw)return '';var u=String(raw).trim().replace(/\\\\u002F/gi,'/').replace(/\\\\u0026/gi,'&').replace(/\\\\\\//g,'/').replace(/&amp;/g,'&').replace(/^[\"'`]+|[\"'`]+$/g,'');if(!u||u.indexOf('data:')===0||u.indexOf('blob:')===0||u.indexOf('javascript:')===0)return '';try{u=new URL(u,base||location.href).href;}catch(e){return '';}if(!/^https?:\\/\\//i.test(u)||BAD_IMG.test(u))return '';return u;}function cleanAnchorText(el){if(!el)return '';try{var clone=el.cloneNode(true);clone.querySelectorAll('.chapter-release-date,.chapterdate,.chapter-date,.date,time,small,.badge,.new,.views,i,svg').forEach(function(n){n.remove();});var tx=cln(clone.textContent||'');if(tx)return tx;}catch(e){}return cln(el.textContent||el.getAttribute('title')||'');}function stripDatesFromText(s){return cln(s).replace(/\\b\\d{1,2}\\s+(?:\u064a\u0646\u0627\u064a\u0631|\u0641\u0628\u0631\u0627\u064a\u0631|\u0645\u0627\u0631\u0633|\u0623\u0628\u0631\u064a\u0644|\u0627\u0628\u0631\u064a\u0644|\u0645\u0627\u064a\u0648|\u064a\u0648\u0646\u064a\u0648|\u064a\u0648\u0644\u064a\u0648|\u0623\u063a\u0633\u0637\u0633|\u0627\u063a\u0633\u0637\u0633|\u0633\u0628\u062a\u0645\u0628\u0631|\u0623\u0643\u062a\u0648\u0628\u0631|\u0627\u0643\u062a\u0648\u0628\u0631|\u0646\u0648\u0641\u0645\u0628\u0631|\u062f\u064a\u0633\u0645\u0628\u0631)[\u060c,\\s]+\\d{4}\\b/gi,'').replace(/\\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\s+\\d{1,2},?\\s+\\d{4}\\b/gi,'').replace(/\\b\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}\\b/g,'').replace(/(?:\u0645\u0646\u0630|\u0642\u0628\u0644)\\s+\\d+\\s*(?:\u062b\u0627\u0646\u064a\u0629|\u062f\u0642\u064a\u0642\u0629|\u062f\u0642\u0627\u0626\u0642|\u0633\u0627\u0639\u0629|\u0633\u0627\u0639\u0627\u062a|\u064a\u0648\u0645|\u0623\u064a\u0627\u0645|\u0627\u064a\u0627\u0645|\u0623\u0633\u0628\u0648\u0639|\u0627\u0633\u0628\u0648\u0639|\u0634\u0647\u0631|\u0623\u0634\u0647\u0631|\u0633\u0646\u0629).*/gi,'').replace(/\\b\\d+\\s+(?:secs?|mins?|hours?|days?|weeks?|months?|years?)\\s+ago\\b/gi,'').replace(/\\s+/g,' ').trim();}function extractChNum(u,t,fb){var s=stripDatesFromText(t);var m=s.match(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*(\\d+(?:\\.\\d+)?)/i);if(m)return Number(m[1]);m=s.match(/^(\\d{1,4}(?:\\.\\d+)?)(?:\\s*[-\u2013\u2014:|/\u2022]|\\s|$)/);if(m)return Number(m[1]);var p='';try{p=decodeURIComponent((new URL(u,location.href)).pathname);}catch(e){p=String(u||'');}m=p.match(/(?:chapter|ch|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644)[-_./\\s]*(\\d+(?:\\.\\d+)?)(?:\\/|$|\\?|-|_)/i);if(m)return Number(m[1]);m=p.match(/\\/(\\d{1,4}(?:\\.\\d+)?)(?:\\/|$)/);if(m)return Number(m[1]);var ns=p.match(/\\d+(?:\\.\\d+)?/g);if(ns&&ns.length){var lv=Number(ns[ns.length-1]);if(lv>=0&&lv<4000)return lv;}return fb;}function extractChTitle(t){var s=stripDatesFromText(t);s=s.replace(/^(?:(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*)?\\d+(?:\\.\\d+)?\\s*(?:[-\u2013\u2014:|/\u2022]\\s*)?/i,'');s=s.replace(/^[-\u2013\u2014:|/\u2022\\s]+|[-\u2013\u2014:|/\u2022\\s]+$/g,'').trim();if(!s||/^\\d+(?:\\.\\d+)?$/.test(s)||s.length>75||/^(?:new|\u062c\u062f\u064a\u062f|hot|\u0645\u062a\u0631\u062c\u0645|\u0639\u0631\u0628\u064a|raw)$/i.test(s))return '';return s;}function isChapterUrlLike(u,curPath){var p='';try{var po=new URL(u,location.href);if(po.origin!==location.origin)return false;p=decodeURIComponent(po.pathname).toLowerCase();}catch(e){return false;}if(/\\/(?:wp-login|login|register|account|profile|genres?|genre|tags?|category|page\\/\\d+|search|blog|news|dmca|privacy|contact|about|manga-list|manhwa-list|az-list|bookmarks?)\\b/i.test(p))return false;if(/\\/(?:chapter|ch[-_\\/\\d]|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|read)\\b/i.test(p))return true;if(curPath&&curPath.length>4&&p.indexOf(curPath)===0&&p.length>curPath.length+1){var rest=p.slice(curPath.length).replace(/^\\/+|\\/+$/g,'');if(/^\\d+(?:[.-]\\d+)?(?:\\/|$)/.test(rest)||/^(?:ch|chapter|ep|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644)/i.test(rest))return true;}return false;}function extractImagesFromHtml(doc,htmlText,baseUrl){var out=[],seen={};function add(raw){var u=normImg(raw,baseUrl);if(!u||seen[u])return;seen[u]=1;out.push(u);}var rawHtml=String(htmlText||'');var tsM=rawHtml.match(/ts_reader\\.run\\s*\\(\\s*(\\{[\\s\\S]*?\\})\\s*\\)/i);if(tsM){try{var tsObj=JSON.parse(tsM[1]);var srcs=tsObj&&Array.isArray(tsObj.sources)?tsObj.sources:[];for(var si=0;si<srcs.length;si++){if(srcs[si]&&Array.isArray(srcs[si].images)&&srcs[si].images.length){srcs[si].images.forEach(add);if(out.length>=2)return out;}}}catch(e){}}var jsonImgM=rawHtml.match(/\"images\"\\s*:\\s*(\\[\\s*\"https?:\\\\?\\/\\\\?\\/[\\s\\S]*?\\])/i);if(jsonImgM&&!out.length){try{var arr=JSON.parse(jsonImgM[1]);if(Array.isArray(arr)&&arr.length>=2){arr.forEach(add);if(out.length>=2)return out;}}catch(e){}}var sels='.reading-content img,#readerarea img,.page-break img,.chapter-content img,.container-chapter-reader img,.vung-doc img,.reader-area img,.manga-reader img,img.wp-manga-chapter-img,.read-container img,.chapter-images img,[class*=\"reader\"] img,[id*=\"reader\"] img';var imgs=Array.from(doc.querySelectorAll(sels));if(imgs.length<2){imgs=Array.from(doc.querySelectorAll('main img,article img,.entry-content img,.post-content img')).filter(function(im){return !im.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.comments,.comment-list,.widget,.manga-excerpt,.summary_image,.thumb');});}imgs.forEach(function(im){if(im.closest&&im.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.comments,.widget'))return;var w=Number(im.getAttribute('width')||0),h=Number(im.getAttribute('height')||0);if((w>0&&w<120)||(h>0&&h<120))return;var attrs=['data-src','data-lazy-src','data-original','data-full-url','data-url','data-cfsrc','src'];for(var ai=0;ai<attrs.length;ai++){var v=im.getAttribute(attrs[ai]);if(v&&v.trim()&&v.indexOf('data:')!==0){var nu=normImg(v,baseUrl);if(nu){add(nu);break;}}}});return out;}function parseChaptersFromDoc(doc,curPath){var mp={},ls=[];function addLink(href,txt){if(!href)return;var abs='';try{abs=new URL(href,location.href).href.split('#')[0];}catch(e){return;}if(!abs||abs.indexOf(location.origin)!==0||mp[abs])return;if(abs.replace(/\\/+$/,'')===location.href.split('#')[0].replace(/\\/+$/,''))return;mp[abs]=1;ls.push({num:extractChNum(abs,txt,ls.length+1),title:extractChTitle(txt),url:abs});}var strictSels='li.wp-manga-chapter a,.listing-chapters_wrap a,.version-chap a,#chapterlist li a,.eplister ul li a,.clstyle li a,.bxcl li a,.eph-num a,.chapters-list a,.chapter-list a,.list-chapter a';Array.from(doc.querySelectorAll(strictSels)).forEach(function(a){if(a.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.widget'))return;addLink(a.getAttribute('href'),cleanAnchorText(a));});if(!ls.length){Array.from(doc.querySelectorAll('select.single-chapter-select option,select#chapter option,select[name*=\"chapter\" i] option')).forEach(function(op){var u=op.getAttribute('data-redirect')||op.getAttribute('data-url')||op.value||'';if(/^https?:\\/\\/|^\\//i.test(u))addLink(u,op.textContent||'');});}if(!ls.length){Array.from(doc.querySelectorAll('a[href]')).forEach(function(a){if(a.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.recommendations,.widget,.comments,[class*=\"latest\"],[class*=\"recent\"]'))return;var h=a.getAttribute('href')||'',tx=cleanAnchorText(a);if(isChapterUrlLike(h,curPath)||/^(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*\\d+/i.test(tx))addLink(h,tx);});}ls.sort(function(a,b){return a.num-b.num;});var dd=[],seenN={};ls.forEach(function(x){var k=String(x.num);if(!seenN[k]){seenN[k]=1;dd.push(x);}});return dd;}async function tryMadaraAjaxChapters(curPath){try{var ajaxUrl=location.href.split('#')[0].split('?')[0].replace(/\\/+$/,'')+'/ajax/chapters/';var r=await fetch(ajaxUrl,{method:'POST',credentials:'include',headers:{'X-Requested-With':'XMLHttpRequest'}});if(r.ok){var tx=await r.text();if(tx&&tx.length>80){var d=(new DOMParser()).parseFromString(tx,'text/html');var found=parseChaptersFromDoc(d,curPath);if(found.length)return found;}}}catch(e){}try{var midEl=document.querySelector('[data-id][id*=\"manga\"],.rating-post-id,input[name=\"manga_id\"],#manga-chapters-holder');var mid=midEl&&(midEl.getAttribute('data-id')||midEl.value||'');if(mid){var r2=await fetch(location.origin+'/wp-admin/admin-ajax.php',{method:'POST',credentials:'include',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Requested-With':'XMLHttpRequest'},body:'action=manga_get_chapters&manga='+encodeURIComponent(mid)});if(r2.ok){var tx2=await r2.text();if(tx2&&tx2.length>80){var d2=(new DOMParser()).parseFromString(tx2,'text/html');return parseChaptersFromDoc(d2,curPath);}}}}catch(e){}return [];}function guessMangaMeta(){var ogEl=document.querySelector('meta[property=\"og:title\"]');var ogT=(ogEl&&ogEl.getAttribute('content'))||'';var h1El=document.querySelector('.post-title h1,h1.entry-title,.entry-title h1,h1');var rawT=(h1El&&h1El.textContent)||ogT||document.title||'';var bc=Array.from(document.querySelectorAll('.breadcrumb a,.breadcrumbs a,[class*=\"bread\"] a')).map(function(a){return cln(a.textContent);}).filter(function(t){return t.length>2&&t.length<85&&!/^(?:\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629|home|\u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u0647\u0648\u0627|manga|manhwa|\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627)$/i.test(t);});if(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|chapter|ch\\.?)\\s*\\d+/i.test(rawT)&&bc.length)rawT=bc[bc.length-1];var slug='';try{var segs=decodeURIComponent(location.pathname).split('/').filter(Boolean);for(var i=segs.length-1;i>=0;i--){var sg=segs[i];if(!/^(?:manga|manhwa|series|comic|comics|read|chapter|chapters|ch|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\\d+(?:[.-]\\d+)?)$/i.test(sg)&&!/^(?:chapter|ch)[-_]?\\d+/i.test(sg)){slug=sg;break;}}slug=slug.replace(/[-_]+/g,' ').trim();}catch(e){}var cleanT=cln(rawT||slug).replace(/[\\|\\-\u2013\u2014]\\s*(?:\u0645\u0627\u0646\u062c\u0627 \u0644\u064a\u0643|\u0645\u0627\u0646\u062c\u0627\u0644\u064a\u0643|\u0644\u064a\u0643\u0645\u0627|\u0631\u0648\u0643\u0633 \u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u062c\u0627 \u0633\u062a\u0627\u0631\u0632|\u0627\u0632\u0648\u0631\u0627|\u0623\u0632\u0648\u0631\u0627|\u062a\u064a\u0645 \u0627\u0643\u0633|\u062a\u064a\u0645 \u0625\u0643\u0633|\u062f\u064a\u0644\u0627\u0631|\u0633\u0648\u0627\u062a \u0645\u0627\u0646\u062c\u0627|mangalek|lekmanga|rox|rocksmanga|mangastars|starzmanga|azora|teamx|swatmanga|dilar|olympus).*$/i,'').replace(/(?:\u0642\u0631\u0627\u0621\u0629|\u0645\u0634\u0627\u0647\u062f\u0629|\u062a\u062d\u0645\u064a\u0644|\u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u0647\u0648\u0627|\u0645\u062a\u0631\u062c\u0645\u0629?|\u0627\u0648\u0646 \u0644\u0627\u064a\u0646|\u0623\u0648\u0646 \u0644\u0627\u064a\u0646|\u0628\u0627\u0644\u0639\u0631\u0628\u064a|\u0639\u0631\u0628\u064a)/gi,' ').replace(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*\\d+.*$/i,'').replace(/\\s+/g,' ').trim();if(cleanT.length<2)cleanT=slug;return {t:cleanT.slice(0,95),sl:slug.slice(0,95),h:location.hostname};}function commonPrefix(arr){if(!arr||arr.length<2)return '';var p=arr[0];for(var i=1;i<arr.length;i++){while(p&&arr[i].indexOf(p)!==0)p=p.slice(0,-1);if(!p)break;}var slash=p.lastIndexOf('/');return slash>8?p.slice(0,slash+1):'';}function packMangaPayload(meta,lang,chapters){var compact=chapters.map(function(ch){var ps=ch.pages||[];var base=commonPrefix(ps);var rel=base?ps.map(function(u){return u.slice(base.length);}):ps;return [ch.num,ch.title||'',base,rel];});return {v:1,k:'mg',t:meta.t,sl:meta.sl,h:meta.h,l:lang||'ar',c:compact};}function toB64Url(obj){var b=btoa(unescape(encodeURIComponent(JSON.stringify(obj))));return b.replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');}async function reqHtml(url){for(var i=0;i<2;i++){try{var r=await fetch(url,{credentials:'include'});if(r.status===403||r.status===429){var tx='';try{tx=await r.text();}catch(e){}if(/just a moment|cf-challenge|cloudflare/i.test(tx))return {ok:false,cf:true,rl:false,text:''};if(r.status===429)return {ok:false,cf:false,rl:true,text:''};}if(r.ok)return {ok:true,cf:false,rl:false,text:await r.text()};}catch(e){}if(i===0)await new Promise(function(rs){setTimeout(rs,450);});}return {ok:false,cf:false,rl:false,text:''};}var curPath='';try{curPath=decodeURIComponent(location.pathname).toLowerCase().replace(/\\/+$/,'');}catch(e){}var curPageImgs=extractImagesFromHtml(document,document.documentElement.innerHTML,location.href);var chs=parseChaptersFromDoc(document,curPath);var meta=guessMangaMeta();var pulledChapters=[];var titledCnt=chs.filter(function(c){return !!c.title;}).length;var box=document.createElement('div');box.id='sayro-mg-bm';box.dir='rtl';box.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(5,6,10,.9);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:flex-end;justify-content:center;padding:10px;font-family:-apple-system,Tahoma,sans-serif;color:#f4f4f5;';box.innerHTML='<div style=\"width:100%;max-width:490px;max-height:92vh;overflow:auto;background:#12141c;border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:9px;\">'+'<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;\">'+'<div style=\"min-width:0;\"><div style=\"font-weight:900;font-size:14px;color:#fff;\">\ud83d\udcda \u0633\u062d\u0628 \u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u2014 \u0633\u0627\u064a\u0631\u0648 v1.2</div>'+'<div id=\"smg-sub\" style=\"font-size:11px;color:#a1a1aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\">'+meta.t+' \u2022 <b style=\"color:#fbbf24;\">'+chs.length+'</b> \u0641\u0635\u0644'+(titledCnt?' ('+titledCnt+' \u0628\u0639\u0646\u0648\u0627\u0646)':'')+' \u2022 '+location.hostname+'</div></div>'+'<button id=\"smg-x\" type=\"button\" style=\"width:30px;height:30px;border-radius:99px;border:1px solid rgba(255,255,255,.15);background:#181b25;color:#fff;font-weight:800;flex-shrink:0;\">\u2715</button></div>'+'<div style=\"display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;background:#0a0b0f;border:1px solid rgba(255,255,255,.1);border-radius:11px;padding:7px 9px;font-size:11px;\">'+'<div style=\"display:flex;align-items:center;gap:4px;\"><span style=\"color:#a1a1aa;\">\u0645\u0646:</span><input id=\"smg-f\" type=\"number\" step=\"0.5\" min=\"0\" value=\"'+(chs.length?chs[0].num:1)+'\" style=\"width:52px;background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px;text-align:center;font-weight:800;\"/>'+'<span style=\"color:#a1a1aa;\">\u0625\u0644\u0649:</span><input id=\"smg-t\" type=\"number\" step=\"0.5\" min=\"0\" value=\"'+(chs.length?chs[chs.length-1].num:1)+'\" style=\"width:52px;background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px;text-align:center;font-weight:800;\"/></div>'+'<div style=\"display:flex;align-items:center;gap:7px;\"><select id=\"smg-lang\" style=\"background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px 6px;font-size:11px;font-weight:700;\"><option value=\"ar\">\u0639\u0631\u0628\u064a (AR)</option><option value=\"en\">\u0625\u0646\u062c\u0644\u064a\u0632\u064a (EN)</option></select>'+'<label style=\"display:flex;align-items:center;gap:3px;font-weight:800;color:#38bdf8;\"><input id=\"smg-turbo\" type=\"checkbox\" style=\"accent-color:#38bdf8;\"/><span>\u0633\u0631\u064a\u0639 \u00d72</span></label></div></div>'+'<div style=\"display:grid;grid-template-columns:1fr 1fr;gap:7px;\">'+'<button id=\"smg-one\" type=\"button\" style=\"padding:10px;border-radius:11px;border:1px solid rgba(255,255,255,.16);background:#181b25;color:#fff;font-size:12px;font-weight:800;\">\ud83c\udfaf \u0647\u0630\u0627 \u0627\u0644\u0641\u0635\u0644 ('+curPageImgs.length+'\u0635)</button>'+'<button id=\"smg-all\" type=\"button\" style=\"padding:10px;border-radius:11px;border:0;background:#e11d48;color:#fff;font-size:12px;font-weight:900;\">\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 ('+chs.length+')</button></div>'+'<div style=\"width:100%;height:5px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;\"><div id=\"smg-bar\" style=\"width:0%;height:100%;background:#10b981;transition:width .2s;\"></div></div>'+'<div id=\"smg-st\" style=\"font-size:11.5px;font-weight:700;color:#fbbf24;line-height:1.45;\">\u062c\u0627\u0647\u0632 \u2014 \u064a\u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 \u0645\u0639 \u0639\u0646\u0627\u0648\u064a\u0646\u0647\u0627 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b \u0628\u0627\u0644\u062a\u0631\u062a\u064a\u0628!</div>'+'<div id=\"smg-pv\" style=\"display:none;align-items:center;gap:8px;background:#0a0b0f;border:1px solid rgba(16,185,129,.32);border-radius:11px;padding:7px;\">'+'<img id=\"smg-pv-img\" referrerpolicy=\"no-referrer\" style=\"width:42px;height:58px;object-fit:cover;border-radius:7px;background:#181b25;flex-shrink:0;\"/>'+'<div id=\"smg-pv-txt\" style=\"font-size:11px;color:#d4d4d8;line-height:1.4;\"></div></div>'+'<div style=\"display:flex;gap:6px;\">'+'<button id=\"smg-cp\" type=\"button\" style=\"padding:10px 12px;border-radius:11px;border:1px solid rgba(255,255,255,.18);background:#181b25;color:#fff;font-size:12px;font-weight:800;\">\ud83d\udccb \u0646\u0633\u062e \u0627\u0644\u062d\u0632\u0645\u0629</button>'+'<button id=\"smg-send\" type=\"button\" style=\"flex:1;padding:10px;border-radius:11px;border:0;background:linear-gradient(135deg,#10b981,#059669);color:#03150e;font-size:13px;font-weight:900;\">\ud83d\ude80 \u0625\u0631\u0633\u0627\u0644 \u0644\u0633\u0627\u064a\u0631\u0648 \u0648\u0646\u0634\u0631</button>'+'<button id=\"smg-sp\" type=\"button\" style=\"display:none;padding:10px 12px;border-radius:11px;border:0;background:#be123c;color:#fff;font-size:12px;font-weight:800;\">\u23f9\ufe0f</button></div></div>';document.body.appendChild(box);var st=document.getElementById('smg-st'),bar=document.getElementById('smg-bar'),fr=document.getElementById('smg-f'),to=document.getElementById('smg-t'),lg=document.getElementById('smg-lang'),tb=document.getElementById('smg-turbo'),sp=document.getElementById('smg-sp'),allBtn=document.getElementById('smg-all'),subEl=document.getElementById('smg-sub'),pvBox=document.getElementById('smg-pv'),pvImg=document.getElementById('smg-pv-img'),pvTxt=document.getElementById('smg-pv-txt');if(!chs.length){st.textContent='\ud83d\udd0d \u062c\u0627\u0631\u064a \u0641\u062d\u0635 \u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u062d\u0645\u0651\u0644\u0629 \u0628\u0627\u0644\u0640 AJAX...';tryMadaraAjaxChapters(curPath).then(function(ax){if(ax&&ax.length){chs=ax;titledCnt=chs.filter(function(c){return !!c.title;}).length;fr.value=chs[0].num;to.value=chs[chs.length-1].num;allBtn.textContent='\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 ('+chs.length+')';subEl.innerHTML=meta.t+' \u2022 <b style=\"color:#fbbf24;\">'+chs.length+'</b> \u0641\u0635\u0644'+(titledCnt?' ('+titledCnt+' \u0628\u0639\u0646\u0648\u0627\u0646)':'')+' \u2022 '+location.hostname;st.textContent='\u2705 \u062a\u0645 \u0627\u0643\u062a\u0634\u0627\u0641 '+chs.length+' \u0641\u0635\u0644'+(titledCnt?' (\u0645\u0646\u0647\u0627 '+titledCnt+' \u0628\u0639\u0646\u0648\u0627\u0646)':'')+' \u2014 \u0627\u0636\u063a\u0637 \u00ab\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644\u00bb!';}else if(curPageImgs.length>=2){st.textContent='\ud83c\udfaf \u0623\u0646\u062a \u062f\u0627\u062e\u0644 \u0641\u0635\u0644 ('+curPageImgs.length+' \u0635\u0641\u062d\u0629) \u2014 \u0627\u0636\u063a\u0637 \u00ab\ud83c\udfaf \u0647\u0630\u0627 \u0627\u0644\u0641\u0635\u0644\u00bb \u0623\u0648 \u0627\u0641\u062a\u062d \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0644\u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644.';}else{st.textContent='\u26a0\ufe0f \u0644\u0645 \u062a\u064f\u0631\u0635\u062f \u0642\u0627\u0626\u0645\u0629 \u0641\u0635\u0648\u0644 \u0647\u0646\u0627 \u2014 \u062a\u0623\u0643\u062f \u0623\u0646\u0643 \u062f\u0627\u062e\u0644 \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0623\u0648 \u0635\u0641\u062d\u0629 \u0641\u0635\u0644.';}});}function updatePreviewCard(){if(!pulledChapters.length){pvBox.style.display='none';return;}var totalP=0,withT=0;pulledChapters.forEach(function(c){totalP+=(c.pages||[]).length;if(c.title)withT++;});var firstImg=(pulledChapters[0].pages&&pulledChapters[0].pages[0])||'';pvBox.style.display='flex';if(firstImg)pvImg.src=firstImg;pvTxt.innerHTML='<b style=\"color:#6ee7b7;\">\u062c\u0627\u0647\u0632: '+pulledChapters.length+' \u0641\u0635\u0644 ('+totalP+' \u0635\u0641\u062d\u0629)</b>'+(withT?' \u2022 '+withT+' \u0628\u0639\u0646\u0648\u0627\u0646':'')+'<br/>\u0645\u0646 \u0627\u0644\u0641\u0635\u0644 '+pulledChapters[0].num+' \u0625\u0644\u0649 \u0627\u0644\u0641\u0635\u0644 '+pulledChapters[pulledChapters.length-1].num;}function copyTextSafe(txt){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).catch(function(){});return true;}}catch(e){}try{var ta=document.createElement('textarea');ta.value=txt;ta.style.cssText='position:fixed;opacity:0;';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,999999);document.execCommand('copy');ta.remove();return true;}catch(e){}return false;}document.getElementById('smg-x').onclick=function(){stopFlag=true;box.remove();};sp.onclick=function(){stopFlag=true;sp.style.display='none';st.textContent='\u23f9\ufe0f \u062a\u0645 \u0627\u0644\u0625\u064a\u0642\u0627\u0641 \u2014 \u064a\u0645\u0643\u0646\u0643 \u0646\u0633\u062e \u0623\u0648 \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u0633\u062d\u0648\u0628\u0629 \u0627\u0644\u0622\u0646 ('+pulledChapters.length+' \u0641\u0635\u0644)!';};document.getElementById('smg-one').onclick=function(){var imgs=extractImagesFromHtml(document,document.documentElement.innerHTML,location.href);if(imgs.length<1){st.textContent='\u26a0\ufe0f \u0644\u0645 \u064a\u064f\u0639\u062b\u0631 \u0639\u0644\u0649 \u0635\u0648\u0631 \u0641\u0635\u0644 \u0641\u064a \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629.';return;}var h1Tx=cleanAnchorText(document.querySelector('h1.entry-title,h1,#chapter-heading'));var n=extractChNum(location.href,h1Tx||document.title,1);var ti=extractChTitle(h1Tx||'');pulledChapters=[{num:n,title:ti,pages:imgs}];bar.style.width='100%';updatePreviewCard();st.textContent='\u2705 \u062a\u0645 \u0633\u062d\u0628 \u0627\u0644\u0641\u0635\u0644 '+n+(ti?' ('+ti+')':'')+' \u2014 '+imgs.length+' \u0635\u0641\u062d\u0629!';};document.getElementById('smg-all').onclick=async function(){if(!chs.length){st.textContent='\u26a0\ufe0f \u0644\u0627 \u062a\u0648\u062c\u062f \u0642\u0627\u0626\u0645\u0629 \u0641\u0635\u0648\u0644 \u0641\u064a \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629 \u2014 \u0627\u0641\u062a\u062d \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0623\u0648\u0644\u0627\u064b.';return;}stopFlag=false;sp.style.display='inline-block';var fn=Number(fr.value),tn=Number(to.value);if(!isFinite(fn))fn=chs[0].num;if(!isFinite(tn))tn=chs[chs.length-1].num;var tg=chs.filter(function(c){return c.num>=fn&&c.num<=tn;});if(!tg.length)tg=chs.slice();var conc=(tb&&tb.checked)?2:1;var map={},done=0,okCnt=0,totPages=0,cfHit=false,rlHit=false,t0=Date.now();function syncArr(){pulledChapters=Object.keys(map).map(Number).sort(function(a,b){return a-b;}).map(function(k){return map[k];});updatePreviewCard();}async function grabCh(ch){if(stopFlag||cfHit||rlHit)return;var r=await reqHtml(ch.url);if(r.cf){cfHit=true;return;}if(r.rl){rlHit=true;return;}if(r.ok&&r.text){var d=(new DOMParser()).parseFromString(r.text,'text/html');var imgs=extractImagesFromHtml(d,r.text,ch.url);if(imgs.length>=1){var finalTitle=ch.title||'';if(!finalTitle){var chH=d.querySelector('#chapter-heading,h1.entry-title,.entry-title');if(chH)finalTitle=extractChTitle(cleanAnchorText(chH));}map[ch.num]={num:ch.num,title:finalTitle,pages:imgs};okCnt++;totPages+=imgs.length;}}done++;bar.style.width=Math.round((done/tg.length)*100)+'%';st.textContent='\u26a1 \u062c\u0627\u0631\u064a \u0627\u0644\u0633\u062d\u0628 ('+done+'/'+tg.length+') \u2022 \u0646\u062c\u062d: '+okCnt+' \u0641\u0635\u0644 ('+totPages+' \u0635\u0641\u062d\u0629) \u2022 '+((Date.now()-t0)/1000).toFixed(1)+'\u062b';if(done%3===0||done===tg.length)syncArr();}var idx=0;async function worker(){while(!stopFlag&&!cfHit&&!rlHit){var i=idx++;if(i>=tg.length)break;await grabCh(tg[i]);if(!stopFlag&&!cfHit&&!rlHit)await new Promise(function(rs){setTimeout(rs,conc===1?380:220);});}}var ws=[];for(var w=0;w<Math.min(conc,tg.length);w++)ws.push(worker());await Promise.all(ws);sp.style.display='none';syncArr();if(cfHit||rlHit){var miss=tg.find(function(c){return !map[c.num];});if(miss)fr.value=miss.num;st.textContent='\ud83d\udee1\ufe0f \u062a\u0648\u0642\u0641 \u0645\u0624\u0642\u062a ('+(rlHit?'429':'Cloudflare')+') \u2014 \u062a\u0645 \u0633\u062d\u0628 '+okCnt+' \u0641\u0635\u0644\u060c \u0627\u0646\u0633\u062e\u0647\u0627 \u0648\u0623\u0644\u0635\u0642\u0647\u0627 \u0641\u064a \u0633\u0627\u064a\u0631\u0648 \u062b\u0645 \u0623\u0643\u0645\u0644 \u0645\u0646 '+(miss?miss.num:'')+'!';}else if(okCnt){st.textContent='\u2705 \u0627\u0643\u062a\u0645\u0644 \u0633\u062d\u0628 '+okCnt+'/'+tg.length+' \u0641\u0635\u0644 ('+totPages+' \u0635\u0641\u062d\u0629) \u0645\u0639 \u0627\u0644\u0639\u0646\u0627\u0648\u064a\u0646 \u2014 \u0627\u0636\u063a\u0637 \u00ab\ud83d\udccb \u0646\u0633\u062e \u0627\u0644\u062d\u0632\u0645\u0629\u00bb \u0623\u0648 \u00ab\ud83d\ude80 \u0625\u0631\u0633\u0627\u0644\u00bb!';}else{st.textContent='\u26a0\ufe0f \u0644\u0645 \u064a\u062a\u0645 \u0627\u0644\u0639\u062b\u0648\u0631 \u0639\u0644\u0649 \u0635\u0648\u0631 \u0635\u0641\u062d\u0627\u062a.';}};document.getElementById('smg-cp').onclick=function(){if(!pulledChapters.length){st.textContent='\u0627\u0633\u062d\u0628 \u0641\u0635\u0644\u0627\u064b \u0648\u0627\u062d\u062f\u0627\u064b \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 \u0623\u0648\u0644\u0627\u064b.';return;}var pkg=packMangaPayload(meta,lg.value,pulledChapters);copyTextSafe('SAYRO_MANGA_V1:'+JSON.stringify(pkg));st.textContent='\u2705 \u062a\u0645 \u0646\u0633\u062e \u062d\u0632\u0645\u0629 '+pulledChapters.length+' \u0641\u0635\u0644 \u0644\u0644\u062d\u0627\u0641\u0638\u0629 \u2014 \u0627\u0641\u062a\u062d \u062a\u0637\u0628\u064a\u0642 \u0633\u0627\u064a\u0631\u0648 \u0648\u0623\u0644\u0635\u0642\u0647\u0627 \u0641\u064a \u062e\u0627\u0646\u0629 \u0627\u0644\u0644\u0635\u0642!';};document.getElementById('smg-send').onclick=function(){if(!pulledChapters.length){st.textContent='\u0627\u0633\u062d\u0628 \u0641\u0635\u0644\u0627\u064b \u0648\u0627\u062d\u062f\u0627\u064b \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 \u0642\u0628\u0644 \u0627\u0644\u0625\u0631\u0633\u0627\u0644.';return;}var pkg=packMangaPayload(meta,lg.value,pulledChapters);copyTextSafe('SAYRO_MANGA_V1:'+JSON.stringify(pkg));var enc=toB64Url(pkg),targetUrl='';if(enc.length<=42000){targetUrl=SAYRO_BASE+'#import_manga='+enc;}else{var slim=toB64Url({v:1,k:'mg',t:meta.t,sl:meta.sl,h:meta.h,l:lg.value,cnt:pulledChapters.length});targetUrl=SAYRO_BASE+'#import_manga_clip='+slim;}st.textContent='\ud83d\ude80 \u062c\u0627\u0631\u064a \u0641\u062a\u062d \u0633\u0627\u064a\u0631\u0648 \u0648\u0625\u0631\u0633\u0627\u0644 '+pulledChapters.length+' \u0641\u0635\u0644...';var w=null;try{w=window.open(targetUrl,'_blank');}catch(e){}if(!w){try{location.href=targetUrl;}catch(e){}}};})();";
     const SAYRO_MANGA_BRIDGE_KEY = 'sayro_pending_manga_bridge_v1';
     let ownerMangaBmGuideOpen = false;
@@ -19982,7 +20481,7 @@
     }
 
     const groupMsgsMemCache = {};
-    const GROUP_MSGS_SESS_KEY = 'sayro_grp_msgs_cache_v89';
+    const GROUP_MSGS_SESS_KEY = 'sayro_grp_msgs_cache_v90';
 
     function getCachedGroupMsgs(groupId) {
       if (!groupId) return [];
@@ -22876,7 +23375,7 @@
       openAnimePlayer, closeAnimePlayer, setAnimeSpeed, toggleAnimeAutoNextPref, toggleAnimePlayerSettings,
       switchAnimeServer, switchAnimeQuality, prevAnimeEpisode, nextAnimeEpisode,
       reloadAnimeSource, switchAnimeToFastStream, switchAnimeToArchiveEmbed, tryNextAnimeServerOrQuality, openCurrentAnimeDirect,
-      enterAnimeCinemaMode, exitAnimeCinemaMode, toggleAnimeCinemaFit, toggleAnimeCinemaRotate, pulseCinemaExitButton, requestCinemaTrueFullscreen, enterWatchPartyCinemaMode, exitWatchPartyCinemaMode, toggleWatchPartyCinemaFit, toggleWatchPartyCinemaRotate, pulseWatchPartyCinemaBar, toggleAnimeViewerGuide, togglePlayerAdShield, onWatchPartySearchInput, onGroupPollSearchInput, ownerCycleArabicSubFlag, ownerRunDuplicateScan, ownerDismissDuplicateScan, ownerCleanAllDetectedDuplicates, ownerRunTitleFixScan, ownerToggleTitleFixItem, ownerEditTitleFixValue, ownerDismissTitleFixScan, ownerApplyTitleFixes, ownerToggleMangaBmGuide, ownerCopyMangaBookmarklet, ownerPasteMangaBridgeFromClipboard, ownerLoadMangaBridgeFromText, ownerSetMangaBridgeTarget, ownerSetMangaBridgeLang, ownerToggleMangaBridgeSkipExisting, ownerToggleMangaBridgeChapter, ownerSelectAllMangaBridgeChapters, ownerDismissMangaBridge, ownerSetChFilterManga, ownerDeleteAllChaptersForManga, ownerPublishMangaBridgeQueue, toggleReaderAutoScroll, setReaderAutoScrollSpeed, toggleReaderPageGap, setReaderModeExplicit, onReaderScrubInput, onReaderScrubCommit, hideReaderScrubBubble, toggleReaderChaptersSheet, closeReaderChaptersSheet, toggleReaderChaptersSort, toggleDetailChSort, toggleDetailChLayout, setDetailChSearch, loadMoreDetailChapters, renderReaderChaptersSheetList, jumpToBrowseGenre, toggleApEpisodesSort, onApEpisodesSearch, setLibrarySearchQuery, sayroHaptic, openOfflineVaultNow, toggleShRoomSearch, onShRoomSearch, toggleShComposerSpoiler, toggleShEmojiTray, insertShQuickChip, setShDmFilter, handleShMsgsScroll, scrollShToBottom, cancelOfflineBatchDownload, openShelfExplorer, closeShelfExplorer, setShelfExplorerQuery, setShelfExplorerSort, toggleShelfExplorerArOnly, loadMoreShelfExplorer, ownerHandleSubFileUpload, ownerParseSubTextArea, ownerDownloadDirectVtt, ownerCopySubPromptForAI, ownerAssembleTranslatedVtt, ownerApplyBulkSubtitlePattern, ownerShiftSubTiming, runOwnerScanMissingSeasons, skipDailyGuessForHint, startSayroTour, nextSayroTourStep, prevSayroTourStep, skipSayroTour, finishSayroTour, replayAllSayroTours, dismissSayroSplash,
+      enterAnimeCinemaMode, exitAnimeCinemaMode, toggleAnimeCinemaFit, toggleAnimeCinemaRotate, pulseCinemaExitButton, requestCinemaTrueFullscreen, enterWatchPartyCinemaMode, exitWatchPartyCinemaMode, toggleWatchPartyCinemaFit, toggleWatchPartyCinemaRotate, pulseWatchPartyCinemaBar, toggleAnimeViewerGuide, togglePlayerAdShield, onWatchPartySearchInput, onGroupPollSearchInput, ownerCycleArabicSubFlag, ownerRunDuplicateScan, ownerDismissDuplicateScan, ownerCleanAllDetectedDuplicates, ownerRunTitleFixScan, ownerToggleTitleFixItem, ownerEditTitleFixValue, ownerDismissTitleFixScan, ownerApplyTitleFixes, ownerToggleMangaBmGuide, ownerCopyMangaBookmarklet, ownerPasteMangaBridgeFromClipboard, ownerLoadMangaBridgeFromText, ownerSetMangaBridgeTarget, ownerSetMangaBridgeLang, ownerToggleMangaBridgeSkipExisting, ownerToggleMangaBridgeChapter, ownerSelectAllMangaBridgeChapters, ownerDismissMangaBridge, ownerSetChFilterManga, ownerDeleteAllChaptersForManga, ownerPublishMangaBridgeQueue, toggleReaderAutoScroll, setReaderAutoScrollSpeed, toggleReaderPageGap, setReaderModeExplicit, onReaderScrubInput, onReaderScrubCommit, hideReaderScrubBubble, toggleReaderChaptersSheet, closeReaderChaptersSheet, toggleReaderChaptersSort, toggleDetailChSort, toggleDetailChLayout, setDetailChSearch, loadMoreDetailChapters, renderReaderChaptersSheetList, jumpToBrowseGenre, toggleApEpisodesSort, onApEpisodesSearch, setLibrarySearchQuery, sayroHaptic, openOfflineVaultNow, toggleShRoomSearch, onShRoomSearch, toggleShComposerSpoiler, toggleShEmojiTray, insertShQuickChip, setShDmFilter, handleShMsgsScroll, scrollShToBottom, cancelOfflineBatchDownload, toggleOfflineMangaExpand, setOfflineClearAllConfirm, requestRemoveOfflineManga, cancelRemoveOfflineManga, removeOfflineManga, openShelfExplorer, closeShelfExplorer, setShelfExplorerQuery, setShelfExplorerSort, toggleShelfExplorerArOnly, loadMoreShelfExplorer, ownerHandleSubFileUpload, ownerParseSubTextArea, ownerDownloadDirectVtt, ownerCopySubPromptForAI, ownerAssembleTranslatedVtt, ownerApplyBulkSubtitlePattern, ownerShiftSubTiming, runOwnerScanMissingSeasons, skipDailyGuessForHint, startSayroTour, nextSayroTourStep, prevSayroTourStep, skipSayroTour, finishSayroTour, replayAllSayroTours, dismissSayroSplash,
       toggleEpisodeCommentsDrawer, postEpisodeComment,
       ownerSelectAnimeForEps, ownerAddAnimeServerRow, ownerRemoveAnimeServerRow, ownerAddAnimeQualityRow, ownerRemoveAnimeQualityRow,
       ownerAutoFetchEpisodeTitle, ownerSaveAnimeEpisode, ownerEditAnimeEpisode, ownerDeleteAnimeEpisode,
@@ -24710,6 +25209,8 @@
 
     async function clearAllOfflineChapters() {
       state.offlineChapters = {};
+      pendingOfflineClearAll = false;
+      pendingOfflineDelMangaId = '';
       saveState();
       updateOfflineModeUI();
       if (typeof caches !== 'undefined') {
@@ -24718,6 +25219,65 @@
       if (currentView === 'library') renderLibraryView();
       showToast(state.lang === 'ar' ? 'تم تفريغ المحفوظات أوفلاين' : 'Offline vault cleared');
     }
+    const expandedOfflineMangaIds = {};
+    let pendingOfflineDelMangaId = '';
+    let pendingOfflineClearAll = false;
+
+    function toggleOfflineMangaExpand(mangaId) {
+      if (!mangaId) return;
+      expandedOfflineMangaIds[mangaId] = !expandedOfflineMangaIds[mangaId];
+      renderLibraryView();
+    }
+
+    function setOfflineClearAllConfirm(flag) {
+      pendingOfflineClearAll = Boolean(flag);
+      renderLibraryView();
+    }
+
+    function requestRemoveOfflineManga(mangaId) {
+      pendingOfflineDelMangaId = mangaId || '';
+      renderLibraryView();
+    }
+
+    function cancelRemoveOfflineManga() {
+      pendingOfflineDelMangaId = '';
+      renderLibraryView();
+    }
+
+    async function removeOfflineManga(mangaId) {
+      if (!mangaId || !state.offlineChapters) return;
+      const toRemove = Object.values(state.offlineChapters).filter(oc => oc && oc.mangaId === mangaId);
+      if (!toRemove.length) return;
+      const urlsToDel = [];
+      try {
+        const chs = await idbGetChaptersByManga(mangaId);
+        const remSet = new Set(toRemove.map(x => x.chapterId));
+        chs.forEach(c => {
+          if (c && remSet.has(c.id) && Array.isArray(c.pages)) {
+            c.pages.forEach(u => { if (/^https?:\/\//i.test(String(u || ''))) urlsToDel.push(u); });
+          }
+        });
+      } catch {}
+      toRemove.forEach(oc => {
+        delete state.offlineChapters[oc.chapterId];
+        markChapterRowOfflineInPlace(oc.chapterId, false, false);
+      });
+      pendingOfflineDelMangaId = '';
+      delete expandedOfflineMangaIds[mangaId];
+      saveState();
+      updateOfflineModeUI();
+      if (typeof caches !== 'undefined' && urlsToDel.length) {
+        try {
+          const cache = await caches.open(OFFLINE_MEDIA_CACHE_NAME);
+          await Promise.all(urlsToDel.map(u => cache.delete(u).catch(() => {})));
+        } catch {}
+      }
+      if (currentView === 'library') renderLibraryView();
+      showToast(state.lang === 'ar'
+        ? `🗑️ تم حذف ${toRemove.length} فصل محفوظ لهذا العمل وتفريغ مساحته`
+        : `🗑️ Deleted ${toRemove.length} offline chapters and freed storage`);
+    }
+
 
     // ---- PROFILE BADGES & ACHIEVEMENTS ENGINE ----
     function checkAndAwardNightOwl() {
@@ -27969,12 +28529,12 @@ ${squares}`;
       if (skipBtn) skipBtn.textContent = state.lang === 'ar' ? 'تخطي ✕' : 'Skip ✕';
       let seen = false;
       const isBridgeHash = /^#import(?:_clip|_manga|_manga_clip)?=/i.test(String(location.hash || ''));
-      try { seen = isBridgeHash || sessionStorage.getItem('sayro_intro_seen_v89') === '1'; } catch {}
+      try { seen = isBridgeHash || sessionStorage.getItem('sayro_intro_seen_v90') === '1'; } catch {}
       if (seen) {
         sayroSplashDismissed = true;
         document.getElementById('sayro-splash')?.classList.add('is-gone');
       } else {
-        try { sessionStorage.setItem('sayro_intro_seen_v89', '1'); } catch {}
+        try { sessionStorage.setItem('sayro_intro_seen_v90', '1'); } catch {}
         startSayroMarvelIntro();
       }
     })();
