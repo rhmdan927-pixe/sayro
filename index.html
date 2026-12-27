@@ -10,10 +10,10 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="SAYRØ" />
-  <link rel="manifest" href="./manifest.json?v=75" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=75" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=75" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=75" />
+  <link rel="manifest" href="./manifest.json?v=76" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=76" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=76" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=76" />
   <title>سايرو / SAYRØ — منصة المانجا والمانهوا والأنمي</title>
   <meta name="description" content="سايرو / SAYRØ — منصة عربية وإنجليزية لقراءة المانجا والمانهوا ومشاهدة الأنمي مع قارئ عمودي سلس، مشغل فيديو داخلي، ترجمة ذكية، ومجتمع قراء." />
   <meta name="keywords" content="سايرو, SAYRØ, مانجا, مانهوا, أنمي, قراءة مانجا, ترجمة مانجا, manga, manhwa, anime, webtoon" />
@@ -10503,9 +10503,9 @@
             : '🛡️ Uqload protected: tap Play 3–4 times to bypass blocked ad overlay, then playback runs cleanly', undefined, 5500);
         } else if (blockInnerCrossOriginFs) {
           let tipShown = false;
-          try { tipShown = sessionStorage.getItem('sayro_mobile_cinema_tip_v75') === '1'; } catch {}
+          try { tipShown = sessionStorage.getItem('sayro_mobile_cinema_tip_v76') === '1'; } catch {}
           if (!tipShown) {
-            try { sessionStorage.setItem('sayro_mobile_cinema_tip_v75', '1'); } catch {}
+            try { sessionStorage.setItem('sayro_mobile_cinema_tip_v76', '1'); } catch {}
             showToast(state.lang === 'ar'
               ? '⛶ لملء الشاشة بالكامل بدون رسائل مزعجة ومع بقاء الترجمة العربية: اضغط زر «⛶ ملء الشاشة» في سايرو أو أدر الجوال أفقياً'
               : '⛶ For clean fullscreen with Arabic subtitles: tap SAYRØ’s "⛶ Fullscreen" button or rotate horizontally', undefined, 6200);
@@ -13318,9 +13318,88 @@
       renderOwnerModal();
     }
 
+    function assTimeToVtt(rawTs) {
+      const m = String(rawTs || '').trim().match(/^(\d+):(\d{1,2}):(\d{1,2})[.,](\d{1,3})$/);
+      if (!m) return null;
+      const hh = String(Number(m[1])).padStart(2, '0');
+      const mm = String(Number(m[2])).padStart(2, '0');
+      const ss = String(Number(m[3])).padStart(2, '0');
+      const frac = m[4].length === 2 ? (m[4] + '0') : (m[4].length === 1 ? (m[4] + '00') : m[4].slice(0, 3));
+      const sec = Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) + Number(frac) / 1000;
+      return { vtt: `${hh}:${mm}:${ss}.${frac}`, sec };
+    }
+
+    function parseAssSubtitleToCues(normalized) {
+      const lines = normalized.split('\n');
+      let inEvents = false;
+      let startIdx = 1;
+      let endIdx = 2;
+      let textIdx = 9;
+      let totalFields = 10;
+      const parsed = [];
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+        if (/^\[events\]$/i.test(line)) { inEvents = true; continue; }
+        if (/^\[.+\]$/.test(line)) { if (inEvents) break; continue; }
+        if (inEvents && /^Format\s*:/i.test(line)) {
+          const cols = line.replace(/^Format\s*:/i, '').split(',').map(c => c.trim().toLowerCase());
+          const si = cols.indexOf('start');
+          const ei = cols.indexOf('end');
+          const ti = cols.indexOf('text');
+          if (si >= 0) startIdx = si;
+          if (ei >= 0) endIdx = ei;
+          if (ti >= 0) textIdx = ti;
+          totalFields = Math.max(cols.length, textIdx + 1);
+          continue;
+        }
+        if (/^Dialogue\s*:/i.test(line)) {
+          const body = line.replace(/^Dialogue\s*:/i, '').trim();
+          const parts = [];
+          let cur = 0;
+          for (let f = 0; f < totalFields - 1; f++) {
+            const comma = body.indexOf(',', cur);
+            if (comma < 0) break;
+            parts.push(body.slice(cur, comma).trim());
+            cur = comma + 1;
+          }
+          parts.push(body.slice(cur));
+          if (parts.length <= Math.max(startIdx, endIdx, textIdx)) continue;
+          const st = assTimeToVtt(parts[startIdx]);
+          const en = assTimeToVtt(parts[endIdx]);
+          if (!st || !en || en.sec <= st.sec) continue;
+          let txt = String(parts[textIdx] || '');
+          // Skip vector drawing commands ({\p1}...)
+          if (/\{[^}]*\\p[1-9][^}]*\}/i.test(txt)) continue;
+          txt = txt
+            .replace(/\{[^}]*\}/g, '')
+            .replace(/\\[Nn]/g, '\n')
+            .replace(/\\h/g, ' ')
+            .replace(/^[ \t]+|[ \t]+$/gm, '')
+            .replace(/\n{2,}/g, '\n')
+            .trim();
+          if (!txt) continue;
+          parsed.push({ ts: `${st.vtt} --> ${en.vtt}`, startSec: st.sec, text: txt });
+        }
+      }
+
+      parsed.sort((a, b) => a.startSec - b.startSec);
+      const deduped = [];
+      for (let i = 0; i < parsed.length; i++) {
+        const prev = deduped[deduped.length - 1];
+        if (prev && prev.ts === parsed[i].ts && prev.text === parsed[i].text) continue;
+        deduped.push({ id: deduped.length + 1, ts: parsed[i].ts, text: parsed[i].text });
+      }
+      return deduped;
+    }
+
     function parseSubtitleTextToCues(rawText) {
       const normalized = String(rawText || '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
       if (!normalized) return [];
+      if (/^Dialogue\s*:/im.test(normalized) || /^\[Events\]/im.test(normalized)) {
+        return parseAssSubtitleToCues(normalized);
+      }
       const blocks = normalized.split(/\n{2,}/);
       const cues = [];
       for (let i = 0; i < blocks.length; i++) {
@@ -13328,12 +13407,32 @@
         if (!lines.length || /^WEBVTT/i.test(lines[0]) || /^NOTE\b/i.test(lines[0])) continue;
         const tsIdx = lines.findIndex(l => l.includes('-->'));
         if (tsIdx < 0) continue;
-        const tsLine = lines[tsIdx].replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2').replace(/(\d{2}:\d{2}),(\d{3})/g, '00:$1.$2');
-        const textLines = lines.slice(tsIdx + 1);
+        const tsLine = lines[tsIdx]
+          .replace(/\b(\d):(\d{2}:\d{2}[.,]\d{3})/g, '0$1:$2')
+          .replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2')
+          .replace(/(\d{2}:\d{2}),(\d{3})/g, '00:$1.$2');
+        const textLines = lines.slice(tsIdx + 1).map(l => l.replace(/<\/?(?:font|b|i|u)[^>]*>/gi, '').trim()).filter(Boolean);
         if (!textLines.length) continue;
         cues.push({ id: cues.length + 1, ts: tsLine, text: textLines.join('\n') });
       }
       return cues;
+    }
+
+    function decodeSubtitleArrayBuffer(buf) {
+      const bytes = new Uint8Array(buf);
+      if (bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE) {
+        return new TextDecoder('utf-16le').decode(bytes);
+      }
+      if (bytes.length >= 2 && bytes[0] === 0xFE && bytes[1] === 0xFF) {
+        return new TextDecoder('utf-16be').decode(bytes);
+      }
+      try {
+        return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      } catch {
+        try { return new TextDecoder('windows-1256').decode(bytes); } catch {
+          return new TextDecoder('utf-8').decode(bytes);
+        }
+      }
     }
 
     function buildWebVttFromCues(cues, applyRtl = true) {
@@ -13363,16 +13462,36 @@
       setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 400);
     }
 
+    function sanitizeSubOutName(raw) {
+      return String(raw || 'sub-1').replace(/\.(vtt|srt|ass|ssa|txt)$/i, '').replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'sub-1';
+    }
+
     async function ownerHandleSubFileUpload(e) {
       const file = e.target && e.target.files && e.target.files[0];
       if (!file) return;
-      ownerSubFileName = String(file.name || 'episode').replace(/\.(srt|vtt|txt)$/i, '');
-      ownerSubRawText = await file.text();
+      const isAr = state.lang === 'ar';
+      if (/\.zip$/i.test(file.name || '')) {
+        showToast(isAr
+          ? '📦 هذا ملف مضغوط (.zip) — اضغط عليه ضغطة في تطبيق «الملفات» لفك الضغط أولاً، ثم اختر ملف .ass أو .srt'
+          : '📦 This is a .zip archive — unzip it first, then pick the .ass or .srt file', 'danger', 6500);
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        showToast(isAr ? 'حجم الملف كبير جداً (الحد الأقصى 10MB)' : 'File exceeds 10MB limit', 'danger');
+        return;
+      }
+      ownerSubFileName = sanitizeSubOutName(file.name || 'ep-1');
+      try {
+        const buf = await file.arrayBuffer();
+        ownerSubRawText = decodeSubtitleArrayBuffer(buf);
+      } catch {
+        ownerSubRawText = await file.text();
+      }
       ownerSubCues = parseSubtitleTextToCues(ownerSubRawText);
       renderOwnerModal();
-      showToast(state.lang === 'ar'
-        ? `✅ تم قراءة ${ownerSubCues.length} سطر ترجمة بنجاح`
-        : `✅ Parsed ${ownerSubCues.length} subtitle cues`);
+      showToast(ownerSubCues.length
+        ? (isAr ? `✅ تم قراءة ${ownerSubCues.length} سطر ترجمة بنجاح (${/\.(ass|ssa)$/i.test(file.name) ? 'ASS → VTT' : 'جاهز'})` : `✅ Parsed ${ownerSubCues.length} subtitle cues`)
+        : (isAr ? '⚠️ لم يتم العثور على سطور ترجمة صالحة داخل هذا الملف' : '⚠️ No valid subtitle cues found in file'), ownerSubCues.length ? undefined : 'danger');
     }
 
     function ownerParseSubTextArea() {
@@ -13382,15 +13501,18 @@
       renderOwnerModal();
       showToast(ownerSubCues.length
         ? (state.lang === 'ar' ? `✅ تم تحليل ${ownerSubCues.length} سطر ترجمة` : `✅ Parsed ${ownerSubCues.length} cues`)
-        : (state.lang === 'ar' ? '⚠️ لم يتم العثور على توقيتات SRT/VTT صالحة' : '⚠️ No valid SRT/VTT timestamps found'), ownerSubCues.length ? undefined : 'danger');
+        : (state.lang === 'ar' ? '⚠️ لم يتم العثور على توقيتات ASS/SRT/VTT صالحة' : '⚠️ No valid ASS/SRT/VTT timestamps found'), ownerSubCues.length ? undefined : 'danger');
     }
 
     function ownerDownloadDirectVtt() {
+      const nameEl = document.getElementById('osub-out-name');
+      if (nameEl && nameEl.value.trim()) ownerSubFileName = sanitizeSubOutName(nameEl.value.trim());
       if (!ownerSubCues.length) ownerParseSubTextArea();
       if (!ownerSubCues.length) return;
       const vtt = buildWebVttFromCues(ownerSubCues, true);
-      downloadTextFile(`${ownerSubFileName || 'sub'}.vtt`, vtt);
-      showToast(state.lang === 'ar' ? '⬇️ تم تحميل ملف .vtt نظيف وجاهز للرفع' : '⬇️ Downloaded clean .vtt file');
+      const outFile = `${sanitizeSubOutName(ownerSubFileName)}.vtt`;
+      downloadTextFile(outFile, vtt);
+      showToast(state.lang === 'ar' ? `⬇️ تم تحميل الملف (${outFile}) جاهزاً للرفع على GitHub` : `⬇️ Downloaded ${outFile}`);
     }
 
     async function ownerCopySubPromptForAI() {
@@ -13434,8 +13556,11 @@
         ts: c.ts,
         text: map.get(c.id) || c.text
       }));
+      const nameEl = document.getElementById('osub-out-name');
+      if (nameEl && nameEl.value.trim()) ownerSubFileName = sanitizeSubOutName(nameEl.value.trim());
       const vtt = buildWebVttFromCues(merged, true);
-      downloadTextFile(`${ownerSubFileName || 'anime'}-ar.vtt`, vtt);
+      const outFile = `${sanitizeSubOutName(ownerSubFileName)}.vtt`;
+      downloadTextFile(outFile, vtt);
       showToast(state.lang === 'ar'
         ? `🎉 تم تجميع وتحميل ملف الترجمة العربية (${map.size}/${ownerSubCues.length} سطر) بصيغة WebVTT!`
         : `🎉 Downloaded Arabic WebVTT (${map.size}/${ownerSubCues.length} cues)!`, undefined, 6500);
@@ -16000,15 +16125,20 @@
               <div class="space-y-3.5">
                 <div class="p-4 rounded-xl bg-[#0a0b0f] border border-emerald-500/30 space-y-3">
                   <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h4 class="text-xs sm:text-sm font-extrabold text-emerald-300">💬 ${isAr ? 'استوديو تحويل وترجمة ملفات الترجمة (.srt / .vtt → WebVTT عربي)' : 'Subtitle Studio (.srt / .vtt → Arabic WebVTT)'}</h4>
+                    <h4 class="text-xs sm:text-sm font-extrabold text-emerald-300">💬 ${isAr ? 'استوديو الترجمة (.ass / .ssa / .srt / .vtt → WebVTT عربي)' : 'Subtitle Studio (.ass / .ssa / .srt / .vtt → Arabic WebVTT)'}</h4>
                     <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-bold text-emerald-200 font-latin">${ownerSubCues.length} ${isAr ? 'سطر' : 'cues'}</span>
                   </div>
-                  <p class="text-[11px] text-zinc-400 leading-relaxed">${isAr ? 'ارفع أي ملف ترجمة إنجليزي أو عربي (.srt / .vtt) لتحويله بضغطة زر إلى WebVTT مضبوط الاتجاه (RTL)، أو انسخ سطوره المرقّمة لترجمتها بـ Gemini ثم تجميعها بنفس التوقيت تماماً، وبعدها ارفع الملف في مجلد subs بمستودع GitHub لديك.' : 'Upload any .srt/.vtt file to convert cleanly to RTL WebVTT, or copy numbered cues to translate with Gemini and reassemble with exact timestamps.'}</p>
+                  <p class="text-[11px] text-zinc-400 leading-relaxed">${isAr ? 'يدعم ملفات الأنمي الشهيرة (.ass و .ssa و .srt و .vtt) مع قراءة تلقائية للترميز العربي، ويحوّلها بضغطة زر إلى ملف .vtt نظيف وجاهز للرفع على GitHub.' : 'Supports .ass, .ssa, .srt, and .vtt with automatic Arabic encoding detection, converting cleanly to RTL WebVTT.'}</p>
                   <div class="flex flex-wrap items-center gap-2">
                     <label class="px-3.5 py-2 rounded-xl bg-[#181b25] hover:bg-white/15 border border-white/15 text-xs font-bold text-white cursor-pointer">
-                      📂 ${isAr ? 'اختيار ملف .srt / .vtt' : 'Pick .srt / .vtt'}
-                      <input type="file" accept=".srt,.vtt,.txt,text/plain,text/vtt" onchange="ownerHandleSubFileUpload(event)" class="hidden" />
+                      📂 ${isAr ? 'اختيار ملف (.ass / .srt / .vtt)' : 'Pick File (.ass / .srt / .vtt)'}
+                      <input type="file" onchange="ownerHandleSubFileUpload(event)" class="hidden" />
                     </label>
+                    <div class="flex items-center gap-1 bg-[#12141c] border border-white/12 rounded-xl px-2.5 py-1.5 text-xs">
+                      <span class="text-[10px] text-zinc-400 shrink-0">${isAr ? 'الاسم:' : 'Name:'}</span>
+                      <input id="osub-out-name" type="text" dir="ltr" value="${escapeHTML(ownerSubFileName)}" placeholder="reze-1" class="w-28 bg-transparent text-white font-latin font-bold focus:outline-none text-xs" />
+                      <span class="text-[10px] text-emerald-400 font-latin font-bold">.vtt</span>
+                    </div>
                     <button type="button" onclick="ownerParseSubTextArea()" class="px-3 py-2 rounded-xl bg-white/[0.07] hover:bg-white/15 text-xs font-bold text-zinc-200">🔍 ${isAr ? 'تحليل النص' : 'Parse Text'}</button>
                     <button type="button" onclick="ownerDownloadDirectVtt()" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-extrabold text-white">⬇️ ${isAr ? 'تحويل وتحميل .vtt مباشرة' : 'Convert & Download .vtt'}</button>
                     <button type="button" onclick="ownerCopySubPromptForAI()" class="px-3 py-2 rounded-xl bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/35 text-xs font-extrabold text-violet-200">✨ ${isAr ? 'نسخ السطور للترجمة بـ Gemini' : 'Copy Cues for Gemini'}</button>
@@ -24021,12 +24151,12 @@ ${squares}`;
       if (skipBtn) skipBtn.textContent = state.lang === 'ar' ? 'تخطي ✕' : 'Skip ✕';
       let seen = false;
       const isBridgeHash = /^#import(?:_clip)?=/i.test(String(location.hash || ''));
-      try { seen = isBridgeHash || sessionStorage.getItem('sayro_intro_seen_v75') === '1'; } catch {}
+      try { seen = isBridgeHash || sessionStorage.getItem('sayro_intro_seen_v76') === '1'; } catch {}
       if (seen) {
         sayroSplashDismissed = true;
         document.getElementById('sayro-splash')?.classList.add('is-gone');
       } else {
-        try { sessionStorage.setItem('sayro_intro_seen_v75', '1'); } catch {}
+        try { sessionStorage.setItem('sayro_intro_seen_v76', '1'); } catch {}
         startSayroMarvelIntro();
       }
     })();
