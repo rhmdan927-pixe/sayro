@@ -10,10 +10,10 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="SAYRØ" />
-  <link rel="manifest" href="./manifest.json?v=79" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=79" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=79" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=79" />
+  <link rel="manifest" href="./manifest.json?v=80" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=80" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=80" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=80" />
   <title>سايرو / SAYRØ — منصة المانجا والمانهوا والأنمي</title>
   <meta name="description" content="سايرو / SAYRØ — منصة عربية وإنجليزية لقراءة المانجا والمانهوا ومشاهدة الأنمي مع قارئ عمودي سلس، مشغل فيديو داخلي، ترجمة ذكية، ومجتمع قراء." />
   <meta name="keywords" content="سايرو, SAYRØ, مانجا, مانهوا, أنمي, قراءة مانجا, ترجمة مانجا, manga, manhwa, anime, webtoon" />
@@ -528,47 +528,74 @@
       z-index: 45;
       align-items: center;
       gap: 6px;
-      transition: opacity 0.25s ease;
+      transition: opacity 0.3s ease, top 0.28s var(--ease);
     }
     #ap-cinema-bar.is-dim {
-      opacity: 0.46;
+      opacity: 0.18;
     }
     #ap-cinema-bar:hover, #ap-cinema-bar:active, #ap-cinema-bar:focus-within {
-      opacity: 1 !important;
+      opacity: 0.96 !important;
     }
     .ap-cinema-pill {
-      padding: 6px 12px;
+      padding: 6px 11px;
       border-radius: 9999px;
-      background: rgba(10, 11, 16, 0.78);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.24);
-      color: #fff;
+      background: rgba(10, 11, 16, 0.36);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: rgba(255, 255, 255, 0.92);
       font-size: 11px;
       font-weight: 800;
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.28);
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+    .ap-cinema-pill:active { transform: scale(0.94); }
+    /* Portrait Cinema Mode: lowered away from Dynamic Island, centered, crisp & always clear */
+    #anime-stage.ap-cinema-full.ap-cinema-portrait #ap-cinema-bar {
+      top: calc(var(--safe-top, 48px) + 26px);
+      left: 50%;
+      right: auto;
+      inset-inline-end: auto;
+      transform: translateX(-50%);
+      justify-content: center;
+      flex-wrap: wrap;
+      width: max-content;
+      max-width: calc(100vw - 24px);
+      opacity: 0.94 !important;
+    }
+    #anime-stage.ap-cinema-full.ap-cinema-portrait .ap-cinema-pill {
+      padding: 8px 14px;
+      font-size: 12px;
+      background: rgba(24, 27, 39, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.26);
+      color: #ffffff;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+    }
+    #anime-stage.ap-cinema-full.ap-cinema-portrait #ap-cinema-exit-btn {
+      background: rgba(225, 29, 72, 0.88);
+      border-color: rgba(255, 255, 255, 0.34);
     }
     #ap-cinema-enter-btn {
       position: absolute;
       top: 10px;
       inset-inline-end: 10px;
       z-index: 22;
-      width: 36px;
-      height: 36px;
-      border-radius: 11px;
-      background: rgba(10, 11, 16, 0.72);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      color: #fff;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(10, 11, 16, 0.44);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: rgba(255, 255, 255, 0.9);
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
-      transition: opacity 0.2s ease, transform 0.16s ease;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+      transition: opacity 0.2s ease, transform 0.16s ease, background-color 0.2s ease;
     }
     #ap-cinema-enter-btn:active {
       transform: scale(0.92);
@@ -976,16 +1003,38 @@
       justify-content: flex-end;
       gap: 6px;
       max-width: calc(100% - 28px);
-      transition: opacity 0.25s ease;
+      transition: opacity 0.3s ease, top 0.28s var(--ease);
     }
     #wp-video-stage.wp-cinema-full #wp-cinema-bar {
       display: flex !important;
     }
     #wp-cinema-bar.is-dim {
-      opacity: 0.46;
+      opacity: 0.18;
     }
     #wp-cinema-bar:hover, #wp-cinema-bar:active, #wp-cinema-bar:focus-within {
-      opacity: 1 !important;
+      opacity: 0.96 !important;
+    }
+    #wp-video-stage.wp-cinema-full.wp-cinema-portrait #wp-cinema-bar {
+      top: calc(var(--safe-top, 48px) + 26px);
+      left: 50%;
+      right: auto;
+      inset-inline-end: auto;
+      transform: translateX(-50%);
+      justify-content: center;
+      max-width: calc(100vw - 24px);
+      opacity: 0.94 !important;
+    }
+    #wp-video-stage.wp-cinema-full.wp-cinema-portrait .ap-cinema-pill {
+      padding: 7px 12px;
+      font-size: 11.5px;
+      background: rgba(24, 27, 39, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.26);
+      color: #ffffff;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+    }
+    #wp-video-stage.wp-cinema-full.wp-cinema-portrait #wp-cinema-exit-btn {
+      background: rgba(225, 29, 72, 0.88);
+      border-color: rgba(255, 255, 255, 0.34);
     }
     #wp-video-stage:fullscreen, #wp-video-stage:-webkit-full-screen {
       width: 100% !important;
@@ -1678,7 +1727,7 @@
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/></svg>
             </button>
             <div id="ap-cinema-bar" onpointerdown="pulseCinemaExitButton()">
-              <button type="button" id="ap-cinema-truefs-btn" class="ap-cinema-pill hidden" style="background:rgba(225,29,72,0.88);border-color:rgba(255,255,255,0.35)" onclick="requestCinemaTrueFullscreen('ap')" aria-label="إخفاء شريط الإشعارات / Hide Status Bar">
+              <button type="button" id="ap-cinema-truefs-btn" class="ap-cinema-pill hidden" style="background:rgba(225,29,72,0.52);border-color:rgba(255,255,255,0.24)" onclick="requestCinemaTrueFullscreen('ap', event)" aria-label="إخفاء شريط الإشعارات / Hide Status Bar">
                 <span>⬛</span><span id="ap-cinema-truefs-lbl">إخفاء الشريط</span>
               </button>
               <button type="button" id="ap-cinema-rot-btn" class="ap-cinema-pill hidden" onclick="toggleAnimeCinemaRotate()" aria-label="تدوير الشاشة / Rotate 90">
@@ -1688,8 +1737,8 @@
                 <span id="ap-cinema-fit-lbl">تمديد</span>
               </button>
               <button type="button" id="ap-cinema-exit-btn" class="ap-cinema-pill" onclick="exitAnimeCinemaMode(true)" aria-label="خروج من ملء الشاشة / Exit Fullscreen">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
-                <span id="ap-cinema-exit-lbl">تصغير</span>
+                <span>✕</span>
+                <span id="ap-cinema-exit-lbl">خروج</span>
               </button>
             </div>
 
@@ -2844,6 +2893,7 @@
         playerSkipIntroSec: 85,
         playerDefaultSpeed: 1,
         playerAutoNext: true,
+        iframeAdShield: true,
         username: '',
         usernameChangedAt: 0,
         isPrivate: false,
@@ -2951,6 +3001,7 @@
         if (!Array.isArray(merged.userProfile.blockedUsers)) merged.userProfile.blockedUsers = [];
         if (!merged.userProfile.dmPrivacy) merged.userProfile.dmPrivacy = 'everyone';
         merged.userProfile.isPrivate = Boolean(merged.userProfile.isPrivate);
+        if (typeof merged.userProfile.iframeAdShield !== 'boolean') merged.userProfile.iframeAdShield = true;
         if (!Array.isArray(merged.errorLogs)) merged.errorLogs = [];
         if (!Array.isArray(merged.notifications)) merged.notifications = [];
         if (!merged.offlineChapters || typeof merged.offlineChapters !== 'object') merged.offlineChapters = {};
@@ -5717,8 +5768,8 @@
     function closeAllStandaloneOverlaysForNav() {
       const isVis = (id) => { const el = document.getElementById(id); return Boolean(el && !el.classList.contains('hidden')); };
       detailReturnToChat = null;
-      if (isVis('reader-overlay')) closeReader();
-      if (isVis('anime-player-overlay')) closeAnimePlayer();
+      if (isVis('reader-overlay')) closeReader(true);
+      if (isVis('anime-player-overlay')) closeAnimePlayer(true);
       if (isVis('full-comments-overlay')) closeFullCommentsPage();
       if (isVis('creator-works-overlay')) closeCreatorWorks();
       if (isVis('public-profile-overlay')) closePublicProfile();
@@ -5767,7 +5818,7 @@
       const m = getAllManga().find(x => x.id === mangaId);
       if (!m) return;
       if (!document.getElementById('anime-player-overlay')?.classList.contains('hidden')) {
-        closeAnimePlayer();
+        closeAnimePlayer(true);
       }
       currentDetailId = mangaId;
       detailLangOverride = null;
@@ -6775,7 +6826,7 @@
           <h4 class="text-xs sm:text-sm font-extrabold text-white flex items-center gap-2"><span>🎞️</span>${t('seasonsChain')}</h4>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             ${prevM ? `
-              <button type="button" data-arg="${escapeHTML(prevM.id)}" onclick="closeAnimePlayer();openDetailModal(this.dataset.arg)" class="p-3 rounded-xl bg-[#181b25] hover:bg-[#202432] border border-white/10 flex items-center gap-3 text-start active:scale-[0.98]">
+              <button type="button" data-arg="${escapeHTML(prevM.id)}" onclick="closeAnimePlayer(true);openDetailModal(this.dataset.arg)" class="p-3 rounded-xl bg-[#181b25] hover:bg-[#202432] border border-white/10 flex items-center gap-3 text-start active:scale-[0.98]">
                 <div class="w-11 h-16 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(prevM)}</div>
                 <div class="min-w-0 flex-1">
                   <span class="text-[10px] font-extrabold text-zinc-400 block">← ${t('prevSeason')}</span>
@@ -6784,7 +6835,7 @@
                 </div>
               </button>` : '<div></div>'}
             ${nextM ? `
-              <button type="button" data-arg="${escapeHTML(nextM.id)}" onclick="closeAnimePlayer();openDetailModal(this.dataset.arg)" class="p-3 rounded-xl bg-[#181b25] hover:bg-[#202432] border accent-border/40 flex items-center gap-3 text-start active:scale-[0.98]">
+              <button type="button" data-arg="${escapeHTML(nextM.id)}" onclick="closeAnimePlayer(true);openDetailModal(this.dataset.arg)" class="p-3 rounded-xl bg-[#181b25] hover:bg-[#202432] border accent-border/40 flex items-center gap-3 text-start active:scale-[0.98]">
                 <div class="w-11 h-16 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(nextM)}</div>
                 <div class="min-w-0 flex-1">
                   <span class="text-[10px] font-extrabold accent-text block">${t('nextSeason')} →</span>
@@ -8784,8 +8835,12 @@
       }
       if (!ch.pages || !ch.pages.length) { showToast(t('noArChapters'), 'danger'); return; }
       const m = getAllManga().find(x => x.id === mangaId);
+      const wasReaderClosed = document.getElementById('reader-overlay')?.classList.contains('hidden');
+      if (wasReaderClosed || !readerState.returnToDetailId) {
+        readerState.returnToDetailId = mangaId;
+      }
       detailReturnToChat = null;
-      closeDetailModal();
+      document.getElementById('detail-modal')?.classList.add('hidden');
 
       state.history = [{ mangaId, chapterId: ch.id, chapterNumber: ch.number, chapterLang: ch.lang || 'ar', page: 1, totalPages: ch.pages.length, ts: Date.now() }]
         .concat((state.history || []).filter(h => h.mangaId !== mangaId)).slice(0, 25);
@@ -9324,7 +9379,9 @@
       }
     }
 
-    function closeReader() {
+    function closeReader(skipReturnDetail = false) {
+      const returnId = !skipReturnDetail ? readerState.returnToDetailId : null;
+      readerState.returnToDetailId = null;
       if (pageObserver) { pageObserver.disconnect(); pageObserver = null; }
       clearTimeout(peekTimer);
       resetEdgeExitPill();
@@ -9335,6 +9392,10 @@
       readerState.zoom = 1;
       document.getElementById('reader-scroll-area')?.classList.remove('is-zoomed');
       document.getElementById('reader-overlay')?.classList.add('hidden');
+      if (returnId && getAllManga().some(w => w.id === returnId)) {
+        openDetailModal(returnId);
+        return;
+      }
       unlockBodyScrollIfNoneOpen();
     }
     function toggleReaderMode() {
@@ -9547,7 +9608,8 @@
       cinemaFull: false,
       cinemaManualExit: false,
       cinemaManualPortrait: false,
-      cinemaDimTimer: null
+      cinemaDimTimer: null,
+      returnToDetailId: null
     };
 
     // Fast Archive.org Direct Storage + Fast-Start Derivative Cache (fixes iOS Safari AVPlayer stall!)
@@ -9740,14 +9802,18 @@
       const stage = document.getElementById('anime-stage');
       const rotBtn = document.getElementById('ap-cinema-rot-btn');
       const rotLbl = document.getElementById('ap-cinema-rot-lbl');
+      const exitLbl = document.getElementById('ap-cinema-exit-lbl');
       if (!stage || !rotBtn) return;
       const isPortraitMobile = isMobilePhone && !isPhoneLandscapeViewport();
       rotBtn.classList.toggle('hidden', !isPortraitMobile);
       if (!isPortraitMobile) stage.classList.remove('ap-cinema-rot90');
       const isRot = stage.classList.contains('ap-cinema-rot90');
+      const isPortraitUncropped = Boolean(animePlayer.cinemaFull && isPortraitMobile && !isRot);
+      stage.classList.toggle('ap-cinema-portrait', isPortraitUncropped);
       if (rotLbl) rotLbl.textContent = isRot
         ? (state.lang === 'ar' ? 'عمودي' : 'Portrait')
         : (state.lang === 'ar' ? 'تدوير' : 'Rotate');
+      if (exitLbl) exitLbl.textContent = state.lang === 'ar' ? 'خروج' : 'Exit';
     }
 
     function toggleAnimeCinemaRotate() {
@@ -9805,7 +9871,8 @@
       }
     }
 
-    function requestCinemaTrueFullscreen(which = 'ap') {
+    function requestCinemaTrueFullscreen(which = 'ap', ev = null) {
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
       const stage = which === 'wp'
         ? document.getElementById('wp-video-stage')
         : document.getElementById('anime-stage');
@@ -9814,7 +9881,17 @@
       if (isAndroidBrowser && !isPhoneLandscapeViewport() && screen.orientation && screen.orientation.lock) {
         try { screen.orientation.lock('landscape').catch(() => {}); } catch {}
       }
-      setTimeout(updateCinemaTrueFsButtons, 200);
+      if (isAndroidBrowser) {
+        let seenTip = false;
+        try { seenTip = sessionStorage.getItem('sayro_android_fs_tip_v80') === '1'; } catch {}
+        if (!seenTip) {
+          try { sessionStorage.setItem('sayro_android_fs_tip_v80', '1'); } catch {}
+          showToast(state.lang === 'ar'
+            ? '💡 رسالة أندرويد تختفي تلقائياً خلال 3 ثوانٍ — لا تسحب من الحواف حتى يبقى شريط الإشعارات مخفياً'
+            : '💡 Android’s banner disappears automatically in 3s — avoid swiping edges so the status bar stays hidden', undefined, 5200);
+        }
+      }
+      setTimeout(updateCinemaTrueFsButtons, 220);
     }
 
     function enterAnimeCinemaMode(fromManualTap = true) {
@@ -9828,7 +9905,7 @@
       stage.classList.add('ap-cinema-full');
       if (overlay) overlay.classList.add('ap-cinema-active');
       const exitLbl = document.getElementById('ap-cinema-exit-lbl');
-      if (exitLbl) exitLbl.textContent = state.lang === 'ar' ? 'تصغير' : 'Exit';
+      if (exitLbl) exitLbl.textContent = state.lang === 'ar' ? 'خروج' : 'Exit';
       updateAnimeCinemaFitLabel();
       updateAnimeCinemaRotateBtn();
       if (fromManualTap && !isIOSPhone) {
@@ -9876,7 +9953,7 @@
       }
       clearTimeout(animePlayer.cinemaDimTimer);
       if (getFullscreenEl() === stage) exitAnyNativeFullscreen();
-      if (stage) stage.classList.remove('ap-cinema-full', 'ap-cinema-cover', 'ap-cinema-rot90');
+      if (stage) stage.classList.remove('ap-cinema-full', 'ap-cinema-cover', 'ap-cinema-rot90', 'ap-cinema-portrait');
       if (overlay) overlay.classList.remove('ap-cinema-active');
       document.getElementById('ap-cinema-bar')?.classList.remove('is-dim');
       updateCinemaTrueFsButtons();
@@ -10755,9 +10832,13 @@
       const resumeSec = (prevHist && prevHist.currentTime > 15 && (!prevHist.duration || prevHist.currentTime < prevHist.duration - 45))
         ? Math.floor(prevHist.currentTime)
         : 0;
+      const wasPlayerClosed = document.getElementById('anime-player-overlay')?.classList.contains('hidden');
+      if (wasPlayerClosed || !animePlayer.returnToDetailId) {
+        animePlayer.returnToDetailId = animeId;
+      }
       cancelNextEpisodeCountdown();
       detailReturnToChat = null;
-      closeDetailModal();
+      document.getElementById('detail-modal')?.classList.add('hidden');
       document.getElementById('ios-floating-dock')?.classList.add('dock-hidden');
       const overlay = document.getElementById('anime-player-overlay');
       if (overlay) {
@@ -10800,7 +10881,9 @@
       saveState();
     }
 
-    function closeAnimePlayer() {
+    function closeAnimePlayer(skipReturnDetail = false) {
+      const returnId = !skipReturnDetail ? (animePlayer.returnToDetailId || animePlayer.animeId) : null;
+      animePlayer.returnToDetailId = null;
       exitAnimeCinemaMode();
       cancelNextEpisodeCountdown();
       destroyAnimeHls();
@@ -10809,6 +10892,10 @@
       if (document.fullscreenElement) { try { document.exitFullscreen(); } catch {} }
       document.getElementById('episode-comments-drawer')?.classList.add('hidden');
       document.getElementById('anime-player-overlay')?.classList.add('hidden');
+      if (returnId && getAllManga().some(w => w.id === returnId)) {
+        openDetailModal(returnId);
+        return;
+      }
       unlockBodyScrollIfNoneOpen();
     }
 
@@ -10915,7 +11002,9 @@
           ? 'allow="autoplay; encrypted-media"'
           : 'allowfullscreen allow="autoplay; fullscreen; encrypted-media; picture-in-picture"';
         const refAttr = isAntiSandboxEmbed ? 'referrerpolicy="origin"' : 'referrerpolicy="no-referrer"';
-        const sandboxPart = isAntiSandboxEmbed ? '' : ` sandbox="${sbAttr}"`;
+        const adShieldOn = !state.userProfile || state.userProfile.iframeAdShield !== false;
+        const applySandbox = Boolean(info.strictSandbox || !isAntiSandboxEmbed || adShieldOn);
+        const sandboxPart = applySandbox ? ` sandbox="${sbAttr}"` : '';
         host.innerHTML = `<iframe src="${escapeHTML(finalSrc)}" title="${escapeHTML(anime ? loc(anime.title) : 'Episode Player')}" ${fsAttrs} ${refAttr}${sandboxPart}></iframe>`;
         if (info.isUqload) {
           showToast(state.lang === 'ar'
@@ -10923,9 +11012,9 @@
             : '🛡️ Uqload protected: tap Play 3–4 times to bypass blocked ad overlay, then playback runs cleanly', undefined, 5500);
         } else if (blockInnerCrossOriginFs) {
           let tipShown = false;
-          try { tipShown = sessionStorage.getItem('sayro_mobile_cinema_tip_v79') === '1'; } catch {}
+          try { tipShown = sessionStorage.getItem('sayro_mobile_cinema_tip_v80') === '1'; } catch {}
           if (!tipShown) {
-            try { sessionStorage.setItem('sayro_mobile_cinema_tip_v79', '1'); } catch {}
+            try { sessionStorage.setItem('sayro_mobile_cinema_tip_v80', '1'); } catch {}
             showToast(state.lang === 'ar'
               ? '⛶ لملء الشاشة بالكامل بدون رسائل مزعجة ومع بقاء الترجمة العربية: اضغط زر «⛶ ملء الشاشة» في سايرو أو أدر الجوال أفقياً'
               : '⛶ For clean fullscreen with Arabic subtitles: tap SAYRØ’s "⛶ Fullscreen" button or rotate horizontally', undefined, 6200);
@@ -11178,6 +11267,32 @@
       renderAnimePlayerChrome();
     }
 
+    function togglePlayerAdShield() {
+      if (!state.userProfile) state.userProfile = structuredClone(defaultState.userProfile);
+      const next = state.userProfile.iframeAdShield === false;
+      state.userProfile.iframeAdShield = next;
+      saveState();
+      syncUserCloudProfile();
+      const isAr = state.lang === 'ar';
+      showToast(next
+        ? (isAr ? '🛡️ تم تفعيل حظر الإعلانات (Sandbox) — يمنع النوافذ الإعلانية. إذا ظهرت شاشة سوداء أطفئه بضغطة واحدة.' : '🛡️ Ad Shield (Sandbox) ON — blocks popups/redirects. Turn off anytime if a server needs it.')
+        : (isAr ? '🔓 تم إيقاف Sandbox — إذا ظهرت صفحات إعلانية فعّله مجدداً بضغطة واحدة.' : '🔓 Sandbox OFF — turn Ad Shield back on anytime to block popups.'), undefined, 5500);
+
+      if (animePlayer.animeId && !document.getElementById('anime-player-overlay')?.classList.contains('hidden')) {
+        loadCurrentAnimeSource(Math.floor(animePlayer.lastAniSrcTime || 0));
+        renderAnimePlayerChrome();
+      }
+      if (wpActiveGroupId && state.groups && state.groups[wpActiveGroupId]?.watchParty?.active) {
+        const g = state.groups[wpActiveGroupId];
+        mountWatchPartyVideo(wpActiveGroupId, g.watchParty);
+        const wpBtn = document.getElementById('wp-adshield-btn');
+        if (wpBtn) {
+          wpBtn.className = `px-2 py-1 rounded-lg border font-bold active:scale-95 ${next ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-200' : 'bg-white/10 border-white/10 text-zinc-400'}`;
+          wpBtn.textContent = next ? '🛡️' : '🔓';
+        }
+      }
+    }
+
     function toggleAnimePlayerSettings(e) {
       if (e) e.stopPropagation();
       const panel = document.getElementById('ap-settings-panel');
@@ -11306,6 +11421,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
               <button type="button" onclick="enterAnimeCinemaMode(true)" class="px-2.5 py-1 rounded-lg accent-soft-bg hover:bg-white/15 border accent-border/40 text-white text-[11px] font-extrabold active:scale-95">⛶ ${state.lang === 'ar' ? 'ملء الشاشة' : 'Fullscreen'}</button>
+              ${!animePlayer.isDirect ? `<button type="button" onclick="togglePlayerAdShield()" class="px-2.5 py-1 rounded-lg ${(!state.userProfile || state.userProfile.iframeAdShield !== false) ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-200' : 'bg-white/[0.06] border-white/15 text-zinc-400'} border text-[11px] font-extrabold active:scale-95">${(!state.userProfile || state.userProfile.iframeAdShield !== false) ? (state.lang === 'ar' ? '🛡️ مانع الإعلانات: مفعّل' : '🛡️ Ad Shield: ON') : (state.lang === 'ar' ? '🔓 مانع الإعلانات: مطفأ' : '🔓 Ad Shield: OFF')}</button>` : ''}
               <button type="button" onclick="toggleAnimeViewerGuide()" class="px-2.5 py-1 rounded-lg ${state.apGuideCollapsed ? 'bg-sky-500/15 border-sky-400/35 text-sky-200' : 'bg-sky-500 text-black border-transparent'} border text-[11px] font-extrabold active:scale-95">💡 ${state.lang === 'ar' ? 'دليل الترجمة' : 'Sub Guide'}</button>
               ${ownerUnlocked ? `<button type="button" data-arg="${escapeHTML(anime.id)}" onclick="ownerCycleArabicSubFlag(this.dataset.arg)" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 text-[11px] font-extrabold active:scale-95">👑 ${getAnimeArabicSubState(anime) === 'verified' ? (state.lang === 'ar' ? '🇸🇦 عربي ✓' : '🇸🇦 AR ✓') : (getAnimeArabicSubState(anime) === 'none' ? '🌐 EN' : (state.lang === 'ar' ? '+ وسم عربي' : '+ AR Tag'))}</button>` : ''}
               <button type="button" onclick="reloadAnimeSource()" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/15 border border-white/10 text-[11px] font-bold text-zinc-200 active:scale-95">🔄 ${state.lang === 'ar' ? 'تحديث' : 'Reload'}</button>
@@ -11383,7 +11499,7 @@
           <h4 class="text-xs sm:text-sm font-extrabold text-white">${t('similarAnime')}</h4>
           <div class="grid grid-cols-2 gap-2.5">
             ${sim.map(s => `
-              <div data-arg="${escapeHTML(s.id)}" onclick="closeAnimePlayer();openDetailModal(this.dataset.arg)" class="cursor-pointer group space-y-1">
+              <div data-arg="${escapeHTML(s.id)}" onclick="closeAnimePlayer(true);openDetailModal(this.dataset.arg)" class="cursor-pointer group space-y-1">
                 <div class="aspect-[5/7] rounded-xl overflow-hidden border border-white/10">${renderCoverMedia(s)}</div>
                 <p class="text-[11px] font-bold text-zinc-200 truncate group-hover:text-white">${escapeHTML(loc(s.title))}</p>
               </div>`).join('')}
@@ -19917,7 +20033,7 @@
       openAnimePlayer, closeAnimePlayer, setAnimeSpeed, toggleAnimeAutoNextPref, toggleAnimePlayerSettings,
       switchAnimeServer, switchAnimeQuality, prevAnimeEpisode, nextAnimeEpisode,
       reloadAnimeSource, switchAnimeToFastStream, switchAnimeToArchiveEmbed, tryNextAnimeServerOrQuality, openCurrentAnimeDirect,
-      enterAnimeCinemaMode, exitAnimeCinemaMode, toggleAnimeCinemaFit, toggleAnimeCinemaRotate, pulseCinemaExitButton, requestCinemaTrueFullscreen, enterWatchPartyCinemaMode, exitWatchPartyCinemaMode, toggleWatchPartyCinemaFit, toggleWatchPartyCinemaRotate, pulseWatchPartyCinemaBar, toggleAnimeViewerGuide, ownerCycleArabicSubFlag, openShelfExplorer, closeShelfExplorer, setShelfExplorerQuery, setShelfExplorerSort, toggleShelfExplorerArOnly, loadMoreShelfExplorer, ownerHandleSubFileUpload, ownerParseSubTextArea, ownerDownloadDirectVtt, ownerCopySubPromptForAI, ownerAssembleTranslatedVtt, ownerApplyBulkSubtitlePattern, ownerShiftSubTiming, runOwnerScanMissingSeasons, skipDailyGuessForHint, startSayroTour, nextSayroTourStep, prevSayroTourStep, skipSayroTour, finishSayroTour, replayAllSayroTours, dismissSayroSplash,
+      enterAnimeCinemaMode, exitAnimeCinemaMode, toggleAnimeCinemaFit, toggleAnimeCinemaRotate, pulseCinemaExitButton, requestCinemaTrueFullscreen, enterWatchPartyCinemaMode, exitWatchPartyCinemaMode, toggleWatchPartyCinemaFit, toggleWatchPartyCinemaRotate, pulseWatchPartyCinemaBar, toggleAnimeViewerGuide, togglePlayerAdShield, onWatchPartySearchInput, onGroupPollSearchInput, ownerCycleArabicSubFlag, openShelfExplorer, closeShelfExplorer, setShelfExplorerQuery, setShelfExplorerSort, toggleShelfExplorerArOnly, loadMoreShelfExplorer, ownerHandleSubFileUpload, ownerParseSubTextArea, ownerDownloadDirectVtt, ownerCopySubPromptForAI, ownerAssembleTranslatedVtt, ownerApplyBulkSubtitlePattern, ownerShiftSubTiming, runOwnerScanMissingSeasons, skipDailyGuessForHint, startSayroTour, nextSayroTourStep, prevSayroTourStep, skipSayroTour, finishSayroTour, replayAllSayroTours, dismissSayroSplash,
       toggleEpisodeCommentsDrawer, postEpisodeComment,
       ownerSelectAnimeForEps, ownerAddAnimeServerRow, ownerRemoveAnimeServerRow, ownerAddAnimeQualityRow, ownerRemoveAnimeQualityRow,
       ownerAutoFetchEpisodeTitle, ownerSaveAnimeEpisode, ownerEditAnimeEpisode, ownerDeleteAnimeEpisode,
@@ -20640,6 +20756,8 @@
       rotBtn.classList.toggle('hidden', !isPortraitMobile);
       if (!isPortraitMobile) stage.classList.remove('wp-cinema-rot90');
       const isRot = stage.classList.contains('wp-cinema-rot90');
+      const isPortraitUncropped = Boolean(wpCinemaFull && isPortraitMobile && !isRot);
+      stage.classList.toggle('wp-cinema-portrait', isPortraitUncropped);
       if (rotLbl) rotLbl.textContent = isRot
         ? (state.lang === 'ar' ? 'عمودي' : 'Portrait')
         : (state.lang === 'ar' ? 'تدوير' : 'Rotate');
@@ -20704,7 +20822,7 @@
       }
       clearTimeout(wpCinemaDimTimer);
       if (getFullscreenEl() === stage) exitAnyNativeFullscreen();
-      if (stage) stage.classList.remove('wp-cinema-full', 'wp-cinema-cover', 'wp-cinema-rot90');
+      if (stage) stage.classList.remove('wp-cinema-full', 'wp-cinema-cover', 'wp-cinema-rot90', 'wp-cinema-portrait');
       if (overlay) overlay.classList.remove('wp-cinema-active');
       document.getElementById('wp-cinema-bar')?.classList.remove('is-dim');
       updateCinemaTrueFsButtons();
@@ -20744,20 +20862,23 @@
       if (cd) cd.classList.add('hidden');
     }
 
+    let wpPickerSearchQuery = '';
+
     function openWatchPartyPicker(groupId) {
       if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لبدء جلسة مشاهدة جماعية.', 'Sign in with a verified account to start a Watch Party.')) return;
       wpPickerGroupId = groupId || activeChatId;
+      wpPickerSearchQuery = '';
       const modal = document.getElementById('watch-party-picker-modal');
       if (!modal || !wpPickerGroupId) return;
       const isAr = state.lang === 'ar';
       const tEl = document.getElementById('wp-picker-title');
       const sEl = document.getElementById('wp-picker-sub');
       if (tEl) tEl.textContent = isAr ? '🎬 مشاهدة جماعية (Watch Party)' : '🎬 Group Watch Party';
-      if (sEl) sEl.textContent = isAr ? 'تتزامن الحلقة لحظياً بين جميع أعضاء المجموعة مع الشات الحي' : 'Sync playback in real-time with everyone in this group';
+      if (sEl) sEl.textContent = isAr ? 'ابحث باسم الأنمي واختر الحلقة للمشاهدة لحظياً مع المجموعة' : 'Search any anime and pick an episode to watch together live';
       modal.classList.remove('hidden');
       renderWatchPartyPickerBody();
       Promise.all([ensureAllAnimeEpisodesLoaded(), ensureAniSrcIndexLoaded()]).then(() => {
-        if (!modal.classList.contains('hidden')) renderWatchPartyPickerBody();
+        if (!modal.classList.contains('hidden')) renderWatchPartyPickerListOnly();
       });
     }
 
@@ -20765,58 +20886,130 @@
       document.getElementById('watch-party-picker-modal')?.classList.add('hidden');
     }
 
+    function onWatchPartySearchInput(val) {
+      wpPickerSearchQuery = val || '';
+      renderWatchPartyPickerListOnly();
+    }
+
     function selectWatchPartyAnime(animeId) {
       wpPickerAnimeId = animeId;
-      renderWatchPartyPickerBody();
+      renderWatchPartyPickerListOnly();
+      renderWatchPartyEpisodeBox();
+    }
+
+    function getWatchPartyAvailableAnime() {
+      return getAllManga()
+        .filter(w => w.format === 'anime' && getEffectiveAnimeEpisodes(w).length > 0)
+        .sort((a, b) => (b.globalPop || 0) - (a.globalPop || 0) || (b.pop || 0) - (a.pop || 0));
+    }
+
+    function renderWatchPartyPickerListOnly() {
+      const listBox = document.getElementById('wp-anime-results');
+      if (!listBox) return;
+      const isAr = state.lang === 'ar';
+      const allAnime = getWatchPartyAvailableAnime();
+      const q = (wpPickerSearchQuery || '').trim();
+      const filtered = q ? allAnime.filter(a => smartMatches(a, q)) : allAnime;
+      const shown = filtered.slice(0, 40);
+      if (!shown.length) {
+        listBox.innerHTML = `<p class="text-center text-[11px] text-zinc-400 py-5">${isAr ? 'لم يُعثر على أنمي بهذا الاسم' : 'No matching anime found'}</p>`;
+        return;
+      }
+      if (!wpPickerAnimeId || !allAnime.some(a => a.id === wpPickerAnimeId)) {
+        wpPickerAnimeId = shown[0].id;
+        renderWatchPartyEpisodeBox();
+      }
+      listBox.innerHTML = shown.map(a => {
+        const active = a.id === wpPickerAnimeId;
+        const epCnt = getEffectiveAnimeEpisodes(a).length;
+        const arSub = getAnimeArabicSubState(a) === 'verified';
+        return `
+          <button type="button" data-arg="${escapeHTML(a.id)}" onclick="selectWatchPartyAnime(this.dataset.arg)" class="w-full p-2 rounded-xl border text-start flex items-center gap-2.5 transition active:scale-[0.99] ${active ? 'accent-soft-bg accent-border text-white shadow' : 'bg-[#0a0b0f] border-white/10 text-zinc-300 hover:border-white/25'}">
+            <div class="w-9 h-12 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(a)}</div>
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-extrabold truncate">${escapeHTML(loc(a.title))}</p>
+              <p class="text-[10px] text-zinc-400 truncate font-latin">${escapeHTML(loc(a.title, isAr ? 'en' : 'ar'))}</p>
+              <div class="flex items-center gap-1.5 mt-0.5 text-[10px] font-latin">
+                <span class="text-emerald-400 font-bold">${epCnt} ${t('episodes')}</span>
+                ${arSub ? `<span class="px-1.5 py-0.2 rounded bg-emerald-600/80 text-white font-bold">${isAr ? 'عربي ✓' : 'AR ✓'}</span>` : ''}
+              </div>
+            </div>
+            <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${active ? 'accent-bg text-white' : 'bg-white/[0.06] text-zinc-500'}">${active ? '✓' : '›'}</span>
+          </button>`;
+      }).join('') + (filtered.length > 40 ? `<p class="text-center text-[10px] text-zinc-500 pt-1">${isAr ? `عرض أول 40 نتيجة من ${filtered.length} — اكتب اسم الأنمي للتحديد السريع` : `Showing top 40 of ${filtered.length} — type to narrow down`}</p>` : '');
+    }
+
+    function renderWatchPartyEpisodeBox() {
+      const epWrap = document.getElementById('wp-ep-box');
+      if (!epWrap) return;
+      const isAr = state.lang === 'ar';
+      const selAnime = getAllManga().find(a => a.id === wpPickerAnimeId);
+      const eps = selAnime ? getEffectiveAnimeEpisodes(selAnime) : [];
+      if (!selAnime || !eps.length) {
+        epWrap.innerHTML = '';
+        return;
+      }
+      epWrap.innerHTML = `
+        <div class="p-3 rounded-xl bg-[#0d1018] border border-white/10 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-extrabold text-white truncate">🎬 ${escapeHTML(loc(selAnime.title))}</span>
+            <span class="text-[10px] text-emerald-400 font-latin font-bold shrink-0">${eps.length} ${t('episodes')}</span>
+          </div>
+          <div class="space-y-1">
+            <label class="text-[11px] font-bold text-zinc-400 block">${isAr ? 'اختر الحلقة:' : 'Select Episode:'}</label>
+            <select id="wp-ep-sel" class="w-full bg-[#0a0b0f] border border-white/15 rounded-xl px-3 py-2 text-xs font-bold text-white">
+              ${eps.map(ep => `<option value="${escapeHTML(ep.id)}">${episodeHasDirectWpServer(ep) ? '⚡ ' : '🌐 '}${t('episode')} ${escapeHTML(ep.number)}${ep.title ? ' — ' + escapeHTML(ep.title) : ''}</option>`).join('')}
+            </select>
+          </div>
+        </div>`;
     }
 
     function renderWatchPartyPickerBody() {
       const body = document.getElementById('wp-picker-body');
       if (!body) return;
       const isAr = state.lang === 'ar';
-      const allAnime = getAllManga().filter(w => w.format === 'anime' && getEffectiveAnimeEpisodes(w).length > 0);
+      const allAnime = getWatchPartyAvailableAnime();
       if (!allAnime.length) {
         body.innerHTML = `
           <div class="p-6 rounded-2xl bg-[#0a0b0f] border border-white/10 text-center space-y-2">
             <span class="text-3xl block">🎬</span>
-            <p class="text-xs font-bold text-white">${isAr ? 'لا توجد حلقات أنمي مرفوعة بعد' : 'No anime episodes available yet'}</p>
-            <p class="text-[11px] text-zinc-400">${isAr ? 'بمجرد إضافة حلقات من لوحة المالك ستظهر هنا لبدء المشاهدة الجماعية.' : 'Once episodes are added, you can start a synced Watch Party here.'}</p>
+            <p class="text-xs font-bold text-white">${isAr ? 'لا توجد حلقات أنمي متاحة بعد' : 'No anime episodes available yet'}</p>
+            <p class="text-[11px] text-zinc-400">${isAr ? 'جاري تحميل فهرس الحلقات...' : 'Loading episodes index...'}</p>
           </div>`;
         return;
       }
       if (!wpPickerAnimeId || !allAnime.some(a => a.id === wpPickerAnimeId)) wpPickerAnimeId = allAnime[0].id;
-      const wpSelAnime = allAnime.find(a => a.id === wpPickerAnimeId);
-      const eps = wpSelAnime ? getEffectiveAnimeEpisodes(wpSelAnime) : [];
       const room = state.groups[wpPickerGroupId];
       const hasLive = Boolean(room && room.watchParty && room.watchParty.active);
 
       body.innerHTML = `
         <div class="space-y-3 text-xs">
-          <div class="space-y-1.5">
-            <label class="font-bold text-zinc-300 block">${isAr ? 'اختر الأنمي:' : 'Select Anime:'}</label>
-            <select id="wp-anime-sel" onchange="selectWatchPartyAnime(this.value)" class="w-full bg-[#0a0b0f] border border-white/15 rounded-xl px-3 py-2.5 text-xs font-bold text-white">
-              ${allAnime.map(a => `<option value="${escapeHTML(a.id)}"${a.id === wpPickerAnimeId ? ' selected' : ''}>${escapeHTML(loc(a.title))}</option>`).join('')}
-            </select>
+          <div class="space-y-2">
+            <div class="relative">
+              <input id="wp-anime-search" type="text" value="${escapeHTML(wpPickerSearchQuery)}" oninput="onWatchPartySearchInput(this.value)" placeholder="${escapeHTML(isAr ? '🔍 اكتب اسم الأنمي للبحث الفوري (عربي أو إنجليزي)...' : '🔍 Type anime name to search instantly...')}" class="w-full bg-[#0a0b0f] border border-white/15 focus:border-white/35 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none" />
+            </div>
+            <div id="wp-anime-results" class="space-y-1.5 max-h-52 overflow-y-auto pe-1"></div>
           </div>
-          <div class="space-y-1.5">
-            <label class="font-bold text-zinc-300 block">${isAr ? 'اختر الحلقة:' : 'Select Episode:'}</label>
-            <select id="wp-ep-sel" class="w-full bg-[#0a0b0f] border border-white/15 rounded-xl px-3 py-2.5 text-xs font-bold text-white">
-              ${eps.map(ep => `<option value="${escapeHTML(ep.id)}">${episodeHasDirectWpServer(ep) ? '⚡ ' : '🌐 '}${t('episode')} ${escapeHTML(ep.number)}${ep.title ? ' — ' + escapeHTML(ep.title) : ''}</option>`).join('')}
-            </select>
-          </div>
+          <div id="wp-ep-box"></div>
           <button type="button" onclick="launchGroupWatchParty()" class="w-full py-3 rounded-xl accent-bg text-white text-xs sm:text-sm font-extrabold shadow-lg active:scale-95">🎬 ${isAr ? 'بدء المشاهدة الجماعية الآن' : 'Start Watch Party Now'}</button>
           ${hasLive ? `<button type="button" data-group-id="${escapeHTML(wpPickerGroupId)}" onclick="endGroupWatchParty(this.dataset.groupId);closeWatchPartyPicker();" class="w-full py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-bold">${isAr ? 'إيقاف جلسة المشاهدة الحالية' : 'End Active Watch Party'}</button>` : ''}
         </div>`;
+      renderWatchPartyPickerListOnly();
+      renderWatchPartyEpisodeBox();
     }
 
     async function launchGroupWatchParty(optGroupId = '', optAnimeId = '', optEpisodeId = '') {
       const groupId = optGroupId || wpPickerGroupId || activeChatId;
-      const animeId = optAnimeId || document.getElementById('wp-anime-sel')?.value;
+      const animeId = optAnimeId || wpPickerAnimeId || document.getElementById('wp-anime-sel')?.value;
       const episodeId = optEpisodeId || document.getElementById('wp-ep-sel')?.value;
       if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لبدء جلسة مشاهدة جماعية.', 'Sign in with a verified account to start a Watch Party.')) return;
       const me = getActiveUser();
       if (!groupId || !animeId || !episodeId || !me) return;
-      const anime = getAllManga().find(w => w.id === animeId);
+      let anime = getAllManga().find(w => w.id === animeId);
+      if (anime && !anime.malId && anime.anilistId) {
+        await ensureAnimeMalId(anime);
+        anime = getAllManga().find(w => w.id === animeId) || anime;
+      }
       const ep = anime ? getEffectiveAnimeEpisodes(anime).find(e => e.id === episodeId) : null;
       if (!anime || !ep) return;
       const bestServerIdx = findBestDirectServerIdxForWp(ep);
@@ -20956,6 +21149,7 @@
               ${hasNextEp && (!hostOnly || isHost) ? `<button type="button" data-arg="${escapeHTML(groupId)}" onclick="watchPartyNextEpisode(this.dataset.arg)" class="px-2 py-1 rounded-lg accent-bg text-white font-extrabold active:scale-95">⏭️ ${isAr ? 'التالية' : 'Next'}</button>` : ''}
               ${srvList.length > 1 && (!hostOnly || isHost) ? `<button type="button" data-arg="${escapeHTML(groupId)}" onclick="watchPartyCycleServer(this.dataset.arg)" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-100 font-bold active:scale-95">🖥️ ${escapeHTML((srvList[wp.serverIdx || 0] && srvList[wp.serverIdx || 0].name) || 'S' + ((wp.serverIdx || 0) + 1))}</button>` : ''}
               ${isHost ? `<button type="button" id="wp-hostlock-btn" data-arg="${escapeHTML(groupId)}" onclick="toggleWatchPartyHostOnly(this.dataset.arg)" title="${isAr ? 'قفل التحكم للمضيف فقط' : 'Host-only control'}" class="px-2 py-1 rounded-lg border font-bold active:scale-95 ${hostOnly ? 'bg-amber-500/25 border-amber-400/50 text-amber-200' : 'bg-white/10 border-white/10 text-zinc-300'}">${hostOnly ? '🔒' : '🔓'}</button>` : ''}
+              <button type="button" id="wp-adshield-btn" onclick="togglePlayerAdShield()" title="${isAr ? 'تفعيل أو إيقاف حظر الإعلانات (Sandbox)' : 'Toggle Ad Shield (Sandbox)'}" class="px-2 py-1 rounded-lg border font-bold active:scale-95 ${(!state.userProfile || state.userProfile.iframeAdShield !== false) ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-200' : 'bg-white/10 border-white/10 text-zinc-400'}">${(!state.userProfile || state.userProfile.iframeAdShield !== false) ? '🛡️' : '🔓'}</button>
               <button type="button" onclick="cycleQuickSleepTimer()" title="${isAr ? 'مؤقّت النوم' : 'Sleep Timer'}" class="px-2 py-1 rounded-lg border font-bold active:scale-95 ${sleepTimerEndsAt > Date.now() ? 'bg-indigo-500/30 border-indigo-400/60 text-indigo-200' : 'bg-white/10 border-white/10 text-zinc-200'}">🌙${sleepTimerEndsAt > Date.now() ? ' ' + Math.max(1, Math.ceil((sleepTimerEndsAt - Date.now()) / 60000)) + 'm' : ''}</button>
               <button type="button" onclick="enterWatchPartyCinemaMode(true)" title="${isAr ? 'ملء الشاشة السينمائي' : 'Cinema Fullscreen'}" class="px-2 py-1 rounded-lg accent-soft-bg hover:bg-white/20 border accent-border/40 text-white font-extrabold active:scale-95">⛶ ${isAr ? 'ملء' : 'Full'}</button>
               <button type="button" data-arg="${escapeHTML(groupId)}" onclick="manualResyncWatchParty(this.dataset.arg)" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold active:scale-95">🔄 ${isAr ? 'مزامنة' : 'Sync'}</button>
@@ -20969,16 +21163,16 @@
               <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/></svg>
             </button>
             <div id="wp-cinema-bar" onpointerdown="pulseWatchPartyCinemaBar()">
-              <button type="button" id="wp-cinema-truefs-btn" class="ap-cinema-pill hidden" style="background:rgba(225,29,72,0.88);border-color:rgba(255,255,255,0.35)" onclick="requestCinemaTrueFullscreen('wp')"><span>⬛</span><span id="wp-cinema-truefs-lbl">${isAr ? 'إخفاء الشريط' : 'Hide Bar'}</span></button>
-              <div class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-black/75 border border-white/20 backdrop-blur-md">
+              <button type="button" id="wp-cinema-truefs-btn" class="ap-cinema-pill hidden" style="background:rgba(225,29,72,0.52);border-color:rgba(255,255,255,0.24)" onclick="requestCinemaTrueFullscreen('wp', event)"><span>⬛</span><span id="wp-cinema-truefs-lbl">${isAr ? 'إخفاء الشريط' : 'Hide Bar'}</span></button>
+              <div class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-black/45 border border-white/15 backdrop-blur-md">
                 ${WP_LIVE_REACTIONS.slice(0, 4).map(em => `<button type="button" data-group-id="${escapeHTML(groupId)}" data-emoji="${escapeHTML(em)}" onclick="sendWatchPartyReaction(this.dataset.groupId, this.dataset.emoji);pulseWatchPartyCinemaBar();" class="w-6 h-6 rounded-full hover:bg-white/15 active:scale-125 text-xs flex items-center justify-center">${em}</button>`).join('')}
               </div>
               <button type="button" data-arg="${escapeHTML(groupId)}" onclick="manualResyncWatchParty(this.dataset.arg);pulseWatchPartyCinemaBar();" class="ap-cinema-pill">🔄 ${isAr ? 'مزامنة' : 'Sync'}</button>
               <button type="button" id="wp-cinema-rot-btn" class="ap-cinema-pill hidden" onclick="toggleWatchPartyCinemaRotate()"><span>↻</span><span id="wp-cinema-rot-lbl">${isAr ? 'تدوير' : 'Rotate'}</span></button>
               <button type="button" id="wp-cinema-fit-btn" class="ap-cinema-pill" onclick="toggleWatchPartyCinemaFit()"><span id="wp-cinema-fit-lbl">${isAr ? 'تمديد' : 'Full Bleed'}</span></button>
-              <button type="button" onclick="exitWatchPartyCinemaMode(true)" class="ap-cinema-pill">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
-                <span>${isAr ? 'تصغير' : 'Exit'}</span>
+              <button type="button" id="wp-cinema-exit-btn" onclick="exitWatchPartyCinemaMode(true)" class="ap-cinema-pill">
+                <span>✕</span>
+                <span>${isAr ? 'خروج' : 'Exit'}</span>
               </button>
             </div>
             <div id="wp-countdown-badge" class="hidden pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 z-20 px-4 py-1.5 rounded-full bg-black/85 backdrop-blur-md border border-emerald-400/60 text-white text-xs sm:text-sm font-black shadow-2xl whitespace-nowrap"></div>
@@ -21169,7 +21363,9 @@
           ? 'allow="autoplay; encrypted-media"'
           : 'allowfullscreen allow="autoplay; encrypted-media; fullscreen"';
         const wpRefAttr = wpAntiSandbox ? 'referrerpolicy="origin"' : 'referrerpolicy="no-referrer"';
-        const wpSandboxPart = wpAntiSandbox ? '' : ` sandbox="${sbWp}"`;
+        const wpAdShieldOn = !state.userProfile || state.userProfile.iframeAdShield !== false;
+        const wpApplySandbox = Boolean(!wpAntiSandbox || wpAdShieldOn);
+        const wpSandboxPart = wpApplySandbox ? ` sandbox="${sbWp}"` : '';
         mount.innerHTML = `<iframe id="wp-iframe-el" src="${escapeHTML(finalWpSrc)}" title="Watch Party Player" ${wpFsAttrs} ${wpRefAttr}${wpSandboxPart}></iframe>`;
         startWpIframeClockTicker(groupId);
         updateWpIframeSyncUI(wp);
@@ -22255,10 +22451,18 @@ ${squares}`;
     let gpSelectedIds = [];
     let gpCollapsed = false;
 
+    let gpSearchQuery = '';
+
+    function onGroupPollSearchInput(val) {
+      gpSearchQuery = val || '';
+      renderGroupPollListOnly();
+    }
+
     function openGroupPollModal(groupId) {
       if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لإنشاء تصويت جماعي.', 'Sign in with a verified account to create a group poll.')) return;
       gpModalGroupId = groupId;
       gpSelectedIds = [];
+      gpSearchQuery = '';
       document.getElementById('group-poll-modal')?.classList.remove('hidden');
       lockBodyScroll();
       renderGroupPollModal();
@@ -22279,17 +22483,47 @@ ${squares}`;
         }
         gpSelectedIds.push(animeId);
       }
-      renderGroupPollModal();
+      renderGroupPollListOnly();
+    }
+
+    function renderGroupPollListOnly() {
+      const listEl = document.getElementById('gp-anime-list');
+      const cntEl = document.getElementById('gp-selected-cnt');
+      const launchBtn = document.getElementById('gp-launch-btn');
+      if (cntEl) cntEl.textContent = `${gpSelectedIds.length} / 4`;
+      if (launchBtn) launchBtn.disabled = gpSelectedIds.length < 2;
+      if (!listEl) return;
+      const isAr = state.lang === 'ar';
+      const q = (gpSearchQuery || '').trim();
+      const allAnimes = getAllManga()
+        .filter(w => w.format === 'anime')
+        .sort((a, b) => (gpSelectedIds.includes(b.id) ? 1 : 0) - (gpSelectedIds.includes(a.id) ? 1 : 0) || (b.realChaptersCount > 0 ? 1 : 0) - (a.realChaptersCount > 0 ? 1 : 0) || (b.pop || 0) - (a.pop || 0));
+      const animes = (q ? allAnimes.filter(a => smartMatches(a, q)) : allAnimes).slice(0, 40);
+      if (!animes.length) {
+        listEl.innerHTML = `<p class="text-center text-[11px] text-zinc-400 py-5">${isAr ? 'لا يوجد أنمي مطابق' : 'No matching anime'}</p>`;
+        return;
+      }
+      listEl.innerHTML = animes.map(a => {
+        const sel = gpSelectedIds.includes(a.id);
+        const epCnt = Number(a.realChaptersCount || 0);
+        return `
+          <button type="button" data-arg="${escapeHTML(a.id)}" onclick="togglePollCandidate(this.dataset.arg)" class="p-2 rounded-xl border text-start flex items-center justify-between gap-2.5 transition active:scale-[0.99] ${sel ? 'accent-soft-bg accent-border text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300 hover:border-white/25'}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-8 h-11 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(a)}</div>
+              <div class="min-w-0">
+                <p class="text-xs font-extrabold truncate">${escapeHTML(loc(a.title))}</p>
+                <p class="text-[10px] ${epCnt > 0 ? 'text-emerald-400 font-bold' : 'text-zinc-500'} font-latin">${epCnt > 0 ? `✓ ${epCnt} ${t('episodes')}` : (isAr ? 'بدون حلقات' : 'No episodes')}</p>
+              </div>
+            </div>
+            <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${sel ? 'accent-bg text-white' : 'bg-white/[0.06] text-zinc-500'}">${sel ? '✓' : '+'}</span>
+          </button>`;
+      }).join('');
     }
 
     function renderGroupPollModal() {
       const body = document.getElementById('gp-modal-body');
       if (!body) return;
       const isAr = state.lang === 'ar';
-      const animes = getAllManga()
-        .filter(w => w.format === 'anime')
-        .sort((a, b) => (b.realChaptersCount > 0 ? 1 : 0) - (a.realChaptersCount > 0 ? 1 : 0) || (b.pop || 0) - (a.pop || 0));
-
       body.innerHTML = `
         <div class="space-y-2">
           <label class="text-[11px] font-extrabold text-zinc-400 block">${isAr ? 'عنوان التصويت:' : 'Poll Question:'}</label>
@@ -22298,27 +22532,13 @@ ${squares}`;
         <div class="space-y-2">
           <div class="flex items-center justify-between text-[11px]">
             <span class="font-extrabold text-zinc-400">${isAr ? 'اختر 2 إلى 4 أنميات:' : 'Pick 2–4 Anime:'}</span>
-            <span class="accent-text font-extrabold font-latin">${gpSelectedIds.length} / 4</span>
+            <span id="gp-selected-cnt" class="accent-text font-extrabold font-latin">${gpSelectedIds.length} / 4</span>
           </div>
-          <div class="grid grid-cols-1 gap-1.5 max-h-60 overflow-y-auto pe-1">
-            ${animes.map(a => {
-              const sel = gpSelectedIds.includes(a.id);
-              const epCnt = Number(a.realChaptersCount || 0);
-              return `
-                <button type="button" data-arg="${escapeHTML(a.id)}" onclick="togglePollCandidate(this.dataset.arg)" class="p-2 rounded-xl border text-start flex items-center justify-between gap-2.5 transition active:scale-[0.99] ${sel ? 'accent-soft-bg accent-border text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300 hover:border-white/25'}">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <div class="w-8 h-11 rounded-lg overflow-hidden shrink-0 border border-white/10">${renderCoverMedia(a)}</div>
-                    <div class="min-w-0">
-                      <p class="text-xs font-extrabold truncate">${escapeHTML(loc(a.title))}</p>
-                      <p class="text-[10px] ${epCnt > 0 ? 'text-emerald-400 font-bold' : 'text-zinc-500'} font-latin">${epCnt > 0 ? `✓ ${epCnt} ${t('episodes')}` : (isAr ? 'بدون حلقات مرفوعة' : 'No episodes yet')}</p>
-                    </div>
-                  </div>
-                  <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${sel ? 'accent-bg text-white' : 'bg-white/[0.06] text-zinc-500'}">${sel ? '✓' : '+'}</span>
-                </button>`;
-            }).join('')}
-          </div>
+          <input id="gp-anime-search" type="text" value="${escapeHTML(gpSearchQuery)}" oninput="onGroupPollSearchInput(this.value)" placeholder="${escapeHTML(isAr ? '🔍 ابحث باسم الأنمي...' : '🔍 Search anime name...')}" class="w-full bg-[#0a0b0f] border border-white/15 focus:border-white/35 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none" />
+          <div id="gp-anime-list" class="grid grid-cols-1 gap-1.5 max-h-56 overflow-y-auto pe-1"></div>
         </div>
-        <button type="button" onclick="launchGroupPoll()" ${gpSelectedIds.length < 2 ? 'disabled' : ''} class="w-full py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-extrabold active:scale-95 disabled:opacity-40">📊 ${isAr ? 'نشر التصويت في المجموعة' : 'Post Poll in Group'}</button>`;
+        <button type="button" id="gp-launch-btn" onclick="launchGroupPoll()" ${gpSelectedIds.length < 2 ? 'disabled' : ''} class="w-full py-2.5 rounded-xl accent-bg text-white text-xs sm:text-sm font-extrabold active:scale-95 disabled:opacity-40">📊 ${isAr ? 'نشر التصويت في المجموعة' : 'Post Poll in Group'}</button>`;
+      renderGroupPollListOnly();
     }
 
     async function pushGroupPollState(groupId, pollObj) {
@@ -23815,7 +24035,7 @@ ${squares}`;
       const h = String(rawHash || '').trim();
       if (!h || h === '#') return false;
       if (!document.getElementById('anime-player-overlay')?.classList.contains('hidden')) {
-        closeAnimePlayer();
+        closeAnimePlayer(true);
       }
       isHandlingHashRoute = true;
       try {
@@ -24682,12 +24902,12 @@ ${squares}`;
       if (skipBtn) skipBtn.textContent = state.lang === 'ar' ? 'تخطي ✕' : 'Skip ✕';
       let seen = false;
       const isBridgeHash = /^#import(?:_clip)?=/i.test(String(location.hash || ''));
-      try { seen = isBridgeHash || sessionStorage.getItem('sayro_intro_seen_v79') === '1'; } catch {}
+      try { seen = isBridgeHash || sessionStorage.getItem('sayro_intro_seen_v80') === '1'; } catch {}
       if (seen) {
         sayroSplashDismissed = true;
         document.getElementById('sayro-splash')?.classList.add('is-gone');
       } else {
-        try { sessionStorage.setItem('sayro_intro_seen_v79', '1'); } catch {}
+        try { sessionStorage.setItem('sayro_intro_seen_v80', '1'); } catch {}
         startSayroMarvelIntro();
       }
     })();
