@@ -1,12 +1,13 @@
-/* SAYRØ / سايرو — Smart PWA Service Worker (v87) */
-const CACHE_VERSION = 'sayro-pwa-v87';
+/* SAYRØ / سايرو — Smart PWA Service Worker (v88 — Persistent Offline Manga Vault) */
+const CACHE_VERSION = 'sayro-pwa-v88';
+const OFFLINE_MEDIA_CACHE = 'sayro-offline-pages-v1';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './manifest.json?v=87',
-  './icon-192.png?v=87',
-  './icon-512.png?v=87',
-  './apple-touch-icon.png?v=87'
+  './manifest.json?v=88',
+  './icon-192.png?v=88',
+  './icon-512.png?v=88',
+  './apple-touch-icon.png?v=88'
 ];
 
 const BYPASS_HOSTS = [
@@ -32,6 +33,7 @@ const BYPASS_HOSTS = [
 ];
 
 const STATIC_EXT_RX = /\.(?:html|css|js|json|png|jpg|jpeg|webp|svg|ico|woff2?)$/i;
+const IMAGE_EXT_RX = /\.(?:png|jpe?g|webp|gif|avif)(?:\?|#|$)/i;
 
 function isCacheableResponse(res) {
   if (!res || !(res.ok || res.type === 'opaque')) return false;
@@ -53,7 +55,11 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(
+        keys
+          .filter((k) => k !== CACHE_VERSION && k !== OFFLINE_MEDIA_CACHE)
+          .map((k) => caches.delete(k))
+      ))
       .then(() => self.clients.claim())
   );
 });
@@ -73,6 +79,20 @@ self.addEventListener('fetch', (event) => {
   let url;
   try { url = new URL(req.url); } catch { return; }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+  // 1. Offline Manga Pages & Covers Vault: serve saved offline images seamlessly even in Airplane Mode!
+  const isImageReq = req.destination === 'image' || IMAGE_EXT_RX.test(url.pathname);
+  if (isImageReq && url.origin !== self.location.origin) {
+    event.respondWith(
+      caches.open(OFFLINE_MEDIA_CACHE).then((mediaCache) =>
+        mediaCache.match(req.url).then((saved) => {
+          if (saved) return saved;
+          return fetch(req).catch(() => mediaCache.match(req, { ignoreVary: true }));
+        })
+      )
+    );
+    return;
+  }
 
   if (BYPASS_HOSTS.some((h) => url.hostname.includes(h))) return;
   if (/\.(m3u8|ts|mp4|webm|mkv)(\?|#|$)/i.test(url.pathname)) return;
