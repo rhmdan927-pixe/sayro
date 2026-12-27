@@ -1,12 +1,12 @@
-/* SAYRØ / سايرو — Smart PWA Service Worker (v80) */
-const CACHE_VERSION = 'sayro-pwa-v80';
+/* SAYRØ / سايرو — Smart PWA Service Worker (v81) */
+const CACHE_VERSION = 'sayro-pwa-v81';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './manifest.json?v=80',
-  './icon-192.png?v=80',
-  './icon-512.png?v=80',
-  './apple-touch-icon.png?v=80'
+  './manifest.json?v=81',
+  './icon-192.png?v=81',
+  './icon-512.png?v=81',
+  './apple-touch-icon.png?v=81'
 ];
 
 const BYPASS_HOSTS = [

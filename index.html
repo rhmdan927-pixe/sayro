@@ -10,10 +10,10 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="SAYRØ" />
-  <link rel="manifest" href="./manifest.json?v=80" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=80" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=80" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=80" />
+  <link rel="manifest" href="./manifest.json?v=81" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=81" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=81" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=81" />
   <title>سايرو / SAYRØ — منصة المانجا والمانهوا والأنمي</title>
   <meta name="description" content="سايرو / SAYRØ — منصة عربية وإنجليزية لقراءة المانجا والمانهوا ومشاهدة الأنمي مع قارئ عمودي سلس، مشغل فيديو داخلي، ترجمة ذكية، ومجتمع قراء." />
   <meta name="keywords" content="سايرو, SAYRØ, مانجا, مانهوا, أنمي, قراءة مانجا, ترجمة مانجا, manga, manhwa, anime, webtoon" />
@@ -495,7 +495,21 @@
       z-index: 999 !important;
       margin: 0 !important;
       background: #000 !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
       padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px) !important;
+    }
+    /* Portrait Cinema: center 16:9 video cleanly in the middle below top controls */
+    #anime-stage.ap-cinema-full.ap-cinema-portrait #ap-video-host {
+      width: 100% !important;
+      height: min(100%, 56.25vw) !important;
+      max-height: 76dvh !important;
+    }
+    /* Landscape Cinema (safe default): exact 16:9 fit so subtitles & bottom player controls NEVER clip */
+    #anime-stage.ap-cinema-full:not(.ap-cinema-cover):not(.ap-cinema-portrait):not(.ap-cinema-rot90) #ap-video-host {
+      width: min(100%, calc(100dvh * 16 / 9)) !important;
+      height: min(100%, calc(100vw * 9 / 16)) !important;
     }
     #anime-stage.ap-cinema-full.ap-cinema-cover {
       padding: 0 !important;
@@ -514,6 +528,11 @@
       transform: translate(-50%, -50%) rotate(90deg) !important;
       padding: 0 env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px) !important;
     }
+    /* Rotated 90deg Cinema (safe default): exact 16:9 fit inside rotated height (100vw) so subtitles & controls stay 100% visible */
+    #anime-stage.ap-cinema-full.ap-cinema-rot90:not(.ap-cinema-cover) #ap-video-host {
+      width: min(100%, calc(100vw * 16 / 9)) !important;
+      height: min(100%, calc(100dvh * 9 / 16)) !important;
+    }
     #anime-stage.ap-cinema-full.ap-cinema-rot90.ap-cinema-cover {
       padding: 0 !important;
     }
@@ -523,11 +542,14 @@
     #ap-cinema-bar {
       display: none;
       position: absolute;
-      top: max(10px, env(safe-area-inset-top, 10px));
-      inset-inline-end: max(14px, env(safe-area-inset-right, 14px));
+      top: max(8px, env(safe-area-inset-top, 8px));
+      left: 50%;
+      transform: translateX(-50%);
       z-index: 45;
       align-items: center;
+      justify-content: center;
       gap: 6px;
+      max-width: calc(100% - 24px);
       transition: opacity 0.3s ease, top 0.28s var(--ease);
     }
     #ap-cinema-bar.is-dim {
@@ -949,7 +971,19 @@
       aspect-ratio: auto !important;
       z-index: 999 !important;
       background: #000 !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
       padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px) !important;
+    }
+    #wp-video-stage.wp-cinema-full.wp-cinema-portrait #wp-video-mount {
+      width: 100% !important;
+      height: min(100%, 56.25vw) !important;
+      max-height: 76dvh !important;
+    }
+    #wp-video-stage.wp-cinema-full:not(.wp-cinema-cover):not(.wp-cinema-portrait):not(.wp-cinema-rot90) #wp-video-mount {
+      width: min(100%, calc(100dvh * 16 / 9)) !important;
+      height: min(100%, calc(100vw * 9 / 16)) !important;
     }
     #wp-video-stage.wp-cinema-full.wp-cinema-cover {
       padding: 0 !important;
@@ -967,6 +1001,10 @@
       bottom: auto !important;
       transform: translate(-50%, -50%) rotate(90deg) !important;
       padding: 0 env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px) !important;
+    }
+    #wp-video-stage.wp-cinema-full.wp-cinema-rot90:not(.wp-cinema-cover) #wp-video-mount {
+      width: min(100%, calc(100vw * 16 / 9)) !important;
+      height: min(100%, calc(100dvh * 9 / 16)) !important;
     }
     #wp-video-stage.wp-cinema-full.wp-cinema-rot90.wp-cinema-cover {
       padding: 0 !important;
@@ -3112,6 +3150,7 @@
     let activeChatLoadError = '';
     let lockedScrollY = 0;
     let isBodyScrollLocked = false;
+    let dirtyMainViewRefresh = false;
     let homeGreetingDismissed = false;
     let homeGreetingTimer = null;
     let authCloudUnsubs = [];
@@ -5313,7 +5352,7 @@
               <h1 class="text-xl sm:text-2xl font-extrabold text-white flex items-center gap-2.5"><span class="w-1.5 h-6 rounded-full accent-bg"></span>🎬 ${t('anime')} — SAYRØ</h1>
               <p class="text-xs text-zinc-400 mt-0.5">${state.lang === 'ar' ? 'مشغل داخلي متطور، تعدد السيرفرات والجودات، وربط تلقائي بين المواسم والأجزاء.' : 'Pro internal player, multi-server & quality support, and linked seasons.'}</p>
             </div>
-            ${ownerUnlocked ? `<button type="button" onclick="openOwnerAnimeEpisodes();" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 text-amber-300 text-xs font-extrabold">👑 + ${t('ownerTabAnimeEps')}</button>` : ''}
+            ${(ownerUnlocked || isCloudOwner()) ? `<button type="button" onclick="openOwnerAnimeEpisodes();" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 text-amber-300 text-xs font-extrabold">👑 + ${t('ownerTabAnimeEps')}</button>` : ''}
           </div>
           ${heroHTML}
           ${continueWatchHTML}
@@ -5808,9 +5847,17 @@
         document.body.style.width = '';
         document.body.style.overflow = '';
         isBodyScrollLocked = false;
+        if (dirtyMainViewRefresh) {
+          dirtyMainViewRefresh = false;
+          renderCurrentView();
+        }
         requestAnimationFrame(() => window.scrollTo(0, lockedScrollY));
       } else {
         document.body.style.overflow = '';
+        if (dirtyMainViewRefresh) {
+          dirtyMainViewRefresh = false;
+          renderCurrentView();
+        }
       }
     }
 
@@ -5876,6 +5923,7 @@
       }
       if (!status) delete state.library[mangaId];
       else state.library[mangaId] = { status, addedAt: Date.now() };
+      dirtyMainViewRefresh = true;
       saveState(); syncUserCloudProfile(); syncPublicUserRecord(); renderNavMenus();
       showToast(status ? t('inLibrary') : t('delete'));
     }
@@ -6860,7 +6908,7 @@
               <h3 class="text-sm sm:text-base font-extrabold text-white">🎬 ${t('episodes')} (${eps.length})</h3>
               ${hasAniSrcEps ? `<span class="px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-400/30 text-violet-300 text-[10px] font-extrabold font-latin">⚡ AniSrc Ready</span>` : ''}
             </div>
-            ${ownerUnlocked ? `<button type="button" data-arg="${escapeHTML(mangaId)}" onclick="closeDetailModal();openOwnerAnimeEpisodes(this.dataset.arg);" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 text-amber-300 text-xs font-extrabold">👑 + ${state.lang === 'ar' ? 'إضافة حلقة' : 'Add Episode'}</button>` : ''}
+            ${(ownerUnlocked || isCloudOwner()) ? `<button type="button" data-arg="${escapeHTML(mangaId)}" onclick="closeDetailModal();openOwnerAnimeEpisodes(this.dataset.arg);" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 text-amber-300 text-xs font-extrabold">👑 + ${state.lang === 'ar' ? 'إضافة حلقة' : 'Add Episode'}</button>` : ''}
           </div>
           ${eps.length ? `
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto pe-1">
@@ -7046,7 +7094,7 @@
                   <span class="px-2.5 py-0.5 rounded-md bg-white/[0.06] text-[11px] font-bold text-zinc-300 font-latin">${t('malRef')}: ★ ${m.malScore}</span>
                   ${m.globalPop ? `<span class="px-2.5 py-0.5 rounded-md bg-white/[0.06] text-[11px] font-bold text-sky-300 font-latin">👥 ${escapeHTML(formatCompactCount(m.globalPop))} ${dLang === 'ar' ? 'متابع عالمياً' : 'members'}</span>` : ''}
                   ${isAnime && getAnimeArabicSubState(m) === 'verified' ? `<span class="px-2.5 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/35 text-[11px] font-extrabold text-emerald-200">🇸🇦 ${dLang === 'ar' ? 'ترجمة عربية متوفرة ✓' : 'Arabic Sub ✓'}</span>` : ''}
-                  ${isAnime && ownerUnlocked ? `<button type="button" data-arg="${escapeHTML(m.id)}" onclick="ownerCycleArabicSubFlag(this.dataset.arg)" class="px-2.5 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-[10.5px] font-extrabold text-amber-200 active:scale-95">👑 ${getAnimeArabicSubState(m) === 'verified' ? (dLang === 'ar' ? 'تغيير وسم العربي' : 'Edit AR Tag') : (dLang === 'ar' ? '+ وسم ترجمة عربية' : '+ Tag AR Sub')}</button>` : ''}
+                  ${isAnime && (ownerUnlocked || isCloudOwner()) ? `<button type="button" data-arg="${escapeHTML(m.id)}" onclick="ownerCycleArabicSubFlag(this.dataset.arg)" class="px-2.5 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-[10.5px] font-extrabold text-amber-200 active:scale-95">👑 ${getAnimeArabicSubState(m) === 'verified' ? (dLang === 'ar' ? 'تغيير وسم العربي' : 'Edit AR Tag') : (dLang === 'ar' ? '+ وسم ترجمة عربية' : '+ Tag AR Sub')}</button>` : ''}
                 </div>
                 <div>
                   <h2 class="font-display text-3xl sm:text-4xl text-white">${escapeHTML(loc(m.title, dLang))}</h2>
@@ -8844,6 +8892,7 @@
 
       state.history = [{ mangaId, chapterId: ch.id, chapterNumber: ch.number, chapterLang: ch.lang || 'ar', page: 1, totalPages: ch.pages.length, ts: Date.now() }]
         .concat((state.history || []).filter(h => h.mangaId !== mangaId)).slice(0, 25);
+      dirtyMainViewRefresh = true;
       saveState();
 
       checkAndAwardNightOwl();
@@ -9883,9 +9932,9 @@
       }
       if (isAndroidBrowser) {
         let seenTip = false;
-        try { seenTip = sessionStorage.getItem('sayro_android_fs_tip_v80') === '1'; } catch {}
+        try { seenTip = sessionStorage.getItem('sayro_android_fs_tip_v81') === '1'; } catch {}
         if (!seenTip) {
-          try { sessionStorage.setItem('sayro_android_fs_tip_v80', '1'); } catch {}
+          try { sessionStorage.setItem('sayro_android_fs_tip_v81', '1'); } catch {}
           showToast(state.lang === 'ar'
             ? '💡 رسالة أندرويد تختفي تلقائياً خلال 3 ثوانٍ — لا تسحب من الحواف حتى يبقى شريط الإشعارات مخفياً'
             : '💡 Android’s banner disappears automatically in 3s — avoid swiping edges so the status bar stays hidden', undefined, 5200);
@@ -9929,8 +9978,12 @@
 
     function updateAnimeCinemaFitLabel() {
       const stage = document.getElementById('anime-stage');
+      const btn = document.getElementById('ap-cinema-fit-btn');
       const lbl = document.getElementById('ap-cinema-fit-lbl');
       if (!stage || !lbl) return;
+      const is1337 = !animePlayer.isDirect && is1337EmbedUrl(animePlayer.currentResolvedUrl);
+      if (btn) btn.classList.toggle('hidden', is1337);
+      if (is1337) stage.classList.remove('ap-cinema-cover');
       const isCover = stage.classList.contains('ap-cinema-cover');
       if (animePlayer.isDirect) {
         lbl.textContent = isCover
@@ -10878,6 +10931,7 @@
         ts: Date.now()
       };
       state.animeHistory = [entry].concat((state.animeHistory || []).filter(x => x.animeId !== animeId)).slice(0, 25);
+      dirtyMainViewRefresh = true;
       saveState();
     }
 
@@ -10997,7 +11051,7 @@
         const sbAttr = info.strictSandbox
           ? 'allow-scripts allow-same-origin allow-presentation'
           : 'allow-scripts allow-same-origin allow-presentation allow-forms';
-        const blockInnerCrossOriginFs = Boolean((isIOSPhone || isAndroidBrowser) && isSmart);
+        const blockInnerCrossOriginFs = Boolean(((isIOSPhone && !is1337EmbedUrl(info.src)) || isAndroidBrowser) && isSmart);
         const fsAttrs = blockInnerCrossOriginFs
           ? 'allow="autoplay; encrypted-media"'
           : 'allowfullscreen allow="autoplay; fullscreen; encrypted-media; picture-in-picture"';
@@ -11012,9 +11066,9 @@
             : '🛡️ Uqload protected: tap Play 3–4 times to bypass blocked ad overlay, then playback runs cleanly', undefined, 5500);
         } else if (blockInnerCrossOriginFs) {
           let tipShown = false;
-          try { tipShown = sessionStorage.getItem('sayro_mobile_cinema_tip_v80') === '1'; } catch {}
+          try { tipShown = sessionStorage.getItem('sayro_mobile_cinema_tip_v81') === '1'; } catch {}
           if (!tipShown) {
-            try { sessionStorage.setItem('sayro_mobile_cinema_tip_v80', '1'); } catch {}
+            try { sessionStorage.setItem('sayro_mobile_cinema_tip_v81', '1'); } catch {}
             showToast(state.lang === 'ar'
               ? '⛶ لملء الشاشة بالكامل بدون رسائل مزعجة ومع بقاء الترجمة العربية: اضغط زر «⛶ ملء الشاشة» في سايرو أو أدر الجوال أفقياً'
               : '⛶ For clean fullscreen with Arabic subtitles: tap SAYRØ’s "⛶ Fullscreen" button or rotate horizontally', undefined, 6200);
@@ -11423,7 +11477,7 @@
               <button type="button" onclick="enterAnimeCinemaMode(true)" class="px-2.5 py-1 rounded-lg accent-soft-bg hover:bg-white/15 border accent-border/40 text-white text-[11px] font-extrabold active:scale-95">⛶ ${state.lang === 'ar' ? 'ملء الشاشة' : 'Fullscreen'}</button>
               ${!animePlayer.isDirect ? `<button type="button" onclick="togglePlayerAdShield()" class="px-2.5 py-1 rounded-lg ${(!state.userProfile || state.userProfile.iframeAdShield !== false) ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-200' : 'bg-white/[0.06] border-white/15 text-zinc-400'} border text-[11px] font-extrabold active:scale-95">${(!state.userProfile || state.userProfile.iframeAdShield !== false) ? (state.lang === 'ar' ? '🛡️ مانع الإعلانات: مفعّل' : '🛡️ Ad Shield: ON') : (state.lang === 'ar' ? '🔓 مانع الإعلانات: مطفأ' : '🔓 Ad Shield: OFF')}</button>` : ''}
               <button type="button" onclick="toggleAnimeViewerGuide()" class="px-2.5 py-1 rounded-lg ${state.apGuideCollapsed ? 'bg-sky-500/15 border-sky-400/35 text-sky-200' : 'bg-sky-500 text-black border-transparent'} border text-[11px] font-extrabold active:scale-95">💡 ${state.lang === 'ar' ? 'دليل الترجمة' : 'Sub Guide'}</button>
-              ${ownerUnlocked ? `<button type="button" data-arg="${escapeHTML(anime.id)}" onclick="ownerCycleArabicSubFlag(this.dataset.arg)" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 text-[11px] font-extrabold active:scale-95">👑 ${getAnimeArabicSubState(anime) === 'verified' ? (state.lang === 'ar' ? '🇸🇦 عربي ✓' : '🇸🇦 AR ✓') : (getAnimeArabicSubState(anime) === 'none' ? '🌐 EN' : (state.lang === 'ar' ? '+ وسم عربي' : '+ AR Tag'))}</button>` : ''}
+              ${(ownerUnlocked || isCloudOwner()) ? `<button type="button" data-arg="${escapeHTML(anime.id)}" onclick="ownerCycleArabicSubFlag(this.dataset.arg)" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 text-[11px] font-extrabold active:scale-95">👑 ${getAnimeArabicSubState(anime) === 'verified' ? (state.lang === 'ar' ? '🇸🇦 عربي ✓' : '🇸🇦 AR ✓') : (getAnimeArabicSubState(anime) === 'none' ? '🌐 EN' : (state.lang === 'ar' ? '+ وسم عربي' : '+ AR Tag'))}</button>` : ''}
               <button type="button" onclick="reloadAnimeSource()" class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/15 border border-white/10 text-[11px] font-bold text-zinc-200 active:scale-95">🔄 ${state.lang === 'ar' ? 'تحديث' : 'Reload'}</button>
               ${animePlayer.fastStreamUrl ? `<button type="button" onclick="${animePlayer.usingFastStream ? 'reloadAnimeSource()' : 'switchAnimeToFastStream()'}" class="px-2.5 py-1 rounded-lg ${animePlayer.usingFastStream ? 'bg-emerald-500 text-black border-transparent' : 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/35 text-emerald-300'} border text-[11px] font-extrabold active:scale-95">⚡ ${animePlayer.usingFastStream ? (state.lang === 'ar' ? 'الجودة الأصلية' : 'Original Raw') : (state.lang === 'ar' ? 'بث سريع' : 'Fast Stream')}</button>` : ''}
               ${parseArchiveDownloadParts(animePlayer.currentRawUrl) ? `<button type="button" onclick="${animePlayer.usingArchiveEmbed ? 'reloadAnimeSource()' : 'switchAnimeToArchiveEmbed()'}" class="px-2.5 py-1 rounded-lg ${animePlayer.usingArchiveEmbed ? 'accent-bg text-white border-transparent' : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/35 text-amber-200'} border text-[11px] font-extrabold active:scale-95">📺 ${animePlayer.usingArchiveEmbed ? (state.lang === 'ar' ? 'المشغّل المباشر' : 'Direct Player') : (state.lang === 'ar' ? 'مشغّل Archive' : 'Archive Player')}</button>` : ''}
@@ -21359,7 +21413,7 @@
         const sbWp = wpIsAniSrcMode
           ? 'allow-scripts allow-same-origin allow-presentation allow-forms'
           : 'allow-scripts allow-same-origin allow-presentation';
-        const wpFsAttrs = ((isIOSPhone || isAndroidBrowser) && wpIsAniSrcMode)
+        const wpFsAttrs = (((isIOSPhone && !is1337EmbedUrl(info.src)) || isAndroidBrowser) && wpIsAniSrcMode)
           ? 'allow="autoplay; encrypted-media"'
           : 'allowfullscreen allow="autoplay; encrypted-media; fullscreen"';
         const wpRefAttr = wpAntiSandbox ? 'referrerpolicy="origin"' : 'referrerpolicy="no-referrer"';
@@ -24902,12 +24956,12 @@ ${squares}`;
       if (skipBtn) skipBtn.textContent = state.lang === 'ar' ? 'تخطي ✕' : 'Skip ✕';
       let seen = false;
       const isBridgeHash = /^#import(?:_clip)?=/i.test(String(location.hash || ''));
-      try { seen = isBridgeHash || sessionStorage.getItem('sayro_intro_seen_v80') === '1'; } catch {}
+      try { seen = isBridgeHash || sessionStorage.getItem('sayro_intro_seen_v81') === '1'; } catch {}
       if (seen) {
         sayroSplashDismissed = true;
         document.getElementById('sayro-splash')?.classList.add('is-gone');
       } else {
-        try { sessionStorage.setItem('sayro_intro_seen_v80', '1'); } catch {}
+        try { sessionStorage.setItem('sayro_intro_seen_v81', '1'); } catch {}
         startSayroMarvelIntro();
       }
     })();
