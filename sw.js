@@ -1,14 +1,14 @@
-/* SAYRØ / سايرو — Smart PWA Service Worker (v91 — Instant Offline + Dedicated Cover Cache) */
-const CACHE_VERSION = 'sayro-pwa-v91';
+/* SAYRØ / سايرو — Smart PWA Service Worker (v92 — Instant Offline + Dedicated Cover Cache) */
+const CACHE_VERSION = 'sayro-pwa-v92';
 const OFFLINE_MEDIA_CACHE = 'sayro-offline-pages-v1';
-const COVERS_CACHE = 'sayro-covers-v1';
+const COVERS_CACHE = 'sayro-covers-v2';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './manifest.json?v=91',
-  './icon-192.png?v=91',
-  './icon-512.png?v=91',
-  './apple-touch-icon.png?v=91'
+  './manifest.json?v=92',
+  './icon-192.png?v=92',
+  './icon-512.png?v=92',
+  './apple-touch-icon.png?v=92'
 ];
 const CORE_CDN_ASSETS = [
   'https://cdn.tailwindcss.com'
@@ -127,6 +127,11 @@ self.addEventListener('fetch', (event) => {
           const mediaCache = await caches.open(OFFLINE_MEDIA_CACHE);
           const savedOffline = await mediaCache.match(req.url);
           if (savedOffline) return savedOffline;
+
+          // NEVER intercept or serve opaque cached responses to CORS Canvas fetches!
+          if (req.mode === 'cors') {
+            return await fetch(req);
+          }
 
           const isCover = COVER_HOST_RX.test(url.hostname);
           if (isCover) {
