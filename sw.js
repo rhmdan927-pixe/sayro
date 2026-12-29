@@ -1,14 +1,14 @@
-/* SAYRØ / سايرو — Smart PWA Service Worker (v96 — Instant Offline + Dedicated Cover Cache) */
-const CACHE_VERSION = 'sayro-pwa-v96';
+/* SAYRØ / سايرو — Smart PWA Service Worker (v97 — Instant Offline + Dedicated Cover Cache) */
+const CACHE_VERSION = 'sayro-pwa-v97';
 const OFFLINE_MEDIA_CACHE = 'sayro-offline-pages-v1';
 const COVERS_CACHE = 'sayro-covers-v2';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './manifest.json?v=96',
-  './icon-192.png?v=96',
-  './icon-512.png?v=96',
-  './apple-touch-icon.png?v=96'
+  './manifest.json?v=97',
+  './icon-192.png?v=97',
+  './icon-512.png?v=97',
+  './apple-touch-icon.png?v=97'
 ];
 const CORE_CDN_ASSETS = [
   'https://cdn.tailwindcss.com'
@@ -41,7 +41,14 @@ const BYPASS_HOSTS = [
 
 const STATIC_EXT_RX = /\.(?:html|css|js|json|png|jpg|jpeg|webp|svg|ico|woff2?)$/i;
 const IMAGE_EXT_RX = /\.(?:png|jpe?g|webp|gif|avif)(?:\?|#|$)/i;
-const COVER_HOST_RX = /(?:anilist\.co|myanimelist\.net|kitsu\.io|imgur\.com|mangadex\.org)/i;
+const COVER_HOST_RX = /(?:^|\.)(?:anilist\.co|myanimelist\.net|kitsu\.io|imgur\.com|mangadex\.org)$/i;
+const STATIC_CDN_HOST_RX = /^(?:fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.tailwindcss\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net)$/i;
+
+function hostMatchesDomain(hostname, domain) {
+  const h = String(hostname || '').toLowerCase();
+  const d = String(domain || '').toLowerCase();
+  return h === d || h.endsWith('.' + d);
+}
 
 function isCacheableResponse(res) {
   if (!res || !(res.ok || res.type === 'opaque')) return false;
@@ -170,7 +177,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  if (BYPASS_HOSTS.some((h) => url.hostname.includes(h))) return;
+  if (BYPASS_HOSTS.some((h) => hostMatchesDomain(url.hostname, h))) return;
   if (url.pathname.includes('/__/auth/') || url.searchParams.has('code') || url.searchParams.has('state')) return;
   if (/\.(m3u8|ts|mp4|webm|mkv)(\?|#|$)/i.test(url.pathname)) return;
 
@@ -197,7 +204,7 @@ self.addEventListener('fetch', (event) => {
 
   // 3. Static App Assets & CDNs (Tailwind, Google Fonts, PDF.js, HLS.js): Cache-First + Background Refresh
   const isSameOriginStatic = url.origin === self.location.origin && (url.pathname.endsWith('/') || STATIC_EXT_RX.test(url.pathname));
-  const isStaticCDN = /fonts\.(googleapis|gstatic)\.com|cdn\.tailwindcss\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net/i.test(url.hostname);
+  const isStaticCDN = STATIC_CDN_HOST_RX.test(url.hostname);
   if (isSameOriginStatic || isStaticCDN) {
     event.respondWith(
       caches.match(req).then((cached) => {
