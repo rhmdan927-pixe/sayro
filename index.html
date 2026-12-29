@@ -10,10 +10,10 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="SAYRØ" />
-  <link rel="manifest" href="./manifest.json?v=93" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=93" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=93" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=93" />
+  <link rel="manifest" href="./manifest.json?v=94" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=94" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=94" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=94" />
   <title>سايرو / SAYRØ — منصة المانجا والمانهوا والأنمي</title>
   <meta name="description" content="سايرو / SAYRØ — منصة عربية وإنجليزية لقراءة المانجا والمانهوا ومشاهدة الأنمي مع قارئ عمودي سلس، مشغل فيديو داخلي، ترجمة ذكية، ومجتمع قراء." />
   <meta name="keywords" content="سايرو, SAYRØ, مانجا, مانهوا, أنمي, قراءة مانجا, ترجمة مانجا, manga, manhwa, anime, webtoon" />
@@ -308,7 +308,7 @@
       background: var(--accent-hover); cursor: pointer;
     }
 
-    /* Reader Editorial Obsidian-Ink HUD & Spatial Bottom Sheets (v93) */
+    /* Reader Editorial Obsidian-Ink HUD & Spatial Bottom Sheets (v94) */
     #reader-top-hud, #reader-bottom-hud {
       transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
       will-change: transform, opacity;
@@ -1789,7 +1789,7 @@
     </div>
   </div>
 
-  <!-- ============================ IMMERSIVE FULLSCREEN READER (EDITORIAL OBSIDIAN STUDIO v93) ============================ -->
+  <!-- ============================ IMMERSIVE FULLSCREEN READER (EDITORIAL OBSIDIAN STUDIO v94) ============================ -->
   <div id="reader-overlay" role="dialog" aria-modal="true" tabindex="-1" aria-label="قارئ المانجا / Manga Reader" class="hidden fixed inset-0 z-[75] bg-[#06070a] flex flex-col">
     <!-- Top Hairline Scroll Progress -->
     <div class="fixed top-0 left-0 right-0 h-[2.5px] bg-white/[0.06] z-[90]">
@@ -2680,7 +2680,7 @@
     <div class="relative w-full sm:max-w-md max-h-[88vh] surface-panel rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl border-white/15 flex flex-col animate-modal-in z-10">
       <div class="px-4 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0 bg-[#0e1017]">
         <div class="min-w-0">
-          <h3 id="about-modal-title" class="text-sm font-extrabold text-white truncate">✨ حول سايرو — الإصدار v93</h3>
+          <h3 id="about-modal-title" class="text-sm font-extrabold text-white truncate">✨ حول سايرو — الإصدار v94</h3>
           <p id="about-modal-sub" class="text-[11px] text-zinc-400 truncate">أحدث التحسينات وإدارة الذاكرة السريعة</p>
         </div>
         <button type="button" aria-label="إغلاق" onclick="closeAboutSayroModal()" class="w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/15 text-zinc-300 hover:text-white flex items-center justify-center text-xs shrink-0">✕</button>
@@ -3980,7 +3980,7 @@
       return 1;
     }
 
-    const RELATIONS_CACHE_KEY = 'sayro_v93_relations';
+    const RELATIONS_CACHE_KEY = 'sayro_v94_relations';
     let relationsCache = (() => { try { return JSON.parse(localStorage.getItem(RELATIONS_CACHE_KEY) || '{}'); } catch { return {}; } })();
     const _relationsInFlight = new Set();
 
@@ -5039,26 +5039,36 @@
       return p;
     }
 
-    async function ensureAllAnimeEpisodesLoaded() {
+    let _allEpsLoadedAt = 0;
+    let _allEpsLoadPromise = null;
+    async function ensureAllAnimeEpisodesLoaded(force = false) {
       if (!fb.ready || !fb.db || !fb.fsMod || typeof fb.fsMod.getDocs !== 'function') return;
-      try {
-        const snap = await withCloudTimeout(fb.fsMod.getDocs(fb.fsMod.collection(fb.db, 'animeEpisodes')), 9000);
-        let changed = false;
-        snap.forEach(d => {
-          const data = d.data() || {};
-          if (Array.isArray(data.episodes)) {
-            if (!state.animeEpisodes) state.animeEpisodes = {};
-            if (!state.animeEpisodeCounts) state.animeEpisodeCounts = {};
-            state.animeEpisodes[d.id] = data.episodes;
-            state.animeEpisodeCounts[d.id] = data.episodes.length;
-            loadedCloudEpisodeIds.add(d.id);
-            changed = true;
-          }
-        });
-        if (changed) saveState();
-      } catch (err) {
-        if (err && err.code === 'permission-denied') episodesSplitRuleMissing = true;
-      }
+      if (!force && _allEpsLoadedAt && (Date.now() - _allEpsLoadedAt) < 180000) return;
+      if (_allEpsLoadPromise) return _allEpsLoadPromise;
+      _allEpsLoadPromise = (async () => {
+        try {
+          const snap = await withCloudTimeout(fb.fsMod.getDocs(fb.fsMod.collection(fb.db, 'animeEpisodes')), 9000);
+          let changed = false;
+          snap.forEach(d => {
+            const data = d.data() || {};
+            if (Array.isArray(data.episodes)) {
+              if (!state.animeEpisodes) state.animeEpisodes = {};
+              if (!state.animeEpisodeCounts) state.animeEpisodeCounts = {};
+              state.animeEpisodes[d.id] = data.episodes;
+              state.animeEpisodeCounts[d.id] = data.episodes.length;
+              loadedCloudEpisodeIds.add(d.id);
+              changed = true;
+            }
+          });
+          _allEpsLoadedAt = Date.now();
+          if (changed) scheduleSaveState(350);
+        } catch (err) {
+          if (err && err.code === 'permission-denied') episodesSplitRuleMissing = true;
+        } finally {
+          _allEpsLoadPromise = null;
+        }
+      })();
+      return _allEpsLoadPromise;
     }
 
     async function syncAnimeEpisodesCloud(animeId) {
@@ -5984,7 +5994,7 @@
             <button type="button" onclick="openAboutSayroModal()" class="hover:text-white">✨ ${state.lang === 'ar' ? 'حول التطبيق' : 'About'}</button>
             <button type="button" onclick="openReportIssueModal()" class="hover:text-white">🚩 ${state.lang === 'ar' ? 'إبلاغ عن مشكلة' : 'Report'}</button>
           </div>
-          <p class="text-[11px] text-zinc-600 font-latin">© 2026 SAYRØ • v93</p>
+          <p class="text-[11px] text-zinc-600 font-latin">© 2026 SAYRØ • v94</p>
         </div>`;
     }
 
@@ -12287,9 +12297,9 @@
       }
       if (isAndroidBrowser) {
         let seenTip = false;
-        try { seenTip = sessionStorage.getItem('sayro_android_fs_tip_v93') === '1'; } catch {}
+        try { seenTip = sessionStorage.getItem('sayro_android_fs_tip_v94') === '1'; } catch {}
         if (!seenTip) {
-          try { sessionStorage.setItem('sayro_android_fs_tip_v93', '1'); } catch {}
+          try { sessionStorage.setItem('sayro_android_fs_tip_v94', '1'); } catch {}
           showToast(state.lang === 'ar'
             ? '💡 رسالة أندرويد تختفي تلقائياً خلال 3 ثوانٍ — لا تسحب من الحواف حتى يبقى شريط الإشعارات مخفياً'
             : '💡 Android’s banner disappears automatically in 3s — avoid swiping edges so the status bar stays hidden', undefined, 5200);
@@ -13425,9 +13435,9 @@
             : '🛡️ Uqload protected: tap Play 3–4 times to bypass blocked ad overlay, then playback runs cleanly', undefined, 5500);
         } else if (blockInnerCrossOriginFs) {
           let tipShown = false;
-          try { tipShown = sessionStorage.getItem('sayro_mobile_cinema_tip_v93') === '1'; } catch {}
+          try { tipShown = sessionStorage.getItem('sayro_mobile_cinema_tip_v94') === '1'; } catch {}
           if (!tipShown) {
-            try { sessionStorage.setItem('sayro_mobile_cinema_tip_v93', '1'); } catch {}
+            try { sessionStorage.setItem('sayro_mobile_cinema_tip_v94', '1'); } catch {}
             showToast(state.lang === 'ar'
               ? '⛶ لملء الشاشة بالكامل بدون رسائل مزعجة ومع بقاء الترجمة العربية: اضغط زر «⛶ ملء الشاشة» في سايرو أو أدر الجوال أفقياً'
               : '⛶ For clean fullscreen with Arabic subtitles: tap SAYRØ’s "⛶ Fullscreen" button or rotate horizontally', undefined, 6200);
@@ -17871,7 +17881,7 @@
       renderOwnerModal();
     }
 
-    // ---- SAYRØ MANGA BULK SAFARI BOOKMARKLET & BRIDGE (v93) ----
+    // ---- SAYRØ MANGA BULK SAFARI BOOKMARKLET & BRIDGE (v94) ----
     const SAYRO_MANGA_BOOKMARKLET = "javascript:(function(){var ex=document.getElementById('sayro-mg-bm');if(ex){ex.remove();return;}var SAYRO_BASE='https://rhmdan927-pixe.github.io/sayro/';var stopFlag=false;var BAD_IMG=/(?:^data:|\\/(?:logo|icon|favicon|avatar|emoji|smilies|spinner|loader|loading|banner|ads?|advert|promo|credit|patreon|kofi|paypal|discord|telegram|whatsapp|facebook|twitter|instagram|tiktok|badge|flag|star|rating|button|btn)[^\\/]*\\.(?:png|jpe?g|webp|gif)|wp-content\\/(?:themes|plugins)\\/|doubleclick|googlesyndication|googleadservices|gravatar\\.com|challenges\\.cloudflare|cdn-cgi|1x1|spacer|blank\\.gif|\\.(?:svg|ico)(?:$|\\?))/i;function cln(s){return String(s||'').replace(/\\s+/g,' ').trim();}function normImg(raw,base){if(!raw)return '';var u=String(raw).trim().replace(/\\\\u002F/gi,'/').replace(/\\\\u0026/gi,'&').replace(/\\\\\\//g,'/').replace(/&amp;/g,'&').replace(/^[\"'`]+|[\"'`]+$/g,'');if(!u||u.indexOf('data:')===0||u.indexOf('blob:')===0||u.indexOf('javascript:')===0)return '';try{u=new URL(u,base||location.href).href;}catch(e){return '';}if(!/^https?:\\/\\//i.test(u)||BAD_IMG.test(u))return '';return u;}function cleanAnchorText(el){if(!el)return '';try{var clone=el.cloneNode(true);clone.querySelectorAll('.chapter-release-date,.chapterdate,.chapter-date,.date,time,small,.badge,.new,.views,i,svg').forEach(function(n){n.remove();});var tx=cln(clone.textContent||'');if(tx)return tx;}catch(e){}return cln(el.textContent||el.getAttribute('title')||'');}function stripDatesFromText(s){return cln(s).replace(/\\b\\d{1,2}\\s+(?:\u064a\u0646\u0627\u064a\u0631|\u0641\u0628\u0631\u0627\u064a\u0631|\u0645\u0627\u0631\u0633|\u0623\u0628\u0631\u064a\u0644|\u0627\u0628\u0631\u064a\u0644|\u0645\u0627\u064a\u0648|\u064a\u0648\u0646\u064a\u0648|\u064a\u0648\u0644\u064a\u0648|\u0623\u063a\u0633\u0637\u0633|\u0627\u063a\u0633\u0637\u0633|\u0633\u0628\u062a\u0645\u0628\u0631|\u0623\u0643\u062a\u0648\u0628\u0631|\u0627\u0643\u062a\u0648\u0628\u0631|\u0646\u0648\u0641\u0645\u0628\u0631|\u062f\u064a\u0633\u0645\u0628\u0631)[\u060c,\\s]+\\d{4}\\b/gi,'').replace(/\\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\s+\\d{1,2},?\\s+\\d{4}\\b/gi,'').replace(/\\b\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}\\b/g,'').replace(/(?:\u0645\u0646\u0630|\u0642\u0628\u0644)\\s+\\d+\\s*(?:\u062b\u0627\u0646\u064a\u0629|\u062f\u0642\u064a\u0642\u0629|\u062f\u0642\u0627\u0626\u0642|\u0633\u0627\u0639\u0629|\u0633\u0627\u0639\u0627\u062a|\u064a\u0648\u0645|\u0623\u064a\u0627\u0645|\u0627\u064a\u0627\u0645|\u0623\u0633\u0628\u0648\u0639|\u0627\u0633\u0628\u0648\u0639|\u0634\u0647\u0631|\u0623\u0634\u0647\u0631|\u0633\u0646\u0629).*/gi,'').replace(/\\b\\d+\\s+(?:secs?|mins?|hours?|days?|weeks?|months?|years?)\\s+ago\\b/gi,'').replace(/\\s+/g,' ').trim();}function extractChNum(u,t,fb){var s=stripDatesFromText(t);var m=s.match(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*(\\d+(?:\\.\\d+)?)/i);if(m)return Number(m[1]);m=s.match(/^(\\d{1,4}(?:\\.\\d+)?)(?:\\s*[-\u2013\u2014:|/\u2022]|\\s|$)/);if(m)return Number(m[1]);var p='';try{p=decodeURIComponent((new URL(u,location.href)).pathname);}catch(e){p=String(u||'');}m=p.match(/(?:chapter|ch|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644)[-_./\\s]*(\\d+(?:\\.\\d+)?)(?:\\/|$|\\?|-|_)/i);if(m)return Number(m[1]);m=p.match(/\\/(\\d{1,4}(?:\\.\\d+)?)(?:\\/|$)/);if(m)return Number(m[1]);var ns=p.match(/\\d+(?:\\.\\d+)?/g);if(ns&&ns.length){var lv=Number(ns[ns.length-1]);if(lv>=0&&lv<4000)return lv;}return fb;}function extractChTitle(t){var s=stripDatesFromText(t);s=s.replace(/^(?:(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*)?\\d+(?:\\.\\d+)?\\s*(?:[-\u2013\u2014:|/\u2022]\\s*)?/i,'');s=s.replace(/^[-\u2013\u2014:|/\u2022\\s]+|[-\u2013\u2014:|/\u2022\\s]+$/g,'').trim();if(!s||/^\\d+(?:\\.\\d+)?$/.test(s)||s.length>75||/^(?:new|\u062c\u062f\u064a\u062f|hot|\u0645\u062a\u0631\u062c\u0645|\u0639\u0631\u0628\u064a|raw)$/i.test(s))return '';return s;}function isChapterUrlLike(u,curPath){var p='';try{var po=new URL(u,location.href);if(po.origin!==location.origin)return false;p=decodeURIComponent(po.pathname).toLowerCase();}catch(e){return false;}if(/\\/(?:wp-login|login|register|account|profile|genres?|genre|tags?|category|page\\/\\d+|search|blog|news|dmca|privacy|contact|about|manga-list|manhwa-list|az-list|bookmarks?)\\b/i.test(p))return false;if(/\\/(?:chapter|ch[-_\\/\\d]|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|read)\\b/i.test(p))return true;if(curPath&&curPath.length>4&&p.indexOf(curPath)===0&&p.length>curPath.length+1){var rest=p.slice(curPath.length).replace(/^\\/+|\\/+$/g,'');if(/^\\d+(?:[.-]\\d+)?(?:\\/|$)/.test(rest)||/^(?:ch|chapter|ep|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644)/i.test(rest))return true;}return false;}function extractImagesFromHtml(doc,htmlText,baseUrl){var out=[],seen={};function add(raw){var u=normImg(raw,baseUrl);if(!u||seen[u])return;seen[u]=1;out.push(u);}var rawHtml=String(htmlText||'');var tsM=rawHtml.match(/ts_reader\\.run\\s*\\(\\s*(\\{[\\s\\S]*?\\})\\s*\\)/i);if(tsM){try{var tsObj=JSON.parse(tsM[1]);var srcs=tsObj&&Array.isArray(tsObj.sources)?tsObj.sources:[];for(var si=0;si<srcs.length;si++){if(srcs[si]&&Array.isArray(srcs[si].images)&&srcs[si].images.length){srcs[si].images.forEach(add);if(out.length>=2)return out;}}}catch(e){}}var jsonImgM=rawHtml.match(/\"images\"\\s*:\\s*(\\[\\s*\"https?:\\\\?\\/\\\\?\\/[\\s\\S]*?\\])/i);if(jsonImgM&&!out.length){try{var arr=JSON.parse(jsonImgM[1]);if(Array.isArray(arr)&&arr.length>=2){arr.forEach(add);if(out.length>=2)return out;}}catch(e){}}var sels='.reading-content img,#readerarea img,.page-break img,.chapter-content img,.container-chapter-reader img,.vung-doc img,.reader-area img,.manga-reader img,img.wp-manga-chapter-img,.read-container img,.chapter-images img,[class*=\"reader\"] img,[id*=\"reader\"] img';var imgs=Array.from(doc.querySelectorAll(sels));if(imgs.length<2){imgs=Array.from(doc.querySelectorAll('main img,article img,.entry-content img,.post-content img')).filter(function(im){return !im.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.comments,.comment-list,.widget,.manga-excerpt,.summary_image,.thumb');});}imgs.forEach(function(im){if(im.closest&&im.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.comments,.widget'))return;var w=Number(im.getAttribute('width')||0),h=Number(im.getAttribute('height')||0);if((w>0&&w<120)||(h>0&&h<120))return;var attrs=['data-src','data-lazy-src','data-original','data-full-url','data-url','data-cfsrc','src'];for(var ai=0;ai<attrs.length;ai++){var v=im.getAttribute(attrs[ai]);if(v&&v.trim()&&v.indexOf('data:')!==0){var nu=normImg(v,baseUrl);if(nu){add(nu);break;}}}});return out;}function parseChaptersFromDoc(doc,curPath){var mp={},ls=[];function addLink(href,txt){if(!href)return;var abs='';try{abs=new URL(href,location.href).href.split('#')[0];}catch(e){return;}if(!abs||abs.indexOf(location.origin)!==0||mp[abs])return;if(abs.replace(/\\/+$/,'')===location.href.split('#')[0].replace(/\\/+$/,''))return;mp[abs]=1;ls.push({num:extractChNum(abs,txt,ls.length+1),title:extractChTitle(txt),url:abs});}var strictSels='li.wp-manga-chapter a,.listing-chapters_wrap a,.version-chap a,#chapterlist li a,.eplister ul li a,.clstyle li a,.bxcl li a,.eph-num a,.chapters-list a,.chapter-list a,.list-chapter a';Array.from(doc.querySelectorAll(strictSels)).forEach(function(a){if(a.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.widget'))return;addLink(a.getAttribute('href'),cleanAnchorText(a));});if(!ls.length){Array.from(doc.querySelectorAll('select.single-chapter-select option,select#chapter option,select[name*=\"chapter\" i] option')).forEach(function(op){var u=op.getAttribute('data-redirect')||op.getAttribute('data-url')||op.value||'';if(/^https?:\\/\\/|^\\//i.test(u))addLink(u,op.textContent||'');});}if(!ls.length){Array.from(doc.querySelectorAll('a[href]')).forEach(function(a){if(a.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.recommendations,.widget,.comments,[class*=\"latest\"],[class*=\"recent\"]'))return;var h=a.getAttribute('href')||'',tx=cleanAnchorText(a);if(isChapterUrlLike(h,curPath)||/^(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*\\d+/i.test(tx))addLink(h,tx);});}ls.sort(function(a,b){return a.num-b.num;});var dd=[],seenN={};ls.forEach(function(x){var k=String(x.num);if(!seenN[k]){seenN[k]=1;dd.push(x);}});return dd;}async function tryMadaraAjaxChapters(curPath){try{var ajaxUrl=location.href.split('#')[0].split('?')[0].replace(/\\/+$/,'')+'/ajax/chapters/';var r=await fetch(ajaxUrl,{method:'POST',credentials:'include',headers:{'X-Requested-With':'XMLHttpRequest'}});if(r.ok){var tx=await r.text();if(tx&&tx.length>80){var d=(new DOMParser()).parseFromString(tx,'text/html');var found=parseChaptersFromDoc(d,curPath);if(found.length)return found;}}}catch(e){}try{var midEl=document.querySelector('[data-id][id*=\"manga\"],.rating-post-id,input[name=\"manga_id\"],#manga-chapters-holder');var mid=midEl&&(midEl.getAttribute('data-id')||midEl.value||'');if(mid){var r2=await fetch(location.origin+'/wp-admin/admin-ajax.php',{method:'POST',credentials:'include',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Requested-With':'XMLHttpRequest'},body:'action=manga_get_chapters&manga='+encodeURIComponent(mid)});if(r2.ok){var tx2=await r2.text();if(tx2&&tx2.length>80){var d2=(new DOMParser()).parseFromString(tx2,'text/html');return parseChaptersFromDoc(d2,curPath);}}}}catch(e){}return [];}function guessMangaMeta(){var ogEl=document.querySelector('meta[property=\"og:title\"]');var ogT=(ogEl&&ogEl.getAttribute('content'))||'';var h1El=document.querySelector('.post-title h1,h1.entry-title,.entry-title h1,h1');var rawT=(h1El&&h1El.textContent)||ogT||document.title||'';var bc=Array.from(document.querySelectorAll('.breadcrumb a,.breadcrumbs a,[class*=\"bread\"] a')).map(function(a){return cln(a.textContent);}).filter(function(t){return t.length>2&&t.length<85&&!/^(?:\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629|home|\u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u0647\u0648\u0627|manga|manhwa|\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627)$/i.test(t);});if(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|chapter|ch\\.?)\\s*\\d+/i.test(rawT)&&bc.length)rawT=bc[bc.length-1];var slug='';try{var segs=decodeURIComponent(location.pathname).split('/').filter(Boolean);for(var i=segs.length-1;i>=0;i--){var sg=segs[i];if(!/^(?:manga|manhwa|series|comic|comics|read|chapter|chapters|ch|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\\d+(?:[.-]\\d+)?)$/i.test(sg)&&!/^(?:chapter|ch)[-_]?\\d+/i.test(sg)){slug=sg;break;}}slug=slug.replace(/[-_]+/g,' ').trim();}catch(e){}var cleanT=cln(rawT||slug).replace(/[\\|\\-\u2013\u2014]\\s*(?:\u0645\u0627\u0646\u062c\u0627 \u0644\u064a\u0643|\u0645\u0627\u0646\u062c\u0627\u0644\u064a\u0643|\u0644\u064a\u0643\u0645\u0627|\u0631\u0648\u0643\u0633 \u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u062c\u0627 \u0633\u062a\u0627\u0631\u0632|\u0627\u0632\u0648\u0631\u0627|\u0623\u0632\u0648\u0631\u0627|\u062a\u064a\u0645 \u0627\u0643\u0633|\u062a\u064a\u0645 \u0625\u0643\u0633|\u062f\u064a\u0644\u0627\u0631|\u0633\u0648\u0627\u062a \u0645\u0627\u0646\u062c\u0627|mangalek|lekmanga|rox|rocksmanga|mangastars|starzmanga|azora|teamx|swatmanga|dilar|olympus).*$/i,'').replace(/(?:\u0642\u0631\u0627\u0621\u0629|\u0645\u0634\u0627\u0647\u062f\u0629|\u062a\u062d\u0645\u064a\u0644|\u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u0647\u0648\u0627|\u0645\u062a\u0631\u062c\u0645\u0629?|\u0627\u0648\u0646 \u0644\u0627\u064a\u0646|\u0623\u0648\u0646 \u0644\u0627\u064a\u0646|\u0628\u0627\u0644\u0639\u0631\u0628\u064a|\u0639\u0631\u0628\u064a)/gi,' ').replace(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*\\d+.*$/i,'').replace(/\\s+/g,' ').trim();if(cleanT.length<2)cleanT=slug;return {t:cleanT.slice(0,95),sl:slug.slice(0,95),h:location.hostname};}function commonPrefix(arr){if(!arr||arr.length<2)return '';var p=arr[0];for(var i=1;i<arr.length;i++){while(p&&arr[i].indexOf(p)!==0)p=p.slice(0,-1);if(!p)break;}var slash=p.lastIndexOf('/');return slash>8?p.slice(0,slash+1):'';}function packMangaPayload(meta,lang,chapters){var compact=chapters.map(function(ch){var ps=ch.pages||[];var base=commonPrefix(ps);var rel=base?ps.map(function(u){return u.slice(base.length);}):ps;return [ch.num,ch.title||'',base,rel];});return {v:1,k:'mg',t:meta.t,sl:meta.sl,h:meta.h,l:lang||'ar',c:compact};}function toB64Url(obj){var b=btoa(unescape(encodeURIComponent(JSON.stringify(obj))));return b.replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');}async function reqHtml(url){for(var i=0;i<2;i++){try{var r=await fetch(url,{credentials:'include'});if(r.status===403||r.status===429){var tx='';try{tx=await r.text();}catch(e){}if(/just a moment|cf-challenge|cloudflare/i.test(tx))return {ok:false,cf:true,rl:false,text:''};if(r.status===429)return {ok:false,cf:false,rl:true,text:''};}if(r.ok)return {ok:true,cf:false,rl:false,text:await r.text()};}catch(e){}if(i===0)await new Promise(function(rs){setTimeout(rs,450);});}return {ok:false,cf:false,rl:false,text:''};}var curPath='';try{curPath=decodeURIComponent(location.pathname).toLowerCase().replace(/\\/+$/,'');}catch(e){}var curPageImgs=extractImagesFromHtml(document,document.documentElement.innerHTML,location.href);var chs=parseChaptersFromDoc(document,curPath);var meta=guessMangaMeta();var pulledChapters=[];var titledCnt=chs.filter(function(c){return !!c.title;}).length;var box=document.createElement('div');box.id='sayro-mg-bm';box.dir='rtl';box.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(5,6,10,.9);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:flex-end;justify-content:center;padding:10px;font-family:-apple-system,Tahoma,sans-serif;color:#f4f4f5;';box.innerHTML='<div style=\"width:100%;max-width:490px;max-height:92vh;overflow:auto;background:#12141c;border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:9px;\">'+'<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;\">'+'<div style=\"min-width:0;\"><div style=\"font-weight:900;font-size:14px;color:#fff;\">\ud83d\udcda \u0633\u062d\u0628 \u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u2014 \u0633\u0627\u064a\u0631\u0648 v1.2</div>'+'<div id=\"smg-sub\" style=\"font-size:11px;color:#a1a1aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\">'+meta.t+' \u2022 <b style=\"color:#fbbf24;\">'+chs.length+'</b> \u0641\u0635\u0644'+(titledCnt?' ('+titledCnt+' \u0628\u0639\u0646\u0648\u0627\u0646)':'')+' \u2022 '+location.hostname+'</div></div>'+'<button id=\"smg-x\" type=\"button\" style=\"width:30px;height:30px;border-radius:99px;border:1px solid rgba(255,255,255,.15);background:#181b25;color:#fff;font-weight:800;flex-shrink:0;\">\u2715</button></div>'+'<div style=\"display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;background:#0a0b0f;border:1px solid rgba(255,255,255,.1);border-radius:11px;padding:7px 9px;font-size:11px;\">'+'<div style=\"display:flex;align-items:center;gap:4px;\"><span style=\"color:#a1a1aa;\">\u0645\u0646:</span><input id=\"smg-f\" type=\"number\" step=\"0.5\" min=\"0\" value=\"'+(chs.length?chs[0].num:1)+'\" style=\"width:52px;background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px;text-align:center;font-weight:800;\"/>'+'<span style=\"color:#a1a1aa;\">\u0625\u0644\u0649:</span><input id=\"smg-t\" type=\"number\" step=\"0.5\" min=\"0\" value=\"'+(chs.length?chs[chs.length-1].num:1)+'\" style=\"width:52px;background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px;text-align:center;font-weight:800;\"/></div>'+'<div style=\"display:flex;align-items:center;gap:7px;\"><select id=\"smg-lang\" style=\"background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px 6px;font-size:11px;font-weight:700;\"><option value=\"ar\">\u0639\u0631\u0628\u064a (AR)</option><option value=\"en\">\u0625\u0646\u062c\u0644\u064a\u0632\u064a (EN)</option></select>'+'<label style=\"display:flex;align-items:center;gap:3px;font-weight:800;color:#38bdf8;\"><input id=\"smg-turbo\" type=\"checkbox\" style=\"accent-color:#38bdf8;\"/><span>\u0633\u0631\u064a\u0639 \u00d72</span></label></div></div>'+'<div style=\"display:grid;grid-template-columns:1fr 1fr;gap:7px;\">'+'<button id=\"smg-one\" type=\"button\" style=\"padding:10px;border-radius:11px;border:1px solid rgba(255,255,255,.16);background:#181b25;color:#fff;font-size:12px;font-weight:800;\">\ud83c\udfaf \u0647\u0630\u0627 \u0627\u0644\u0641\u0635\u0644 ('+curPageImgs.length+'\u0635)</button>'+'<button id=\"smg-all\" type=\"button\" style=\"padding:10px;border-radius:11px;border:0;background:#e11d48;color:#fff;font-size:12px;font-weight:900;\">\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 ('+chs.length+')</button></div>'+'<div style=\"width:100%;height:5px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;\"><div id=\"smg-bar\" style=\"width:0%;height:100%;background:#10b981;transition:width .2s;\"></div></div>'+'<div id=\"smg-st\" style=\"font-size:11.5px;font-weight:700;color:#fbbf24;line-height:1.45;\">\u062c\u0627\u0647\u0632 \u2014 \u064a\u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 \u0645\u0639 \u0639\u0646\u0627\u0648\u064a\u0646\u0647\u0627 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b \u0628\u0627\u0644\u062a\u0631\u062a\u064a\u0628!</div>'+'<div id=\"smg-pv\" style=\"display:none;align-items:center;gap:8px;background:#0a0b0f;border:1px solid rgba(16,185,129,.32);border-radius:11px;padding:7px;\">'+'<img id=\"smg-pv-img\" referrerpolicy=\"no-referrer\" style=\"width:42px;height:58px;object-fit:cover;border-radius:7px;background:#181b25;flex-shrink:0;\"/>'+'<div id=\"smg-pv-txt\" style=\"font-size:11px;color:#d4d4d8;line-height:1.4;\"></div></div>'+'<div style=\"display:flex;gap:6px;\">'+'<button id=\"smg-cp\" type=\"button\" style=\"padding:10px 12px;border-radius:11px;border:1px solid rgba(255,255,255,.18);background:#181b25;color:#fff;font-size:12px;font-weight:800;\">\ud83d\udccb \u0646\u0633\u062e \u0627\u0644\u062d\u0632\u0645\u0629</button>'+'<button id=\"smg-send\" type=\"button\" style=\"flex:1;padding:10px;border-radius:11px;border:0;background:linear-gradient(135deg,#10b981,#059669);color:#03150e;font-size:13px;font-weight:900;\">\ud83d\ude80 \u0625\u0631\u0633\u0627\u0644 \u0644\u0633\u0627\u064a\u0631\u0648 \u0648\u0646\u0634\u0631</button>'+'<button id=\"smg-sp\" type=\"button\" style=\"display:none;padding:10px 12px;border-radius:11px;border:0;background:#be123c;color:#fff;font-size:12px;font-weight:800;\">\u23f9\ufe0f</button></div></div>';document.body.appendChild(box);var st=document.getElementById('smg-st'),bar=document.getElementById('smg-bar'),fr=document.getElementById('smg-f'),to=document.getElementById('smg-t'),lg=document.getElementById('smg-lang'),tb=document.getElementById('smg-turbo'),sp=document.getElementById('smg-sp'),allBtn=document.getElementById('smg-all'),subEl=document.getElementById('smg-sub'),pvBox=document.getElementById('smg-pv'),pvImg=document.getElementById('smg-pv-img'),pvTxt=document.getElementById('smg-pv-txt');if(!chs.length){st.textContent='\ud83d\udd0d \u062c\u0627\u0631\u064a \u0641\u062d\u0635 \u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u062d\u0645\u0651\u0644\u0629 \u0628\u0627\u0644\u0640 AJAX...';tryMadaraAjaxChapters(curPath).then(function(ax){if(ax&&ax.length){chs=ax;titledCnt=chs.filter(function(c){return !!c.title;}).length;fr.value=chs[0].num;to.value=chs[chs.length-1].num;allBtn.textContent='\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 ('+chs.length+')';subEl.innerHTML=meta.t+' \u2022 <b style=\"color:#fbbf24;\">'+chs.length+'</b> \u0641\u0635\u0644'+(titledCnt?' ('+titledCnt+' \u0628\u0639\u0646\u0648\u0627\u0646)':'')+' \u2022 '+location.hostname;st.textContent='\u2705 \u062a\u0645 \u0627\u0643\u062a\u0634\u0627\u0641 '+chs.length+' \u0641\u0635\u0644'+(titledCnt?' (\u0645\u0646\u0647\u0627 '+titledCnt+' \u0628\u0639\u0646\u0648\u0627\u0646)':'')+' \u2014 \u0627\u0636\u063a\u0637 \u00ab\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644\u00bb!';}else if(curPageImgs.length>=2){st.textContent='\ud83c\udfaf \u0623\u0646\u062a \u062f\u0627\u062e\u0644 \u0641\u0635\u0644 ('+curPageImgs.length+' \u0635\u0641\u062d\u0629) \u2014 \u0627\u0636\u063a\u0637 \u00ab\ud83c\udfaf \u0647\u0630\u0627 \u0627\u0644\u0641\u0635\u0644\u00bb \u0623\u0648 \u0627\u0641\u062a\u062d \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0644\u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644.';}else{st.textContent='\u26a0\ufe0f \u0644\u0645 \u062a\u064f\u0631\u0635\u062f \u0642\u0627\u0626\u0645\u0629 \u0641\u0635\u0648\u0644 \u0647\u0646\u0627 \u2014 \u062a\u0623\u0643\u062f \u0623\u0646\u0643 \u062f\u0627\u062e\u0644 \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0623\u0648 \u0635\u0641\u062d\u0629 \u0641\u0635\u0644.';}});}function updatePreviewCard(){if(!pulledChapters.length){pvBox.style.display='none';return;}var totalP=0,withT=0;pulledChapters.forEach(function(c){totalP+=(c.pages||[]).length;if(c.title)withT++;});var firstImg=(pulledChapters[0].pages&&pulledChapters[0].pages[0])||'';pvBox.style.display='flex';if(firstImg)pvImg.src=firstImg;pvTxt.innerHTML='<b style=\"color:#6ee7b7;\">\u062c\u0627\u0647\u0632: '+pulledChapters.length+' \u0641\u0635\u0644 ('+totalP+' \u0635\u0641\u062d\u0629)</b>'+(withT?' \u2022 '+withT+' \u0628\u0639\u0646\u0648\u0627\u0646':'')+'<br/>\u0645\u0646 \u0627\u0644\u0641\u0635\u0644 '+pulledChapters[0].num+' \u0625\u0644\u0649 \u0627\u0644\u0641\u0635\u0644 '+pulledChapters[pulledChapters.length-1].num;}function copyTextSafe(txt){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).catch(function(){});return true;}}catch(e){}try{var ta=document.createElement('textarea');ta.value=txt;ta.style.cssText='position:fixed;opacity:0;';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,999999);document.execCommand('copy');ta.remove();return true;}catch(e){}return false;}document.getElementById('smg-x').onclick=function(){stopFlag=true;box.remove();};sp.onclick=function(){stopFlag=true;sp.style.display='none';st.textContent='\u23f9\ufe0f \u062a\u0645 \u0627\u0644\u0625\u064a\u0642\u0627\u0641 \u2014 \u064a\u0645\u0643\u0646\u0643 \u0646\u0633\u062e \u0623\u0648 \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u0633\u062d\u0648\u0628\u0629 \u0627\u0644\u0622\u0646 ('+pulledChapters.length+' \u0641\u0635\u0644)!';};document.getElementById('smg-one').onclick=function(){var imgs=extractImagesFromHtml(document,document.documentElement.innerHTML,location.href);if(imgs.length<1){st.textContent='\u26a0\ufe0f \u0644\u0645 \u064a\u064f\u0639\u062b\u0631 \u0639\u0644\u0649 \u0635\u0648\u0631 \u0641\u0635\u0644 \u0641\u064a \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629.';return;}var h1Tx=cleanAnchorText(document.querySelector('h1.entry-title,h1,#chapter-heading'));var n=extractChNum(location.href,h1Tx||document.title,1);var ti=extractChTitle(h1Tx||'');pulledChapters=[{num:n,title:ti,pages:imgs}];bar.style.width='100%';updatePreviewCard();st.textContent='\u2705 \u062a\u0645 \u0633\u062d\u0628 \u0627\u0644\u0641\u0635\u0644 '+n+(ti?' ('+ti+')':'')+' \u2014 '+imgs.length+' \u0635\u0641\u062d\u0629!';};document.getElementById('smg-all').onclick=async function(){if(!chs.length){st.textContent='\u26a0\ufe0f \u0644\u0627 \u062a\u0648\u062c\u062f \u0642\u0627\u0626\u0645\u0629 \u0641\u0635\u0648\u0644 \u0641\u064a \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629 \u2014 \u0627\u0641\u062a\u062d \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0623\u0648\u0644\u0627\u064b.';return;}stopFlag=false;sp.style.display='inline-block';var fn=Number(fr.value),tn=Number(to.value);if(!isFinite(fn))fn=chs[0].num;if(!isFinite(tn))tn=chs[chs.length-1].num;var tg=chs.filter(function(c){return c.num>=fn&&c.num<=tn;});if(!tg.length)tg=chs.slice();var conc=(tb&&tb.checked)?2:1;var map={},done=0,okCnt=0,totPages=0,cfHit=false,rlHit=false,t0=Date.now();function syncArr(){pulledChapters=Object.keys(map).map(Number).sort(function(a,b){return a-b;}).map(function(k){return map[k];});updatePreviewCard();}async function grabCh(ch){if(stopFlag||cfHit||rlHit)return;var r=await reqHtml(ch.url);if(r.cf){cfHit=true;return;}if(r.rl){rlHit=true;return;}if(r.ok&&r.text){var d=(new DOMParser()).parseFromString(r.text,'text/html');var imgs=extractImagesFromHtml(d,r.text,ch.url);if(imgs.length>=1){var finalTitle=ch.title||'';if(!finalTitle){var chH=d.querySelector('#chapter-heading,h1.entry-title,.entry-title');if(chH)finalTitle=extractChTitle(cleanAnchorText(chH));}map[ch.num]={num:ch.num,title:finalTitle,pages:imgs};okCnt++;totPages+=imgs.length;}}done++;bar.style.width=Math.round((done/tg.length)*100)+'%';st.textContent='\u26a1 \u062c\u0627\u0631\u064a \u0627\u0644\u0633\u062d\u0628 ('+done+'/'+tg.length+') \u2022 \u0646\u062c\u062d: '+okCnt+' \u0641\u0635\u0644 ('+totPages+' \u0635\u0641\u062d\u0629) \u2022 '+((Date.now()-t0)/1000).toFixed(1)+'\u062b';if(done%3===0||done===tg.length)syncArr();}var idx=0;async function worker(){while(!stopFlag&&!cfHit&&!rlHit){var i=idx++;if(i>=tg.length)break;await grabCh(tg[i]);if(!stopFlag&&!cfHit&&!rlHit)await new Promise(function(rs){setTimeout(rs,conc===1?380:220);});}}var ws=[];for(var w=0;w<Math.min(conc,tg.length);w++)ws.push(worker());await Promise.all(ws);sp.style.display='none';syncArr();if(cfHit||rlHit){var miss=tg.find(function(c){return !map[c.num];});if(miss)fr.value=miss.num;st.textContent='\ud83d\udee1\ufe0f \u062a\u0648\u0642\u0641 \u0645\u0624\u0642\u062a ('+(rlHit?'429':'Cloudflare')+') \u2014 \u062a\u0645 \u0633\u062d\u0628 '+okCnt+' \u0641\u0635\u0644\u060c \u0627\u0646\u0633\u062e\u0647\u0627 \u0648\u0623\u0644\u0635\u0642\u0647\u0627 \u0641\u064a \u0633\u0627\u064a\u0631\u0648 \u062b\u0645 \u0623\u0643\u0645\u0644 \u0645\u0646 '+(miss?miss.num:'')+'!';}else if(okCnt){st.textContent='\u2705 \u0627\u0643\u062a\u0645\u0644 \u0633\u062d\u0628 '+okCnt+'/'+tg.length+' \u0641\u0635\u0644 ('+totPages+' \u0635\u0641\u062d\u0629) \u0645\u0639 \u0627\u0644\u0639\u0646\u0627\u0648\u064a\u0646 \u2014 \u0627\u0636\u063a\u0637 \u00ab\ud83d\udccb \u0646\u0633\u062e \u0627\u0644\u062d\u0632\u0645\u0629\u00bb \u0623\u0648 \u00ab\ud83d\ude80 \u0625\u0631\u0633\u0627\u0644\u00bb!';}else{st.textContent='\u26a0\ufe0f \u0644\u0645 \u064a\u062a\u0645 \u0627\u0644\u0639\u062b\u0648\u0631 \u0639\u0644\u0649 \u0635\u0648\u0631 \u0635\u0641\u062d\u0627\u062a.';}};document.getElementById('smg-cp').onclick=function(){if(!pulledChapters.length){st.textContent='\u0627\u0633\u062d\u0628 \u0641\u0635\u0644\u0627\u064b \u0648\u0627\u062d\u062f\u0627\u064b \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 \u0623\u0648\u0644\u0627\u064b.';return;}var pkg=packMangaPayload(meta,lg.value,pulledChapters);copyTextSafe('SAYRO_MANGA_V1:'+JSON.stringify(pkg));st.textContent='\u2705 \u062a\u0645 \u0646\u0633\u062e \u062d\u0632\u0645\u0629 '+pulledChapters.length+' \u0641\u0635\u0644 \u0644\u0644\u062d\u0627\u0641\u0638\u0629 \u2014 \u0627\u0641\u062a\u062d \u062a\u0637\u0628\u064a\u0642 \u0633\u0627\u064a\u0631\u0648 \u0648\u0623\u0644\u0635\u0642\u0647\u0627 \u0641\u064a \u062e\u0627\u0646\u0629 \u0627\u0644\u0644\u0635\u0642!';};document.getElementById('smg-send').onclick=function(){if(!pulledChapters.length){st.textContent='\u0627\u0633\u062d\u0628 \u0641\u0635\u0644\u0627\u064b \u0648\u0627\u062d\u062f\u0627\u064b \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 \u0642\u0628\u0644 \u0627\u0644\u0625\u0631\u0633\u0627\u0644.';return;}var pkg=packMangaPayload(meta,lg.value,pulledChapters);copyTextSafe('SAYRO_MANGA_V1:'+JSON.stringify(pkg));var enc=toB64Url(pkg),targetUrl='';if(enc.length<=42000){targetUrl=SAYRO_BASE+'#import_manga='+enc;}else{var slim=toB64Url({v:1,k:'mg',t:meta.t,sl:meta.sl,h:meta.h,l:lg.value,cnt:pulledChapters.length});targetUrl=SAYRO_BASE+'#import_manga_clip='+slim;}st.textContent='\ud83d\ude80 \u062c\u0627\u0631\u064a \u0641\u062a\u062d \u0633\u0627\u064a\u0631\u0648 \u0648\u0625\u0631\u0633\u0627\u0644 '+pulledChapters.length+' \u0641\u0635\u0644...';var w=null;try{w=window.open(targetUrl,'_blank');}catch(e){}if(!w){try{location.href=targetUrl;}catch(e){}}};})();";
     const SAYRO_MANGA_BRIDGE_KEY = 'sayro_pending_manga_bridge_v1';
     let ownerMangaBmGuideOpen = false;
@@ -20978,7 +20988,7 @@
     }
 
     const groupMsgsMemCache = {};
-    const GROUP_MSGS_SESS_KEY = 'sayro_grp_msgs_cache_v93';
+    const GROUP_MSGS_SESS_KEY = 'sayro_grp_msgs_cache_v94';
 
     function getCachedGroupMsgs(groupId) {
       if (!groupId) return [];
@@ -23034,7 +23044,7 @@
         // Preserve Watch Party OR Read-Along shell so chat/poll updates NEVER reload media!
         const existingWpMount = document.getElementById('wp-theater-shell');
         const existingWpKey = existingWpMount ? existingWpMount.dataset.wpKey : '';
-        const nextWpKey = hasActiveWp ? `${activeChatId}:${room.watchParty.animeId}:${room.watchParty.episodeId}:${room.watchParty.serverIdx || 0}:${room.watchParty.qualityIdx || 0}` : '';
+        const nextWpKey = hasActiveWp ? `${activeChatId}:${room.watchParty.animeId}:${room.watchParty.episodeId}:${room.watchParty.serverIdx || 0}:${room.watchParty.qualityIdx || 0}:${room.watchParty.streamUrl || ''}` : '';
         const keepWpAlive = Boolean(hasActiveWp && existingWpMount && existingWpKey === nextWpKey);
 
         const existingRaMount = document.getElementById('ra-theater-shell');
@@ -23743,7 +23753,7 @@
           <button type="button" onclick="openAboutSayroModal()" class="surface-panel hover:border-white/25 rounded-2xl p-3.5 flex items-center gap-2.5 text-start active:scale-[0.98] transition">
             <span class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 flex items-center justify-center text-base shrink-0">✨</span>
             <div class="min-w-0">
-              <p class="text-xs font-extrabold text-white truncate">${isAr ? 'ما الجديد (v93)' : 'What’s New (v93)'}</p>
+              <p class="text-xs font-extrabold text-white truncate">${isAr ? 'ما الجديد (v94)' : 'What’s New (v94)'}</p>
               <p class="text-[10px] text-zinc-400 truncate">${isAr ? 'حول التطبيق والكاش' : 'About & Cache'}</p>
             </div>
           </button>
@@ -23905,7 +23915,7 @@
 
 
     // =========================================================================
-    // 26. SAYRØ v93 SIGNATURE SUITE:
+    // 26. SAYRØ v94 SIGNATURE SUITE:
     //     • Dedicated Franchise-Grouped Search Results Page
     //     • Panel Snap Studio + Profile Panel Wall (IndexedDB)
     //     • Anime -> Manga Continuation Bridge
@@ -24621,7 +24631,7 @@
     }
 
     // ---- D. CAST & SEIYUU EXPLORER (ANILIST AUTO-HYDRATED) ----
-    const CAST_CACHE_KEY = 'sayro_v93_cast';
+    const CAST_CACHE_KEY = 'sayro_v94_cast';
     let castCache = (() => { try { return JSON.parse(localStorage.getItem(CAST_CACHE_KEY) || '{}'); } catch { return {}; } })();
     const _castInFlight = new Set();
 
@@ -25978,12 +25988,12 @@
 
 
     // =========================================================================
-    // 27. SAYRØ v93 INTUITIVE ESSENTIALS:
+    // 27. SAYRØ v94 INTUITIVE ESSENTIALS:
     //     • Share SAYRØ App/Website + One-Tap Copy URL
     //     • Recent Search History + Clear Search Controls
     //     • Copy Work Title
     //     • Report Broken Link / Missing Chapter / Feedback Modal
-    //     • About SAYRØ v93 + Storage & Cover Cache Cleaner
+    //     • About SAYRØ v94 + Storage & Cover Cache Cleaner
     // =========================================================================
     const SAYRO_PUBLIC_URL = 'https://rhmdan927-pixe.github.io/sayro/';
 
@@ -26152,7 +26162,7 @@
       showToast(state.lang === 'ar' ? '✅ تم إرسال بلاغك بنجاح — شكراً لمساعدتك في تحسين سايرو!' : '✅ Report submitted — thank you for helping improve SAYRØ!');
     }
 
-    // ---- ABOUT SAYRØ v93 + CACHE CLEANER ----
+    // ---- ABOUT SAYRØ v94 + CACHE CLEANER ----
     async function openAboutSayroModal() {
       const modal = document.getElementById('about-sayro-modal');
       const body = document.getElementById('about-sayro-body');
@@ -26160,7 +26170,7 @@
       modal.classList.remove('hidden');
       lockBodyScroll();
       const isAr = state.lang === 'ar';
-      document.getElementById('about-modal-title').textContent = isAr ? '✨ حول سايرو — الإصدار v93' : '✨ About SAYRØ — v93';
+      document.getElementById('about-modal-title').textContent = isAr ? '✨ حول سايرو — الإصدار v94' : '✨ About SAYRØ — v94';
       document.getElementById('about-modal-sub').textContent = isAr ? 'آخر التحديثات وإدارة الذاكرة السريعة' : 'Latest highlights & quick cache manager';
 
       const offCnt = Object.keys(state.offlineChapters || {}).length;
@@ -26178,14 +26188,14 @@
       body.innerHTML = `
         <div class="p-4 rounded-2xl bg-gradient-to-br from-rose-500/15 via-[#10131e] to-violet-500/10 border border-white/12 space-y-2">
           <div class="flex items-center justify-between">
-            <span class="font-latin font-black text-base tracking-[0.14em] text-white">SAYR<span class="accent-text">Ø</span> <span class="text-xs font-bold text-zinc-400">v93</span></span>
+            <span class="font-latin font-black text-base tracking-[0.14em] text-white">SAYR<span class="accent-text">Ø</span> <span class="text-xs font-bold text-zinc-400">v94</span></span>
             <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 text-[10px] font-extrabold">${isAr ? 'محدّث ✓' : 'Latest ✓'}</span>
           </div>
           <p class="text-xs text-zinc-300 leading-relaxed">${t('footerDesc')}</p>
         </div>
 
         <div class="space-y-1.5 text-xs">
-          <p class="font-extrabold text-zinc-300">🆕 ${isAr ? 'أبرز مزايا v93:' : 'Highlights in v93:'}</p>
+          <p class="font-extrabold text-zinc-300">🆕 ${isAr ? 'أبرز مزايا v94:' : 'Highlights in v94:'}</p>
           <ul class="space-y-1.5 text-[11.5px] text-zinc-300 list-disc ps-5 leading-relaxed">
             <li>${isAr ? 'محرك بحث فائق الدقة (عربي/إنجليزي/نطقي) مع سجل بحث أخير وترتيب ذكي للسلاسل' : 'Ultra-precise Arabic/English/phonetic search with recent searches & ordered franchises'}</li>
             <li>${isAr ? 'استوديو لقطات البانل + حلبة 1v1 بصور عالية الدقة متوافقة مع جميع الأجهزة' : 'Panel Snap Studio & 1v1 Arena with full CORS-safe poster rendering'}</li>
@@ -26291,7 +26301,7 @@
       setChatReplyTarget, cancelChatReply, toggleReactionPicker, toggleMessageReaction, scrollToChatMessage,
       onChatBubbleTouchStart, onChatBubbleTouchMove, onChatBubbleTouchEnd, handleChatTypingInput,
       openNotificationsCenter, closeNotificationsCenter, setNotificationFilter, markAllNotificationsRead, clearAllNotifications, openNotificationTarget,
-      openWatchPartyPicker, closeWatchPartyPicker, selectWatchPartyAnime, launchGroupWatchParty, endGroupWatchParty, toggleWatchPartyCollapse, manualResyncWatchParty,
+      openWatchPartyPicker, closeWatchPartyPicker, selectWatchPartyAnime, launchGroupWatchParty, endGroupWatchParty, toggleWatchPartyCollapse, manualResyncWatchParty, retryMountWatchParty,
       sendWatchPartyReaction, toggleWatchPartyHostOnly, watchPartyNextEpisode, watchPartyCycleServer, wpStartIframeCountdown, wpToggleIframeClock, wpNudgeIframeClock, wpResetIframeClock,
       toggleChapterOffline, saveAllChaptersOffline, removeOfflineChapter, clearAllOfflineChapters,
       openDailyGuessModal, closeDailyGuessModal, startPracticeGuessRound, onDailyGuessSearch, submitDailyGuess, shareDailyGuessResult,
@@ -27102,6 +27112,20 @@
 
     let wpPickerSearchQuery = '';
 
+    function extractWpStreamSnapshot(ep, serverIdx = 0, qualityIdx = 0) {
+      if (!ep || !Array.isArray(ep.servers) || !ep.servers.length) {
+        return { streamUrl: '', subUrl: '', serverName: '' };
+      }
+      const srv = ep.servers[serverIdx] || ep.servers[0];
+      const quals = (srv && Array.isArray(srv.qualities)) ? srv.qualities.filter(q => sanitizeURL(q && q.url)) : [];
+      const qObj = quals[qualityIdx] || quals[0];
+      return {
+        streamUrl: qObj ? sanitizeURL(qObj.url) : '',
+        subUrl: sanitizeURL(ep.subUrl || ''),
+        serverName: (srv && srv.name) ? String(srv.name) : ''
+      };
+    }
+
     function openWatchPartyPicker(groupId) {
       if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لبدء جلسة مشاهدة جماعية.', 'Sign in with a verified account to start a Watch Party.')) return;
       wpPickerGroupId = groupId || activeChatId;
@@ -27115,8 +27139,12 @@
       if (sEl) sEl.textContent = isAr ? 'ابحث باسم الأنمي واختر الحلقة للمشاهدة لحظياً مع المجموعة' : 'Search any anime and pick an episode to watch together live';
       modal.classList.remove('hidden');
       renderWatchPartyPickerBody();
+      // Background refresh only (zero UI blocking!)
       Promise.all([ensureAllAnimeEpisodesLoaded(), ensureAniSrcIndexLoaded()]).then(() => {
-        if (!modal.classList.contains('hidden')) renderWatchPartyPickerListOnly();
+        if (!modal.classList.contains('hidden')) {
+          renderWatchPartyPickerListOnly();
+          renderWatchPartyEpisodeBox();
+        }
       });
     }
 
@@ -27133,22 +27161,28 @@
       wpPickerAnimeId = animeId;
       renderWatchPartyPickerListOnly();
       renderWatchPartyEpisodeBox();
+      if (animeId && !loadedCloudEpisodeIds.has(animeId)) {
+        loadAnimeEpisodesFromCloud(animeId).then(() => {
+          if (wpPickerAnimeId === animeId) renderWatchPartyEpisodeBox();
+        });
+      }
     }
 
     function getWatchPartyAvailableAnime() {
+      // O(1) per anime using cached realChaptersCount (ZERO 20,000-object allocation lag!)
       return getAllManga()
-        .filter(w => w.format === 'anime' && getEffectiveAnimeEpisodes(w).length > 0)
+        .filter(w => w.format === 'anime' && Number(w.realChaptersCount || 0) > 0)
         .sort((a, b) => (b.globalPop || 0) - (a.globalPop || 0) || (b.pop || 0) - (a.pop || 0));
     }
 
-    function renderWatchPartyPickerListOnly() {
+    function renderWatchPartyPickerListOnly(preloadedList = null) {
       const listBox = document.getElementById('wp-anime-results');
       if (!listBox) return;
       const isAr = state.lang === 'ar';
-      const allAnime = getWatchPartyAvailableAnime();
+      const allAnime = Array.isArray(preloadedList) ? preloadedList : getWatchPartyAvailableAnime();
       const q = (wpPickerSearchQuery || '').trim();
       const filtered = q ? sortSearchMatchesSmart(allAnime.filter(a => smartMatches(a, q)), q) : allAnime;
-      const shown = filtered.slice(0, 40);
+      const shown = filtered.slice(0, 36);
       if (!shown.length) {
         listBox.innerHTML = `<p class="text-center text-[11px] text-zinc-400 py-5">${isAr ? 'لم يُعثر على أنمي بهذا الاسم' : 'No matching anime found'}</p>`;
         return;
@@ -27159,7 +27193,7 @@
       }
       listBox.innerHTML = shown.map(a => {
         const active = a.id === wpPickerAnimeId;
-        const epCnt = getEffectiveAnimeEpisodes(a).length;
+        const epCnt = Number(a.realChaptersCount || 0);
         const arSub = getAnimeArabicSubState(a) === 'verified';
         return `
           <button type="button" data-arg="${escapeHTML(a.id)}" onclick="selectWatchPartyAnime(this.dataset.arg)" class="w-full p-2 rounded-xl border text-start flex items-center gap-2.5 transition active:scale-[0.99] ${active ? 'accent-soft-bg accent-border text-white shadow' : 'bg-[#0a0b0f] border-white/10 text-zinc-300 hover:border-white/25'}">
@@ -27174,7 +27208,7 @@
             </div>
             <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-black shrink-0 ${active ? 'accent-bg text-white' : 'bg-white/[0.06] text-zinc-500'}">${active ? '✓' : '›'}</span>
           </button>`;
-      }).join('') + (filtered.length > 40 ? `<p class="text-center text-[10px] text-zinc-500 pt-1">${isAr ? `عرض أول 40 نتيجة من ${filtered.length} — اكتب اسم الأنمي للتحديد السريع` : `Showing top 40 of ${filtered.length} — type to narrow down`}</p>` : '');
+      }).join('') + (filtered.length > 36 ? `<p class="text-center text-[10px] text-zinc-500 pt-1">${isAr ? `عرض أول 36 نتيجة من ${filtered.length} — اكتب اسم الأنمي للتحديد السريع` : `Showing top 36 of ${filtered.length} — type to narrow down`}</p>` : '');
     }
 
     function renderWatchPartyEpisodeBox() {
@@ -27183,8 +27217,16 @@
       const isAr = state.lang === 'ar';
       const selAnime = getAllManga().find(a => a.id === wpPickerAnimeId);
       const eps = selAnime ? getEffectiveAnimeEpisodes(selAnime) : [];
-      if (!selAnime || !eps.length) {
-        epWrap.innerHTML = '';
+      if (!selAnime) { epWrap.innerHTML = ''; return; }
+      if (!eps.length) {
+        if (!loadedCloudEpisodeIds.has(selAnime.id)) {
+          epWrap.innerHTML = `<div class="p-3 rounded-xl bg-[#0d1018] border border-white/10 flex items-center justify-center gap-2 text-[11px] text-zinc-300"><span class="w-3.5 h-3.5 rounded-full border-2 border-white/25 border-t-white animate-spin"></span><span>${isAr ? 'جاري جلب حلقات العمل...' : 'Loading episodes...'}</span></div>`;
+          loadAnimeEpisodesFromCloud(selAnime.id).then(() => {
+            if (wpPickerAnimeId === selAnime.id) renderWatchPartyEpisodeBox();
+          });
+        } else {
+          epWrap.innerHTML = '';
+        }
         return;
       }
       epWrap.innerHTML = `
@@ -27207,21 +27249,26 @@
       if (!body) return;
       const isAr = state.lang === 'ar';
       const allAnime = getWatchPartyAvailableAnime();
+      const room = state.groups[wpPickerGroupId];
+      const hasLive = Boolean(room && room.watchParty && room.watchParty.active);
+      const canEndLive = Boolean(hasLive && canManageGroupSession(wpPickerGroupId, room.watchParty, false));
+
       if (!allAnime.length) {
         body.innerHTML = `
-          <div class="p-6 rounded-2xl bg-[#0a0b0f] border border-white/10 text-center space-y-2">
-            <span class="text-3xl block">🎬</span>
-            <p class="text-xs font-bold text-white">${isAr ? 'لا توجد حلقات أنمي متاحة بعد' : 'No anime episodes available yet'}</p>
-            <p class="text-[11px] text-zinc-400">${isAr ? 'جاري تحميل فهرس الحلقات...' : 'Loading episodes index...'}</p>
+          <div class="space-y-3">
+            ${canEndLive ? `<button type="button" data-group-id="${escapeHTML(wpPickerGroupId)}" onclick="endGroupWatchParty(this.dataset.groupId);closeWatchPartyPicker();" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold shadow-lg active:scale-95">✕ ${isAr ? 'إنهاء جلسة المشاهدة الحالية' : 'End Active Watch Party'}</button>` : ''}
+            <div class="p-6 rounded-2xl bg-[#0a0b0f] border border-white/10 text-center space-y-2">
+              <span class="text-3xl block">🎬</span>
+              <p class="text-xs font-bold text-white">${isAr ? 'جاري تحميل قائمة الأنميات...' : 'Loading anime list...'}</p>
+            </div>
           </div>`;
         return;
       }
       if (!wpPickerAnimeId || !allAnime.some(a => a.id === wpPickerAnimeId)) wpPickerAnimeId = allAnime[0].id;
-      const room = state.groups[wpPickerGroupId];
-      const hasLive = Boolean(room && room.watchParty && room.watchParty.active);
 
       body.innerHTML = `
         <div class="space-y-3 text-xs">
+          ${canEndLive ? `<button type="button" data-group-id="${escapeHTML(wpPickerGroupId)}" onclick="endGroupWatchParty(this.dataset.groupId);closeWatchPartyPicker();" class="w-full py-2.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-white text-xs font-extrabold shadow active:scale-95">✕ ${isAr ? 'إنهاء جلسة المشاهدة الحالية للجميع' : 'End Active Watch Party for Everyone'}</button>` : ''}
           <div class="space-y-2">
             <div class="relative">
               <input id="wp-anime-search" type="text" value="${escapeHTML(wpPickerSearchQuery)}" oninput="onWatchPartySearchInput(this.value)" placeholder="${escapeHTML(isAr ? '🔍 اكتب اسم الأنمي للبحث الفوري (عربي أو إنجليزي)...' : '🔍 Type anime name to search instantly...')}" class="w-full bg-[#0a0b0f] border border-white/15 focus:border-white/35 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none" />
@@ -27230,9 +27277,8 @@
           </div>
           <div id="wp-ep-box"></div>
           <button type="button" onclick="launchGroupWatchParty()" class="w-full py-3 rounded-xl accent-bg text-white text-xs sm:text-sm font-extrabold shadow-lg active:scale-95">🎬 ${isAr ? 'بدء المشاهدة الجماعية الآن' : 'Start Watch Party Now'}</button>
-          ${hasLive ? `<button type="button" data-group-id="${escapeHTML(wpPickerGroupId)}" onclick="endGroupWatchParty(this.dataset.groupId);closeWatchPartyPicker();" class="w-full py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-bold">${isAr ? 'إيقاف جلسة المشاهدة الحالية' : 'End Active Watch Party'}</button>` : ''}
         </div>`;
-      renderWatchPartyPickerListOnly();
+      renderWatchPartyPickerListOnly(allAnime);
       renderWatchPartyEpisodeBox();
     }
 
@@ -27248,9 +27294,13 @@
         await ensureAnimeMalId(anime);
         anime = getAllManga().find(w => w.id === animeId) || anime;
       }
+      if (anime && !loadedCloudEpisodeIds.has(anime.id) && !(state.animeEpisodes && state.animeEpisodes[anime.id]?.length)) {
+        await loadAnimeEpisodesFromCloud(anime.id);
+      }
       const ep = anime ? getEffectiveAnimeEpisodes(anime).find(e => e.id === episodeId) : null;
       if (!anime || !ep) return;
       const bestServerIdx = findBestDirectServerIdxForWp(ep);
+      const snap = extractWpStreamSnapshot(ep, bestServerIdx, 0);
 
       const wpObj = {
         active: true,
@@ -27260,6 +27310,9 @@
         episodeNumber: ep.number,
         serverIdx: bestServerIdx,
         qualityIdx: 0,
+        streamUrl: snap.streamUrl,
+        subUrl: snap.subUrl,
+        serverName: snap.serverName,
         isPlaying: false,
         currentTime: 0,
         countdownUntil: 0,
@@ -27270,21 +27323,31 @@
       };
       state.watchPartiesHosted = Number(state.watchPartiesHosted || 0) + 1;
       wpCollapsed = false;
-      if (state.groups[groupId]) state.groups[groupId].watchParty = wpObj;
-      saveState();
-      closeWatchPartyPicker();
-      if (state.groups[groupId] && state.groups[groupId].readAlong && state.groups[groupId].readAlong.active) {
-        await pushReadAlongState(groupId, { active: false, updatedAt: Date.now() });
+      const hadActiveRa = Boolean(state.groups[groupId] && state.groups[groupId].readAlong && state.groups[groupId].readAlong.active);
+      if (state.groups[groupId]) {
+        if (hadActiveRa) state.groups[groupId].readAlong = { active: false, updatedAt: Date.now() };
+        state.groups[groupId].watchParty = wpObj;
       }
-      await pushWatchPartyState(groupId, wpObj);
-      await sendSocialMessage(null, {
-        roomType: 'group',
-        roomId: groupId,
-        text: state.lang === 'ar'
-          ? `🎬 بدأ ${me.name} جلسة مشاهدة جماعية: ${loc(anime.title)} — الحلقة ${ep.number}`
-          : `🎬 ${me.name} started a Watch Party: ${loc(anime.title)} — Episode ${ep.number}`
-      });
+      // Instant 0ms Optimistic UI render BEFORE Firestore round-trips!
+      closeWatchPartyPicker();
       renderSocialHubBody();
+      scheduleSaveState(250);
+
+      // Sync to Firestore & post announcement asynchronously in background
+      (async () => {
+        if (hadActiveRa) {
+          await pushReadAlongState(groupId, { active: false, updatedAt: Date.now() });
+        }
+        const ok = await pushWatchPartyState(groupId, wpObj);
+        if (!ok) return;
+        sendSocialMessage(null, {
+          roomType: 'group',
+          roomId: groupId,
+          text: state.lang === 'ar'
+            ? `🎬 بدأ ${me.name} جلسة مشاهدة جماعية: ${loc(anime.title)} — الحلقة ${ep.number}`
+            : `🎬 ${me.name} started a Watch Party: ${loc(anime.title)} — Episode ${ep.number}`
+        });
+      })();
     }
 
     function canManageGroupSession(groupId, sessionObj, allowUnlockedMember = false) {
@@ -27312,7 +27375,7 @@
         return false;
       }
       if (state.groups[groupId]) state.groups[groupId].watchParty = wpObj;
-      saveState();
+      scheduleSaveState(250);
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
         try {
           if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('OFFLINE');
@@ -27345,11 +27408,12 @@
         return;
       }
       const closedWp = { active: false, updatedAt: Date.now() };
-      const ok = await pushWatchPartyState(groupId, closedWp);
-      if (!ok) return;
+      // Instant 0ms local close & cleanup!
       destroyWatchPartyMedia();
+      if (state.groups[groupId]) state.groups[groupId].watchParty = closedWp;
       if (isSocialHubOpen()) renderSocialHubBody();
-      showToast(state.lang === 'ar' ? 'تم إنهاء جلسة المشاهدة الجماعية' : 'Watch Party ended');
+      showToast(state.lang === 'ar' ? 'تم إنهاء جلسة المشاهدة الجماعية ✓' : 'Watch Party ended ✓');
+      await pushWatchPartyState(groupId, closedWp);
     }
 
     function toggleWatchPartyCollapse() {
@@ -27358,6 +27422,8 @@
       if (stage) stage.classList.toggle('hidden', wpCollapsed);
       const btn = document.getElementById('wp-collapse-btn');
       if (btn) btn.textContent = wpCollapsed ? (state.lang === 'ar' ? 'إظهار' : 'Show') : (state.lang === 'ar' ? 'طيّ' : 'Hide');
+      const topBtn = document.getElementById('wp-collapse-top-btn');
+      if (topBtn) topBtn.textContent = wpCollapsed ? (state.lang === 'ar' ? '▾ إظهار الفيديو' : '▾ Show Video') : (state.lang === 'ar' ? '✕ إخفاء العرض' : '✕ Hide Player');
     }
 
     const WP_LIVE_REACTIONS = ['🔥', '😂', '😱', '❤️', '👏'];
@@ -27366,33 +27432,46 @@
     function renderWatchPartyTheaterShellHTML(groupId, wp, wpKey, isAr) {
       const me = getActiveUser();
       const isHost = Boolean(me && wp && wp.hostUid === me.uid);
+      const canEnd = canManageGroupSession(groupId, wp, false);
       const wpAnimeObj = getAllManga().find(w => w.id === wp.animeId);
       const eps = wpAnimeObj ? getEffectiveAnimeEpisodes(wpAnimeObj) : ((state.animeEpisodes && state.animeEpisodes[wp.animeId]) || []).slice().sort((a, b) => Number(a.number) - Number(b.number));
-      const curEpIdx = eps.findIndex(e => e.id === wp.episodeId);
+      let curEpIdx = eps.findIndex(e => e.id === wp.episodeId);
+      if (curEpIdx < 0 && wp.episodeNumber != null) curEpIdx = eps.findIndex(e => Number(e.number) === Number(wp.episodeNumber));
       const hasNextEp = curEpIdx >= 0 && curEpIdx < eps.length - 1;
       const curEpObj = curEpIdx >= 0 ? eps[curEpIdx] : null;
       const srvList = (curEpObj && Array.isArray(curEpObj.servers)) ? curEpObj.servers : [];
+      const activeSrvLabel = (srvList[wp.serverIdx || 0] && srvList[wp.serverIdx || 0].name) || wp.serverName || ('S' + ((wp.serverIdx || 0) + 1));
       const hostOnly = Boolean(wp.hostOnly);
       return `
         <div id="wp-theater-shell" data-wp-key="${escapeHTML(wpKey)}" class="shrink-0 border-b border-white/15 bg-[#07080d]">
-          <div id="wp-theater-header" class="px-3 py-2 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-violet-600/20 via-[#12141c] to-rose-600/20 border-b border-white/[0.08]">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse shrink-0"></span>
-              <div class="min-w-0">
-                <p class="text-[11px] font-extrabold text-white truncate">🎬 ${escapeHTML(wp.animeTitle || 'Watch Party')} — ${t('episode')} ${escapeHTML(wp.episodeNumber || 1)}</p>
-                <p id="wp-sync-status" class="text-[10px] text-zinc-400 truncate">${isAr ? `بواسطة ${escapeHTML(wp.hostName || '')} • ${hostOnly ? '🔒 تحكم المضيف فقط' : 'متزامن'}` : `Hosted by ${escapeHTML(wp.hostName || '')} • ${hostOnly ? '🔒 Host Control' : 'Synced'}`}</p>
+          <div id="wp-theater-header" class="px-3 py-2 space-y-2 bg-gradient-to-r from-violet-600/20 via-[#12141c] to-rose-600/20 border-b border-white/[0.08]">
+            <!-- Row 1: Title + Unmissable Pinned End/Close Session Button (NEVER clips on mobile!) -->
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0 flex-1">
+                <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse shrink-0"></span>
+                <div class="min-w-0">
+                  <p class="text-[11.5px] font-extrabold text-white truncate">🎬 ${escapeHTML(wp.animeTitle || 'Watch Party')} — ${t('episode')} ${escapeHTML(wp.episodeNumber || 1)}</p>
+                  <p id="wp-sync-status" class="text-[10px] text-zinc-400 truncate">${isAr ? `بواسطة ${escapeHTML(wp.hostName || '')} • ${hostOnly ? '🔒 تحكم المضيف فقط' : '⚡ متزامن'}` : `Hosted by ${escapeHTML(wp.hostName || '')} • ${hostOnly ? '🔒 Host Control' : '⚡ Synced'}`}</p>
+                </div>
               </div>
+              ${canEnd ? `
+                <button type="button" data-arg="${escapeHTML(groupId)}" onclick="sayroHaptic(10);endGroupWatchParty(this.dataset.arg)" class="px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-[10.5px] font-extrabold shadow shrink-0 flex items-center gap-1 active:scale-95 transition">
+                  <span>✕</span><span>${isAr ? 'إنهاء الجلسة' : 'End Party'}</span>
+                </button>` : `
+                <button type="button" id="wp-collapse-top-btn" onclick="toggleWatchPartyCollapse()" class="px-2.5 py-1.5 rounded-xl bg-white/12 hover:bg-white/20 text-zinc-100 text-[10.5px] font-extrabold shrink-0 active:scale-95 transition">
+                  ${wpCollapsed ? (isAr ? '▾ إظهار الفيديو' : '▾ Show Video') : (isAr ? '✕ إخفاء العرض' : '✕ Hide Player')}
+                </button>`}
             </div>
-            <div class="flex flex-wrap items-center gap-1.5 shrink-0 text-[10px]">
-              ${hasNextEp && (!hostOnly || isHost) ? `<button type="button" data-arg="${escapeHTML(groupId)}" onclick="watchPartyNextEpisode(this.dataset.arg)" class="px-2 py-1 rounded-lg accent-bg text-white font-extrabold active:scale-95">⏭️ ${isAr ? 'التالية' : 'Next'}</button>` : ''}
-              ${srvList.length > 1 && (!hostOnly || isHost) ? `<button type="button" data-arg="${escapeHTML(groupId)}" onclick="watchPartyCycleServer(this.dataset.arg)" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-100 font-bold active:scale-95">🖥️ ${escapeHTML((srvList[wp.serverIdx || 0] && srvList[wp.serverIdx || 0].name) || 'S' + ((wp.serverIdx || 0) + 1))}</button>` : ''}
-              ${isHost ? `<button type="button" id="wp-hostlock-btn" data-arg="${escapeHTML(groupId)}" onclick="toggleWatchPartyHostOnly(this.dataset.arg)" title="${isAr ? 'قفل التحكم للمضيف فقط' : 'Host-only control'}" class="px-2 py-1 rounded-lg border font-bold active:scale-95 ${hostOnly ? 'bg-amber-500/25 border-amber-400/50 text-amber-200' : 'bg-white/10 border-white/10 text-zinc-300'}">${hostOnly ? '🔒' : '🔓'}</button>` : ''}
-              <button type="button" id="wp-adshield-btn" onclick="togglePlayerAdShield()" title="${isAr ? 'تفعيل أو إيقاف حظر الإعلانات (Sandbox)' : 'Toggle Ad Shield (Sandbox)'}" class="px-2 py-1 rounded-lg border font-bold active:scale-95 ${(!state.userProfile || state.userProfile.iframeAdShield !== false) ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-200' : 'bg-white/10 border-white/10 text-zinc-400'}">${(!state.userProfile || state.userProfile.iframeAdShield !== false) ? '🛡️' : '🔓'}</button>
-              <button type="button" onclick="cycleQuickSleepTimer()" title="${isAr ? 'مؤقّت النوم' : 'Sleep Timer'}" class="px-2 py-1 rounded-lg border font-bold active:scale-95 ${sleepTimerEndsAt > Date.now() ? 'bg-indigo-500/30 border-indigo-400/60 text-indigo-200' : 'bg-white/10 border-white/10 text-zinc-200'}">🌙${sleepTimerEndsAt > Date.now() ? ' ' + Math.max(1, Math.ceil((sleepTimerEndsAt - Date.now()) / 60000)) + 'm' : ''}</button>
-              <button type="button" onclick="enterWatchPartyCinemaMode(true)" title="${isAr ? 'ملء الشاشة السينمائي' : 'Cinema Fullscreen'}" class="px-2 py-1 rounded-lg accent-soft-bg hover:bg-white/20 border accent-border/40 text-white font-extrabold active:scale-95">⛶ ${isAr ? 'ملء' : 'Full'}</button>
-              <button type="button" data-arg="${escapeHTML(groupId)}" onclick="manualResyncWatchParty(this.dataset.arg)" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold active:scale-95">🔄 ${isAr ? 'مزامنة' : 'Sync'}</button>
-              <button type="button" id="wp-collapse-btn" onclick="toggleWatchPartyCollapse()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 font-bold active:scale-95">${wpCollapsed ? (isAr ? 'إظهار' : 'Show') : (isAr ? 'طيّ' : 'Hide')}</button>
-              <button type="button" data-arg="${escapeHTML(groupId)}" onclick="endGroupWatchParty(this.dataset.arg)" class="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 font-bold active:scale-95">✕</button>
+            <!-- Row 2: Clean Horizontally Scrollable Controls Strip (Zero overflow/clipping!) -->
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 text-[10px]">
+              ${hasNextEp && (!hostOnly || isHost) ? `<button type="button" data-arg="${escapeHTML(groupId)}" onclick="watchPartyNextEpisode(this.dataset.arg)" class="px-2.5 py-1 rounded-lg accent-bg text-white font-extrabold shrink-0 active:scale-95">⏭️ ${isAr ? 'التالية' : 'Next'}</button>` : ''}
+              ${srvList.length > 1 && (!hostOnly || isHost) ? `<button type="button" data-arg="${escapeHTML(groupId)}" onclick="watchPartyCycleServer(this.dataset.arg)" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-100 font-bold shrink-0 active:scale-95">🖥️ ${escapeHTML(activeSrvLabel)}</button>` : ''}
+              <button type="button" onclick="enterWatchPartyCinemaMode(true)" title="${isAr ? 'ملء الشاشة السينمائي' : 'Cinema Fullscreen'}" class="px-2.5 py-1 rounded-lg accent-soft-bg hover:bg-white/20 border accent-border/40 text-white font-extrabold shrink-0 active:scale-95">⛶ ${isAr ? 'ملء' : 'Full'}</button>
+              <button type="button" data-arg="${escapeHTML(groupId)}" onclick="manualResyncWatchParty(this.dataset.arg)" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-bold shrink-0 active:scale-95">🔄 ${isAr ? 'مزامنة' : 'Sync'}</button>
+              <button type="button" id="wp-collapse-btn" onclick="toggleWatchPartyCollapse()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 font-bold shrink-0 active:scale-95">${wpCollapsed ? (isAr ? 'إظهار' : 'Show') : (isAr ? 'طيّ' : 'Hide')}</button>
+              ${isHost ? `<button type="button" id="wp-hostlock-btn" data-arg="${escapeHTML(groupId)}" onclick="toggleWatchPartyHostOnly(this.dataset.arg)" title="${isAr ? 'قفل التحكم للمضيف فقط' : 'Host-only control'}" class="px-2 py-1 rounded-lg border font-bold shrink-0 active:scale-95 ${hostOnly ? 'bg-amber-500/25 border-amber-400/50 text-amber-200' : 'bg-white/10 border-white/10 text-zinc-300'}">${hostOnly ? '🔒' : '🔓'}</button>` : ''}
+              <button type="button" id="wp-adshield-btn" onclick="togglePlayerAdShield()" title="${isAr ? 'تفعيل أو إيقاف حظر الإعلانات (Sandbox)' : 'Toggle Ad Shield (Sandbox)'}" class="px-2 py-1 rounded-lg border font-bold shrink-0 active:scale-95 ${(!state.userProfile || state.userProfile.iframeAdShield !== false) ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-200' : 'bg-white/10 border-white/10 text-zinc-400'}">${(!state.userProfile || state.userProfile.iframeAdShield !== false) ? '🛡️' : '🔓'}</button>
+              <button type="button" onclick="cycleQuickSleepTimer()" title="${isAr ? 'مؤقّت النوم' : 'Sleep Timer'}" class="px-2 py-1 rounded-lg border font-bold shrink-0 active:scale-95 ${sleepTimerEndsAt > Date.now() ? 'bg-indigo-500/30 border-indigo-400/60 text-indigo-200' : 'bg-white/10 border-white/10 text-zinc-200'}">🌙${sleepTimerEndsAt > Date.now() ? ' ' + Math.max(1, Math.ceil((sleepTimerEndsAt - Date.now()) / 60000)) + 'm' : ''}</button>
             </div>
           </div>
           <div id="wp-video-stage" class="${wpCollapsed ? 'hidden' : ''}">
@@ -27510,26 +27589,33 @@
       const idx = eps.findIndex(e => e.id === g.watchParty.episodeId);
       if (idx < 0 || idx >= eps.length - 1) return;
       const nextEp = eps[idx + 1];
+      const nextSrvIdx = findBestDirectServerIdxForWp(nextEp);
+      const snap = extractWpStreamSnapshot(nextEp, nextSrvIdx, 0);
       const nextWp = Object.assign({}, g.watchParty, {
         episodeId: nextEp.id,
         episodeNumber: nextEp.number,
-        serverIdx: findBestDirectServerIdxForWp(nextEp),
+        serverIdx: nextSrvIdx,
         qualityIdx: 0,
+        streamUrl: snap.streamUrl,
+        subUrl: snap.subUrl,
+        serverName: snap.serverName,
         isPlaying: false,
         currentTime: 0,
         countdownUntil: 0,
         updatedAt: Date.now()
       });
+      // Instant 0ms local switch
+      g.watchParty = nextWp;
+      renderSocialHubBody();
       const ok = await pushWatchPartyState(groupId, nextWp);
       if (!ok) return;
-      await sendSocialMessage(null, {
+      sendSocialMessage(null, {
         roomType: 'group',
         roomId: groupId,
         text: state.lang === 'ar'
           ? `⏭️ تم الانتقال إلى الحلقة ${nextEp.number} من ${nextWp.animeTitle}`
           : `⏭️ Switched Watch Party to Episode ${nextEp.number} of ${nextWp.animeTitle}`
       });
-      renderSocialHubBody();
     }
 
     async function watchPartyCycleServer(groupId) {
@@ -27544,40 +27630,74 @@
       if (srvCount < 2) return;
       const curTime = wpVideoEl ? (wpVideoEl.currentTime || 0) : (g.watchParty.currentTime || 0);
       const nextSrv = ((g.watchParty.serverIdx || 0) + 1) % srvCount;
+      const snap = extractWpStreamSnapshot(ep, nextSrv, 0);
       const nextWp = Object.assign({}, g.watchParty, {
         serverIdx: nextSrv,
         qualityIdx: 0,
+        streamUrl: snap.streamUrl,
+        subUrl: snap.subUrl,
+        serverName: snap.serverName,
         currentTime: curTime,
         updatedAt: Date.now()
       });
-      const ok = await pushWatchPartyState(groupId, nextWp);
-      if (!ok) return;
+      // Instant 0ms local server switch
+      g.watchParty = nextWp;
       renderSocialHubBody();
       showToast(state.lang === 'ar' ? `تم التبديل إلى ${ep.servers[nextSrv]?.name || 'سيرفر ' + (nextSrv + 1)}` : `Switched to server ${nextSrv + 1}`);
+      await pushWatchPartyState(groupId, nextWp);
     }
 
-    function mountWatchPartyVideo(groupId, wp) {
+    let _wpMountRetryKey = '';
+
+    function mountWatchPartyVideo(groupId, wp, isRetry = false) {
       destroyWatchPartyMedia();
       const mount = document.getElementById('wp-video-mount') || document.getElementById('wp-video-stage');
       if (!mount || !wp || !wp.active) return;
       const wpMountAnimeObj = getAllManga().find(w => w.id === wp.animeId);
       const eps = wpMountAnimeObj ? getEffectiveAnimeEpisodes(wpMountAnimeObj) : ((state.animeEpisodes && state.animeEpisodes[wp.animeId]) || []);
       let ep = eps.find(e => e.id === wp.episodeId);
-      if (!ep && wpMountAnimeObj && state.anisrcEnabled !== false && !anisrcCache.subEps) {
-        ensureAniSrcIndexLoaded().then(() => {
-          const curG = state.groups && state.groups[groupId];
-          if (curG && curG.watchParty && curG.watchParty.active) mountWatchPartyVideo(groupId, curG.watchParty);
-        });
+      if (!ep && wp.episodeNumber != null) {
+        ep = eps.find(e => Number(e.number) === Number(wp.episodeNumber));
       }
+
+      // 1. Prefer direct embedded streamUrl from Watch Party state (0ms instant play for ALL guests!), or resolve from ep
       const srv = ep && ep.servers ? (ep.servers[wp.serverIdx || 0] || ep.servers[0]) : null;
       const quals = srv && srv.qualities ? srv.qualities.filter(q => sanitizeURL(q.url)) : [];
       const qObj = quals[wp.qualityIdx || 0] || quals[0];
-      const info = classifyVideoUrl(qObj ? qObj.url : '');
+      const resolvedUrl = sanitizeURL((qObj && qObj.url) || wp.streamUrl || '');
+
+      // Background hydration so guest also gets Next Episode / Server Switcher metadata
+      if (!ep && wp.animeId && !loadedCloudEpisodeIds.has(wp.animeId)) {
+        loadAnimeEpisodesFromCloud(wp.animeId).then(() => {
+          const curG = state.groups && state.groups[groupId];
+          if (!resolvedUrl && curG && curG.watchParty && curG.watchParty.active && curG.watchParty.episodeId === wp.episodeId) {
+            mountWatchPartyVideo(groupId, curG.watchParty, true);
+          }
+        });
+      }
+
+      const info = classifyVideoUrl(resolvedUrl);
 
       if (info.kind === 'invalid') {
-        mount.innerHTML = `<div class="w-full h-full flex items-center justify-center p-4 text-xs text-zinc-400">${state.lang === 'ar' ? 'تعذر تحميل رابط الحلقة' : 'Invalid episode stream'}</div>`;
+        const retryKey = `${groupId}:${wp.animeId}:${wp.episodeId}`;
+        if (!isRetry && _wpMountRetryKey !== retryKey) {
+          _wpMountRetryKey = retryKey;
+          mount.innerHTML = `<div class="w-full h-full flex flex-col items-center justify-center gap-2 p-4 text-xs text-zinc-300"><div class="w-6 h-6 rounded-full border-2 border-white/20 border-t-rose-500 animate-spin"></div><span>${state.lang === 'ar' ? 'جاري جلب رابط الحلقة للمشاهدة الجماعية...' : 'Loading Watch Party episode stream...'}</span></div>`;
+          Promise.all([
+            wp.animeId ? loadAnimeEpisodesFromCloud(wp.animeId, true) : Promise.resolve(),
+            ensureAniSrcIndexLoaded()
+          ]).then(() => {
+            const curG = state.groups && state.groups[groupId];
+            if (curG && curG.watchParty && curG.watchParty.active && curG.watchParty.episodeId === wp.episodeId) {
+              mountWatchPartyVideo(groupId, curG.watchParty, true);
+            }
+          });
+          return;
+        }
+        mount.innerHTML = `<div class="w-full h-full flex flex-col items-center justify-center gap-2 p-4 text-xs text-zinc-400 text-center"><span>${state.lang === 'ar' ? 'تعذر تحميل رابط الحلقة' : 'Invalid episode stream'}</span><button type="button" data-arg="${escapeHTML(groupId)}" onclick="retryMountWatchParty(this.dataset.arg)" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold active:scale-95">🔄 ${state.lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}</button></div>`;
         return;
       }
+      _wpMountRetryKey = '';
       if (info.kind === 'blocked_iframe') {
         mount.innerHTML = `<div class="w-full h-full flex flex-col items-center justify-center p-4 text-center space-y-1.5 text-zinc-300"><span class="text-xl">🛡️</span><p class="text-xs font-extrabold text-amber-300">${state.lang === 'ar' ? 'نطاق التضمين غير مسموح به أمنياً' : 'Embed domain blocked for security'}</p><p class="text-[10px] text-zinc-400">${escapeHTML(info.host || '')}</p></div>`;
         return;
@@ -27588,7 +27708,7 @@
         wpIsIframeMode = true;
         wpIsAniSrcMode = isSmartAnimeEmbedUrl(info.src);
         wpAniSrcBaseUrl = wpIsAniSrcMode ? info.src : '';
-        wpAniSrcSubUrl = (ep && ep.subUrl) || '';
+        wpAniSrcSubUrl = (ep && ep.subUrl) || wp.subUrl || '';
         const startSec = wpIsAniSrcMode ? Math.floor(getWpCurrentClockSeconds(wp)) : 0;
         const finalWpSrc = wpIsAniSrcMode
           ? applyAniSrcDynamicParams(info.src, { startAt: startSec, subUrl: wpAniSrcSubUrl })
@@ -27617,7 +27737,7 @@
       wpAniSrcSubUrl = '';
       if (syncBarEl) syncBarEl.classList.add('hidden');
 
-      const wpSubUrl = sanitizeURL((ep && ep.subUrl) || '');
+      const wpSubUrl = sanitizeURL((ep && ep.subUrl) || wp.subUrl || '');
       const wpHasVtt = Boolean(wpSubUrl && /\.vtt(\?|#|$)/i.test(wpSubUrl));
       const wpTrackHtml = wpHasVtt ? `<track kind="subtitles" srclang="ar" label="العربية" src="${escapeHTML(wpSubUrl)}" default />` : '';
       const wpCtrlList = isAndroidBrowser ? 'nodownload nofullscreen' : 'nodownload';
@@ -27780,6 +27900,15 @@
       });
       const ok = await pushWatchPartyState(groupId, nextWp);
       if (ok) updateWpIframeSyncUI(nextWp);
+    }
+
+    async function retryMountWatchParty(groupId) {
+      const g = state.groups && state.groups[groupId];
+      if (!g || !g.watchParty || !g.watchParty.active) return;
+      _wpMountRetryKey = '';
+      if (g.watchParty.animeId) await loadAnimeEpisodesFromCloud(g.watchParty.animeId, true);
+      await ensureAniSrcIndexLoaded();
+      mountWatchPartyVideo(groupId, g.watchParty, true);
     }
 
     function syncWatchPartyRemoteState(wp) {
@@ -28846,25 +28975,31 @@ ${squares}`;
     function renderReadAlongTheaterShellHTML(groupId, ra, raKey, isAr) {
       const me = getActiveUser();
       const isHost = Boolean(me && ra && ra.hostUid === me.uid);
+      const canEnd = canManageGroupSession(groupId, ra, false);
       const hostOnly = Boolean(ra.hostOnly);
       return `
         <div id="ra-theater-shell" data-ra-key="${escapeHTML(raKey)}" class="shrink-0 border-b border-white/15 bg-[#07080d]">
-          <div class="px-3 py-2 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-sky-600/20 via-[#12141c] to-violet-600/20 border-b border-white/[0.08]">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse shrink-0"></span>
-              <div class="min-w-0">
-                <p class="text-[11px] font-extrabold text-white truncate">📖 ${escapeHTML(ra.mangaTitle || 'Read-Along')} — ${t('chapter')} ${escapeHTML(ra.chapterNumber || 1)}</p>
-                <p id="ra-sync-status" class="text-[10px] text-zinc-400 truncate">${isAr ? `بواسطة ${escapeHTML(ra.hostName || '')} • ${hostOnly ? '🔒 تحكم المضيف' : 'متزامن'}` : `Hosted by ${escapeHTML(ra.hostName || '')} • ${hostOnly ? '🔒 Host Control' : 'Synced'}`}</p>
+          <div class="px-3 py-2 space-y-2 bg-gradient-to-r from-sky-600/20 via-[#12141c] to-violet-600/20 border-b border-white/[0.08]">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0 flex-1">
+                <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse shrink-0"></span>
+                <div class="min-w-0">
+                  <p class="text-[11.5px] font-extrabold text-white truncate">📖 ${escapeHTML(ra.mangaTitle || 'Read-Along')} — ${t('chapter')} ${escapeHTML(ra.chapterNumber || 1)}</p>
+                  <p id="ra-sync-status" class="text-[10px] text-zinc-400 truncate">${isAr ? `بواسطة ${escapeHTML(ra.hostName || '')} • ${hostOnly ? '🔒 تحكم المضيف' : 'متزامن'}` : `Hosted by ${escapeHTML(ra.hostName || '')} • ${hostOnly ? '🔒 Host Control' : 'Synced'}`}</p>
+                </div>
               </div>
+              ${canEnd ? `
+                <button type="button" data-arg="${escapeHTML(groupId)}" onclick="sayroHaptic(10);endGroupReadAlong(this.dataset.arg)" class="px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-[10.5px] font-extrabold shadow shrink-0 flex items-center gap-1 active:scale-95 transition">
+                  <span>✕</span><span>${isAr ? 'إنهاء القراءة' : 'End Session'}</span>
+                </button>` : ''}
             </div>
-            <div class="flex flex-wrap items-center gap-1.5 shrink-0 text-[10px]">
-              <button type="button" data-group-id="${escapeHTML(groupId)}" onclick="stepReadAlongPage(this.dataset.groupId, -1)" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-extrabold active:scale-95">‹</button>
-              <span id="ra-page-badge" class="px-2 py-1 rounded-lg bg-sky-500/20 text-sky-200 font-extrabold font-latin">${Number(ra.page || 1)} / ${Number(ra.totalPages || 1)}</span>
-              <button type="button" data-group-id="${escapeHTML(groupId)}" onclick="stepReadAlongPage(this.dataset.groupId, 1)" class="px-2 py-1 rounded-lg accent-bg text-white font-extrabold active:scale-95">›</button>
-              ${isHost ? `<button type="button" id="ra-hostlock-btn" data-arg="${escapeHTML(groupId)}" onclick="toggleReadAlongHostOnly(this.dataset.arg)" class="px-2 py-1 rounded-lg border font-bold active:scale-95 ${hostOnly ? 'bg-amber-500/25 border-amber-400/50 text-amber-200' : 'bg-white/10 border-white/10 text-zinc-300'}">${hostOnly ? '🔒' : '🔓'}</button>` : ''}
-              <button type="button" onclick="toggleReadAlongTall()" title="${isAr ? 'تكبير / تصغير' : 'Resize'}" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 font-bold active:scale-95">↕</button>
-              <button type="button" id="ra-collapse-btn" onclick="toggleReadAlongCollapse()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 font-bold active:scale-95">${raCollapsed ? (isAr ? 'إظهار' : 'Show') : (isAr ? 'طيّ' : 'Hide')}</button>
-              <button type="button" data-arg="${escapeHTML(groupId)}" onclick="endGroupReadAlong(this.dataset.arg)" class="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 font-bold active:scale-95">✕</button>
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 text-[10px]">
+              <button type="button" data-group-id="${escapeHTML(groupId)}" onclick="stepReadAlongPage(this.dataset.groupId, -1)" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-extrabold shrink-0 active:scale-95">‹</button>
+              <span id="ra-page-badge" class="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-200 font-extrabold font-latin shrink-0">${Number(ra.page || 1)} / ${Number(ra.totalPages || 1)}</span>
+              <button type="button" data-group-id="${escapeHTML(groupId)}" onclick="stepReadAlongPage(this.dataset.groupId, 1)" class="px-2.5 py-1 rounded-lg accent-bg text-white font-extrabold shrink-0 active:scale-95">›</button>
+              ${isHost ? `<button type="button" id="ra-hostlock-btn" data-arg="${escapeHTML(groupId)}" onclick="toggleReadAlongHostOnly(this.dataset.arg)" class="px-2 py-1 rounded-lg border font-bold shrink-0 active:scale-95 ${hostOnly ? 'bg-amber-500/25 border-amber-400/50 text-amber-200' : 'bg-white/10 border-white/10 text-zinc-300'}">${hostOnly ? '🔒' : '🔓'}</button>` : ''}
+              <button type="button" onclick="toggleReadAlongTall()" title="${isAr ? 'تكبير / تصغير' : 'Resize'}" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 font-bold shrink-0 active:scale-95">↕</button>
+              <button type="button" id="ra-collapse-btn" onclick="toggleReadAlongCollapse()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 font-bold shrink-0 active:scale-95">${raCollapsed ? (isAr ? 'إظهار' : 'Show') : (isAr ? 'طيّ' : 'Hide')}</button>
             </div>
           </div>
           <div id="ra-page-stage" class="${raCollapsed ? 'hidden' : ''} ${raTallMode ? 'is-tall' : ''}">
@@ -31473,12 +31608,12 @@ ${squares}`;
       if (skipBtn) skipBtn.textContent = state.lang === 'ar' ? 'تخطي ✕' : 'Skip ✕';
       let seen = false;
       const isBridgeHash = /^#import(?:_clip|_manga|_manga_clip)?=/i.test(String(location.hash || ''));
-      try { seen = isBridgeHash || sessionStorage.getItem('sayro_intro_seen_v93') === '1'; } catch {}
+      try { seen = isBridgeHash || sessionStorage.getItem('sayro_intro_seen_v94') === '1'; } catch {}
       if (seen) {
         sayroSplashDismissed = true;
         document.getElementById('sayro-splash')?.classList.add('is-gone');
       } else {
-        try { sessionStorage.setItem('sayro_intro_seen_v93', '1'); } catch {}
+        try { sessionStorage.setItem('sayro_intro_seen_v94', '1'); } catch {}
         startSayroMarvelIntro();
       }
     })();
