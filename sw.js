@@ -1,14 +1,14 @@
-/* SAYRØ / سايرو — Smart PWA Service Worker (v92 — Instant Offline + Dedicated Cover Cache) */
-const CACHE_VERSION = 'sayro-pwa-v92';
+/* SAYRØ / سايرو — Smart PWA Service Worker (v93 — Instant Offline + Dedicated Cover Cache) */
+const CACHE_VERSION = 'sayro-pwa-v93';
 const OFFLINE_MEDIA_CACHE = 'sayro-offline-pages-v1';
 const COVERS_CACHE = 'sayro-covers-v2';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './manifest.json?v=92',
-  './icon-192.png?v=92',
-  './icon-512.png?v=92',
-  './apple-touch-icon.png?v=92'
+  './manifest.json?v=93',
+  './icon-192.png?v=93',
+  './icon-512.png?v=93',
+  './apple-touch-icon.png?v=93'
 ];
 const CORE_CDN_ASSETS = [
   'https://cdn.tailwindcss.com'
@@ -20,6 +20,9 @@ const BYPASS_HOSTS = [
   'securetoken.googleapis.com',
   'firebaseinstallations.googleapis.com',
   'firebasestorage.googleapis.com',
+  'firebaseapp.com',
+  'accounts.google.com',
+  'apis.google.com',
   'generativelanguage.googleapis.com',
   'aiplatform.googleapis.com',
   'workers.dev',
@@ -168,6 +171,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (BYPASS_HOSTS.some((h) => url.hostname.includes(h))) return;
+  if (url.pathname.includes('/__/auth/') || url.searchParams.has('code') || url.searchParams.has('state')) return;
   if (/\.(m3u8|ts|mp4|webm|mkv)(\?|#|$)/i.test(url.pathname)) return;
 
   // 2. Navigation (index.html): Network-First with fast 2.4s timeout fallback to Cache for instant offline boot!
