@@ -10,10 +10,10 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="SAYRØ" />
-  <link rel="manifest" href="./manifest.json?v=94" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=94" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=94" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=94" />
+  <link rel="manifest" href="./manifest.json?v=95" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=95" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=95" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=95" />
   <title>سايرو / SAYRØ — منصة المانجا والمانهوا والأنمي</title>
   <meta name="description" content="سايرو / SAYRØ — منصة عربية وإنجليزية لقراءة المانجا والمانهوا ومشاهدة الأنمي مع قارئ عمودي سلس، مشغل فيديو داخلي، ترجمة ذكية، ومجتمع قراء." />
   <meta name="keywords" content="سايرو, SAYRØ, مانجا, مانهوا, أنمي, قراءة مانجا, ترجمة مانجا, manga, manhwa, anime, webtoon" />
@@ -308,7 +308,7 @@
       background: var(--accent-hover); cursor: pointer;
     }
 
-    /* Reader Editorial Obsidian-Ink HUD & Spatial Bottom Sheets (v94) */
+    /* Reader Editorial Obsidian-Ink HUD & Spatial Bottom Sheets (v95) */
     #reader-top-hud, #reader-bottom-hud {
       transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
       will-change: transform, opacity;
@@ -1789,7 +1789,7 @@
     </div>
   </div>
 
-  <!-- ============================ IMMERSIVE FULLSCREEN READER (EDITORIAL OBSIDIAN STUDIO v94) ============================ -->
+  <!-- ============================ IMMERSIVE FULLSCREEN READER (EDITORIAL OBSIDIAN STUDIO v95) ============================ -->
   <div id="reader-overlay" role="dialog" aria-modal="true" tabindex="-1" aria-label="قارئ المانجا / Manga Reader" class="hidden fixed inset-0 z-[75] bg-[#06070a] flex flex-col">
     <!-- Top Hairline Scroll Progress -->
     <div class="fixed top-0 left-0 right-0 h-[2.5px] bg-white/[0.06] z-[90]">
@@ -2680,7 +2680,7 @@
     <div class="relative w-full sm:max-w-md max-h-[88vh] surface-panel rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl border-white/15 flex flex-col animate-modal-in z-10">
       <div class="px-4 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0 bg-[#0e1017]">
         <div class="min-w-0">
-          <h3 id="about-modal-title" class="text-sm font-extrabold text-white truncate">✨ حول سايرو — الإصدار v94</h3>
+          <h3 id="about-modal-title" class="text-sm font-extrabold text-white truncate">✨ حول سايرو — الإصدار v95</h3>
           <p id="about-modal-sub" class="text-[11px] text-zinc-400 truncate">أحدث التحسينات وإدارة الذاكرة السريعة</p>
         </div>
         <button type="button" aria-label="إغلاق" onclick="closeAboutSayroModal()" class="w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/15 text-zinc-300 hover:text-white flex items-center justify-center text-xs shrink-0">✕</button>
@@ -3749,7 +3749,7 @@
     let heroDragDeltaX = 0;
 
     // Browse filters
-    const filterState = { query: '', format: 'all', status: 'all', hasChapters: false, sort: 'popular', includeGenres: [], excludeGenres: [] };
+    const filterState = { query: '', format: 'all', status: 'all', hasChapters: false, onlyArSub: false, sort: 'popular', includeGenres: [], excludeGenres: [] };
 
     // Profile & Owner CMS state
     let profileTab = 'overview';
@@ -3980,7 +3980,7 @@
       return 1;
     }
 
-    const RELATIONS_CACHE_KEY = 'sayro_v94_relations';
+    const RELATIONS_CACHE_KEY = 'sayro_v95_relations';
     let relationsCache = (() => { try { return JSON.parse(localStorage.getItem(RELATIONS_CACHE_KEY) || '{}'); } catch { return {}; } })();
     const _relationsInFlight = new Set();
 
@@ -5280,9 +5280,13 @@
       }
     }
 
-    async function syncOwnerCatalogCloud() {
+    async function syncOwnerCatalogCloud(onProgress = null) {
       if (isApplyingCloudSnapshot || !fb.ready || !fb.db || !fb.fsMod || !isCloudOwner()) return false;
+      const report = (pct, msgAr, msgEn) => {
+        if (typeof onProgress === 'function') onProgress(pct, state.lang === 'ar' ? msgAr : msgEn);
+      };
       try {
+        report(5, 'جاري تجهيز وضغط بيانات الكتالوج...', 'Preparing catalog payload...');
         const cleanWorks = (Array.isArray(customWorks) ? customWorks : []).map(compactWorkForCloud);
         customWorks = cleanWorks;
         invalidateMangaCache();
@@ -5297,7 +5301,13 @@
             chunks.push(cleanWorks.slice(i, i + CATALOG_SHARD_SIZE));
           }
           try {
+            const totalSteps = chunks.length + 1;
             for (let ci = 0; ci < chunks.length; ci++) {
+              report(
+                Math.round(10 + ((ci) / totalSteps) * 80),
+                `جاري رفع الشريحة السحابية ${ci + 1} من ${chunks.length}...`,
+                `Uploading cloud shard ${ci + 1} of ${chunks.length}...`
+              );
               await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'catalog', `works_${ci}`), {
                 chunkIndex: ci,
                 works: chunks[ci],
@@ -5310,12 +5320,14 @@
             for (let oldIdx = chunks.length; oldIdx < prevShards; oldIdx++) {
               try { await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'catalog', `works_${oldIdx}`)); } catch {}
             }
+            report(92, 'جاري اعتماد الفهرس الرئيسي في السحابة...', 'Finalizing main cloud index...');
             const mainPayload = buildOwnerCatalogPayload([]);
             mainPayload.customWorks = [];
             mainPayload.catalogChunkCount = chunks.length;
             await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'catalog', 'main'), mainPayload, { merge: true });
             activeCatalogShardCount = chunks.length;
             catalogShardRuleMissing = false;
+            report(100, 'تم الحفظ والمزامنة بنجاح!', 'Saved & synced!');
             return true;
           } catch (shardErr) {
             if (shardErr && shardErr.code === 'permission-denied') {
@@ -5994,7 +6006,7 @@
             <button type="button" onclick="openAboutSayroModal()" class="hover:text-white">✨ ${state.lang === 'ar' ? 'حول التطبيق' : 'About'}</button>
             <button type="button" onclick="openReportIssueModal()" class="hover:text-white">🚩 ${state.lang === 'ar' ? 'إبلاغ عن مشكلة' : 'Report'}</button>
           </div>
-          <p class="text-[11px] text-zinc-600 font-latin">© 2026 SAYRØ • v94</p>
+          <p class="text-[11px] text-zinc-600 font-latin">© 2026 SAYRØ • v95</p>
         </div>`;
     }
 
@@ -6951,12 +6963,23 @@
     // -----------------------------------------------------------------------
     function renderBrowseView() {
       const isAr = state.lang === 'ar';
+      const allWorks = getAllManga();
+      const cntAnime = allWorks.filter(w => w.format === 'anime').length;
+      const cntManga = allWorks.filter(w => w.format === 'manga').length;
+      const cntManhwa = allWorks.filter(w => w.format === 'manhwa').length;
       const activeCount = (filterState.query.trim() ? 1 : 0)
         + (filterState.format !== 'all' ? 1 : 0)
         + (filterState.status !== 'all' ? 1 : 0)
         + (filterState.hasChapters ? 1 : 0)
+        + (filterState.onlyArSub ? 1 : 0)
         + filterState.includeGenres.length
         + filterState.excludeGenres.length;
+      const availLabel = filterState.format === 'anime'
+        ? (isAr ? 'متاح بحلقات للمشاهدة فقط' : 'Watchable Episodes Only')
+        : (filterState.format === 'manga' || filterState.format === 'manhwa'
+          ? (isAr ? 'متاح بفصول للقراءة فقط' : 'Readable Chapters Only')
+          : (isAr ? 'متاح للمشاهدة أو القراءة فقط (بحلقات/فصول)' : 'Available to Watch or Read Only'));
+
       document.getElementById('app-content').innerHTML = `
         <div class="space-y-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
@@ -6966,25 +6989,31 @@
             </div>
             ${activeCount > 0 ? `<button type="button" onclick="resetFilters()" class="px-3.5 py-2 rounded-full bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-xs font-extrabold text-rose-200 active:scale-95 transition">✕ ${t('resetFilters')} (${activeCount})</button>` : ''}
           </div>
-          <div class="obsidian-capsule rounded-3xl p-4 space-y-4">
+          <div class="obsidian-capsule rounded-3xl p-4 space-y-3.5">
+            <!-- Instant One-Tap Format Pills (All / Anime Only / Manga Only / Manhwa Only) -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              ${[
+                ['all', isAr ? `🌐 الكل (${allWorks.length})` : `🌐 All (${allWorks.length})`],
+                ['anime', isAr ? `🎬 أنمي فقط (${cntAnime})` : `🎬 Anime Only (${cntAnime})`],
+                ['manga', isAr ? `🇯🇵 مانجا فقط (${cntManga})` : `🇯🇵 Manga Only (${cntManga})`],
+                ['manhwa', isAr ? `🇰🇷 مانهوا فقط (${cntManhwa})` : `🇰🇷 Manhwa Only (${cntManhwa})`]
+              ].map(([fk, lbl]) => `
+                <button type="button" onclick="sayroHaptic(6);onBrowseFilter('format', '${fk}')" class="py-2.5 px-3 rounded-2xl text-xs font-extrabold border transition active:scale-[0.97] ${filterState.format === fk ? 'accent-bg border-transparent text-white shadow-lg' : 'bg-[#0a0b0f] border-white/10 text-zinc-300 hover:border-white/25 hover:text-white'}">${lbl}</button>`).join('')}
+            </div>
+
+            <!-- Search + Status + Sort -->
             <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
-              <div class="md:col-span-5 relative flex items-center">
+              <div class="md:col-span-6 relative flex items-center">
                 <input id="browse-query" type="text" value="${escapeHTML(filterState.query)}" oninput="onBrowseQuery(this.value)" placeholder="${escapeHTML(t('searchPlaceholder'))}" class="w-full bg-[#0a0b0f] border border-white/10 rounded-2xl ps-3.5 pe-9 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-white/25" />
                 ${filterState.query ? `<button type="button" onclick="onBrowseQuery('');document.getElementById('browse-query').value='';" aria-label="Clear" class="absolute end-2.5 w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-zinc-300 text-[11px] flex items-center justify-center">✕</button>` : ''}
               </div>
-              <select onchange="onBrowseFilter('format', this.value)" class="md:col-span-2 bg-[#0a0b0f] border border-white/10 rounded-2xl px-3 py-2.5 text-xs font-bold text-white">
-                <option value="all"${filterState.format === 'all' ? ' selected' : ''}>${t('typeLbl')}: ${t('all')}</option>
-                <option value="manga"${filterState.format === 'manga' ? ' selected' : ''}>Manga / مانجا</option>
-                <option value="manhwa"${filterState.format === 'manhwa' ? ' selected' : ''}>Manhwa / مانهوا</option>
-                <option value="anime"${filterState.format === 'anime' ? ' selected' : ''}>Anime / أنمي</option>
-              </select>
-              <select onchange="onBrowseFilter('status', this.value)" class="md:col-span-2 bg-[#0a0b0f] border border-white/10 rounded-2xl px-3 py-2.5 text-xs font-bold text-white">
+              <select onchange="onBrowseFilter('status', this.value)" class="md:col-span-3 bg-[#0a0b0f] border border-white/10 rounded-2xl px-3 py-2.5 text-xs font-bold text-white">
                 <option value="all"${filterState.status === 'all' ? ' selected' : ''}>${t('statusLbl')}: ${t('all')}</option>
                 <option value="ongoing"${filterState.status === 'ongoing' ? ' selected' : ''}>${isAr ? 'مستمر' : 'Ongoing'}</option>
                 <option value="completed"${filterState.status === 'completed' ? ' selected' : ''}>${isAr ? 'مكتمل' : 'Completed'}</option>
                 <option value="hiatus"${filterState.status === 'hiatus' ? ' selected' : ''}>${isAr ? 'متوقف' : 'Hiatus'}</option>
               </select>
-              <select onchange="onBrowseFilter('sort', this.value)" class="md:col-span-2 bg-[#0a0b0f] border border-white/10 rounded-2xl px-3 py-2.5 text-xs font-bold text-white">
+              <select onchange="onBrowseFilter('sort', this.value)" class="md:col-span-3 bg-[#0a0b0f] border border-white/10 rounded-2xl px-3 py-2.5 text-xs font-bold text-white">
                 <option value="popular"${filterState.sort === 'popular' ? ' selected' : ''}>${t('sortPopular')}</option>
                 <option value="globalPop"${filterState.sort === 'globalPop' ? ' selected' : ''}>${isAr ? '👥 الأكثر جماهيرية عالمياً' : '👥 Global Members'}</option>
                 <option value="sayro"${filterState.sort === 'sayro' ? ' selected' : ''}>${t('sortSayro')}</option>
@@ -6992,11 +7021,21 @@
                 <option value="year"${filterState.sort === 'year' ? ' selected' : ''}>${t('sortYear')}</option>
                 <option value="title"${filterState.sort === 'title' ? ' selected' : ''}>${t('sortTitle')}</option>
               </select>
-              <label class="md:col-span-1 flex items-center justify-center gap-1.5 bg-[#0a0b0f] border ${filterState.hasChapters ? 'accent-border accent-soft-bg text-white' : 'border-white/10 text-zinc-300'} rounded-2xl px-2 py-2 text-[11px] font-bold cursor-pointer transition">
-                <input type="checkbox" ${filterState.hasChapters ? 'checked' : ''} onchange="onBrowseFilter('hasChapters', this.checked)" class="accent-rose-600" />
-                <span class="truncate">${t('chapters')}</span>
-              </label>
             </div>
+
+            <!-- Clear Descriptive Availability Toggles (Replaces cryptic "فصل" button!) -->
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="sayroHaptic(6);onBrowseFilter('hasChapters', ${!filterState.hasChapters})" class="px-3.5 py-2 rounded-2xl border text-xs font-extrabold flex items-center gap-2 active:scale-95 transition ${filterState.hasChapters ? 'accent-bg border-transparent text-white shadow' : 'bg-[#0a0b0f] border-white/10 text-zinc-300 hover:border-white/25'}">
+                <span>${filterState.hasChapters ? '✓' : '○'}</span>
+                <span>${escapeHTML(availLabel)}</span>
+              </button>
+              ${(filterState.format === 'all' || filterState.format === 'anime') ? `
+                <button type="button" onclick="sayroHaptic(6);onBrowseFilter('onlyArSub', ${!filterState.onlyArSub})" class="px-3.5 py-2 rounded-2xl border text-xs font-extrabold flex items-center gap-2 active:scale-95 transition ${filterState.onlyArSub ? 'bg-emerald-600 border-transparent text-white shadow' : 'bg-[#0a0b0f] border-white/10 text-emerald-300 hover:border-emerald-400/40'}">
+                  <span>🇸🇦</span>
+                  <span>${isAr ? 'ترجمة عربية مؤكدة ✓' : 'Arabic Sub Verified ✓'}</span>
+                </button>` : ''}
+            </div>
+
             <div class="flex flex-wrap gap-1.5 pt-2.5 border-t border-white/[0.06]">
               ${GENRES.map(g => {
                 const cls = filterState.includeGenres.includes(g.key) ? 'include shadow' : (filterState.excludeGenres.includes(g.key) ? 'exclude' : 'bg-[#0a0b0f] text-zinc-300 border-white/10 hover:bg-[#181b25] hover:text-white');
@@ -7014,7 +7053,12 @@
     let browseRenderLimit = 40;
     function loadMoreBrowseResults() { browseRenderLimit += 40; renderBrowseResults(); }
     function onBrowseQuery(v) { filterState.query = v; browseRenderLimit = 40; renderBrowseResults(); }
-    function onBrowseFilter(k, v) { filterState[k] = v; browseRenderLimit = 40; renderBrowseResults(); }
+    function onBrowseFilter(k, v) {
+      filterState[k] = v;
+      if (k === 'format' && v !== 'all' && v !== 'anime') filterState.onlyArSub = false;
+      browseRenderLimit = 40;
+      renderBrowseView();
+    }
     function cycleGenre(key) {
       if (filterState.includeGenres.includes(key)) {
         filterState.includeGenres = filterState.includeGenres.filter(x => x !== key);
@@ -7027,7 +7071,7 @@
       renderBrowseView();
     }
     function resetFilters() {
-      Object.assign(filterState, { query: '', format: 'all', status: 'all', hasChapters: false, sort: 'popular', includeGenres: [], excludeGenres: [] });
+      Object.assign(filterState, { query: '', format: 'all', status: 'all', hasChapters: false, onlyArSub: false, sort: 'popular', includeGenres: [], excludeGenres: [] });
       renderBrowseView();
     }
 
@@ -7037,6 +7081,7 @@
         if (filterState.format !== 'all' && m.format !== filterState.format) return false;
         if (filterState.status !== 'all' && m.status !== filterState.status) return false;
         if (filterState.hasChapters && !m.realChaptersCount) return false;
+        if (filterState.onlyArSub && getAnimeArabicSubState(m) !== 'verified') return false;
         if (filterState.includeGenres.length && !filterState.includeGenres.every(g => m.genres.includes(g))) return false;
         if (filterState.excludeGenres.length && !filterState.excludeGenres.every(g => !m.genres.includes(g))) return false;
         return true;
@@ -7721,9 +7766,18 @@
 
     function submitRecommendation(mangaId) {
       if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لإضافة ترشيح للمجتمع.', 'Sign in with a verified account to post recommendations.')) return;
-      const targetId = document.getElementById('rec-target-select')?.value;
+      const targetId = document.getElementById('rec-target-select')?.value || recPickerSelectedId;
       const reason = document.getElementById('rec-reason-input')?.value.trim();
-      if (!targetId || !reason) return;
+      if (!targetId) {
+        showToast(state.lang === 'ar' ? 'ابحث واختر العمل المشابه أولاً قبل الإرسال' : 'Search and pick a work first', 'danger');
+        document.getElementById('rec-search-input')?.focus();
+        return;
+      }
+      if (!reason) {
+        showToast(state.lang === 'ar' ? 'اكتب سبباً قصيراً لترشيحك أولاً' : 'Please write a short reason for your recommendation', 'danger');
+        document.getElementById('rec-reason-input')?.focus();
+        return;
+      }
       const u = getActiveUser();
       const uid = getCurrentUid();
       if (!uid) return;
@@ -7745,6 +7799,7 @@
       sortRecommendationsInPlace();
       saveState(); syncUserCloudProfile();
       syncRecommendationCloud(newRec);
+      recPickerSelectedId = '';
       updateDetailRecsBox(mangaId);
       showToast(t('submitRec'));
     }
@@ -8919,29 +8974,114 @@
         ${work ? renderSeasonNavCards(work) : ''}`;
     }
 
+    let recPickerSelectedId = '';
+    let recPickerSourceId = '';
+
+    function onRecPickerSearchInput(sourceId, val) {
+      const box = document.getElementById('rec-picker-results');
+      const clrBtn = document.getElementById('rec-search-clear');
+      const q = String(val || '').trim();
+      if (clrBtn) clrBtn.classList.toggle('hidden', !q);
+      if (!box) return;
+      const curWork = getAllManga().find(x => x.id === sourceId);
+      const candidates = getAllManga().filter(x => x.id !== sourceId && (!curWork || ((curWork.format === 'anime' ? x.format === 'anime' : x.format !== 'anime') && !isSameFranchise(curWork, x))));
+      const matches = q
+        ? sortSearchMatchesSmart(candidates.filter(x => smartMatches(x, q)), q).slice(0, 12)
+        : candidates.slice().sort((a, b) => (b.globalPop || b.pop || 0) - (a.globalPop || a.pop || 0)).slice(0, 8);
+
+      if (!matches.length) {
+        box.innerHTML = `<p class="text-[11px] text-zinc-400 text-center py-3">${t('noResults')}</p>`;
+        box.classList.remove('hidden');
+        return;
+      }
+      box.innerHTML = matches.map(x => `
+        <button type="button" data-src="${escapeHTML(sourceId)}" data-tgt="${escapeHTML(x.id)}" onclick="selectRecPickerWork(this.dataset.src, this.dataset.tgt)" class="w-full p-2 rounded-xl hover:bg-white/[0.08] flex items-center gap-2.5 text-start transition active:scale-[0.99]">
+          <div class="w-8 h-11 rounded-lg overflow-hidden shrink-0 border border-white/10 bg-[#181b25]">${renderCoverMedia(x)}</div>
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-extrabold text-white truncate">${escapeHTML(loc(x.title))}</p>
+            <p class="text-[10px] text-zinc-400 font-latin truncate">${escapeHTML(loc(x.title, state.lang === 'ar' ? 'en' : 'ar'))} • ${escapeHTML(x.year || '')}</p>
+          </div>
+          <span class="px-2 py-0.5 rounded-md bg-white/[0.06] text-[10px] font-bold text-amber-400 font-latin shrink-0">★ ${x.sayroCount ? x.sayroAvg : x.malScore}</span>
+        </button>`).join('');
+      box.classList.remove('hidden');
+    }
+
+    function selectRecPickerWork(sourceId, targetId) {
+      recPickerSourceId = sourceId;
+      recPickerSelectedId = targetId;
+      const hiddenInp = document.getElementById('rec-target-select');
+      if (hiddenInp) hiddenInp.value = targetId;
+      const box = document.getElementById('rec-picker-results');
+      if (box) box.classList.add('hidden');
+      const searchWrap = document.getElementById('rec-search-wrap');
+      const selSlot = document.getElementById('rec-selected-chip');
+      const w = getAllManga().find(x => x.id === targetId);
+      if (w && selSlot) {
+        if (searchWrap) searchWrap.classList.add('hidden');
+        selSlot.classList.remove('hidden');
+        selSlot.innerHTML = `
+          <div class="p-2 rounded-xl bg-[#141824] border accent-border/60 flex items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-8 h-11 rounded-lg overflow-hidden shrink-0 border border-white/15">${renderCoverMedia(w)}</div>
+              <div class="min-w-0">
+                <p class="text-xs font-extrabold text-white truncate">${escapeHTML(loc(w.title))}</p>
+                <p class="text-[10px] text-emerald-400 font-bold truncate">✓ ${state.lang === 'ar' ? 'تم اختيار العمل للترشيح' : 'Selected for recommendation'}</p>
+              </div>
+            </div>
+            <button type="button" onclick="clearRecPickerSelection()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-zinc-200 shrink-0 active:scale-95">✕ ${state.lang === 'ar' ? 'تغيير' : 'Change'}</button>
+          </div>`;
+        document.getElementById('rec-reason-input')?.focus();
+      }
+    }
+
+    function clearRecPickerSelection() {
+      recPickerSelectedId = '';
+      const hiddenInp = document.getElementById('rec-target-select');
+      if (hiddenInp) hiddenInp.value = '';
+      const searchWrap = document.getElementById('rec-search-wrap');
+      const selSlot = document.getElementById('rec-selected-chip');
+      if (selSlot) { selSlot.innerHTML = ''; selSlot.classList.add('hidden'); }
+      if (searchWrap) searchWrap.classList.remove('hidden');
+      const inp = document.getElementById('rec-search-input');
+      if (inp) { inp.value = ''; inp.focus(); }
+    }
+
     function updateDetailRecsBox(mangaId) {
       const box = document.getElementById('detail-recs-box');
       if (!box) return;
       if (state.showCommunityRecs === false) { box.innerHTML = ''; return; }
+      if (recPickerSourceId !== mangaId) {
+        recPickerSourceId = mangaId;
+        recPickerSelectedId = '';
+      }
+      const isAr = state.lang === 'ar';
       const recs = (state.recommendations || [])
         .filter(r => r.sourceId === mangaId && !r.hidden)
         .slice()
         .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.votes || 0) - (a.votes || 0) || (b.ts || 0) - (a.ts || 0));
       const curWork = getAllManga().find(x => x.id === mangaId);
-      const candidates = getAllManga().filter(x => x.id !== mangaId && (!curWork || ((curWork.format === 'anime' ? x.format === 'anime' : x.format !== 'anime') && !isSameFranchise(curWork, x))));
+      const isAnime = curWork && curWork.format === 'anime';
+      const searchPh = isAnime
+        ? (isAr ? '🔍 اكتب اسم الأنمي الذي تريد ترشيحه (عربي أو إنجليزي)...' : '🔍 Type anime name to recommend...')
+        : (isAr ? '🔍 اكتب اسم المانجا أو المانهوا للترشيح (عربي أو إنجليزي)...' : '🔍 Type manga/manhwa name to recommend...');
 
       box.innerHTML = `
         <h3 class="text-sm sm:text-base font-extrabold text-white">${t('readerRecs')} (${recs.length})</h3>
         <div class="p-4 rounded-xl bg-[#0a0b0f] border border-white/[0.08] space-y-2.5">
           <p class="text-xs text-zinc-400">${t('recIntro')}</p>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <select id="rec-target-select" class="bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs font-bold text-white">
-              <option value="">${t('chooseWork')}</option>
-              ${candidates.map(x => `<option value="${escapeHTML(x.id)}">${escapeHTML(loc(x.title))}</option>`).join('')}
-            </select>
-            <input id="rec-reason-input" type="text" placeholder="${escapeHTML(t('recReasonPh'))}" class="sm:col-span-2 bg-[#12141c] border border-white/10 rounded-xl px-3 py-2 text-xs text-white" />
+          <input id="rec-target-select" type="hidden" value="${escapeHTML(recPickerSelectedId)}" />
+          <div id="rec-selected-chip" class="${recPickerSelectedId ? '' : 'hidden'}"></div>
+          <div id="rec-search-wrap" class="relative ${recPickerSelectedId ? 'hidden' : ''}">
+            <div class="relative flex items-center">
+              <input id="rec-search-input" type="text" autocomplete="off" data-src="${escapeHTML(mangaId)}" onfocus="onRecPickerSearchInput(this.dataset.src, this.value)" oninput="onRecPickerSearchInput(this.dataset.src, this.value)" placeholder="${escapeHTML(searchPh)}" class="w-full bg-[#12141c] border border-white/15 focus:border-white/35 rounded-xl ps-3.5 pe-9 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none" />
+              <button type="button" id="rec-search-clear" onclick="const i=document.getElementById('rec-search-input');if(i){i.value='';onRecPickerSearchInput(i.dataset.src,'');i.focus();}" class="hidden absolute end-2 w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 text-zinc-300 text-[11px] flex items-center justify-center">✕</button>
+            </div>
+            <div id="rec-picker-results" class="hidden mt-1.5 max-h-56 overflow-y-auto rounded-xl bg-[#12141c] border border-white/15 p-1.5 space-y-1 shadow-2xl"></div>
           </div>
-          <button type="button" data-arg="${escapeHTML(mangaId)}" onclick="submitRecommendation(this.dataset.arg)" class="px-4 py-2 rounded-xl accent-bg text-white text-xs font-bold">${t('submitRec')}</button>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="rec-reason-input" type="text" placeholder="${escapeHTML(t('recReasonPh'))}" class="flex-1 bg-[#12141c] border border-white/10 focus:border-white/30 rounded-xl px-3 py-2.5 text-xs text-white placeholder-zinc-500 focus:outline-none" />
+            <button type="button" data-arg="${escapeHTML(mangaId)}" onclick="submitRecommendation(this.dataset.arg)" class="px-4 py-2.5 rounded-xl accent-bg text-white text-xs font-extrabold shrink-0 active:scale-95 shadow">${t('submitRec')}</button>
+          </div>
         </div>
         <div class="space-y-2.5">
           ${recs.length ? recs.map(r => {
@@ -12297,9 +12437,9 @@
       }
       if (isAndroidBrowser) {
         let seenTip = false;
-        try { seenTip = sessionStorage.getItem('sayro_android_fs_tip_v94') === '1'; } catch {}
+        try { seenTip = sessionStorage.getItem('sayro_android_fs_tip_v95') === '1'; } catch {}
         if (!seenTip) {
-          try { sessionStorage.setItem('sayro_android_fs_tip_v94', '1'); } catch {}
+          try { sessionStorage.setItem('sayro_android_fs_tip_v95', '1'); } catch {}
           showToast(state.lang === 'ar'
             ? '💡 رسالة أندرويد تختفي تلقائياً خلال 3 ثوانٍ — لا تسحب من الحواف حتى يبقى شريط الإشعارات مخفياً'
             : '💡 Android’s banner disappears automatically in 3s — avoid swiping edges so the status bar stays hidden', undefined, 5200);
@@ -13435,9 +13575,9 @@
             : '🛡️ Uqload protected: tap Play 3–4 times to bypass blocked ad overlay, then playback runs cleanly', undefined, 5500);
         } else if (blockInnerCrossOriginFs) {
           let tipShown = false;
-          try { tipShown = sessionStorage.getItem('sayro_mobile_cinema_tip_v94') === '1'; } catch {}
+          try { tipShown = sessionStorage.getItem('sayro_mobile_cinema_tip_v95') === '1'; } catch {}
           if (!tipShown) {
-            try { sessionStorage.setItem('sayro_mobile_cinema_tip_v94', '1'); } catch {}
+            try { sessionStorage.setItem('sayro_mobile_cinema_tip_v95', '1'); } catch {}
             showToast(state.lang === 'ar'
               ? '⛶ لملء الشاشة بالكامل بدون رسائل مزعجة ومع بقاء الترجمة العربية: اضغط زر «⛶ ملء الشاشة» في سايرو أو أدر الجوال أفقياً'
               : '⛶ For clean fullscreen with Arabic subtitles: tap SAYRØ’s "⛶ Fullscreen" button or rotate horizontally', undefined, 6200);
@@ -14572,7 +14712,52 @@
       'elusive samurai': 'الساموراي المراوغ', 'medalist': 'ميداليست', 'lazarus': 'لازاروس',
       'lord of the mysteries': 'سيد الغموض', 'lord of mysteries': 'سيد الغموض', 'to be hero x': 'تو بي هيرو إكس',
       'takopis original sin': 'خطيئة تاكوبي الأصلية', 'the fragrant flower blooms with dignity': 'الزهرة العطرة تتفتح بكرامة',
-      'tougen anki': 'توغين أنكي', 'witch watch': 'ويتش ووتش', 'yaiba': 'يايبا'
+      'tougen anki': 'توغين أنكي', 'witch watch': 'ويتش ووتش', 'yaiba': 'يايبا',
+      'evangelion': 'إيفانجيليون', 'neon genesis evangelion': 'إيفانجيليون',
+      'evangelion 1 0 you are not alone': 'إيفانجيليون 1.0: أنت لست وحدك',
+      'evangelion 2 0 you can not advance': 'إيفانجيليون 2.0: لا يمكنك التقدم',
+      'evangelion 3 0 you can not redo': 'إيفانجيليون 3.0: لا يمكنك الإعادة',
+      'evangelion 3 0 1 0 thrice upon a time': 'إيفانجيليون 3.0+1.0: ثلاث مرات في الزمان',
+      'the end of evangelion': 'نهاية إيفانجيليون',
+      'a certain magical index': 'فهرس سحري معين', 'toaru majutsu no index': 'فهرس سحري معين',
+      'a certain scientific railgun': 'رايلغان العلمية', 'toaru kagaku no railgun': 'رايلغان العلمية',
+      'a certain scientific accelerator': 'أكسيليريتور العلمي',
+      'reincarnated as a sword': 'تجسدت كسيف', 'tensei shitara ken deshita': 'تجسدت كسيف',
+      'rascal does not dream of a dreaming girl': 'الوغد لا يحلم بفتاة حالمة',
+      'rascal does not dream of a sister venturing out': 'الوغد لا يحلم بأخت تغامر بالخارج',
+      'rascal does not dream of a knapsack kid': 'الوغد لا يحلم بطفلة الحقيبة',
+      'fate stay night heavens feel i presage flower': 'فيت ستاي نايت: هيفنز فيل 1 — زهرة النذير',
+      'fate stay night heavens feel ii lost butterfly': 'فيت ستاي نايت: هيفنز فيل 2 — الفراشة الضائعة',
+      'fate stay night heavens feel iii spring song': 'فيت ستاي نايت: هيفنز فيل 3 — أغنية الربيع',
+      'bungo stray dogs dead apple': 'كلاب الأدب الضالة: التفاحة الميتة',
+      'bungou stray dogs dead apple': 'كلاب الأدب الضالة: التفاحة الميتة',
+      'dragon ball super broly': 'دراغون بول سوبر: برولي',
+      'dragon ball super super hero': 'دراغون بول سوبر: البطل الخارق',
+      'relife final arc': 'ري:لايف — الآرك الأخير',
+      'kimi ni todoke from me to you': 'كيمي ني تودوكي',
+      'link click bridon arc': 'لينك كليك — آرك بريدون',
+      'frieren beyond journeys end': 'فريرين: ما وراء نهاية الرحلة', 'sousou no frieren': 'فريرين: ما وراء نهاية الرحلة',
+      'the apothecary diaries': 'يوميات الصيدلانية', 'kusuriya no hitorigoto': 'يوميات الصيدلانية',
+      'dandadan': 'داندادان', 'dan da dan': 'داندادان',
+      'sakamoto days': 'أيام ساكاموتو', 'blue box': 'الصندوق الأزرق', 'ao no hako': 'الصندوق الأزرق',
+      'kagurabachi': 'كاغوراباتشي', 'gachiakuta': 'غاتشياكوتا',
+      'wind breaker': 'كاسر الرياح', 'kaiju no 8': 'كايجو رقم 8', 'mashle': 'ماشل',
+      'hells paradise': 'جنة الجحيم', 'jigokuraku': 'جنة الجحيم',
+      'classroom of the elite': 'فصل النخبة', 'youkoso jitsuryoku shijou shugi no kyoushitsu e': 'فصل النخبة',
+      'kaguya sama love is war': 'كاغويا-ساما: الحب حرب',
+      'oshi no ko': 'أوشي نو كو', 'cyberpunk edgerunners': 'سايبربانك: إيدج رانرز',
+      'lookism': 'لوكيسم', 'nano machine': 'نانو ماشين',
+      'return of the mount hua sect': 'عودة طائفة جبل هوا',
+      'the greatest estate developer': 'أعظم مطور عقاري',
+      'legend of the northern blade': 'أسطورة النصل الشمالي',
+      'sss class suicide hunter': 'صياد الانتحار من رتبة SSS', 'sss class revival hunter': 'صياد الانتحار من رتبة SSS',
+      'pick me up': 'بيك مي أب', 'pick me up infinite gacha': 'بيك مي أب: غاتشا لانهائية',
+      'martial peak': 'قمة الفنون القتالية', 'magic emperor': 'الإمبراطور السحري', 'demonic emperor': 'الإمبراطور الشيطاني',
+      'grand blue': 'غراند بلو', 'grand blue dreaming': 'غراند بلو',
+      'slam dunk': 'سلام دانك', 'real': 'ريال', 'climber': 'المتسلق', 'kokou no hito': 'المتسلق',
+      'homunculus': 'هومونكولوس', 'tokyo ghoul re': 'طوكيو غول: ري',
+      'blue lock': 'بلو لوك', 'bocchi the rock': 'بوتشي ذا روك',
+      'steins gate 0 23 divide by zero': 'شتاينز؛غيت 0 — الحلقة 23β'
     };
 
     function latinToArabicPhonetic(text) {
@@ -14607,6 +14792,10 @@
         summer:'سمر', winter:'وينتر', spring:'سبرينغ', autumn:'أوتمن', crystal:'كريستال', iron:'آيرون', steel:'ستيل',
         fighting:'فايتنغ', rising:'رايزنغ', return:'ريتيرن', reborn:'ريبورن', awakening:'أويكينينغ', origins:'أوريجينز',
         click:'كليك', link:'لينك', rock:'روك', grand:'غراند', frontier:'فرونتير', paradise:'بارادايس',
+        you:'يو', are:'آر', does:'داز', fate:'فيت', stay:'ستاي', heaven:'هيفن', heavens:'هيفنز', feel:'فيل',
+        lost:'لوست', butterfly:'بترفلاي', certain:'سيرتن', magical:'ماجيكال', index:'إندكس',
+        reincarnated:'ريإنكارنيتد', sister:'سيستر', people:'بيبل', ordinary:'أورديناري', divide:'ديفايد',
+        alone:'ألون', dead:'ديد', apple:'آبل', venturing:'فينتشرينغ',
         ii:'2', iii:'3', iv:'4', v:'5'
       };
       const digraphs = [
@@ -14660,6 +14849,12 @@
         base = base.slice(0, m.index).trim();
         suffixes.push(m[1] ? `الموسم الأخير (الجزء ${m[1]})` : 'الموسم الأخير');
         seasonNum = 85;
+      }
+      if (/(?:\s*[:\-—–]?\s*(?:the\s+)?final\s+arc)$/i.test(base)) {
+        const m = base.match(/(?:\s*[:\-—–]?\s*(?:the\s+)?final\s+arc)$/i);
+        base = base.slice(0, m.index).trim();
+        suffixes.push('الآرك الأخير');
+        if (!seasonNum) seasonNum = 85;
       }
       let m = base.match(/(?:\s*[:\-—–]?\s*(?:season\s*(\d{1,2})|(\d{1,2})(?:st|nd|rd|th)\s+season|s(\d{1,2}))(?:\s+part\s*(\d{1,2}))?)$/i);
       if (m) {
@@ -14720,11 +14915,114 @@
         const hk = cleanKey(headRaw);
         if (hk && FAMOUS_AR_TITLES[hk]) {
           const tailSp = splitTitleAndSeasonSuffix(tailRaw);
-          const tailPh = tailSp.base ? latinToArabicPhonetic(tailSp.base) : '';
-          return tailPh ? `${FAMOUS_AR_TITLES[hk]}: ${tailPh}${tailSp.suffixAr}` : `${FAMOUS_AR_TITLES[hk]}${tailSp.suffixAr}`;
+          const tk = cleanKey(tailSp.base);
+          if (!tk || FAMOUS_AR_TITLES[tk] === FAMOUS_AR_TITLES[hk]) {
+            return `${FAMOUS_AR_TITLES[hk]}${tailSp.suffixAr}`;
+          }
+          if (FAMOUS_AR_TITLES[tk]) {
+            return `${FAMOUS_AR_TITLES[hk]}: ${FAMOUS_AR_TITLES[tk]}${tailSp.suffixAr}`;
+          }
+          if (!looksLikeEnglishSentenceTitle(tailSp.base)) {
+            const tailPh = tailSp.base ? latinToArabicPhonetic(tailSp.base) : '';
+            return tailPh ? `${FAMOUS_AR_TITLES[hk]}: ${tailPh}${tailSp.suffixAr}` : `${FAMOUS_AR_TITLES[hk]}${tailSp.suffixAr}`;
+          }
         }
       }
       return '';
+    }
+
+    function looksLikeEnglishSentenceTitle(titleStr) {
+      const s = String(titleStr || '').toLowerCase();
+      if (!s || !/[a-z]/.test(s)) return false;
+      const words = s.replace(/[^a-z\s']/g, ' ').split(/\s+/).filter(Boolean);
+      if (words.length < 2) return false;
+      const enMarkers = new Set([
+        'the','a','an','of','in','on','at','to','for','from','with','without','by','as','is','are','was','were','be',
+        'not','no','never','does','do','did','can','cant','will','would','my','your','our','his','her','their','its',
+        'you','me','we','they','i','that','this','these','those','who','what','when','where','why','how','if','and',
+        'or','but','about','into','out','over','under','after','before','between','through','beyond','again','another',
+        'world','life','time','day','days','night','girl','boy','sister','brother','king','queen','hero','villain',
+        'sword','magic','magical','index','dream','dreaming','alone','lost','butterfly','dead','apple','reincarnated',
+        'dungeon','tower','slime','shield','shadow','love','war','heart','diary','diaries','chronicles','legend',
+        'story','tales','school','club','academy','classroom','elite','ordinary','people','troubles','divide','zero'
+      ]);
+      let hits = 0;
+      for (const w of words) { if (enMarkers.has(w)) hits++; }
+      return hits >= 2 || (words.length >= 4 && hits >= 1);
+    }
+
+    function cleanTranslatedArTitle(rawAr, origEn) {
+      let s = String(rawAr || '').trim()
+        .replace(/^["'«»“”]+|["'«»“”]+$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!s) return '';
+      s = s
+        .replace(/فصل\s+(\d{1,2})/g, 'الموسم $1')
+        .replace(/سيسون\s*(\d{1,2})/g, 'الموسم $1')
+        .replace(/سيسون/g, 'سيزون')
+        .replace(/الجزء\s+الأخير\s+آرك/g, 'الآرك الأخير')
+        .replace(/الأخير\s+آرك/g, 'الآرك الأخير')
+        .replace(/\s*:\s*—/g, ' —')
+        .replace(/\s*—\s*—\s*/g, ' — ')
+        .trim();
+      if (/^my/i.test(origEn) && /^بلدي\s+/.test(s)) s = s.replace(/^بلدي\s+/, '');
+      return s;
+    }
+
+    async function translateTitlesBatchSmart(items, onProgress, signal) {
+      const results = new Array(items.length).fill('');
+      const toTranslateIdx = [];
+      const toTranslateSrc = [];
+      const toTranslateMeta = [];
+
+      for (let i = 0; i < items.length; i++) {
+        const en = String(items[i]?.en || '').trim();
+        const rom = String(items[i]?.romaji || '').trim();
+        const curated = lookupFamousArTitle(en, rom);
+        if (curated) {
+          results[i] = curated;
+          continue;
+        }
+        const sp = splitTitleAndSeasonSuffix(en || rom);
+        const base = sp.base || en || rom;
+        const colonIdx = base.indexOf(':');
+        if (colonIdx > 2) {
+          const head = base.slice(0, colonIdx).trim();
+          const tail = base.slice(colonIdx + 1).trim();
+          const famousHead = lookupFamousArTitle(head, '');
+          if (famousHead && tail && looksLikeEnglishSentenceTitle(tail)) {
+            toTranslateIdx.push(i);
+            toTranslateSrc.push(tail);
+            toTranslateMeta.push({ prefixAr: famousHead + ': ', suffixAr: sp.suffixAr, origEn: en });
+            continue;
+          }
+        }
+        if (looksLikeEnglishSentenceTitle(base)) {
+          toTranslateIdx.push(i);
+          toTranslateSrc.push(base);
+          toTranslateMeta.push({ prefixAr: '', suffixAr: sp.suffixAr, origEn: en });
+        } else {
+          results[i] = smartArabicTitleForWork(en, rom) || en;
+        }
+      }
+
+      if (toTranslateSrc.length) {
+        const translated = await translateBatchEnToAr(toTranslateSrc, onProgress, signal);
+        for (let k = 0; k < toTranslateIdx.length; k++) {
+          const origI = toTranslateIdx[k];
+          const meta = toTranslateMeta[k];
+          const trClean = cleanTranslatedArTitle(translated[k], meta.origEn);
+          if (trClean && /[؀-ۿ]/.test(trClean)) {
+            results[origI] = `${meta.prefixAr}${trClean}${meta.suffixAr}`.trim();
+          } else {
+            results[origI] = smartArabicTitleForWork(items[origI]?.en || '', items[origI]?.romaji || '') || items[origI]?.en || '';
+          }
+        }
+      } else if (typeof onProgress === 'function') {
+        onProgress(items.length, items.length);
+      }
+      return results;
     }
 
     function smartArabicTitleForWork(enTitle, romajiTitle = '') {
@@ -14921,7 +15219,14 @@
 
     function setBulkImpOption(key, val) {
       if (bulkImpBusy) return;
-      if (key === 'mode') bulkImpMode = val === 'seasons' ? 'seasons' : 'discover';
+      if (key === 'mode') {
+        bulkImpMode = (val === 'seasons' || val === 'manga_hub') ? val : 'discover';
+        if (bulkImpMode === 'manga_hub' && !['manga', 'manhwa', 'manga_manhwa'].includes(bulkImpMedia)) {
+          bulkImpMedia = 'manga_manhwa';
+        } else if (bulkImpMode === 'discover' && ['manga', 'manhwa', 'manga_manhwa'].includes(bulkImpMedia)) {
+          bulkImpMedia = 'anime';
+        }
+      }
       else if (key === 'media') bulkImpMedia = val;
       else if (key === 'count') bulkImpCount = Number(val) || 50;
       else if (key === 'sort') bulkImpSort = val;
@@ -15184,11 +15489,26 @@
         }
 
         if (bulkImpTranslate) {
-          gathered.forEach(w => {
+          const needTitleIdx = [];
+          const needTitleItems = [];
+          gathered.forEach((w, idx) => {
             if (!w.title.ar) {
-              w.title.ar = smartArabicTitleForWork(w.title.en, w._romaji || '') || w.title.en;
+              needTitleIdx.push(idx);
+              needTitleItems.push({ en: w.title.en, romaji: w._romaji || '' });
             }
           });
+          if (needTitleItems.length) {
+            updateBulkImpProgressUI(isAr ? `جاري ترجمة أسماء الأعمال للعربية بدقة... (0 / ${needTitleItems.length})` : `Translating titles accurately...`, 42);
+            const arTitles = await translateTitlesBatchSmart(needTitleItems, (done, tot) => {
+              updateBulkImpProgressUI(
+                isAr ? `جاري ترجمة أسماء الأعمال للعربية... (${done} / ${tot})` : `Translating titles... (${done}/${tot})`,
+                42 + Math.round((done / Math.max(1, tot)) * 18)
+              );
+            }, bulkImpAbortCtrl.signal);
+            needTitleIdx.forEach((wIdx, k) => {
+              gathered[wIdx].title.ar = arTitles[k] || smartArabicTitleForWork(gathered[wIdx].title.en, gathered[wIdx]._romaji || '') || gathered[wIdx].title.en;
+            });
+          }
 
           const synTexts = gathered.map(w => w.synopsis.en || '');
           updateBulkImpProgressUI(isAr ? `جاري ترجمة الأوصاف للعربية... (0 / ${synTexts.length})` : `Translating synopses...`, 62);
@@ -15479,11 +15799,26 @@
 
         // Smart Logical Arabic Naming for Seasons + clean Arabic synopses
         if (bulkImpTranslate) {
-          gathered.forEach(w => {
+          const needTitleIdx = [];
+          const needTitleItems = [];
+          gathered.forEach((w, idx) => {
             if (!w.title.ar) {
-              w.title.ar = smartArabicTitleForWork(w.title.en, w._romaji || '') || w.title.en;
+              needTitleIdx.push(idx);
+              needTitleItems.push({ en: w.title.en, romaji: w._romaji || '' });
             }
           });
+          if (needTitleItems.length) {
+            updateBulkImpProgressUI(isAr ? `جاري ترجمة أسماء المواسم بدقة... (0 / ${needTitleItems.length})` : 'Translating season titles...', 58);
+            const arTitles = await translateTitlesBatchSmart(needTitleItems, (done, tot) => {
+              updateBulkImpProgressUI(
+                isAr ? `جاري ترجمة أسماء المواسم... (${done} / ${tot})` : `Translating titles (${done}/${tot})`,
+                58 + Math.round((done / Math.max(1, tot)) * 15)
+              );
+            }, bulkImpAbortCtrl.signal);
+            needTitleIdx.forEach((wIdx, k) => {
+              gathered[wIdx].title.ar = arTitles[k] || smartArabicTitleForWork(gathered[wIdx].title.en, gathered[wIdx]._romaji || '') || gathered[wIdx].title.en;
+            });
+          }
 
           const synTexts = gathered.map(w => w.synopsis.en || '');
           updateBulkImpProgressUI(isAr ? `جاري ترجمة الأوصاف (${synTexts.length})...` : 'Translating synopses...', 74);
@@ -15583,7 +15918,226 @@
       }
     }
 
+
+    // ---- DEDICATED MANGA & MANHWA IMPORTER: PULL SOURCE MANGA FOR EXISTING ANIME ----
+    async function runOwnerPullMangaForExistingAnime(autoSaveNow = false) {
+      if (bulkImpBusy) return;
+      const isAr = state.lang === 'ar';
+      const existingAnime = getAllManga({ includeHidden: true })
+        .filter(w => w.format === 'anime' && Number(w.anilistId || 0) > 0)
+        .sort((a, b) => (b.globalPop || b.pop || 0) - (a.globalPop || a.pop || 0));
+      if (!existingAnime.length) {
+        showToast(isAr ? 'لا توجد أنميات بـ AniList ID للفحص' : 'No anime with AniList IDs found', 'danger');
+        return;
+      }
+      bulkImpBusy = true;
+      bulkImpAbortCtrl = new AbortController();
+      bulkImpPreviewQueue = [];
+      bulkSeasonsPendingLinks = [];
+      bulkImpProgressPct = 3;
+      bulkImpProgressText = isAr ? `جاري فحص أصول المانجا والمانهوا لـ ${existingAnime.length} أنمي...` : `Scanning source manga/manhwa for ${existingAnime.length} anime...`;
+      renderOwnerModal();
+
+      try {
+        const fp = buildExistingCatalogFingerprint();
+        const maxPull = Math.max(10, Math.min(100, Number(bulkImpCount) || 50));
+        const seedIds = existingAnime.slice(0, 120).map(a => Number(a.anilistId));
+        const discovered = new Map();
+
+        const query = `query ($ids: [Int]) {
+          Page(perPage: 50) {
+            media(id_in: $ids, type: ANIME) {
+              id title { english romaji }
+              relations {
+                edges {
+                  relationType
+                  node {
+                    id idMal type format countryOfOrigin status isAdult
+                    startDate { year }
+                    averageScore popularity
+                    title { romaji english native }
+                    synonyms genres
+                    tags { name rank }
+                    description(asHtml: false)
+                    coverImage { extraLarge large }
+                    bannerImage
+                    staff(sort: RELEVANCE, perPage: 3) { edges { role node { name { full } } } }
+                  }
+                }
+              }
+            }
+          }
+        }`;
+
+        const chunks = [];
+        for (let i = 0; i < seedIds.length; i += 35) chunks.push(seedIds.slice(i, i + 35));
+
+        for (let ci = 0; ci < chunks.length && discovered.size < maxPull; ci++) {
+          if (bulkImpAbortCtrl.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+          updateBulkImpProgressUI(
+            isAr ? `جاري استخراج أصول المانجا والمانهوا... (دفعة ${ci + 1}/${chunks.length} • عُثر على ${discovered.size})` : `Scanning source manga (${ci + 1}/${chunks.length} • found ${discovered.size})`,
+            6 + Math.round(((ci + 1) / chunks.length) * 34)
+          );
+          let res = await fetch('https://graphql.anilist.co', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({ query, variables: { ids: chunks[ci] } }),
+            signal: bulkImpAbortCtrl.signal
+          });
+          if (res.status === 429) {
+            await new Promise(r => setTimeout(r, 2200));
+            res = await fetch('https://graphql.anilist.co', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+              body: JSON.stringify({ query, variables: { ids: chunks[ci] } }),
+              signal: bulkImpAbortCtrl.signal
+            });
+          }
+          if (!res.ok) continue;
+          const json = await res.json();
+          const list = json?.data?.Page?.media || [];
+          for (const animeNode of list) {
+            const parentName = animeNode?.title?.english || animeNode?.title?.romaji || '';
+            const edges = animeNode?.relations?.edges || [];
+            for (const ed of edges) {
+              if (discovered.size >= maxPull) break;
+              const node = ed?.node;
+              if (!node || !node.id || node.isAdult || node.type !== 'MANGA' || node.format === 'NOVEL') continue;
+              if (ed.relationType !== 'SOURCE' && ed.relationType !== 'ADAPTATION') continue;
+              if (Array.isArray(node.genres) && node.genres.includes('Hentai')) continue;
+              const fmt = node.countryOfOrigin === 'KR' ? 'manhwa' : 'manga';
+              const enTitle = node.title?.english || node.title?.romaji || node.title?.native || '';
+              const romTitle = node.title?.romaji || enTitle;
+              if (!enTitle) continue;
+              const enKey = 'print:' + normalizeArabic(enTitle);
+              const romKey = 'print:' + normalizeArabic(romTitle);
+              if (fp.anilistIds.has(Number(node.id)) || (node.idMal && fp.malIds.has(Number(node.idMal))) || fp.titleKeys.has(enKey) || fp.titleKeys.has(romKey) || discovered.has(Number(node.id))) continue;
+
+              fp.anilistIds.add(Number(node.id));
+              if (node.idMal) fp.malIds.add(Number(node.idMal));
+              fp.titleKeys.add(enKey);
+              fp.titleKeys.add(romKey);
+
+              const staffEdges = Array.isArray(node.staff?.edges) ? node.staff.edges : [];
+              const storyEdge = staffEdges.find(e => /story|original/i.test(String(e?.role || ''))) || staffEdges[0];
+              const authorEn = storyEdge?.node?.name?.full || (fmt === 'manhwa' ? 'Manhwa Author' : 'Mangaka');
+              const authorAr = latinToArabicPhonetic(authorEn) || authorEn;
+              const year = node.startDate?.year || new Date().getFullYear();
+              const score = node.averageScore ? Number((node.averageScore / 10).toFixed(2)) : 7.8;
+              const popVal = Math.max(70, Math.min(99, Math.round(70 + Math.min(29, Math.log10(Math.max(10, node.popularity || 1000)) * 5.2))));
+
+              discovered.set(Number(node.id), {
+                id: `al-${fmt}-${node.id}`,
+                anilistId: Number(node.id),
+                malId: node.idMal ? Number(node.idMal) : undefined,
+                format: fmt,
+                status: mapAniListStatus(node.status),
+                year,
+                malScore: score,
+                pop: popVal,
+                globalPop: Number(node.popularity || 0),
+                title: { ar: lookupFamousArTitle(node.title?.english || '', romTitle) || '', en: enTitle },
+                author: { ar: authorAr, en: authorEn },
+                synopsis: { ar: '', en: cleanSynopsisText(node.description || '', 340) || `${enTitle} (${year})` },
+                genres: mapAniListGenres(node.genres, node.tags).slice(0, 6),
+                coverUrl: sanitizeURL(node.coverImage?.extraLarge || node.coverImage?.large || ''),
+                bannerUrl: sanitizeURL(node.bannerImage || ''),
+                _romaji: romTitle,
+                _native: node.title?.native || '',
+                _synonyms: Array.isArray(node.synonyms) ? node.synonyms : [],
+                _parentAnime: parentName
+              });
+            }
+          }
+          if (ci < chunks.length - 1) await new Promise(r => setTimeout(r, 340));
+        }
+
+        const gathered = Array.from(discovered.values()).sort((a, b) => (b.globalPop || 0) - (a.globalPop || 0));
+        if (!gathered.length) {
+          showToast(isAr ? '✅ جميع المانجا/المانهوا الأصلية للأنميات المفحوصة موجودة بالفعل في سايرو!' : '✅ All source manga/manhwa already exist!');
+          return;
+        }
+
+        if (bulkImpTranslate) {
+          const needTitleIdx = [];
+          const needTitleItems = [];
+          gathered.forEach((w, idx) => {
+            if (!w.title.ar) { needTitleIdx.push(idx); needTitleItems.push({ en: w.title.en, romaji: w._romaji || '' }); }
+          });
+          if (needTitleItems.length) {
+            updateBulkImpProgressUI(isAr ? `جاري ترجمة أسماء المانجا للعربية... (0/${needTitleItems.length})` : 'Translating manga titles...', 44);
+            const arTitles = await translateTitlesBatchSmart(needTitleItems, (done, tot) => {
+              updateBulkImpProgressUI(isAr ? `جاري ترجمة أسماء المانجا... (${done}/${tot})` : `Translating titles (${done}/${tot})`, 44 + Math.round((done / Math.max(1, tot)) * 18));
+            }, bulkImpAbortCtrl.signal);
+            needTitleIdx.forEach((wi, k) => { gathered[wi].title.ar = arTitles[k] || gathered[wi].title.en; });
+          }
+          const synTexts = gathered.map(w => w.synopsis.en || '');
+          updateBulkImpProgressUI(isAr ? `جاري ترجمة الأوصاف للعربية... (0/${synTexts.length})` : 'Translating synopses...', 64);
+          const arSyns = await translateBatchEnToAr(synTexts, (done, tot) => {
+            updateBulkImpProgressUI(isAr ? `جاري ترجمة الأوصاف... (${done}/${tot})` : `Translating synopses (${done}/${tot})`, 64 + Math.round((done / Math.max(1, tot)) * 32));
+          }, bulkImpAbortCtrl.signal);
+          gathered.forEach((w, idx) => { w.synopsis.ar = (arSyns[idx] || '').trim() || w.synopsis.en; });
+        } else {
+          gathered.forEach(w => {
+            if (!w.title.ar) w.title.ar = smartArabicTitleForWork(w.title.en, w._romaji || '') || w.title.en;
+            w.synopsis.ar = w.synopsis.en;
+          });
+        }
+
+        bulkImpPreviewQueue = gathered.map(w => {
+          const aliases = buildSmartWorkAliases(w.title.ar, w.title.en, w._romaji, w._native, w._synonyms, w.author.en, w.author.ar);
+          const clean = {
+            id: w.id, anilistId: w.anilistId, format: w.format, status: w.status, year: w.year,
+            malScore: w.malScore, pop: w.pop, globalPop: w.globalPop || 0,
+            title: { ar: w.title.ar || w.title.en, en: w.title.en },
+            author: { ar: w.author.ar || w.author.en, en: w.author.en },
+            aliases, genres: w.genres, coverUrl: w.coverUrl, bannerUrl: w.bannerUrl,
+            synopsis: { ar: w.synopsis.ar || w.synopsis.en, en: w.synopsis.en }
+          };
+          if (w.malId) clean.malId = w.malId;
+          return {
+            work: clean,
+            selected: true,
+            metaBadge: w._parentAnime ? (isAr ? `أصل أنمي ${w._parentAnime}` : `Source of ${w._parentAnime}`) : '',
+            aniSrcEps: 0
+          };
+        });
+
+        updateBulkImpProgressUI(isAr ? 'اكتمل فحص المانجا!' : 'Manga scan complete!', 99);
+        if (autoSaveNow) {
+          bulkImpBusy = false;
+          bulkImpAbortCtrl = null;
+          await commitBulkImportQueue();
+          return;
+        }
+        showToast(isAr ? `📚 تم العثور على ${bulkImpPreviewQueue.length} مانجا/مانهوا أصلية لأنمياتك! راجعها واضغط اعتماد وحفظ.` : `📚 Found ${bulkImpPreviewQueue.length} source manga/manhwa!`);
+      } catch (err) {
+        if (err && err.name === 'AbortError') showToast(isAr ? 'تم إيقاف الفحص.' : 'Scan cancelled.');
+        else {
+          logSiteError('Pull Source Manga', (err && err.message) || 'Failed manga scan');
+          showToast(isAr ? 'تعذّر إكمال جلب المانجا — حاول مجدداً.' : 'Manga scan failed — retry.', 'danger');
+        }
+      } finally {
+        bulkImpBusy = false;
+        bulkImpAbortCtrl = null;
+        renderOwnerModal();
+      }
+    }
+
     let bulkImpCommitBusy = false;
+    let bulkImpCommitPct = 0;
+    let bulkImpCommitText = '';
+
+    function updateBulkCommitProgressUI(text, pct) {
+      bulkImpCommitText = text;
+      bulkImpCommitPct = Math.max(0, Math.min(100, Math.round(pct || 0)));
+      const tEl = document.getElementById('bulk-commit-progress-txt');
+      const pEl = document.getElementById('bulk-commit-progress-pct');
+      const fEl = document.getElementById('bulk-commit-progress-fill');
+      if (tEl) tEl.textContent = bulkImpCommitText;
+      if (pEl) pEl.textContent = bulkImpCommitPct + '%';
+      if (fEl) fEl.style.width = bulkImpCommitPct + '%';
+    }
 
     async function commitBulkImportQueue() {
       if (bulkImpCommitBusy) return;
@@ -15595,6 +16149,8 @@
       }
 
       bulkImpCommitBusy = true;
+      bulkImpCommitPct = 5;
+      bulkImpCommitText = isAr ? 'جاري فحص التكرار وتجهيز الأعمال للحفظ...' : 'Checking duplicates & preparing works...';
       renderOwnerModal();
       try {
       const allCur = getAllManga({ includeHidden: true });
@@ -15665,18 +16221,28 @@
         saveState();
       }
 
-      for (const w of accepted) {
+      for (let wi = 0; wi < accepted.length; wi++) {
+        const w = accepted[wi];
         try { await idbPut('customWorks', w); } catch {}
         if (w.anilistId && (w.coverUrl || w.globalPop)) {
           const prevC = coverCache[w.anilistId] || {};
           coverCache[w.anilistId] = { cover: w.coverUrl || prevC.cover || '', banner: w.bannerUrl || prevC.banner || '', popularity: w.globalPop || prevC.popularity || 0 };
+        }
+        if (wi % 4 === 0 || wi === accepted.length - 1) {
+          updateBulkCommitProgressUI(
+            isAr ? `جاري حفظ الأعمال محلياً... (${wi + 1} / ${accepted.length})` : `Saving locally... (${wi + 1}/${accepted.length})`,
+            12 + Math.round(((wi + 1) / accepted.length) * 38)
+          );
         }
       }
       try { localStorage.setItem(COVER_CACHE_KEY, JSON.stringify(coverCache)); } catch {}
 
       let cloudOk = true;
       if (isCloudOwner()) {
-        cloudOk = await syncOwnerCatalogCloud();
+        updateBulkCommitProgressUI(isAr ? 'جاري المزامنة السحابية مع Firestore...' : 'Syncing shards to Firestore...', 54);
+        cloudOk = await syncOwnerCatalogCloud((subPct, subMsg) => {
+          updateBulkCommitProgressUI(subMsg, 54 + Math.round((subPct / 100) * 44));
+        });
         if (!cloudOk) {
           customWorks = prevCustom;
           for (const w of accepted) { try { await idbDelete('customWorks', w.id); } catch {} }
@@ -15868,106 +16434,162 @@
         : `🧹 Safely merged & removed ${removedCount} duplicate(s)!`, undefined, 6500);
     }
 
-    // ---- SMART ARABIC TITLE AUDITOR & FIXER ----
+    // ---- SMART ARABIC TITLE AUDITOR & FIXER (v95 — REAL TRANSLATION + GIBBERISH DETECTOR + PROGRESS) ----
     let ownerTitleFixResults = null;
+    let ownerTitleFixBusy = false;
+    let ownerTitleFixPct = 0;
+    let ownerTitleFixText = '';
+
+    function updateTitleFixProgressUI(text, pct) {
+      ownerTitleFixText = text;
+      ownerTitleFixPct = Math.max(0, Math.min(100, Math.round(pct || 0)));
+      const tEl = document.getElementById('title-fix-progress-txt');
+      const pEl = document.getElementById('title-fix-progress-pct');
+      const fEl = document.getElementById('title-fix-progress-fill');
+      if (tEl) tEl.textContent = ownerTitleFixText;
+      if (pEl) pEl.textContent = ownerTitleFixPct + '%';
+      if (fEl) fEl.style.width = ownerTitleFixPct + '%';
+    }
 
     function isBadMachineTranslatedArTitle(curAr, enTitle) {
       const ar = String(curAr || '').trim();
       const en = String(enTitle || '').trim();
       if (!ar || !en) return false;
-      if (/(?:سيسون|اوب|سبيسيال|سبيشل|بارت|رواد\b|مور\b|ارس\b|ان\s+ا\s+|دونجيون|سيرتشينج|هيربس|ديسيرتيد|ايسلاند|فايتينج|تشامبيون\s+رواد)/.test(ar)) return true;
-      if (/^my\b/i.test(en) && /بلدي/.test(ar)) return true;
-      if (/\bup\b/i.test(en) && /متابعة/.test(ar)) return true;
-      if (/\bdarling\b/i.test(en) && /اللباس/.test(ar)) return true;
-      if (/\bseason\b/i.test(en) && !/الموسم|سيزون/.test(ar) && /سيسون|فصل/.test(ar)) return true;
-      if (!/[\u0600-\u06FF]/.test(ar) && /[a-zA-Z]{3,}/.test(ar)) return true;
+      if (/(?:^|\s)(?:ياو|أري|دويس|فات\s+ستاي|هيفينس\s+فيل|بوتيرفلي|فينتورينغ|راينكارناتيد|ماغيكال|إينديكس|تراوبليس|أورديناري|بيوبل|فروم\s+مي|ديفيد\s+باي|الأخير\s+آرك|سيسون|اوب|سبيسيال|دونجيون|سيرتشينج|هيربس|ديسيرتيد|ايسلاند|فايتينج|تشامبيون\s+رواد)(?:\s|$)/.test(ar)) return true;
+      if (/\d+\.\d+/.test(en) && /\d+\s+\d+/.test(ar) && !/\d+\.\d+/.test(ar)) return true;
+      if (/(?:^|\s)(?:أوف\s+أ|آز\s+أ|إن\s+أ|فور\s+أ|تو\s+أ|أ\s+سيرتاين|أ\s+سيستر|دريم\s+أوف)(?:\s|$)/.test(ar)) return true;
+      const arWords = ar.split(/\s+/).filter(Boolean);
+      const phoneticStopWords = new Set(['أوف','ذا','أون','إن','تو','فور','فروم','آند','أ','آن','آز','نوت','ماي','باي','أوت','ويذ','إت','إز','دويس','ياو','أري']);
+      let stopHits = 0;
+      for (const w of arWords) { if (phoneticStopWords.has(w)) stopHits++; }
+      if (stopHits >= 2 && looksLikeEnglishSentenceTitle(en)) return true;
+      if (/^my/i.test(en) && /بلدي/.test(ar)) return true;
+      if (/up/i.test(en) && /متابعة/.test(ar)) return true;
+      if (/darling/i.test(en) && /اللباس/.test(ar)) return true;
+      if (/season/i.test(en) && !/الموسم|سيزون/.test(ar) && /سيسون|فصل/.test(ar)) return true;
+      if (!/[؀-ۿ]/.test(ar) && /[a-zA-Z]{3,}/.test(ar)) return true;
       return false;
     }
 
-    function scanCatalogTitleFixes() {
-      const all = getAllManga({ includeHidden: true });
-      const proposals = [];
+    async function ownerRunTitleFixScan() {
+      if (ownerTitleFixBusy) return;
+      const isAr = state.lang === 'ar';
+      ownerTitleFixBusy = true;
+      ownerTitleFixPct = 6;
+      ownerTitleFixText = isAr ? 'جاري فحص أسماء جميع الأعمال في الكتالوج...' : 'Auditing all catalog titles...';
+      ownerTitleFixResults = null;
+      renderOwnerModal();
 
-      const franchiseCleanBase = new Map();
-      all.forEach(w => {
-        const en = loc(w.title, 'en');
-        const fKey = extractWorkFranchiseKey(w);
-        const curAr = loc(w.title, 'ar');
-        const curated = lookupFamousArTitle(en, '');
-        if (curated) {
-          const baseClean = curated.replace(/\s*—\s*(?:الموسم|الجزء|الفيلم|أوفا|حلقة خاصة).*$/, '').trim();
-          if (fKey && baseClean) franchiseCleanBase.set(fKey, baseClean);
-        } else if (fKey && !franchiseCleanBase.has(fKey) && extractWorkSeasonRank(w) === 1 && curAr && !isBadMachineTranslatedArTitle(curAr, en)) {
-          if (!w.isCustom) {
-            const baseClean = curAr.replace(/\s*—\s*(?:الموسم|الجزء).*$/, '').trim();
-            if (baseClean) franchiseCleanBase.set(fKey, baseClean);
-          }
-        }
-      });
-
-      for (const w of all) {
-        if (!w.isCustom) continue;
-        const curAr = String(loc(w.title, 'ar') || '').trim();
-        const en = String(loc(w.title, 'en') || '').trim();
-        if (!en) continue;
-
-        let suggested = '';
-        let reasonAr = '';
-        let reasonEn = '';
-
-        const curated = lookupFamousArTitle(en, '');
-        if (curated && normalizeArabic(curated) !== normalizeArabic(curAr)) {
-          suggested = curated;
-          reasonAr = 'الاسم العربي المشهور المعتمد';
-          reasonEn = 'Curated famous Arabic title';
-        } else if (isBadMachineTranslatedArTitle(curAr, en)) {
+      try {
+        const all = getAllManga({ includeHidden: true });
+        const franchiseCleanBase = new Map();
+        all.forEach(w => {
+          const en = loc(w.title, 'en');
           const fKey = extractWorkFranchiseKey(w);
-          const sp = splitTitleAndSeasonSuffix(en);
-          if (fKey && franchiseCleanBase.has(fKey)) {
-            suggested = franchiseCleanBase.get(fKey) + sp.suffixAr;
-            reasonAr = 'توحيد مع الاسم المشهور وتصحيح النطق';
-            reasonEn = 'Unified with franchise + fixed transliteration';
-          } else {
-            suggested = smartArabicTitleForWork(en, '');
-            reasonAr = 'تصحيح ترجمة حرفية/نطق غير دقيق';
-            reasonEn = 'Fixed literal/phonetic title';
+          const curAr = loc(w.title, 'ar');
+          const curated = lookupFamousArTitle(en, '');
+          if (curated) {
+            const baseClean = curated.replace(/\s*—\s*(?:الموسم|الجزء|الفيلم|أوفا|حلقة خاصة|الآرك).*$/, '').trim();
+            if (fKey && baseClean) franchiseCleanBase.set(fKey, baseClean);
+          } else if (fKey && !franchiseCleanBase.has(fKey) && extractWorkSeasonRank(w) === 1 && curAr && !isBadMachineTranslatedArTitle(curAr, en)) {
+            if (!w.isCustom) {
+              const baseClean = curAr.replace(/\s*—\s*(?:الموسم|الجزء).*$/, '').trim();
+              if (baseClean) franchiseCleanBase.set(fKey, baseClean);
+            }
           }
-        } else {
-          let patched = curAr
-            .replace(/\s*سيسون\s*(\d+)/g, ' — الموسم $1')
-            .replace(/سيسون/g, 'سيزون')
-            .replace(/\s*اوب\s+/g, ' أب ');
-          if (patched !== curAr) {
-            suggested = patched.trim();
-            reasonAr = 'تصحيح كلمة «سيسون/اوب»';
-            reasonEn = 'Fixed Season/Up spelling';
+        });
+
+        const directProposals = [];
+        const needLiveTranslate = [];
+
+        for (const w of all) {
+          if (!w.isCustom) continue;
+          const curAr = String(loc(w.title, 'ar') || '').trim();
+          const en = String(loc(w.title, 'en') || '').trim();
+          if (!en) continue;
+
+          const curIsBad = isBadMachineTranslatedArTitle(curAr, en);
+          const curated = lookupFamousArTitle(en, '');
+
+          if (curated && normalizeArabic(curated) !== normalizeArabic(curAr)) {
+            if (curIsBad || !curAr || curated.length <= curAr.length + 14) {
+              directProposals.push({
+                id: w.id, en, oldAr: curAr, newAr: curated.trim(),
+                reasonAr: 'الاسم العربي المشهور المعتمد', reasonEn: 'Curated official Arabic title', selected: true
+              });
+            }
+          } else if (curIsBad) {
+            needLiveTranslate.push({ work: w, curAr, en });
+          } else {
+            let patched = curAr
+              .replace(/\s*سيسون\s*(\d+)/g, ' — الموسم $1')
+              .replace(/سيسون/g, 'سيزون')
+              .replace(/الأخير\s+آرك/g, 'الآرك الأخير')
+              .replace(/\s*اوب\s+/g, ' أب ');
+            if (patched !== curAr) {
+              directProposals.push({
+                id: w.id, en, oldAr: curAr, newAr: patched.trim(),
+                reasonAr: 'تصحيح صياغة عربية', reasonEn: 'Fixed Arabic phrasing', selected: true
+              });
+            }
           }
         }
 
-        if (suggested && suggested.trim() && suggested.trim() !== curAr) {
-          proposals.push({
-            id: w.id,
-            en,
-            oldAr: curAr,
-            newAr: suggested.trim(),
-            reasonAr,
-            reasonEn,
-            selected: true
-          });
+        if (needLiveTranslate.length) {
+          updateTitleFixProgressUI(
+            isAr ? `تم رصد ${needLiveTranslate.length} اسماً غير منطقي — جاري ترجمتها للعربية بدقة...` : `Translating ${needLiveTranslate.length} awkward titles...`,
+            20
+          );
+          const trTitles = await translateTitlesBatchSmart(
+            needLiveTranslate.map(x => ({ en: x.en, romaji: '' })),
+            (done, tot) => {
+              updateTitleFixProgressUI(
+                isAr ? `جاري تصحيح وترجمة الأسماء... (${done} / ${tot})` : `Translating titles (${done}/${tot})`,
+                20 + Math.round((done / Math.max(1, tot)) * 75)
+              );
+            }
+          );
+          for (let i = 0; i < needLiveTranslate.length; i++) {
+            const { work, curAr, en } = needLiveTranslate[i];
+            let candidate = (trTitles[i] || '').trim();
+            const fKey = extractWorkFranchiseKey(work);
+            const sp = splitTitleAndSeasonSuffix(en);
+            if (!candidate || isBadMachineTranslatedArTitle(candidate, en)) {
+              if (fKey && franchiseCleanBase.has(fKey)) {
+                candidate = franchiseCleanBase.get(fKey) + sp.suffixAr;
+              }
+            }
+            if (candidate && candidate !== curAr) {
+              directProposals.push({
+                id: work.id, en, oldAr: curAr, newAr: candidate,
+                reasonAr: 'ترجمة عربية طبيعية بدلاً من النطق المشوّه',
+                reasonEn: 'Natural Arabic translation replacing garbled phonetic title',
+                selected: true
+              });
+            }
+          }
         }
+
+        ownerTitleFixResults = directProposals;
+        updateTitleFixProgressUI(isAr ? 'اكتمل الفحص!' : 'Audit complete!', 100);
+        if (!ownerTitleFixResults.length) {
+          showToast(isAr ? '✅ جميع أسماء الأعمال في سايرو سليمة ومنطقية ولا تحتاج تعديلاً!' : '✅ All titles look clean and accurate!', undefined, 5500);
+        } else {
+          showToast(isAr ? `✨ تم رصد ${ownerTitleFixResults.length} اسماً غير منطقي وتجهيز تصحيحها — راجعها واضغط تطبيق وحفظ.` : `✨ Found ${ownerTitleFixResults.length} titles to fix — review below.`, undefined, 6000);
+        }
+      } catch (err) {
+        logSiteError('Title Fix Scan', (err && err.message) || 'Scan failed');
+        showToast(isAr ? 'تعذّر إكمال فحص الأسماء — حاول مجدداً' : 'Title audit failed — retry', 'danger');
+      } finally {
+        ownerTitleFixBusy = false;
+        renderOwnerModal();
       }
-      return proposals;
     }
 
-    function ownerRunTitleFixScan() {
-      const isAr = state.lang === 'ar';
-      ownerTitleFixResults = scanCatalogTitleFixes();
+    function ownerToggleAllTitleFix(selectAll) {
+      if (!Array.isArray(ownerTitleFixResults)) return;
+      ownerTitleFixResults.forEach(item => { if (item) item.selected = Boolean(selectAll); });
       renderOwnerModal();
-      if (!ownerTitleFixResults.length) {
-        showToast(isAr ? '✅ جميع أسماء الأعمال في سايرو سليمة ومنطقية ولا تحتاج تعديلاً!' : '✅ All titles look clean and accurate!', undefined, 5500);
-      } else {
-        showToast(isAr ? `✨ تم رصد ${ownerTitleFixResults.length} اسماً يمكن تحسينه وتصحيحه — راجعها وعدّل أي اسم قبل الحفظ.` : `✨ Found ${ownerTitleFixResults.length} titles to improve — review below.`, undefined, 6000);
-      }
     }
 
     function ownerToggleTitleFixItem(idx) {
@@ -15987,6 +16609,7 @@
     }
 
     async function ownerApplyTitleFixes() {
+      if (ownerTitleFixBusy) return;
       const isAr = state.lang === 'ar';
       if (!Array.isArray(ownerTitleFixResults)) return;
       const chosen = ownerTitleFixResults.filter(x => x && x.selected && x.newAr && x.newAr.trim());
@@ -15995,43 +16618,62 @@
         return;
       }
 
-      let updatedCount = 0;
-      for (const item of chosen) {
-        const cleanNewAr = item.newAr.trim();
-        const cw = customWorks.find(w => w && w.id === item.id);
-        if (cw) {
-          cw.title = Object.assign({}, cw.title || {}, { ar: cleanNewAr });
-          const existingAliases = Array.isArray(cw.aliases) ? cw.aliases : [];
-          cw.aliases = buildSmartWorkAliases(
-            cleanNewAr,
-            cw.title.en || item.en,
-            '',
-            '',
-            existingAliases,
-            (cw.author && cw.author.en) || '',
-            (cw.author && cw.author.ar) || ''
-          );
-          try { await idbPut('customWorks', cw); } catch {}
-          updatedCount++;
-        } else {
-          if (!state.catalogOverrides) state.catalogOverrides = {};
-          const prevOv = state.catalogOverrides[item.id] || {};
-          state.catalogOverrides[item.id] = Object.assign({}, prevOv, {
-            title: Object.assign({}, prevOv.title || {}, { ar: cleanNewAr })
-          });
-          updatedCount++;
-        }
-      }
-
-      invalidateMangaCache();
-      saveState();
-      await syncOwnerCatalogCloud();
-      ownerTitleFixResults = [];
-      renderCurrentView();
+      ownerTitleFixBusy = true;
+      ownerTitleFixPct = 8;
+      ownerTitleFixText = isAr ? `جاري تطبيق التعديلات على ${chosen.length} عمل...` : `Applying ${chosen.length} fixes...`;
       renderOwnerModal();
-      showToast(isAr
-        ? `✨ تم تصحيح ${updatedCount} اسماً وتحديث كلمات البحث ومزامنتها لجميع المستخدمين!`
-        : `✨ Fixed ${updatedCount} titles & synced to cloud!`, undefined, 6500);
+
+      try {
+        let updatedCount = 0;
+        for (let i = 0; i < chosen.length; i++) {
+          const item = chosen[i];
+          const cleanNewAr = item.newAr.trim();
+          const cw = customWorks.find(w => w && w.id === item.id);
+          if (cw) {
+            cw.title = Object.assign({}, cw.title || {}, { ar: cleanNewAr });
+            const existingAliases = Array.isArray(cw.aliases) ? cw.aliases : [];
+            cw.aliases = buildSmartWorkAliases(
+              cleanNewAr,
+              cw.title.en || item.en,
+              '',
+              '',
+              existingAliases,
+              (cw.author && cw.author.en) || '',
+              (cw.author && cw.author.ar) || ''
+            );
+            try { await idbPut('customWorks', cw); } catch {}
+            updatedCount++;
+          } else {
+            if (!state.catalogOverrides) state.catalogOverrides = {};
+            const prevOv = state.catalogOverrides[item.id] || {};
+            state.catalogOverrides[item.id] = Object.assign({}, prevOv, {
+              title: Object.assign({}, prevOv.title || {}, { ar: cleanNewAr })
+            });
+            updatedCount++;
+          }
+          if (i % 5 === 0 || i === chosen.length - 1) {
+            updateTitleFixProgressUI(
+              isAr ? `جاري حفظ الأسماء المعدّلة محلياً... (${i + 1} / ${chosen.length})` : `Saving fixes locally (${i + 1}/${chosen.length})`,
+              10 + Math.round(((i + 1) / chosen.length) * 42)
+            );
+          }
+        }
+
+        invalidateMangaCache();
+        saveState();
+        updateTitleFixProgressUI(isAr ? 'جاري المزامنة السحابية مع Firestore...' : 'Syncing to cloud...', 56);
+        await syncOwnerCatalogCloud((subPct, subMsg) => {
+          updateTitleFixProgressUI(subMsg, 56 + Math.round((subPct / 100) * 42));
+        });
+        ownerTitleFixResults = [];
+        renderCurrentView();
+        showToast(isAr
+          ? `✨ تم تصحيح ${updatedCount} اسماً وتحديث كلمات البحث ومزامنتها لجميع المستخدمين!`
+          : `✨ Fixed ${updatedCount} titles & synced to cloud!`, undefined, 6500);
+      } finally {
+        ownerTitleFixBusy = false;
+        renderOwnerModal();
+      }
     }
 
     async function undoLastBulkImportBatch() {
@@ -17881,7 +18523,7 @@
       renderOwnerModal();
     }
 
-    // ---- SAYRØ MANGA BULK SAFARI BOOKMARKLET & BRIDGE (v94) ----
+    // ---- SAYRØ MANGA BULK SAFARI BOOKMARKLET & BRIDGE (v95) ----
     const SAYRO_MANGA_BOOKMARKLET = "javascript:(function(){var ex=document.getElementById('sayro-mg-bm');if(ex){ex.remove();return;}var SAYRO_BASE='https://rhmdan927-pixe.github.io/sayro/';var stopFlag=false;var BAD_IMG=/(?:^data:|\\/(?:logo|icon|favicon|avatar|emoji|smilies|spinner|loader|loading|banner|ads?|advert|promo|credit|patreon|kofi|paypal|discord|telegram|whatsapp|facebook|twitter|instagram|tiktok|badge|flag|star|rating|button|btn)[^\\/]*\\.(?:png|jpe?g|webp|gif)|wp-content\\/(?:themes|plugins)\\/|doubleclick|googlesyndication|googleadservices|gravatar\\.com|challenges\\.cloudflare|cdn-cgi|1x1|spacer|blank\\.gif|\\.(?:svg|ico)(?:$|\\?))/i;function cln(s){return String(s||'').replace(/\\s+/g,' ').trim();}function normImg(raw,base){if(!raw)return '';var u=String(raw).trim().replace(/\\\\u002F/gi,'/').replace(/\\\\u0026/gi,'&').replace(/\\\\\\//g,'/').replace(/&amp;/g,'&').replace(/^[\"'`]+|[\"'`]+$/g,'');if(!u||u.indexOf('data:')===0||u.indexOf('blob:')===0||u.indexOf('javascript:')===0)return '';try{u=new URL(u,base||location.href).href;}catch(e){return '';}if(!/^https?:\\/\\//i.test(u)||BAD_IMG.test(u))return '';return u;}function cleanAnchorText(el){if(!el)return '';try{var clone=el.cloneNode(true);clone.querySelectorAll('.chapter-release-date,.chapterdate,.chapter-date,.date,time,small,.badge,.new,.views,i,svg').forEach(function(n){n.remove();});var tx=cln(clone.textContent||'');if(tx)return tx;}catch(e){}return cln(el.textContent||el.getAttribute('title')||'');}function stripDatesFromText(s){return cln(s).replace(/\\b\\d{1,2}\\s+(?:\u064a\u0646\u0627\u064a\u0631|\u0641\u0628\u0631\u0627\u064a\u0631|\u0645\u0627\u0631\u0633|\u0623\u0628\u0631\u064a\u0644|\u0627\u0628\u0631\u064a\u0644|\u0645\u0627\u064a\u0648|\u064a\u0648\u0646\u064a\u0648|\u064a\u0648\u0644\u064a\u0648|\u0623\u063a\u0633\u0637\u0633|\u0627\u063a\u0633\u0637\u0633|\u0633\u0628\u062a\u0645\u0628\u0631|\u0623\u0643\u062a\u0648\u0628\u0631|\u0627\u0643\u062a\u0648\u0628\u0631|\u0646\u0648\u0641\u0645\u0628\u0631|\u062f\u064a\u0633\u0645\u0628\u0631)[\u060c,\\s]+\\d{4}\\b/gi,'').replace(/\\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\s+\\d{1,2},?\\s+\\d{4}\\b/gi,'').replace(/\\b\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}\\b/g,'').replace(/(?:\u0645\u0646\u0630|\u0642\u0628\u0644)\\s+\\d+\\s*(?:\u062b\u0627\u0646\u064a\u0629|\u062f\u0642\u064a\u0642\u0629|\u062f\u0642\u0627\u0626\u0642|\u0633\u0627\u0639\u0629|\u0633\u0627\u0639\u0627\u062a|\u064a\u0648\u0645|\u0623\u064a\u0627\u0645|\u0627\u064a\u0627\u0645|\u0623\u0633\u0628\u0648\u0639|\u0627\u0633\u0628\u0648\u0639|\u0634\u0647\u0631|\u0623\u0634\u0647\u0631|\u0633\u0646\u0629).*/gi,'').replace(/\\b\\d+\\s+(?:secs?|mins?|hours?|days?|weeks?|months?|years?)\\s+ago\\b/gi,'').replace(/\\s+/g,' ').trim();}function extractChNum(u,t,fb){var s=stripDatesFromText(t);var m=s.match(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*(\\d+(?:\\.\\d+)?)/i);if(m)return Number(m[1]);m=s.match(/^(\\d{1,4}(?:\\.\\d+)?)(?:\\s*[-\u2013\u2014:|/\u2022]|\\s|$)/);if(m)return Number(m[1]);var p='';try{p=decodeURIComponent((new URL(u,location.href)).pathname);}catch(e){p=String(u||'');}m=p.match(/(?:chapter|ch|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644)[-_./\\s]*(\\d+(?:\\.\\d+)?)(?:\\/|$|\\?|-|_)/i);if(m)return Number(m[1]);m=p.match(/\\/(\\d{1,4}(?:\\.\\d+)?)(?:\\/|$)/);if(m)return Number(m[1]);var ns=p.match(/\\d+(?:\\.\\d+)?/g);if(ns&&ns.length){var lv=Number(ns[ns.length-1]);if(lv>=0&&lv<4000)return lv;}return fb;}function extractChTitle(t){var s=stripDatesFromText(t);s=s.replace(/^(?:(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*)?\\d+(?:\\.\\d+)?\\s*(?:[-\u2013\u2014:|/\u2022]\\s*)?/i,'');s=s.replace(/^[-\u2013\u2014:|/\u2022\\s]+|[-\u2013\u2014:|/\u2022\\s]+$/g,'').trim();if(!s||/^\\d+(?:\\.\\d+)?$/.test(s)||s.length>75||/^(?:new|\u062c\u062f\u064a\u062f|hot|\u0645\u062a\u0631\u062c\u0645|\u0639\u0631\u0628\u064a|raw)$/i.test(s))return '';return s;}function isChapterUrlLike(u,curPath){var p='';try{var po=new URL(u,location.href);if(po.origin!==location.origin)return false;p=decodeURIComponent(po.pathname).toLowerCase();}catch(e){return false;}if(/\\/(?:wp-login|login|register|account|profile|genres?|genre|tags?|category|page\\/\\d+|search|blog|news|dmca|privacy|contact|about|manga-list|manhwa-list|az-list|bookmarks?)\\b/i.test(p))return false;if(/\\/(?:chapter|ch[-_\\/\\d]|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|read)\\b/i.test(p))return true;if(curPath&&curPath.length>4&&p.indexOf(curPath)===0&&p.length>curPath.length+1){var rest=p.slice(curPath.length).replace(/^\\/+|\\/+$/g,'');if(/^\\d+(?:[.-]\\d+)?(?:\\/|$)/.test(rest)||/^(?:ch|chapter|ep|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644)/i.test(rest))return true;}return false;}function extractImagesFromHtml(doc,htmlText,baseUrl){var out=[],seen={};function add(raw){var u=normImg(raw,baseUrl);if(!u||seen[u])return;seen[u]=1;out.push(u);}var rawHtml=String(htmlText||'');var tsM=rawHtml.match(/ts_reader\\.run\\s*\\(\\s*(\\{[\\s\\S]*?\\})\\s*\\)/i);if(tsM){try{var tsObj=JSON.parse(tsM[1]);var srcs=tsObj&&Array.isArray(tsObj.sources)?tsObj.sources:[];for(var si=0;si<srcs.length;si++){if(srcs[si]&&Array.isArray(srcs[si].images)&&srcs[si].images.length){srcs[si].images.forEach(add);if(out.length>=2)return out;}}}catch(e){}}var jsonImgM=rawHtml.match(/\"images\"\\s*:\\s*(\\[\\s*\"https?:\\\\?\\/\\\\?\\/[\\s\\S]*?\\])/i);if(jsonImgM&&!out.length){try{var arr=JSON.parse(jsonImgM[1]);if(Array.isArray(arr)&&arr.length>=2){arr.forEach(add);if(out.length>=2)return out;}}catch(e){}}var sels='.reading-content img,#readerarea img,.page-break img,.chapter-content img,.container-chapter-reader img,.vung-doc img,.reader-area img,.manga-reader img,img.wp-manga-chapter-img,.read-container img,.chapter-images img,[class*=\"reader\"] img,[id*=\"reader\"] img';var imgs=Array.from(doc.querySelectorAll(sels));if(imgs.length<2){imgs=Array.from(doc.querySelectorAll('main img,article img,.entry-content img,.post-content img')).filter(function(im){return !im.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.comments,.comment-list,.widget,.manga-excerpt,.summary_image,.thumb');});}imgs.forEach(function(im){if(im.closest&&im.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.comments,.widget'))return;var w=Number(im.getAttribute('width')||0),h=Number(im.getAttribute('height')||0);if((w>0&&w<120)||(h>0&&h<120))return;var attrs=['data-src','data-lazy-src','data-original','data-full-url','data-url','data-cfsrc','src'];for(var ai=0;ai<attrs.length;ai++){var v=im.getAttribute(attrs[ai]);if(v&&v.trim()&&v.indexOf('data:')!==0){var nu=normImg(v,baseUrl);if(nu){add(nu);break;}}}});return out;}function parseChaptersFromDoc(doc,curPath){var mp={},ls=[];function addLink(href,txt){if(!href)return;var abs='';try{abs=new URL(href,location.href).href.split('#')[0];}catch(e){return;}if(!abs||abs.indexOf(location.origin)!==0||mp[abs])return;if(abs.replace(/\\/+$/,'')===location.href.split('#')[0].replace(/\\/+$/,''))return;mp[abs]=1;ls.push({num:extractChNum(abs,txt,ls.length+1),title:extractChTitle(txt),url:abs});}var strictSels='li.wp-manga-chapter a,.listing-chapters_wrap a,.version-chap a,#chapterlist li a,.eplister ul li a,.clstyle li a,.bxcl li a,.eph-num a,.chapters-list a,.chapter-list a,.list-chapter a';Array.from(doc.querySelectorAll(strictSels)).forEach(function(a){if(a.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.widget'))return;addLink(a.getAttribute('href'),cleanAnchorText(a));});if(!ls.length){Array.from(doc.querySelectorAll('select.single-chapter-select option,select#chapter option,select[name*=\"chapter\" i] option')).forEach(function(op){var u=op.getAttribute('data-redirect')||op.getAttribute('data-url')||op.value||'';if(/^https?:\\/\\/|^\\//i.test(u))addLink(u,op.textContent||'');});}if(!ls.length){Array.from(doc.querySelectorAll('a[href]')).forEach(function(a){if(a.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.recommendations,.widget,.comments,[class*=\"latest\"],[class*=\"recent\"]'))return;var h=a.getAttribute('href')||'',tx=cleanAnchorText(a);if(isChapterUrlLike(h,curPath)||/^(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*\\d+/i.test(tx))addLink(h,tx);});}ls.sort(function(a,b){return a.num-b.num;});var dd=[],seenN={};ls.forEach(function(x){var k=String(x.num);if(!seenN[k]){seenN[k]=1;dd.push(x);}});return dd;}async function tryMadaraAjaxChapters(curPath){try{var ajaxUrl=location.href.split('#')[0].split('?')[0].replace(/\\/+$/,'')+'/ajax/chapters/';var r=await fetch(ajaxUrl,{method:'POST',credentials:'include',headers:{'X-Requested-With':'XMLHttpRequest'}});if(r.ok){var tx=await r.text();if(tx&&tx.length>80){var d=(new DOMParser()).parseFromString(tx,'text/html');var found=parseChaptersFromDoc(d,curPath);if(found.length)return found;}}}catch(e){}try{var midEl=document.querySelector('[data-id][id*=\"manga\"],.rating-post-id,input[name=\"manga_id\"],#manga-chapters-holder');var mid=midEl&&(midEl.getAttribute('data-id')||midEl.value||'');if(mid){var r2=await fetch(location.origin+'/wp-admin/admin-ajax.php',{method:'POST',credentials:'include',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Requested-With':'XMLHttpRequest'},body:'action=manga_get_chapters&manga='+encodeURIComponent(mid)});if(r2.ok){var tx2=await r2.text();if(tx2&&tx2.length>80){var d2=(new DOMParser()).parseFromString(tx2,'text/html');return parseChaptersFromDoc(d2,curPath);}}}}catch(e){}return [];}function guessMangaMeta(){var ogEl=document.querySelector('meta[property=\"og:title\"]');var ogT=(ogEl&&ogEl.getAttribute('content'))||'';var h1El=document.querySelector('.post-title h1,h1.entry-title,.entry-title h1,h1');var rawT=(h1El&&h1El.textContent)||ogT||document.title||'';var bc=Array.from(document.querySelectorAll('.breadcrumb a,.breadcrumbs a,[class*=\"bread\"] a')).map(function(a){return cln(a.textContent);}).filter(function(t){return t.length>2&&t.length<85&&!/^(?:\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629|home|\u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u0647\u0648\u0627|manga|manhwa|\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627)$/i.test(t);});if(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|chapter|ch\\.?)\\s*\\d+/i.test(rawT)&&bc.length)rawT=bc[bc.length-1];var slug='';try{var segs=decodeURIComponent(location.pathname).split('/').filter(Boolean);for(var i=segs.length-1;i>=0;i--){var sg=segs[i];if(!/^(?:manga|manhwa|series|comic|comics|read|chapter|chapters|ch|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\\d+(?:[.-]\\d+)?)$/i.test(sg)&&!/^(?:chapter|ch)[-_]?\\d+/i.test(sg)){slug=sg;break;}}slug=slug.replace(/[-_]+/g,' ').trim();}catch(e){}var cleanT=cln(rawT||slug).replace(/[\\|\\-\u2013\u2014]\\s*(?:\u0645\u0627\u0646\u062c\u0627 \u0644\u064a\u0643|\u0645\u0627\u0646\u062c\u0627\u0644\u064a\u0643|\u0644\u064a\u0643\u0645\u0627|\u0631\u0648\u0643\u0633 \u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u062c\u0627 \u0633\u062a\u0627\u0631\u0632|\u0627\u0632\u0648\u0631\u0627|\u0623\u0632\u0648\u0631\u0627|\u062a\u064a\u0645 \u0627\u0643\u0633|\u062a\u064a\u0645 \u0625\u0643\u0633|\u062f\u064a\u0644\u0627\u0631|\u0633\u0648\u0627\u062a \u0645\u0627\u0646\u062c\u0627|mangalek|lekmanga|rox|rocksmanga|mangastars|starzmanga|azora|teamx|swatmanga|dilar|olympus).*$/i,'').replace(/(?:\u0642\u0631\u0627\u0621\u0629|\u0645\u0634\u0627\u0647\u062f\u0629|\u062a\u062d\u0645\u064a\u0644|\u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u0647\u0648\u0627|\u0645\u062a\u0631\u062c\u0645\u0629?|\u0627\u0648\u0646 \u0644\u0627\u064a\u0646|\u0623\u0648\u0646 \u0644\u0627\u064a\u0646|\u0628\u0627\u0644\u0639\u0631\u0628\u064a|\u0639\u0631\u0628\u064a)/gi,' ').replace(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*\\d+.*$/i,'').replace(/\\s+/g,' ').trim();if(cleanT.length<2)cleanT=slug;return {t:cleanT.slice(0,95),sl:slug.slice(0,95),h:location.hostname};}function commonPrefix(arr){if(!arr||arr.length<2)return '';var p=arr[0];for(var i=1;i<arr.length;i++){while(p&&arr[i].indexOf(p)!==0)p=p.slice(0,-1);if(!p)break;}var slash=p.lastIndexOf('/');return slash>8?p.slice(0,slash+1):'';}function packMangaPayload(meta,lang,chapters){var compact=chapters.map(function(ch){var ps=ch.pages||[];var base=commonPrefix(ps);var rel=base?ps.map(function(u){return u.slice(base.length);}):ps;return [ch.num,ch.title||'',base,rel];});return {v:1,k:'mg',t:meta.t,sl:meta.sl,h:meta.h,l:lang||'ar',c:compact};}function toB64Url(obj){var b=btoa(unescape(encodeURIComponent(JSON.stringify(obj))));return b.replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');}async function reqHtml(url){for(var i=0;i<2;i++){try{var r=await fetch(url,{credentials:'include'});if(r.status===403||r.status===429){var tx='';try{tx=await r.text();}catch(e){}if(/just a moment|cf-challenge|cloudflare/i.test(tx))return {ok:false,cf:true,rl:false,text:''};if(r.status===429)return {ok:false,cf:false,rl:true,text:''};}if(r.ok)return {ok:true,cf:false,rl:false,text:await r.text()};}catch(e){}if(i===0)await new Promise(function(rs){setTimeout(rs,450);});}return {ok:false,cf:false,rl:false,text:''};}var curPath='';try{curPath=decodeURIComponent(location.pathname).toLowerCase().replace(/\\/+$/,'');}catch(e){}var curPageImgs=extractImagesFromHtml(document,document.documentElement.innerHTML,location.href);var chs=parseChaptersFromDoc(document,curPath);var meta=guessMangaMeta();var pulledChapters=[];var titledCnt=chs.filter(function(c){return !!c.title;}).length;var box=document.createElement('div');box.id='sayro-mg-bm';box.dir='rtl';box.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(5,6,10,.9);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:flex-end;justify-content:center;padding:10px;font-family:-apple-system,Tahoma,sans-serif;color:#f4f4f5;';box.innerHTML='<div style=\"width:100%;max-width:490px;max-height:92vh;overflow:auto;background:#12141c;border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:9px;\">'+'<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;\">'+'<div style=\"min-width:0;\"><div style=\"font-weight:900;font-size:14px;color:#fff;\">\ud83d\udcda \u0633\u062d\u0628 \u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u2014 \u0633\u0627\u064a\u0631\u0648 v1.2</div>'+'<div id=\"smg-sub\" style=\"font-size:11px;color:#a1a1aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\">'+meta.t+' \u2022 <b style=\"color:#fbbf24;\">'+chs.length+'</b> \u0641\u0635\u0644'+(titledCnt?' ('+titledCnt+' \u0628\u0639\u0646\u0648\u0627\u0646)':'')+' \u2022 '+location.hostname+'</div></div>'+'<button id=\"smg-x\" type=\"button\" style=\"width:30px;height:30px;border-radius:99px;border:1px solid rgba(255,255,255,.15);background:#181b25;color:#fff;font-weight:800;flex-shrink:0;\">\u2715</button></div>'+'<div style=\"display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;background:#0a0b0f;border:1px solid rgba(255,255,255,.1);border-radius:11px;padding:7px 9px;font-size:11px;\">'+'<div style=\"display:flex;align-items:center;gap:4px;\"><span style=\"color:#a1a1aa;\">\u0645\u0646:</span><input id=\"smg-f\" type=\"number\" step=\"0.5\" min=\"0\" value=\"'+(chs.length?chs[0].num:1)+'\" style=\"width:52px;background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px;text-align:center;font-weight:800;\"/>'+'<span style=\"color:#a1a1aa;\">\u0625\u0644\u0649:</span><input id=\"smg-t\" type=\"number\" step=\"0.5\" min=\"0\" value=\"'+(chs.length?chs[chs.length-1].num:1)+'\" style=\"width:52px;background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px;text-align:center;font-weight:800;\"/></div>'+'<div style=\"display:flex;align-items:center;gap:7px;\"><select id=\"smg-lang\" style=\"background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px 6px;font-size:11px;font-weight:700;\"><option value=\"ar\">\u0639\u0631\u0628\u064a (AR)</option><option value=\"en\">\u0625\u0646\u062c\u0644\u064a\u0632\u064a (EN)</option></select>'+'<label style=\"display:flex;align-items:center;gap:3px;font-weight:800;color:#38bdf8;\"><input id=\"smg-turbo\" type=\"checkbox\" style=\"accent-color:#38bdf8;\"/><span>\u0633\u0631\u064a\u0639 \u00d72</span></label></div></div>'+'<div style=\"display:grid;grid-template-columns:1fr 1fr;gap:7px;\">'+'<button id=\"smg-one\" type=\"button\" style=\"padding:10px;border-radius:11px;border:1px solid rgba(255,255,255,.16);background:#181b25;color:#fff;font-size:12px;font-weight:800;\">\ud83c\udfaf \u0647\u0630\u0627 \u0627\u0644\u0641\u0635\u0644 ('+curPageImgs.length+'\u0635)</button>'+'<button id=\"smg-all\" type=\"button\" style=\"padding:10px;border-radius:11px;border:0;background:#e11d48;color:#fff;font-size:12px;font-weight:900;\">\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 ('+chs.length+')</button></div>'+'<div style=\"width:100%;height:5px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;\"><div id=\"smg-bar\" style=\"width:0%;height:100%;background:#10b981;transition:width .2s;\"></div></div>'+'<div id=\"smg-st\" style=\"font-size:11.5px;font-weight:700;color:#fbbf24;line-height:1.45;\">\u062c\u0627\u0647\u0632 \u2014 \u064a\u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 \u0645\u0639 \u0639\u0646\u0627\u0648\u064a\u0646\u0647\u0627 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b \u0628\u0627\u0644\u062a\u0631\u062a\u064a\u0628!</div>'+'<div id=\"smg-pv\" style=\"display:none;align-items:center;gap:8px;background:#0a0b0f;border:1px solid rgba(16,185,129,.32);border-radius:11px;padding:7px;\">'+'<img id=\"smg-pv-img\" referrerpolicy=\"no-referrer\" style=\"width:42px;height:58px;object-fit:cover;border-radius:7px;background:#181b25;flex-shrink:0;\"/>'+'<div id=\"smg-pv-txt\" style=\"font-size:11px;color:#d4d4d8;line-height:1.4;\"></div></div>'+'<div style=\"display:flex;gap:6px;\">'+'<button id=\"smg-cp\" type=\"button\" style=\"padding:10px 12px;border-radius:11px;border:1px solid rgba(255,255,255,.18);background:#181b25;color:#fff;font-size:12px;font-weight:800;\">\ud83d\udccb \u0646\u0633\u062e \u0627\u0644\u062d\u0632\u0645\u0629</button>'+'<button id=\"smg-send\" type=\"button\" style=\"flex:1;padding:10px;border-radius:11px;border:0;background:linear-gradient(135deg,#10b981,#059669);color:#03150e;font-size:13px;font-weight:900;\">\ud83d\ude80 \u0625\u0631\u0633\u0627\u0644 \u0644\u0633\u0627\u064a\u0631\u0648 \u0648\u0646\u0634\u0631</button>'+'<button id=\"smg-sp\" type=\"button\" style=\"display:none;padding:10px 12px;border-radius:11px;border:0;background:#be123c;color:#fff;font-size:12px;font-weight:800;\">\u23f9\ufe0f</button></div></div>';document.body.appendChild(box);var st=document.getElementById('smg-st'),bar=document.getElementById('smg-bar'),fr=document.getElementById('smg-f'),to=document.getElementById('smg-t'),lg=document.getElementById('smg-lang'),tb=document.getElementById('smg-turbo'),sp=document.getElementById('smg-sp'),allBtn=document.getElementById('smg-all'),subEl=document.getElementById('smg-sub'),pvBox=document.getElementById('smg-pv'),pvImg=document.getElementById('smg-pv-img'),pvTxt=document.getElementById('smg-pv-txt');if(!chs.length){st.textContent='\ud83d\udd0d \u062c\u0627\u0631\u064a \u0641\u062d\u0635 \u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u062d\u0645\u0651\u0644\u0629 \u0628\u0627\u0644\u0640 AJAX...';tryMadaraAjaxChapters(curPath).then(function(ax){if(ax&&ax.length){chs=ax;titledCnt=chs.filter(function(c){return !!c.title;}).length;fr.value=chs[0].num;to.value=chs[chs.length-1].num;allBtn.textContent='\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 ('+chs.length+')';subEl.innerHTML=meta.t+' \u2022 <b style=\"color:#fbbf24;\">'+chs.length+'</b> \u0641\u0635\u0644'+(titledCnt?' ('+titledCnt+' \u0628\u0639\u0646\u0648\u0627\u0646)':'')+' \u2022 '+location.hostname;st.textContent='\u2705 \u062a\u0645 \u0627\u0643\u062a\u0634\u0627\u0641 '+chs.length+' \u0641\u0635\u0644'+(titledCnt?' (\u0645\u0646\u0647\u0627 '+titledCnt+' \u0628\u0639\u0646\u0648\u0627\u0646)':'')+' \u2014 \u0627\u0636\u063a\u0637 \u00ab\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644\u00bb!';}else if(curPageImgs.length>=2){st.textContent='\ud83c\udfaf \u0623\u0646\u062a \u062f\u0627\u062e\u0644 \u0641\u0635\u0644 ('+curPageImgs.length+' \u0635\u0641\u062d\u0629) \u2014 \u0627\u0636\u063a\u0637 \u00ab\ud83c\udfaf \u0647\u0630\u0627 \u0627\u0644\u0641\u0635\u0644\u00bb \u0623\u0648 \u0627\u0641\u062a\u062d \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0644\u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644.';}else{st.textContent='\u26a0\ufe0f \u0644\u0645 \u062a\u064f\u0631\u0635\u062f \u0642\u0627\u0626\u0645\u0629 \u0641\u0635\u0648\u0644 \u0647\u0646\u0627 \u2014 \u062a\u0623\u0643\u062f \u0623\u0646\u0643 \u062f\u0627\u062e\u0644 \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0623\u0648 \u0635\u0641\u062d\u0629 \u0641\u0635\u0644.';}});}function updatePreviewCard(){if(!pulledChapters.length){pvBox.style.display='none';return;}var totalP=0,withT=0;pulledChapters.forEach(function(c){totalP+=(c.pages||[]).length;if(c.title)withT++;});var firstImg=(pulledChapters[0].pages&&pulledChapters[0].pages[0])||'';pvBox.style.display='flex';if(firstImg)pvImg.src=firstImg;pvTxt.innerHTML='<b style=\"color:#6ee7b7;\">\u062c\u0627\u0647\u0632: '+pulledChapters.length+' \u0641\u0635\u0644 ('+totalP+' \u0635\u0641\u062d\u0629)</b>'+(withT?' \u2022 '+withT+' \u0628\u0639\u0646\u0648\u0627\u0646':'')+'<br/>\u0645\u0646 \u0627\u0644\u0641\u0635\u0644 '+pulledChapters[0].num+' \u0625\u0644\u0649 \u0627\u0644\u0641\u0635\u0644 '+pulledChapters[pulledChapters.length-1].num;}function copyTextSafe(txt){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).catch(function(){});return true;}}catch(e){}try{var ta=document.createElement('textarea');ta.value=txt;ta.style.cssText='position:fixed;opacity:0;';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,999999);document.execCommand('copy');ta.remove();return true;}catch(e){}return false;}document.getElementById('smg-x').onclick=function(){stopFlag=true;box.remove();};sp.onclick=function(){stopFlag=true;sp.style.display='none';st.textContent='\u23f9\ufe0f \u062a\u0645 \u0627\u0644\u0625\u064a\u0642\u0627\u0641 \u2014 \u064a\u0645\u0643\u0646\u0643 \u0646\u0633\u062e \u0623\u0648 \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u0633\u062d\u0648\u0628\u0629 \u0627\u0644\u0622\u0646 ('+pulledChapters.length+' \u0641\u0635\u0644)!';};document.getElementById('smg-one').onclick=function(){var imgs=extractImagesFromHtml(document,document.documentElement.innerHTML,location.href);if(imgs.length<1){st.textContent='\u26a0\ufe0f \u0644\u0645 \u064a\u064f\u0639\u062b\u0631 \u0639\u0644\u0649 \u0635\u0648\u0631 \u0641\u0635\u0644 \u0641\u064a \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629.';return;}var h1Tx=cleanAnchorText(document.querySelector('h1.entry-title,h1,#chapter-heading'));var n=extractChNum(location.href,h1Tx||document.title,1);var ti=extractChTitle(h1Tx||'');pulledChapters=[{num:n,title:ti,pages:imgs}];bar.style.width='100%';updatePreviewCard();st.textContent='\u2705 \u062a\u0645 \u0633\u062d\u0628 \u0627\u0644\u0641\u0635\u0644 '+n+(ti?' ('+ti+')':'')+' \u2014 '+imgs.length+' \u0635\u0641\u062d\u0629!';};document.getElementById('smg-all').onclick=async function(){if(!chs.length){st.textContent='\u26a0\ufe0f \u0644\u0627 \u062a\u0648\u062c\u062f \u0642\u0627\u0626\u0645\u0629 \u0641\u0635\u0648\u0644 \u0641\u064a \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629 \u2014 \u0627\u0641\u062a\u062d \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0623\u0648\u0644\u0627\u064b.';return;}stopFlag=false;sp.style.display='inline-block';var fn=Number(fr.value),tn=Number(to.value);if(!isFinite(fn))fn=chs[0].num;if(!isFinite(tn))tn=chs[chs.length-1].num;var tg=chs.filter(function(c){return c.num>=fn&&c.num<=tn;});if(!tg.length)tg=chs.slice();var conc=(tb&&tb.checked)?2:1;var map={},done=0,okCnt=0,totPages=0,cfHit=false,rlHit=false,t0=Date.now();function syncArr(){pulledChapters=Object.keys(map).map(Number).sort(function(a,b){return a-b;}).map(function(k){return map[k];});updatePreviewCard();}async function grabCh(ch){if(stopFlag||cfHit||rlHit)return;var r=await reqHtml(ch.url);if(r.cf){cfHit=true;return;}if(r.rl){rlHit=true;return;}if(r.ok&&r.text){var d=(new DOMParser()).parseFromString(r.text,'text/html');var imgs=extractImagesFromHtml(d,r.text,ch.url);if(imgs.length>=1){var finalTitle=ch.title||'';if(!finalTitle){var chH=d.querySelector('#chapter-heading,h1.entry-title,.entry-title');if(chH)finalTitle=extractChTitle(cleanAnchorText(chH));}map[ch.num]={num:ch.num,title:finalTitle,pages:imgs};okCnt++;totPages+=imgs.length;}}done++;bar.style.width=Math.round((done/tg.length)*100)+'%';st.textContent='\u26a1 \u062c\u0627\u0631\u064a \u0627\u0644\u0633\u062d\u0628 ('+done+'/'+tg.length+') \u2022 \u0646\u062c\u062d: '+okCnt+' \u0641\u0635\u0644 ('+totPages+' \u0635\u0641\u062d\u0629) \u2022 '+((Date.now()-t0)/1000).toFixed(1)+'\u062b';if(done%3===0||done===tg.length)syncArr();}var idx=0;async function worker(){while(!stopFlag&&!cfHit&&!rlHit){var i=idx++;if(i>=tg.length)break;await grabCh(tg[i]);if(!stopFlag&&!cfHit&&!rlHit)await new Promise(function(rs){setTimeout(rs,conc===1?380:220);});}}var ws=[];for(var w=0;w<Math.min(conc,tg.length);w++)ws.push(worker());await Promise.all(ws);sp.style.display='none';syncArr();if(cfHit||rlHit){var miss=tg.find(function(c){return !map[c.num];});if(miss)fr.value=miss.num;st.textContent='\ud83d\udee1\ufe0f \u062a\u0648\u0642\u0641 \u0645\u0624\u0642\u062a ('+(rlHit?'429':'Cloudflare')+') \u2014 \u062a\u0645 \u0633\u062d\u0628 '+okCnt+' \u0641\u0635\u0644\u060c \u0627\u0646\u0633\u062e\u0647\u0627 \u0648\u0623\u0644\u0635\u0642\u0647\u0627 \u0641\u064a \u0633\u0627\u064a\u0631\u0648 \u062b\u0645 \u0623\u0643\u0645\u0644 \u0645\u0646 '+(miss?miss.num:'')+'!';}else if(okCnt){st.textContent='\u2705 \u0627\u0643\u062a\u0645\u0644 \u0633\u062d\u0628 '+okCnt+'/'+tg.length+' \u0641\u0635\u0644 ('+totPages+' \u0635\u0641\u062d\u0629) \u0645\u0639 \u0627\u0644\u0639\u0646\u0627\u0648\u064a\u0646 \u2014 \u0627\u0636\u063a\u0637 \u00ab\ud83d\udccb \u0646\u0633\u062e \u0627\u0644\u062d\u0632\u0645\u0629\u00bb \u0623\u0648 \u00ab\ud83d\ude80 \u0625\u0631\u0633\u0627\u0644\u00bb!';}else{st.textContent='\u26a0\ufe0f \u0644\u0645 \u064a\u062a\u0645 \u0627\u0644\u0639\u062b\u0648\u0631 \u0639\u0644\u0649 \u0635\u0648\u0631 \u0635\u0641\u062d\u0627\u062a.';}};document.getElementById('smg-cp').onclick=function(){if(!pulledChapters.length){st.textContent='\u0627\u0633\u062d\u0628 \u0641\u0635\u0644\u0627\u064b \u0648\u0627\u062d\u062f\u0627\u064b \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 \u0623\u0648\u0644\u0627\u064b.';return;}var pkg=packMangaPayload(meta,lg.value,pulledChapters);copyTextSafe('SAYRO_MANGA_V1:'+JSON.stringify(pkg));st.textContent='\u2705 \u062a\u0645 \u0646\u0633\u062e \u062d\u0632\u0645\u0629 '+pulledChapters.length+' \u0641\u0635\u0644 \u0644\u0644\u062d\u0627\u0641\u0638\u0629 \u2014 \u0627\u0641\u062a\u062d \u062a\u0637\u0628\u064a\u0642 \u0633\u0627\u064a\u0631\u0648 \u0648\u0623\u0644\u0635\u0642\u0647\u0627 \u0641\u064a \u062e\u0627\u0646\u0629 \u0627\u0644\u0644\u0635\u0642!';};document.getElementById('smg-send').onclick=function(){if(!pulledChapters.length){st.textContent='\u0627\u0633\u062d\u0628 \u0641\u0635\u0644\u0627\u064b \u0648\u0627\u062d\u062f\u0627\u064b \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 \u0642\u0628\u0644 \u0627\u0644\u0625\u0631\u0633\u0627\u0644.';return;}var pkg=packMangaPayload(meta,lg.value,pulledChapters);copyTextSafe('SAYRO_MANGA_V1:'+JSON.stringify(pkg));var enc=toB64Url(pkg),targetUrl='';if(enc.length<=42000){targetUrl=SAYRO_BASE+'#import_manga='+enc;}else{var slim=toB64Url({v:1,k:'mg',t:meta.t,sl:meta.sl,h:meta.h,l:lg.value,cnt:pulledChapters.length});targetUrl=SAYRO_BASE+'#import_manga_clip='+slim;}st.textContent='\ud83d\ude80 \u062c\u0627\u0631\u064a \u0641\u062a\u062d \u0633\u0627\u064a\u0631\u0648 \u0648\u0625\u0631\u0633\u0627\u0644 '+pulledChapters.length+' \u0641\u0635\u0644...';var w=null;try{w=window.open(targetUrl,'_blank');}catch(e){}if(!w){try{location.href=targetUrl;}catch(e){}}};})();";
     const SAYRO_MANGA_BRIDGE_KEY = 'sayro_pending_manga_bridge_v1';
     let ownerMangaBmGuideOpen = false;
@@ -19482,8 +20124,18 @@
 
                 <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-white/[0.06]">
                   <button type="button" onclick="ownerRunDuplicateScan()" class="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-200 text-[11px] font-extrabold active:scale-95">🧹 ${isAr ? 'فحص وتنظيف التكرار الذكي' : 'Smart Duplicate Scan'}</button>
-                  <button type="button" onclick="ownerRunTitleFixScan()" class="px-3 py-1.5 rounded-lg bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/35 text-violet-200 text-[11px] font-extrabold active:scale-95">✨ ${isAr ? 'تصحيح أسماء الأعمال الذكي' : 'Smart Arabic Title Fixer'}</button>
+                  <button type="button" ${ownerTitleFixBusy ? 'disabled' : ''} onclick="ownerRunTitleFixScan()" class="px-3 py-1.5 rounded-lg bg-violet-500/15 hover:bg-violet-500/25 disabled:opacity-50 border border-violet-400/35 text-violet-200 text-[11px] font-extrabold active:scale-95">✨ ${ownerTitleFixBusy ? (isAr ? '⏳ جاري فحص وترجمة الأسماء...' : '⏳ Auditing...') : (isAr ? 'تصحيح أسماء الأعمال الذكي (مطور)' : 'Smart Title Auditor (Pro)')}</button>
                 </div>
+                ${ownerTitleFixBusy ? `
+                  <div class="p-3 rounded-xl bg-violet-500/10 border border-violet-400/35 space-y-1.5 animate-modal-in">
+                    <div class="flex items-center justify-between gap-2 text-[11px]">
+                      <span id="title-fix-progress-txt" class="font-bold text-violet-200 truncate">${escapeHTML(ownerTitleFixText)}</span>
+                      <span id="title-fix-progress-pct" class="font-latin font-black text-violet-300 shrink-0">${ownerTitleFixPct}%</span>
+                    </div>
+                    <div class="h-2 rounded-full bg-black/50 overflow-hidden">
+                      <div id="title-fix-progress-fill" class="h-full bg-violet-500 rounded-full transition-all duration-200" style="width:${ownerTitleFixPct}%"></div>
+                    </div>
+                  </div>` : ''}
 
                 ${Array.isArray(ownerDupScanResults) ? `
                   <div class="p-3 rounded-xl bg-[#0a0b0f] border ${ownerDupScanResults.length ? 'border-amber-500/35' : 'border-emerald-500/30'} space-y-2.5 animate-modal-in">
@@ -19517,8 +20169,10 @@
                       <span class="text-xs font-extrabold ${ownerTitleFixResults.length ? 'text-violet-300' : 'text-emerald-300'}">${ownerTitleFixResults.length
                         ? (isAr ? `✨ تم رصد ${ownerTitleFixResults.length} اسماً للتصحيح (محدد: ${selFixCnt}) — يمكنك تعديل أي اسم مباشرة:` : `✨ Found ${ownerTitleFixResults.length} titles to improve (${selFixCnt} selected):`)
                         : (isAr ? '✅ جميع أسماء الأعمال الحالية نظيفة ومنطقية 100%!' : '✅ All existing titles look clean!')}</span>
-                      <div class="flex items-center gap-1.5">
-                        ${ownerTitleFixResults.length ? `<button type="button" onclick="ownerApplyTitleFixes()" class="px-3 py-1 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-[11px] font-extrabold active:scale-95">☁️ ${isAr ? `تطبيق وحفظ (${selFixCnt})` : `Apply (${selFixCnt})`}</button>` : ''}
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        ${ownerTitleFixResults.length ? `
+                          <button type="button" onclick="ownerToggleAllTitleFix(${selFixCnt < ownerTitleFixResults.length ? 'true' : 'false'})" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 text-[10.5px] font-bold">${selFixCnt < ownerTitleFixResults.length ? (isAr ? 'تحديد الكل' : 'Select All') : (isAr ? 'إلغاء الكل' : 'Deselect')}</button>
+                          <button type="button" ${ownerTitleFixBusy ? 'disabled' : ''} onclick="ownerApplyTitleFixes()" class="px-3 py-1 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-[11px] font-extrabold active:scale-95">☁️ ${isAr ? `تطبيق وحفظ (${selFixCnt})` : `Apply (${selFixCnt})`}</button>` : ''}
                         <button type="button" onclick="ownerDismissTitleFixScan()" class="px-2 py-1 rounded-lg bg-white/10 text-zinc-300 text-[11px] font-bold">✕</button>
                       </div>
                     </div>
@@ -19544,10 +20198,11 @@
                 })() : ''}
               </div>
 
-              <!-- Smart Bulk Import Mode Switcher: New Discovery vs Missing Seasons of Existing Works -->
-              <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#12141c] border border-white/10">
-                <button type="button" ${bulkImpBusy ? 'disabled' : ''} onclick="setBulkImpOption('mode', 'discover')" class="py-2 px-3 rounded-lg text-xs font-extrabold transition ${bulkImpMode !== 'seasons' ? 'accent-bg text-white shadow' : 'text-zinc-400 hover:text-white'}">🌐 ${isAr ? 'اكتشاف أعمال جديدة' : 'Discover New Works'}</button>
-                <button type="button" ${bulkImpBusy ? 'disabled' : ''} onclick="setBulkImpOption('mode', 'seasons')" class="py-2 px-3 rounded-lg text-xs font-extrabold transition ${bulkImpMode === 'seasons' ? 'bg-violet-600 text-white shadow' : 'text-violet-300 hover:text-white'}">🎞️ ${isAr ? 'سحب مواسم وأجزاء أعمال سايرو' : 'Pull Missing Seasons'}</button>
+              <!-- Smart Bulk Import 3-Mode Switcher: Anime / Dedicated Manga & Manhwa / Missing Seasons -->
+              <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#12141c] border border-white/10">
+                <button type="button" ${bulkImpBusy ? 'disabled' : ''} onclick="setBulkImpOption('mode', 'discover')" class="py-2 px-2 rounded-lg text-[11px] sm:text-xs font-extrabold transition ${bulkImpMode === 'discover' ? 'accent-bg text-white shadow' : 'text-zinc-400 hover:text-white'}">🎬 ${isAr ? 'استيراد أنمي' : 'Import Anime'}</button>
+                <button type="button" ${bulkImpBusy ? 'disabled' : ''} onclick="setBulkImpOption('mode', 'manga_hub')" class="py-2 px-2 rounded-lg text-[11px] sm:text-xs font-extrabold transition ${bulkImpMode === 'manga_hub' ? 'bg-emerald-600 text-white shadow' : 'text-emerald-300 hover:text-white'}">📚 ${isAr ? 'استيراد مانجا ومانهوا' : 'Import Manga'}</button>
+                <button type="button" ${bulkImpBusy ? 'disabled' : ''} onclick="setBulkImpOption('mode', 'seasons')" class="py-2 px-2 rounded-lg text-[11px] sm:text-xs font-extrabold transition ${bulkImpMode === 'seasons' ? 'bg-violet-600 text-white shadow' : 'text-violet-300 hover:text-white'}">🎞️ ${isAr ? 'سحب المواسم' : 'Missing Seasons'}</button>
               </div>
 
               ${bulkImpMode === 'seasons' ? (() => {
@@ -19595,6 +20250,25 @@
                   </div>
                 </div>`;
               })() : `
+              ${bulkImpMode === 'manga_hub' ? `
+                <div class="p-3.5 rounded-xl bg-emerald-500/[0.08] border border-emerald-500/30 space-y-2.5">
+                  <div class="space-y-0.5">
+                    <h4 class="text-xs sm:text-sm font-extrabold text-emerald-200">📚 ${isAr ? 'استيراد المانجا والمانهوا الذكي (ترجمة + أغلفة + بحث ذكي)' : 'Smart Manga & Manhwa Importer'}</h4>
+                    <p class="text-[11px] text-zinc-300 leading-relaxed">${isAr ? 'اسحب أشهر المانجا اليابانية والمانهوا الكورية أو استخرج تلقائياً المانجا الأصلية لجميع الأنميات الموجودة في سايرو مع ترجمة عربية طبيعية للأسماء والأوصاف.' : 'Import top Manga/Manhwa or automatically pull source Manga for all anime in SAYRØ with natural Arabic titles & synopses.'}</p>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    ${[
+                      ['manga_manhwa', isAr ? '📚 مانجا + مانهوا' : '📚 Manga + Manhwa'],
+                      ['manga', isAr ? '🇯🇵 مانجا يابانية فقط' : '🇯🇵 Japanese Manga'],
+                      ['manhwa', isAr ? '🇰🇷 مانهوا كورية فقط' : '🇰🇷 Korean Manhwa']
+                    ].map(([k, lbl]) => `<button type="button" ${bulkImpBusy ? 'disabled' : ''} onclick="setBulkImpOption('media', '${k}')" class="px-3 py-2 rounded-xl text-xs font-extrabold border transition active:scale-95 ${bulkImpMedia === k ? 'bg-emerald-600 border-transparent text-white shadow' : 'bg-[#12141c] border-white/10 text-zinc-300 hover:border-white/25'}">${lbl}</button>`).join('')}
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                    <button type="button" ${bulkImpBusy ? 'disabled' : ''} onclick="runOwnerPullMangaForExistingAnime(false)" class="py-2.5 px-3 rounded-xl bg-emerald-600/25 hover:bg-emerald-600/40 border border-emerald-400/40 text-emerald-200 text-xs font-extrabold active:scale-[0.98]">🔗 ${isAr ? 'فحص ومعاينة مانجا الأنميات الموجودة' : 'Preview Source Manga of Anime'}</button>
+                    <button type="button" ${bulkImpBusy ? 'disabled' : ''} onclick="runOwnerPullMangaForExistingAnime(true)" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow active:scale-[0.98]">⚡ ${isAr ? 'سحب مانجا أنميات سايرو مباشرة' : 'Pull Source Manga Now'}</button>
+                  </div>
+                </div>
+              ` : `
               <!-- Media Type Picker -->
               <div class="space-y-1.5">
                 <label class="text-[11px] font-bold text-zinc-400 block">${isAr ? '1. اختر نوع الأعمال المطلوب سحبها:' : '1. Choose Media Type:'}</label>
@@ -19607,7 +20281,7 @@
                     ['all', isAr ? '🌐 الكل (أنمي + مانجا + مانهوا)' : '🌐 All Mixed']
                   ].map(([k, lbl]) => `<button type="button" ${bulkImpBusy ? 'disabled' : ''} onclick="setBulkImpOption('media', '${k}')" class="px-3 py-2 rounded-xl text-xs font-extrabold border transition active:scale-95 ${bulkImpMedia === k ? 'accent-bg border-transparent text-white shadow' : 'bg-[#12141c] border-white/10 text-zinc-300 hover:border-white/25'}">${lbl}</button>`).join('')}
                 </div>
-              </div>
+              </div>`}
 
               <!-- Count + Sort + Status + Genre -->
               <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
@@ -19697,6 +20371,16 @@
                     <button type="button" ${bulkImpCommitBusy ? 'disabled' : ''} onclick="commitBulkImportQueue()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-extrabold shadow active:scale-95">${bulkImpCommitBusy ? (isAr ? '⏳ جاري الحفظ والمزامنة...' : '⏳ Saving...') : `☁️ ${isAr ? `اعتماد وحفظ (${selectedCnt})` : `Commit (${selectedCnt})`}`}</button>
                   </div>
                 </div>
+                ${bulkImpCommitBusy ? `
+                  <div class="p-3 rounded-xl bg-emerald-500/12 border border-emerald-400/40 space-y-1.5 animate-modal-in">
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                      <span id="bulk-commit-progress-txt" class="font-extrabold text-emerald-200 truncate">${escapeHTML(bulkImpCommitText || (isAr ? 'جاري الحفظ والمزامنة...' : 'Saving & syncing...'))}</span>
+                      <span id="bulk-commit-progress-pct" class="font-latin font-black text-emerald-300 shrink-0">${bulkImpCommitPct}%</span>
+                    </div>
+                    <div class="h-2.5 rounded-full bg-black/55 overflow-hidden">
+                      <div id="bulk-commit-progress-fill" class="h-full bg-emerald-400 rounded-full transition-all duration-200" style="width:${bulkImpCommitPct}%"></div>
+                    </div>
+                  </div>` : ''}
                 <div class="space-y-2 max-h-80 overflow-y-auto pe-1">
                   ${bulkImpPreviewQueue.map((item, idx) => {
                     const w = item.work;
@@ -20988,7 +21672,7 @@
     }
 
     const groupMsgsMemCache = {};
-    const GROUP_MSGS_SESS_KEY = 'sayro_grp_msgs_cache_v94';
+    const GROUP_MSGS_SESS_KEY = 'sayro_grp_msgs_cache_v95';
 
     function getCachedGroupMsgs(groupId) {
       if (!groupId) return [];
@@ -23753,7 +24437,7 @@
           <button type="button" onclick="openAboutSayroModal()" class="surface-panel hover:border-white/25 rounded-2xl p-3.5 flex items-center gap-2.5 text-start active:scale-[0.98] transition">
             <span class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 flex items-center justify-center text-base shrink-0">✨</span>
             <div class="min-w-0">
-              <p class="text-xs font-extrabold text-white truncate">${isAr ? 'ما الجديد (v94)' : 'What’s New (v94)'}</p>
+              <p class="text-xs font-extrabold text-white truncate">${isAr ? 'ما الجديد (v95)' : 'What’s New (v95)'}</p>
               <p class="text-[10px] text-zinc-400 truncate">${isAr ? 'حول التطبيق والكاش' : 'About & Cache'}</p>
             </div>
           </button>
@@ -23915,7 +24599,7 @@
 
 
     // =========================================================================
-    // 26. SAYRØ v94 SIGNATURE SUITE:
+    // 26. SAYRØ v95 SIGNATURE SUITE:
     //     • Dedicated Franchise-Grouped Search Results Page
     //     • Panel Snap Studio + Profile Panel Wall (IndexedDB)
     //     • Anime -> Manga Continuation Bridge
@@ -24631,7 +25315,7 @@
     }
 
     // ---- D. CAST & SEIYUU EXPLORER (ANILIST AUTO-HYDRATED) ----
-    const CAST_CACHE_KEY = 'sayro_v94_cast';
+    const CAST_CACHE_KEY = 'sayro_v95_cast';
     let castCache = (() => { try { return JSON.parse(localStorage.getItem(CAST_CACHE_KEY) || '{}'); } catch { return {}; } })();
     const _castInFlight = new Set();
 
@@ -25988,12 +26672,12 @@
 
 
     // =========================================================================
-    // 27. SAYRØ v94 INTUITIVE ESSENTIALS:
+    // 27. SAYRØ v95 INTUITIVE ESSENTIALS:
     //     • Share SAYRØ App/Website + One-Tap Copy URL
     //     • Recent Search History + Clear Search Controls
     //     • Copy Work Title
     //     • Report Broken Link / Missing Chapter / Feedback Modal
-    //     • About SAYRØ v94 + Storage & Cover Cache Cleaner
+    //     • About SAYRØ v95 + Storage & Cover Cache Cleaner
     // =========================================================================
     const SAYRO_PUBLIC_URL = 'https://rhmdan927-pixe.github.io/sayro/';
 
@@ -26162,7 +26846,7 @@
       showToast(state.lang === 'ar' ? '✅ تم إرسال بلاغك بنجاح — شكراً لمساعدتك في تحسين سايرو!' : '✅ Report submitted — thank you for helping improve SAYRØ!');
     }
 
-    // ---- ABOUT SAYRØ v94 + CACHE CLEANER ----
+    // ---- ABOUT SAYRØ v95 + CACHE CLEANER ----
     async function openAboutSayroModal() {
       const modal = document.getElementById('about-sayro-modal');
       const body = document.getElementById('about-sayro-body');
@@ -26170,7 +26854,7 @@
       modal.classList.remove('hidden');
       lockBodyScroll();
       const isAr = state.lang === 'ar';
-      document.getElementById('about-modal-title').textContent = isAr ? '✨ حول سايرو — الإصدار v94' : '✨ About SAYRØ — v94';
+      document.getElementById('about-modal-title').textContent = isAr ? '✨ حول سايرو — الإصدار v95' : '✨ About SAYRØ — v95';
       document.getElementById('about-modal-sub').textContent = isAr ? 'آخر التحديثات وإدارة الذاكرة السريعة' : 'Latest highlights & quick cache manager';
 
       const offCnt = Object.keys(state.offlineChapters || {}).length;
@@ -26188,14 +26872,14 @@
       body.innerHTML = `
         <div class="p-4 rounded-2xl bg-gradient-to-br from-rose-500/15 via-[#10131e] to-violet-500/10 border border-white/12 space-y-2">
           <div class="flex items-center justify-between">
-            <span class="font-latin font-black text-base tracking-[0.14em] text-white">SAYR<span class="accent-text">Ø</span> <span class="text-xs font-bold text-zinc-400">v94</span></span>
+            <span class="font-latin font-black text-base tracking-[0.14em] text-white">SAYR<span class="accent-text">Ø</span> <span class="text-xs font-bold text-zinc-400">v95</span></span>
             <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 text-[10px] font-extrabold">${isAr ? 'محدّث ✓' : 'Latest ✓'}</span>
           </div>
           <p class="text-xs text-zinc-300 leading-relaxed">${t('footerDesc')}</p>
         </div>
 
         <div class="space-y-1.5 text-xs">
-          <p class="font-extrabold text-zinc-300">🆕 ${isAr ? 'أبرز مزايا v94:' : 'Highlights in v94:'}</p>
+          <p class="font-extrabold text-zinc-300">🆕 ${isAr ? 'أبرز مزايا v95:' : 'Highlights in v95:'}</p>
           <ul class="space-y-1.5 text-[11.5px] text-zinc-300 list-disc ps-5 leading-relaxed">
             <li>${isAr ? 'محرك بحث فائق الدقة (عربي/إنجليزي/نطقي) مع سجل بحث أخير وترتيب ذكي للسلاسل' : 'Ultra-precise Arabic/English/phonetic search with recent searches & ordered franchises'}</li>
             <li>${isAr ? 'استوديو لقطات البانل + حلبة 1v1 بصور عالية الدقة متوافقة مع جميع الأجهزة' : 'Panel Snap Studio & 1v1 Arena with full CORS-safe poster rendering'}</li>
@@ -26245,7 +26929,7 @@
       scrollShelf, setSmartShelfSeed, nextHero, prevHero, goHero, toggleLibraryQuick,
       onBrowseQuery, onBrowseFilter, cycleGenre, resetFilters, setLibraryFilter, clearHistory, createCustomList, deleteCustomList,
       openDetailModal, closeDetailModal, toggleDetailDescLang, setDetailChTab, setLibraryStatus, rateWorkSayro,
-      submitRecommendation, upvoteRec, postWorkComment, likeWorkComment, deleteWorkComment,
+      submitRecommendation, onRecPickerSearchInput, selectRecPickerWork, clearRecPickerSelection, runOwnerPullMangaForExistingAnime, ownerToggleAllTitleFix, upvoteRec, postWorkComment, likeWorkComment, deleteWorkComment,
       openListPicker, closeListPicker, toggleInCustomList,
       openRealChapter, closeReader, toggleTranslatorMode, toggleReaderMode, toggleReaderSettings,
       updateReaderWidth, updateReaderBrightness, updateBubbleFontScale, stepBubbleFontScale, updateBubbleFontFamily,
@@ -27440,7 +28124,7 @@
       const hasNextEp = curEpIdx >= 0 && curEpIdx < eps.length - 1;
       const curEpObj = curEpIdx >= 0 ? eps[curEpIdx] : null;
       const srvList = (curEpObj && Array.isArray(curEpObj.servers)) ? curEpObj.servers : [];
-      const activeSrvLabel = (srvList[wp.serverIdx || 0] && srvList[wp.serverIdx || 0].name) || wp.serverName || ('S' + ((wp.serverIdx || 0) + 1));
+      const activeSrvLabel = wp.serverName || (srvList[wp.serverIdx || 0] && srvList[wp.serverIdx || 0].name) || ('S' + ((wp.serverIdx || 0) + 1));
       const hostOnly = Boolean(wp.hostOnly);
       return `
         <div id="wp-theater-shell" data-wp-key="${escapeHTML(wpKey)}" class="shrink-0 border-b border-white/15 bg-[#07080d]">
@@ -27629,8 +28313,20 @@
       const srvCount = (ep && ep.servers) ? ep.servers.length : 0;
       if (srvCount < 2) return;
       const curTime = wpVideoEl ? (wpVideoEl.currentTime || 0) : (g.watchParty.currentTime || 0);
-      const nextSrv = ((g.watchParty.serverIdx || 0) + 1) % srvCount;
-      const snap = extractWpStreamSnapshot(ep, nextSrv, 0);
+      const validServers = (ep && Array.isArray(ep.servers))
+        ? ep.servers.map((s, idx) => ({ idx, snap: extractWpStreamSnapshot(ep, idx, 0) })).filter(x => Boolean(x.snap.streamUrl))
+        : [];
+      if (validServers.length < 2) {
+        showToast(state.lang === 'ar' ? 'لا يوجد سيرفر بديل متاح لهذه الحلقة حالياً' : 'No alternate server available for this episode');
+        return;
+      }
+      // Match current server by EXACT streamUrl FIRST (prevents off-by-one server drift between devices!)
+      const curUrl = sanitizeURL(g.watchParty.streamUrl || '');
+      let curPos = curUrl ? validServers.findIndex(x => x.snap.streamUrl === curUrl) : -1;
+      if (curPos < 0) curPos = validServers.findIndex(x => x.idx === (g.watchParty.serverIdx || 0));
+      const nextChoice = validServers[(curPos + 1) % validServers.length];
+      const nextSrv = nextChoice.idx;
+      const snap = nextChoice.snap;
       const nextWp = Object.assign({}, g.watchParty, {
         serverIdx: nextSrv,
         qualityIdx: 0,
@@ -27660,11 +28356,11 @@
         ep = eps.find(e => Number(e.number) === Number(wp.episodeNumber));
       }
 
-      // 1. Prefer direct embedded streamUrl from Watch Party state (0ms instant play for ALL guests!), or resolve from ep
+      // 1. STRICT SINGLE SOURCE OF TRUTH: Always play wp.streamUrl first so Host & Guest are 100% on the EXACT same server!
       const srv = ep && ep.servers ? (ep.servers[wp.serverIdx || 0] || ep.servers[0]) : null;
       const quals = srv && srv.qualities ? srv.qualities.filter(q => sanitizeURL(q.url)) : [];
       const qObj = quals[wp.qualityIdx || 0] || quals[0];
-      const resolvedUrl = sanitizeURL((qObj && qObj.url) || wp.streamUrl || '');
+      const resolvedUrl = sanitizeURL(wp.streamUrl || (qObj && qObj.url) || '');
 
       // Background hydration so guest also gets Next Episode / Server Switcher metadata
       if (!ep && wp.animeId && !loadedCloudEpisodeIds.has(wp.animeId)) {
@@ -31608,12 +32304,12 @@ ${squares}`;
       if (skipBtn) skipBtn.textContent = state.lang === 'ar' ? 'تخطي ✕' : 'Skip ✕';
       let seen = false;
       const isBridgeHash = /^#import(?:_clip|_manga|_manga_clip)?=/i.test(String(location.hash || ''));
-      try { seen = isBridgeHash || sessionStorage.getItem('sayro_intro_seen_v94') === '1'; } catch {}
+      try { seen = isBridgeHash || sessionStorage.getItem('sayro_intro_seen_v95') === '1'; } catch {}
       if (seen) {
         sayroSplashDismissed = true;
         document.getElementById('sayro-splash')?.classList.add('is-gone');
       } else {
-        try { sessionStorage.setItem('sayro_intro_seen_v94', '1'); } catch {}
+        try { sessionStorage.setItem('sayro_intro_seen_v95', '1'); } catch {}
         startSayroMarvelIntro();
       }
     })();
