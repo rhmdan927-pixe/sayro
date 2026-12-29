@@ -10,10 +10,10 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="SAYRØ" />
-  <link rel="manifest" href="./manifest.json?v=95" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=95" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=95" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=95" />
+  <link rel="manifest" href="./manifest.json?v=96" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=96" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=96" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=96" />
   <title>سايرو / SAYRØ — منصة المانجا والمانهوا والأنمي</title>
   <meta name="description" content="سايرو / SAYRØ — منصة عربية وإنجليزية لقراءة المانجا والمانهوا ومشاهدة الأنمي مع قارئ عمودي سلس، مشغل فيديو داخلي، ترجمة ذكية، ومجتمع قراء." />
   <meta name="keywords" content="سايرو, SAYRØ, مانجا, مانهوا, أنمي, قراءة مانجا, ترجمة مانجا, manga, manhwa, anime, webtoon" />
@@ -308,7 +308,7 @@
       background: var(--accent-hover); cursor: pointer;
     }
 
-    /* Reader Editorial Obsidian-Ink HUD & Spatial Bottom Sheets (v95) */
+    /* Reader Editorial Obsidian-Ink HUD & Spatial Bottom Sheets (v96) */
     #reader-top-hud, #reader-bottom-hud {
       transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
       will-change: transform, opacity;
@@ -1789,7 +1789,7 @@
     </div>
   </div>
 
-  <!-- ============================ IMMERSIVE FULLSCREEN READER (EDITORIAL OBSIDIAN STUDIO v95) ============================ -->
+  <!-- ============================ IMMERSIVE FULLSCREEN READER (EDITORIAL OBSIDIAN STUDIO v96) ============================ -->
   <div id="reader-overlay" role="dialog" aria-modal="true" tabindex="-1" aria-label="قارئ المانجا / Manga Reader" class="hidden fixed inset-0 z-[75] bg-[#06070a] flex flex-col">
     <!-- Top Hairline Scroll Progress -->
     <div class="fixed top-0 left-0 right-0 h-[2.5px] bg-white/[0.06] z-[90]">
@@ -2680,7 +2680,7 @@
     <div class="relative w-full sm:max-w-md max-h-[88vh] surface-panel rounded-t-3xl sm:rounded-2xl overflow-hidden shadow-2xl border-white/15 flex flex-col animate-modal-in z-10">
       <div class="px-4 py-3.5 border-b border-white/[0.08] flex items-center justify-between gap-2 shrink-0 bg-[#0e1017]">
         <div class="min-w-0">
-          <h3 id="about-modal-title" class="text-sm font-extrabold text-white truncate">✨ حول سايرو — الإصدار v95</h3>
+          <h3 id="about-modal-title" class="text-sm font-extrabold text-white truncate">✨ حول سايرو — الإصدار v96</h3>
           <p id="about-modal-sub" class="text-[11px] text-zinc-400 truncate">أحدث التحسينات وإدارة الذاكرة السريعة</p>
         </div>
         <button type="button" aria-label="إغلاق" onclick="closeAboutSayroModal()" class="w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/15 text-zinc-300 hover:text-white flex items-center justify-center text-xs shrink-0">✕</button>
@@ -3441,6 +3441,7 @@
       embed1337Enabled: true,
       videasyEnabled: true,
       megaplayEnabled: true,
+      autoServerOrder: ['1337embed', 'vidora', 'anisrc', 'megaplay', 'videasy'],
       seenTours: {},
       geminiModel: 'gemini-2.5-flash-lite',
       translateSfx: true,
@@ -3529,6 +3530,21 @@
       recommendations: STARTER_RECS
     };
 
+    const DEFAULT_AUTO_SERVER_ORDER = ['1337embed', 'vidora', 'anisrc', 'megaplay', 'videasy'];
+
+    function normalizeAutoServerOrder(raw) {
+      const valid = new Set(DEFAULT_AUTO_SERVER_ORDER);
+      const out = [];
+      if (Array.isArray(raw)) {
+        raw.forEach(k => {
+          const s = String(k || '').trim().toLowerCase();
+          if (valid.has(s) && !out.includes(s)) out.push(s);
+        });
+      }
+      DEFAULT_AUTO_SERVER_ORDER.forEach(k => { if (!out.includes(k)) out.push(k); });
+      return out;
+    }
+
     const BLOCKED_PUBLIC_HOST_SUFFIXES = [
       'github.io', 'pages.dev', 'workers.dev', 'r2.dev', 'vercel.app', 'netlify.app',
       'web.app', 'firebaseapp.com', 'cloudfront.net', 'appspot.com', 'herokuapp.com',
@@ -3602,6 +3618,7 @@
         if (typeof merged.embed1337Enabled !== 'boolean') merged.embed1337Enabled = true;
         if (typeof merged.videasyEnabled !== 'boolean') merged.videasyEnabled = true;
         if (typeof merged.megaplayEnabled !== 'boolean') merged.megaplayEnabled = true;
+        merged.autoServerOrder = normalizeAutoServerOrder(merged.autoServerOrder);
         delete merged.vidlinkEnabled;
         delete merged.vidplusEnabled;
         if (!merged.seenTours || typeof merged.seenTours !== 'object' || Array.isArray(merged.seenTours)) merged.seenTours = {};
@@ -3980,7 +3997,7 @@
       return 1;
     }
 
-    const RELATIONS_CACHE_KEY = 'sayro_v95_relations';
+    const RELATIONS_CACHE_KEY = 'sayro_v96_relations';
     let relationsCache = (() => { try { return JSON.parse(localStorage.getItem(RELATIONS_CACHE_KEY) || '{}'); } catch { return {}; } })();
     const _relationsInFlight = new Set();
 
@@ -4934,6 +4951,9 @@
         if (typeof data.embed1337Enabled === 'boolean') state.embed1337Enabled = data.embed1337Enabled;
         if (typeof data.videasyEnabled === 'boolean') state.videasyEnabled = data.videasyEnabled;
         if (typeof data.megaplayEnabled === 'boolean') state.megaplayEnabled = data.megaplayEnabled;
+        if (Array.isArray(data.autoServerOrder) && data.autoServerOrder.length) {
+          state.autoServerOrder = normalizeAutoServerOrder(data.autoServerOrder);
+        }
         if (typeof data.ownerUid === 'string' && data.ownerUid.trim()) {
           state.trustedOwnerUid = data.ownerUid.trim();
         }
@@ -5189,6 +5209,7 @@
         embed1337Enabled: state.embed1337Enabled !== false,
         videasyEnabled: state.videasyEnabled !== false,
         megaplayEnabled: state.megaplayEnabled !== false,
+        autoServerOrder: normalizeAutoServerOrder(state.autoServerOrder),
         airingSchedule: Array.isArray(state.airingSchedule) ? state.airingSchedule : null,
         updatedAt: Date.now()
       };
@@ -6006,7 +6027,7 @@
             <button type="button" onclick="openAboutSayroModal()" class="hover:text-white">✨ ${state.lang === 'ar' ? 'حول التطبيق' : 'About'}</button>
             <button type="button" onclick="openReportIssueModal()" class="hover:text-white">🚩 ${state.lang === 'ar' ? 'إبلاغ عن مشكلة' : 'Report'}</button>
           </div>
-          <p class="text-[11px] text-zinc-600 font-latin">© 2026 SAYRØ • v95</p>
+          <p class="text-[11px] text-zinc-600 font-latin">© 2026 SAYRØ • v96</p>
         </div>`;
     }
 
@@ -12437,9 +12458,9 @@
       }
       if (isAndroidBrowser) {
         let seenTip = false;
-        try { seenTip = sessionStorage.getItem('sayro_android_fs_tip_v95') === '1'; } catch {}
+        try { seenTip = sessionStorage.getItem('sayro_android_fs_tip_v96') === '1'; } catch {}
         if (!seenTip) {
-          try { sessionStorage.setItem('sayro_android_fs_tip_v95', '1'); } catch {}
+          try { sessionStorage.setItem('sayro_android_fs_tip_v96', '1'); } catch {}
           showToast(state.lang === 'ar'
             ? '💡 رسالة أندرويد تختفي تلقائياً خلال 3 ثوانٍ — لا تسحب من الحواف حتى يبقى شريط الإشعارات مخفياً'
             : '💡 Android’s banner disappears automatically in 3s — avoid swiping edges so the status bar stays hidden', undefined, 5200);
@@ -13082,48 +13103,58 @@
       const hasAniSrcSub = Boolean(aid && anisrcCache.subEps && anisrcCache.subEps.has(key));
       const hasAniSrcDub = Boolean(aid && anisrcCache.dubEps && anisrcCache.dubEps.has(key));
 
-      // 1. Vidora (39+ Arabic subs + custom VTT + PLAYER_EVENT)
-      if (vidoraOn && malId > 0 && !ep.servers.some(s => s && s.isVidora)) {
-        const qList = [
-          { label: 'SUB (1080p)', url: buildVidoraEmbedUrl(anime, ep.number, { dub: false, subUrl }) },
-          { label: 'DUB (1080p)', url: buildVidoraEmbedUrl(anime, ep.number, { dub: true, subUrl }) }
-        ].filter(x => x.url);
-        if (qList.length) ep.servers.push({ name: 'Vidora 🔥', isVidora: true, qualities: qList });
-      }
-
-      // 2. AniSrc (Fast multi-sub + custom VTT + PLAYER_EVENT)
-      if (anisrcOn && hasAniSrcSub && !ep.servers.some(s => s && s.isAniSrc)) {
-        const qList = [{ label: 'SUB (1080p)', url: buildAniSrcEmbedUrl(anime, ep.number, { subUrl }) }];
-        if (hasAniSrcDub) qList.push({ label: 'DUB (1080p)', url: buildAniSrcEmbedUrl(anime, ep.number, { dub: true, subUrl }) });
-        ep.servers.push({ name: 'AniSrc ⚡', isAniSrc: true, qualities: qList });
-      }
-
-      // 3. 1337embed (Zero Ads + SAYRO watermark + anigato-embed progress)
-      if (e1337On && aid > 0 && !ep.servers.some(s => s && s.is1337Embed)) {
-        const qList = [
-          { label: 'SUB (1080p)', url: build1337EmbedUrl(anime, ep.number, { dub: false }) },
-          { label: 'DUB (1080p)', url: build1337EmbedUrl(anime, ep.number, { dub: true }) }
-        ].filter(x => x.url);
-        if (qList.length) ep.servers.push({ name: '1337embed 🎬', is1337Embed: true, qualities: qList });
-      }
-
-      // 4. Videasy (Clean multi-sub + AniList ID)
-      if (videasyOn && aid > 0 && !ep.servers.some(s => s && s.isVideasy)) {
-        const qList = [
-          { label: 'SUB (1080p)', url: buildVideasyEmbedUrl(anime, ep.number, { dub: false }) },
-          { label: 'DUB (1080p)', url: buildVideasyEmbedUrl(anime, ep.number, { dub: true }) }
-        ].filter(x => x.url);
-        if (qList.length) ep.servers.push({ name: 'Videasy ✨', isVideasy: true, qualities: qList });
-      }
-
-      // 5. MegaPlay (HiAnime/Anikoto library + megacloud progress)
-      if (megaplayOn && (aid > 0 || malId > 0) && !ep.servers.some(s => s && s.isMegaPlay)) {
-        const qList = [
-          { label: 'SUB (1080p)', url: buildMegaPlayEmbedUrl(anime, ep.number, { dub: false }) },
-          { label: 'DUB (1080p)', url: buildMegaPlayEmbedUrl(anime, ep.number, { dub: true }) }
-        ].filter(x => x.url);
-        if (qList.length) ep.servers.push({ name: 'MegaPlay 🚀', isMegaPlay: true, qualities: qList });
-      }
+      const order = normalizeAutoServerOrder(state && state.autoServerOrder);
+      const builders = {
+        '1337embed': () => {
+          // 1337embed (Zero Ads + SAYRO watermark + anigato-embed progress)
+          if (e1337On && aid > 0 && !ep.servers.some(s => s && s.is1337Embed)) {
+            const qList = [
+              { label: 'SUB (1080p)', url: build1337EmbedUrl(anime, ep.number, { dub: false }) },
+              { label: 'DUB (1080p)', url: build1337EmbedUrl(anime, ep.number, { dub: true }) }
+            ].filter(x => x.url);
+            if (qList.length) ep.servers.push({ name: '1337embed 🎬', is1337Embed: true, qualities: qList });
+          }
+        },
+        'vidora': () => {
+          // Vidora (39+ Arabic subs + custom VTT + PLAYER_EVENT)
+          if (vidoraOn && malId > 0 && !ep.servers.some(s => s && s.isVidora)) {
+            const qList = [
+              { label: 'SUB (1080p)', url: buildVidoraEmbedUrl(anime, ep.number, { dub: false, subUrl }) },
+              { label: 'DUB (1080p)', url: buildVidoraEmbedUrl(anime, ep.number, { dub: true, subUrl }) }
+            ].filter(x => x.url);
+            if (qList.length) ep.servers.push({ name: 'Vidora 🔥', isVidora: true, qualities: qList });
+          }
+        },
+        'anisrc': () => {
+          // AniSrc (Fast multi-sub + custom VTT + PLAYER_EVENT)
+          if (anisrcOn && hasAniSrcSub && !ep.servers.some(s => s && s.isAniSrc)) {
+            const qList = [{ label: 'SUB (1080p)', url: buildAniSrcEmbedUrl(anime, ep.number, { subUrl }) }];
+            if (hasAniSrcDub) qList.push({ label: 'DUB (1080p)', url: buildAniSrcEmbedUrl(anime, ep.number, { dub: true, subUrl }) });
+            ep.servers.push({ name: 'AniSrc ⚡', isAniSrc: true, qualities: qList });
+          }
+        },
+        'megaplay': () => {
+          // MegaPlay (HiAnime/Anikoto library + megacloud progress)
+          if (megaplayOn && (aid > 0 || malId > 0) && !ep.servers.some(s => s && s.isMegaPlay)) {
+            const qList = [
+              { label: 'SUB (1080p)', url: buildMegaPlayEmbedUrl(anime, ep.number, { dub: false }) },
+              { label: 'DUB (1080p)', url: buildMegaPlayEmbedUrl(anime, ep.number, { dub: true }) }
+            ].filter(x => x.url);
+            if (qList.length) ep.servers.push({ name: 'MegaPlay 🚀', isMegaPlay: true, qualities: qList });
+          }
+        },
+        'videasy': () => {
+          // Videasy (Clean multi-sub + AniList ID)
+          if (videasyOn && aid > 0 && !ep.servers.some(s => s && s.isVideasy)) {
+            const qList = [
+              { label: 'SUB (1080p)', url: buildVideasyEmbedUrl(anime, ep.number, { dub: false }) },
+              { label: 'DUB (1080p)', url: buildVideasyEmbedUrl(anime, ep.number, { dub: true }) }
+            ].filter(x => x.url);
+            if (qList.length) ep.servers.push({ name: 'Videasy ✨', isVideasy: true, qualities: qList });
+          }
+        }
+      };
+      order.forEach(k => { if (builders[k]) builders[k](); });
     }
 
     function getEffectiveAnimeEpisodes(anime) {
@@ -13575,9 +13606,9 @@
             : '🛡️ Uqload protected: tap Play 3–4 times to bypass blocked ad overlay, then playback runs cleanly', undefined, 5500);
         } else if (blockInnerCrossOriginFs) {
           let tipShown = false;
-          try { tipShown = sessionStorage.getItem('sayro_mobile_cinema_tip_v95') === '1'; } catch {}
+          try { tipShown = sessionStorage.getItem('sayro_mobile_cinema_tip_v96') === '1'; } catch {}
           if (!tipShown) {
-            try { sessionStorage.setItem('sayro_mobile_cinema_tip_v95', '1'); } catch {}
+            try { sessionStorage.setItem('sayro_mobile_cinema_tip_v96', '1'); } catch {}
             showToast(state.lang === 'ar'
               ? '⛶ لملء الشاشة بالكامل بدون رسائل مزعجة ومع بقاء الترجمة العربية: اضغط زر «⛶ ملء الشاشة» في سايرو أو أدر الجوال أفقياً'
               : '⛶ For clean fullscreen with Arabic subtitles: tap SAYRØ’s "⛶ Fullscreen" button or rotate horizontally', undefined, 6200);
@@ -14548,6 +14579,31 @@
       saveState();
       scheduleOwnerCatalogSync();
       showToast(state.lang === 'ar' ? '🛡️ تم حفظ إعدادات وسيط Cloudflare Worker ومزامنتها' : '🛡️ Cloudflare Worker settings saved & synced');
+    }
+
+    function ownerMoveAutoServer(idx, delta) {
+      const order = normalizeAutoServerOrder(state.autoServerOrder).slice();
+      const target = idx + delta;
+      if (idx < 0 || idx >= order.length || target < 0 || target >= order.length) return;
+      const [item] = order.splice(idx, 1);
+      order.splice(target, 0, item);
+      state.autoServerOrder = order;
+      saveState();
+      scheduleOwnerCatalogSync();
+      renderOwnerModal();
+      showToast(state.lang === 'ar'
+        ? `✅ تم تحديث ترتيب السيرفرات — السيرفر التلقائي الأول الآن: ${order[0]}`
+        : `✅ Server order updated — #1 default is now: ${order[0]}`);
+    }
+
+    function ownerResetAutoServerOrder() {
+      state.autoServerOrder = DEFAULT_AUTO_SERVER_ORDER.slice();
+      saveState();
+      scheduleOwnerCatalogSync();
+      renderOwnerModal();
+      showToast(state.lang === 'ar'
+        ? '↺ تم ضبط الترتيب الافتراضي: 1337embed ← Vidora ← AniSrc ← MegaPlay ← Videasy'
+        : '↺ Reset order to: 1337embed → Vidora → AniSrc → MegaPlay → Videasy');
     }
 
     function saveOwnerAniSrcSettings() {
@@ -16434,7 +16490,7 @@
         : `🧹 Safely merged & removed ${removedCount} duplicate(s)!`, undefined, 6500);
     }
 
-    // ---- SMART ARABIC TITLE AUDITOR & FIXER (v95 — REAL TRANSLATION + GIBBERISH DETECTOR + PROGRESS) ----
+    // ---- SMART ARABIC TITLE AUDITOR & FIXER (v96 — REAL TRANSLATION + GIBBERISH DETECTOR + PROGRESS) ----
     let ownerTitleFixResults = null;
     let ownerTitleFixBusy = false;
     let ownerTitleFixPct = 0;
@@ -18523,7 +18579,7 @@
       renderOwnerModal();
     }
 
-    // ---- SAYRØ MANGA BULK SAFARI BOOKMARKLET & BRIDGE (v95) ----
+    // ---- SAYRØ MANGA BULK SAFARI BOOKMARKLET & BRIDGE (v96) ----
     const SAYRO_MANGA_BOOKMARKLET = "javascript:(function(){var ex=document.getElementById('sayro-mg-bm');if(ex){ex.remove();return;}var SAYRO_BASE='https://rhmdan927-pixe.github.io/sayro/';var stopFlag=false;var BAD_IMG=/(?:^data:|\\/(?:logo|icon|favicon|avatar|emoji|smilies|spinner|loader|loading|banner|ads?|advert|promo|credit|patreon|kofi|paypal|discord|telegram|whatsapp|facebook|twitter|instagram|tiktok|badge|flag|star|rating|button|btn)[^\\/]*\\.(?:png|jpe?g|webp|gif)|wp-content\\/(?:themes|plugins)\\/|doubleclick|googlesyndication|googleadservices|gravatar\\.com|challenges\\.cloudflare|cdn-cgi|1x1|spacer|blank\\.gif|\\.(?:svg|ico)(?:$|\\?))/i;function cln(s){return String(s||'').replace(/\\s+/g,' ').trim();}function normImg(raw,base){if(!raw)return '';var u=String(raw).trim().replace(/\\\\u002F/gi,'/').replace(/\\\\u0026/gi,'&').replace(/\\\\\\//g,'/').replace(/&amp;/g,'&').replace(/^[\"'`]+|[\"'`]+$/g,'');if(!u||u.indexOf('data:')===0||u.indexOf('blob:')===0||u.indexOf('javascript:')===0)return '';try{u=new URL(u,base||location.href).href;}catch(e){return '';}if(!/^https?:\\/\\//i.test(u)||BAD_IMG.test(u))return '';return u;}function cleanAnchorText(el){if(!el)return '';try{var clone=el.cloneNode(true);clone.querySelectorAll('.chapter-release-date,.chapterdate,.chapter-date,.date,time,small,.badge,.new,.views,i,svg').forEach(function(n){n.remove();});var tx=cln(clone.textContent||'');if(tx)return tx;}catch(e){}return cln(el.textContent||el.getAttribute('title')||'');}function stripDatesFromText(s){return cln(s).replace(/\\b\\d{1,2}\\s+(?:\u064a\u0646\u0627\u064a\u0631|\u0641\u0628\u0631\u0627\u064a\u0631|\u0645\u0627\u0631\u0633|\u0623\u0628\u0631\u064a\u0644|\u0627\u0628\u0631\u064a\u0644|\u0645\u0627\u064a\u0648|\u064a\u0648\u0646\u064a\u0648|\u064a\u0648\u0644\u064a\u0648|\u0623\u063a\u0633\u0637\u0633|\u0627\u063a\u0633\u0637\u0633|\u0633\u0628\u062a\u0645\u0628\u0631|\u0623\u0643\u062a\u0648\u0628\u0631|\u0627\u0643\u062a\u0648\u0628\u0631|\u0646\u0648\u0641\u0645\u0628\u0631|\u062f\u064a\u0633\u0645\u0628\u0631)[\u060c,\\s]+\\d{4}\\b/gi,'').replace(/\\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\s+\\d{1,2},?\\s+\\d{4}\\b/gi,'').replace(/\\b\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}\\b/g,'').replace(/(?:\u0645\u0646\u0630|\u0642\u0628\u0644)\\s+\\d+\\s*(?:\u062b\u0627\u0646\u064a\u0629|\u062f\u0642\u064a\u0642\u0629|\u062f\u0642\u0627\u0626\u0642|\u0633\u0627\u0639\u0629|\u0633\u0627\u0639\u0627\u062a|\u064a\u0648\u0645|\u0623\u064a\u0627\u0645|\u0627\u064a\u0627\u0645|\u0623\u0633\u0628\u0648\u0639|\u0627\u0633\u0628\u0648\u0639|\u0634\u0647\u0631|\u0623\u0634\u0647\u0631|\u0633\u0646\u0629).*/gi,'').replace(/\\b\\d+\\s+(?:secs?|mins?|hours?|days?|weeks?|months?|years?)\\s+ago\\b/gi,'').replace(/\\s+/g,' ').trim();}function extractChNum(u,t,fb){var s=stripDatesFromText(t);var m=s.match(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*(\\d+(?:\\.\\d+)?)/i);if(m)return Number(m[1]);m=s.match(/^(\\d{1,4}(?:\\.\\d+)?)(?:\\s*[-\u2013\u2014:|/\u2022]|\\s|$)/);if(m)return Number(m[1]);var p='';try{p=decodeURIComponent((new URL(u,location.href)).pathname);}catch(e){p=String(u||'');}m=p.match(/(?:chapter|ch|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644)[-_./\\s]*(\\d+(?:\\.\\d+)?)(?:\\/|$|\\?|-|_)/i);if(m)return Number(m[1]);m=p.match(/\\/(\\d{1,4}(?:\\.\\d+)?)(?:\\/|$)/);if(m)return Number(m[1]);var ns=p.match(/\\d+(?:\\.\\d+)?/g);if(ns&&ns.length){var lv=Number(ns[ns.length-1]);if(lv>=0&&lv<4000)return lv;}return fb;}function extractChTitle(t){var s=stripDatesFromText(t);s=s.replace(/^(?:(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*)?\\d+(?:\\.\\d+)?\\s*(?:[-\u2013\u2014:|/\u2022]\\s*)?/i,'');s=s.replace(/^[-\u2013\u2014:|/\u2022\\s]+|[-\u2013\u2014:|/\u2022\\s]+$/g,'').trim();if(!s||/^\\d+(?:\\.\\d+)?$/.test(s)||s.length>75||/^(?:new|\u062c\u062f\u064a\u062f|hot|\u0645\u062a\u0631\u062c\u0645|\u0639\u0631\u0628\u064a|raw)$/i.test(s))return '';return s;}function isChapterUrlLike(u,curPath){var p='';try{var po=new URL(u,location.href);if(po.origin!==location.origin)return false;p=decodeURIComponent(po.pathname).toLowerCase();}catch(e){return false;}if(/\\/(?:wp-login|login|register|account|profile|genres?|genre|tags?|category|page\\/\\d+|search|blog|news|dmca|privacy|contact|about|manga-list|manhwa-list|az-list|bookmarks?)\\b/i.test(p))return false;if(/\\/(?:chapter|ch[-_\\/\\d]|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|read)\\b/i.test(p))return true;if(curPath&&curPath.length>4&&p.indexOf(curPath)===0&&p.length>curPath.length+1){var rest=p.slice(curPath.length).replace(/^\\/+|\\/+$/g,'');if(/^\\d+(?:[.-]\\d+)?(?:\\/|$)/.test(rest)||/^(?:ch|chapter|ep|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644)/i.test(rest))return true;}return false;}function extractImagesFromHtml(doc,htmlText,baseUrl){var out=[],seen={};function add(raw){var u=normImg(raw,baseUrl);if(!u||seen[u])return;seen[u]=1;out.push(u);}var rawHtml=String(htmlText||'');var tsM=rawHtml.match(/ts_reader\\.run\\s*\\(\\s*(\\{[\\s\\S]*?\\})\\s*\\)/i);if(tsM){try{var tsObj=JSON.parse(tsM[1]);var srcs=tsObj&&Array.isArray(tsObj.sources)?tsObj.sources:[];for(var si=0;si<srcs.length;si++){if(srcs[si]&&Array.isArray(srcs[si].images)&&srcs[si].images.length){srcs[si].images.forEach(add);if(out.length>=2)return out;}}}catch(e){}}var jsonImgM=rawHtml.match(/\"images\"\\s*:\\s*(\\[\\s*\"https?:\\\\?\\/\\\\?\\/[\\s\\S]*?\\])/i);if(jsonImgM&&!out.length){try{var arr=JSON.parse(jsonImgM[1]);if(Array.isArray(arr)&&arr.length>=2){arr.forEach(add);if(out.length>=2)return out;}}catch(e){}}var sels='.reading-content img,#readerarea img,.page-break img,.chapter-content img,.container-chapter-reader img,.vung-doc img,.reader-area img,.manga-reader img,img.wp-manga-chapter-img,.read-container img,.chapter-images img,[class*=\"reader\"] img,[id*=\"reader\"] img';var imgs=Array.from(doc.querySelectorAll(sels));if(imgs.length<2){imgs=Array.from(doc.querySelectorAll('main img,article img,.entry-content img,.post-content img')).filter(function(im){return !im.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.comments,.comment-list,.widget,.manga-excerpt,.summary_image,.thumb');});}imgs.forEach(function(im){if(im.closest&&im.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.comments,.widget'))return;var w=Number(im.getAttribute('width')||0),h=Number(im.getAttribute('height')||0);if((w>0&&w<120)||(h>0&&h<120))return;var attrs=['data-src','data-lazy-src','data-original','data-full-url','data-url','data-cfsrc','src'];for(var ai=0;ai<attrs.length;ai++){var v=im.getAttribute(attrs[ai]);if(v&&v.trim()&&v.indexOf('data:')!==0){var nu=normImg(v,baseUrl);if(nu){add(nu);break;}}}});return out;}function parseChaptersFromDoc(doc,curPath){var mp={},ls=[];function addLink(href,txt){if(!href)return;var abs='';try{abs=new URL(href,location.href).href.split('#')[0];}catch(e){return;}if(!abs||abs.indexOf(location.origin)!==0||mp[abs])return;if(abs.replace(/\\/+$/,'')===location.href.split('#')[0].replace(/\\/+$/,''))return;mp[abs]=1;ls.push({num:extractChNum(abs,txt,ls.length+1),title:extractChTitle(txt),url:abs});}var strictSels='li.wp-manga-chapter a,.listing-chapters_wrap a,.version-chap a,#chapterlist li a,.eplister ul li a,.clstyle li a,.bxcl li a,.eph-num a,.chapters-list a,.chapter-list a,.list-chapter a';Array.from(doc.querySelectorAll(strictSels)).forEach(function(a){if(a.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.widget'))return;addLink(a.getAttribute('href'),cleanAnchorText(a));});if(!ls.length){Array.from(doc.querySelectorAll('select.single-chapter-select option,select#chapter option,select[name*=\"chapter\" i] option')).forEach(function(op){var u=op.getAttribute('data-redirect')||op.getAttribute('data-url')||op.value||'';if(/^https?:\\/\\/|^\\//i.test(u))addLink(u,op.textContent||'');});}if(!ls.length){Array.from(doc.querySelectorAll('a[href]')).forEach(function(a){if(a.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.recommendations,.widget,.comments,[class*=\"latest\"],[class*=\"recent\"]'))return;var h=a.getAttribute('href')||'',tx=cleanAnchorText(a);if(isChapterUrlLike(h,curPath)||/^(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*\\d+/i.test(tx))addLink(h,tx);});}ls.sort(function(a,b){return a.num-b.num;});var dd=[],seenN={};ls.forEach(function(x){var k=String(x.num);if(!seenN[k]){seenN[k]=1;dd.push(x);}});return dd;}async function tryMadaraAjaxChapters(curPath){try{var ajaxUrl=location.href.split('#')[0].split('?')[0].replace(/\\/+$/,'')+'/ajax/chapters/';var r=await fetch(ajaxUrl,{method:'POST',credentials:'include',headers:{'X-Requested-With':'XMLHttpRequest'}});if(r.ok){var tx=await r.text();if(tx&&tx.length>80){var d=(new DOMParser()).parseFromString(tx,'text/html');var found=parseChaptersFromDoc(d,curPath);if(found.length)return found;}}}catch(e){}try{var midEl=document.querySelector('[data-id][id*=\"manga\"],.rating-post-id,input[name=\"manga_id\"],#manga-chapters-holder');var mid=midEl&&(midEl.getAttribute('data-id')||midEl.value||'');if(mid){var r2=await fetch(location.origin+'/wp-admin/admin-ajax.php',{method:'POST',credentials:'include',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Requested-With':'XMLHttpRequest'},body:'action=manga_get_chapters&manga='+encodeURIComponent(mid)});if(r2.ok){var tx2=await r2.text();if(tx2&&tx2.length>80){var d2=(new DOMParser()).parseFromString(tx2,'text/html');return parseChaptersFromDoc(d2,curPath);}}}}catch(e){}return [];}function guessMangaMeta(){var ogEl=document.querySelector('meta[property=\"og:title\"]');var ogT=(ogEl&&ogEl.getAttribute('content'))||'';var h1El=document.querySelector('.post-title h1,h1.entry-title,.entry-title h1,h1');var rawT=(h1El&&h1El.textContent)||ogT||document.title||'';var bc=Array.from(document.querySelectorAll('.breadcrumb a,.breadcrumbs a,[class*=\"bread\"] a')).map(function(a){return cln(a.textContent);}).filter(function(t){return t.length>2&&t.length<85&&!/^(?:\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629|home|\u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u0647\u0648\u0627|manga|manhwa|\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627)$/i.test(t);});if(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|chapter|ch\\.?)\\s*\\d+/i.test(rawT)&&bc.length)rawT=bc[bc.length-1];var slug='';try{var segs=decodeURIComponent(location.pathname).split('/').filter(Boolean);for(var i=segs.length-1;i>=0;i--){var sg=segs[i];if(!/^(?:manga|manhwa|series|comic|comics|read|chapter|chapters|ch|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\\d+(?:[.-]\\d+)?)$/i.test(sg)&&!/^(?:chapter|ch)[-_]?\\d+/i.test(sg)){slug=sg;break;}}slug=slug.replace(/[-_]+/g,' ').trim();}catch(e){}var cleanT=cln(rawT||slug).replace(/[\\|\\-\u2013\u2014]\\s*(?:\u0645\u0627\u0646\u062c\u0627 \u0644\u064a\u0643|\u0645\u0627\u0646\u062c\u0627\u0644\u064a\u0643|\u0644\u064a\u0643\u0645\u0627|\u0631\u0648\u0643\u0633 \u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u062c\u0627 \u0633\u062a\u0627\u0631\u0632|\u0627\u0632\u0648\u0631\u0627|\u0623\u0632\u0648\u0631\u0627|\u062a\u064a\u0645 \u0627\u0643\u0633|\u062a\u064a\u0645 \u0625\u0643\u0633|\u062f\u064a\u0644\u0627\u0631|\u0633\u0648\u0627\u062a \u0645\u0627\u0646\u062c\u0627|mangalek|lekmanga|rox|rocksmanga|mangastars|starzmanga|azora|teamx|swatmanga|dilar|olympus).*$/i,'').replace(/(?:\u0642\u0631\u0627\u0621\u0629|\u0645\u0634\u0627\u0647\u062f\u0629|\u062a\u062d\u0645\u064a\u0644|\u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u0647\u0648\u0627|\u0645\u062a\u0631\u062c\u0645\u0629?|\u0627\u0648\u0646 \u0644\u0627\u064a\u0646|\u0623\u0648\u0646 \u0644\u0627\u064a\u0646|\u0628\u0627\u0644\u0639\u0631\u0628\u064a|\u0639\u0631\u0628\u064a)/gi,' ').replace(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*\\d+.*$/i,'').replace(/\\s+/g,' ').trim();if(cleanT.length<2)cleanT=slug;return {t:cleanT.slice(0,95),sl:slug.slice(0,95),h:location.hostname};}function commonPrefix(arr){if(!arr||arr.length<2)return '';var p=arr[0];for(var i=1;i<arr.length;i++){while(p&&arr[i].indexOf(p)!==0)p=p.slice(0,-1);if(!p)break;}var slash=p.lastIndexOf('/');return slash>8?p.slice(0,slash+1):'';}function packMangaPayload(meta,lang,chapters){var compact=chapters.map(function(ch){var ps=ch.pages||[];var base=commonPrefix(ps);var rel=base?ps.map(function(u){return u.slice(base.length);}):ps;return [ch.num,ch.title||'',base,rel];});return {v:1,k:'mg',t:meta.t,sl:meta.sl,h:meta.h,l:lang||'ar',c:compact};}function toB64Url(obj){var b=btoa(unescape(encodeURIComponent(JSON.stringify(obj))));return b.replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');}async function reqHtml(url){for(var i=0;i<2;i++){try{var r=await fetch(url,{credentials:'include'});if(r.status===403||r.status===429){var tx='';try{tx=await r.text();}catch(e){}if(/just a moment|cf-challenge|cloudflare/i.test(tx))return {ok:false,cf:true,rl:false,text:''};if(r.status===429)return {ok:false,cf:false,rl:true,text:''};}if(r.ok)return {ok:true,cf:false,rl:false,text:await r.text()};}catch(e){}if(i===0)await new Promise(function(rs){setTimeout(rs,450);});}return {ok:false,cf:false,rl:false,text:''};}var curPath='';try{curPath=decodeURIComponent(location.pathname).toLowerCase().replace(/\\/+$/,'');}catch(e){}var curPageImgs=extractImagesFromHtml(document,document.documentElement.innerHTML,location.href);var chs=parseChaptersFromDoc(document,curPath);var meta=guessMangaMeta();var pulledChapters=[];var titledCnt=chs.filter(function(c){return !!c.title;}).length;var box=document.createElement('div');box.id='sayro-mg-bm';box.dir='rtl';box.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(5,6,10,.9);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:flex-end;justify-content:center;padding:10px;font-family:-apple-system,Tahoma,sans-serif;color:#f4f4f5;';box.innerHTML='<div style=\"width:100%;max-width:490px;max-height:92vh;overflow:auto;background:#12141c;border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:9px;\">'+'<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;\">'+'<div style=\"min-width:0;\"><div style=\"font-weight:900;font-size:14px;color:#fff;\">\ud83d\udcda \u0633\u062d\u0628 \u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u2014 \u0633\u0627\u064a\u0631\u0648 v1.2</div>'+'<div id=\"smg-sub\" style=\"font-size:11px;color:#a1a1aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\">'+meta.t+' \u2022 <b style=\"color:#fbbf24;\">'+chs.length+'</b> \u0641\u0635\u0644'+(titledCnt?' ('+titledCnt+' \u0628\u0639\u0646\u0648\u0627\u0646)':'')+' \u2022 '+location.hostname+'</div></div>'+'<button id=\"smg-x\" type=\"button\" style=\"width:30px;height:30px;border-radius:99px;border:1px solid rgba(255,255,255,.15);background:#181b25;color:#fff;font-weight:800;flex-shrink:0;\">\u2715</button></div>'+'<div style=\"display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;background:#0a0b0f;border:1px solid rgba(255,255,255,.1);border-radius:11px;padding:7px 9px;font-size:11px;\">'+'<div style=\"display:flex;align-items:center;gap:4px;\"><span style=\"color:#a1a1aa;\">\u0645\u0646:</span><input id=\"smg-f\" type=\"number\" step=\"0.5\" min=\"0\" value=\"'+(chs.length?chs[0].num:1)+'\" style=\"width:52px;background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px;text-align:center;font-weight:800;\"/>'+'<span style=\"color:#a1a1aa;\">\u0625\u0644\u0649:</span><input id=\"smg-t\" type=\"number\" step=\"0.5\" min=\"0\" value=\"'+(chs.length?chs[chs.length-1].num:1)+'\" style=\"width:52px;background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px;text-align:center;font-weight:800;\"/></div>'+'<div style=\"display:flex;align-items:center;gap:7px;\"><select id=\"smg-lang\" style=\"background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px 6px;font-size:11px;font-weight:700;\"><option value=\"ar\">\u0639\u0631\u0628\u064a (AR)</option><option value=\"en\">\u0625\u0646\u062c\u0644\u064a\u0632\u064a (EN)</option></select>'+'<label style=\"display:flex;align-items:center;gap:3px;font-weight:800;color:#38bdf8;\"><input id=\"smg-turbo\" type=\"checkbox\" style=\"accent-color:#38bdf8;\"/><span>\u0633\u0631\u064a\u0639 \u00d72</span></label></div></div>'+'<div style=\"display:grid;grid-template-columns:1fr 1fr;gap:7px;\">'+'<button id=\"smg-one\" type=\"button\" style=\"padding:10px;border-radius:11px;border:1px solid rgba(255,255,255,.16);background:#181b25;color:#fff;font-size:12px;font-weight:800;\">\ud83c\udfaf \u0647\u0630\u0627 \u0627\u0644\u0641\u0635\u0644 ('+curPageImgs.length+'\u0635)</button>'+'<button id=\"smg-all\" type=\"button\" style=\"padding:10px;border-radius:11px;border:0;background:#e11d48;color:#fff;font-size:12px;font-weight:900;\">\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 ('+chs.length+')</button></div>'+'<div style=\"width:100%;height:5px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;\"><div id=\"smg-bar\" style=\"width:0%;height:100%;background:#10b981;transition:width .2s;\"></div></div>'+'<div id=\"smg-st\" style=\"font-size:11.5px;font-weight:700;color:#fbbf24;line-height:1.45;\">\u062c\u0627\u0647\u0632 \u2014 \u064a\u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 \u0645\u0639 \u0639\u0646\u0627\u0648\u064a\u0646\u0647\u0627 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b \u0628\u0627\u0644\u062a\u0631\u062a\u064a\u0628!</div>'+'<div id=\"smg-pv\" style=\"display:none;align-items:center;gap:8px;background:#0a0b0f;border:1px solid rgba(16,185,129,.32);border-radius:11px;padding:7px;\">'+'<img id=\"smg-pv-img\" referrerpolicy=\"no-referrer\" style=\"width:42px;height:58px;object-fit:cover;border-radius:7px;background:#181b25;flex-shrink:0;\"/>'+'<div id=\"smg-pv-txt\" style=\"font-size:11px;color:#d4d4d8;line-height:1.4;\"></div></div>'+'<div style=\"display:flex;gap:6px;\">'+'<button id=\"smg-cp\" type=\"button\" style=\"padding:10px 12px;border-radius:11px;border:1px solid rgba(255,255,255,.18);background:#181b25;color:#fff;font-size:12px;font-weight:800;\">\ud83d\udccb \u0646\u0633\u062e \u0627\u0644\u062d\u0632\u0645\u0629</button>'+'<button id=\"smg-send\" type=\"button\" style=\"flex:1;padding:10px;border-radius:11px;border:0;background:linear-gradient(135deg,#10b981,#059669);color:#03150e;font-size:13px;font-weight:900;\">\ud83d\ude80 \u0625\u0631\u0633\u0627\u0644 \u0644\u0633\u0627\u064a\u0631\u0648 \u0648\u0646\u0634\u0631</button>'+'<button id=\"smg-sp\" type=\"button\" style=\"display:none;padding:10px 12px;border-radius:11px;border:0;background:#be123c;color:#fff;font-size:12px;font-weight:800;\">\u23f9\ufe0f</button></div></div>';document.body.appendChild(box);var st=document.getElementById('smg-st'),bar=document.getElementById('smg-bar'),fr=document.getElementById('smg-f'),to=document.getElementById('smg-t'),lg=document.getElementById('smg-lang'),tb=document.getElementById('smg-turbo'),sp=document.getElementById('smg-sp'),allBtn=document.getElementById('smg-all'),subEl=document.getElementById('smg-sub'),pvBox=document.getElementById('smg-pv'),pvImg=document.getElementById('smg-pv-img'),pvTxt=document.getElementById('smg-pv-txt');if(!chs.length){st.textContent='\ud83d\udd0d \u062c\u0627\u0631\u064a \u0641\u062d\u0635 \u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u062d\u0645\u0651\u0644\u0629 \u0628\u0627\u0644\u0640 AJAX...';tryMadaraAjaxChapters(curPath).then(function(ax){if(ax&&ax.length){chs=ax;titledCnt=chs.filter(function(c){return !!c.title;}).length;fr.value=chs[0].num;to.value=chs[chs.length-1].num;allBtn.textContent='\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 ('+chs.length+')';subEl.innerHTML=meta.t+' \u2022 <b style=\"color:#fbbf24;\">'+chs.length+'</b> \u0641\u0635\u0644'+(titledCnt?' ('+titledCnt+' \u0628\u0639\u0646\u0648\u0627\u0646)':'')+' \u2022 '+location.hostname;st.textContent='\u2705 \u062a\u0645 \u0627\u0643\u062a\u0634\u0627\u0641 '+chs.length+' \u0641\u0635\u0644'+(titledCnt?' (\u0645\u0646\u0647\u0627 '+titledCnt+' \u0628\u0639\u0646\u0648\u0627\u0646)':'')+' \u2014 \u0627\u0636\u063a\u0637 \u00ab\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644\u00bb!';}else if(curPageImgs.length>=2){st.textContent='\ud83c\udfaf \u0623\u0646\u062a \u062f\u0627\u062e\u0644 \u0641\u0635\u0644 ('+curPageImgs.length+' \u0635\u0641\u062d\u0629) \u2014 \u0627\u0636\u063a\u0637 \u00ab\ud83c\udfaf \u0647\u0630\u0627 \u0627\u0644\u0641\u0635\u0644\u00bb \u0623\u0648 \u0627\u0641\u062a\u062d \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0644\u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644.';}else{st.textContent='\u26a0\ufe0f \u0644\u0645 \u062a\u064f\u0631\u0635\u062f \u0642\u0627\u0626\u0645\u0629 \u0641\u0635\u0648\u0644 \u0647\u0646\u0627 \u2014 \u062a\u0623\u0643\u062f \u0623\u0646\u0643 \u062f\u0627\u062e\u0644 \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0623\u0648 \u0635\u0641\u062d\u0629 \u0641\u0635\u0644.';}});}function updatePreviewCard(){if(!pulledChapters.length){pvBox.style.display='none';return;}var totalP=0,withT=0;pulledChapters.forEach(function(c){totalP+=(c.pages||[]).length;if(c.title)withT++;});var firstImg=(pulledChapters[0].pages&&pulledChapters[0].pages[0])||'';pvBox.style.display='flex';if(firstImg)pvImg.src=firstImg;pvTxt.innerHTML='<b style=\"color:#6ee7b7;\">\u062c\u0627\u0647\u0632: '+pulledChapters.length+' \u0641\u0635\u0644 ('+totalP+' \u0635\u0641\u062d\u0629)</b>'+(withT?' \u2022 '+withT+' \u0628\u0639\u0646\u0648\u0627\u0646':'')+'<br/>\u0645\u0646 \u0627\u0644\u0641\u0635\u0644 '+pulledChapters[0].num+' \u0625\u0644\u0649 \u0627\u0644\u0641\u0635\u0644 '+pulledChapters[pulledChapters.length-1].num;}function copyTextSafe(txt){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).catch(function(){});return true;}}catch(e){}try{var ta=document.createElement('textarea');ta.value=txt;ta.style.cssText='position:fixed;opacity:0;';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,999999);document.execCommand('copy');ta.remove();return true;}catch(e){}return false;}document.getElementById('smg-x').onclick=function(){stopFlag=true;box.remove();};sp.onclick=function(){stopFlag=true;sp.style.display='none';st.textContent='\u23f9\ufe0f \u062a\u0645 \u0627\u0644\u0625\u064a\u0642\u0627\u0641 \u2014 \u064a\u0645\u0643\u0646\u0643 \u0646\u0633\u062e \u0623\u0648 \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u0633\u062d\u0648\u0628\u0629 \u0627\u0644\u0622\u0646 ('+pulledChapters.length+' \u0641\u0635\u0644)!';};document.getElementById('smg-one').onclick=function(){var imgs=extractImagesFromHtml(document,document.documentElement.innerHTML,location.href);if(imgs.length<1){st.textContent='\u26a0\ufe0f \u0644\u0645 \u064a\u064f\u0639\u062b\u0631 \u0639\u0644\u0649 \u0635\u0648\u0631 \u0641\u0635\u0644 \u0641\u064a \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629.';return;}var h1Tx=cleanAnchorText(document.querySelector('h1.entry-title,h1,#chapter-heading'));var n=extractChNum(location.href,h1Tx||document.title,1);var ti=extractChTitle(h1Tx||'');pulledChapters=[{num:n,title:ti,pages:imgs}];bar.style.width='100%';updatePreviewCard();st.textContent='\u2705 \u062a\u0645 \u0633\u062d\u0628 \u0627\u0644\u0641\u0635\u0644 '+n+(ti?' ('+ti+')':'')+' \u2014 '+imgs.length+' \u0635\u0641\u062d\u0629!';};document.getElementById('smg-all').onclick=async function(){if(!chs.length){st.textContent='\u26a0\ufe0f \u0644\u0627 \u062a\u0648\u062c\u062f \u0642\u0627\u0626\u0645\u0629 \u0641\u0635\u0648\u0644 \u0641\u064a \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629 \u2014 \u0627\u0641\u062a\u062d \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0623\u0648\u0644\u0627\u064b.';return;}stopFlag=false;sp.style.display='inline-block';var fn=Number(fr.value),tn=Number(to.value);if(!isFinite(fn))fn=chs[0].num;if(!isFinite(tn))tn=chs[chs.length-1].num;var tg=chs.filter(function(c){return c.num>=fn&&c.num<=tn;});if(!tg.length)tg=chs.slice();var conc=(tb&&tb.checked)?2:1;var map={},done=0,okCnt=0,totPages=0,cfHit=false,rlHit=false,t0=Date.now();function syncArr(){pulledChapters=Object.keys(map).map(Number).sort(function(a,b){return a-b;}).map(function(k){return map[k];});updatePreviewCard();}async function grabCh(ch){if(stopFlag||cfHit||rlHit)return;var r=await reqHtml(ch.url);if(r.cf){cfHit=true;return;}if(r.rl){rlHit=true;return;}if(r.ok&&r.text){var d=(new DOMParser()).parseFromString(r.text,'text/html');var imgs=extractImagesFromHtml(d,r.text,ch.url);if(imgs.length>=1){var finalTitle=ch.title||'';if(!finalTitle){var chH=d.querySelector('#chapter-heading,h1.entry-title,.entry-title');if(chH)finalTitle=extractChTitle(cleanAnchorText(chH));}map[ch.num]={num:ch.num,title:finalTitle,pages:imgs};okCnt++;totPages+=imgs.length;}}done++;bar.style.width=Math.round((done/tg.length)*100)+'%';st.textContent='\u26a1 \u062c\u0627\u0631\u064a \u0627\u0644\u0633\u062d\u0628 ('+done+'/'+tg.length+') \u2022 \u0646\u062c\u062d: '+okCnt+' \u0641\u0635\u0644 ('+totPages+' \u0635\u0641\u062d\u0629) \u2022 '+((Date.now()-t0)/1000).toFixed(1)+'\u062b';if(done%3===0||done===tg.length)syncArr();}var idx=0;async function worker(){while(!stopFlag&&!cfHit&&!rlHit){var i=idx++;if(i>=tg.length)break;await grabCh(tg[i]);if(!stopFlag&&!cfHit&&!rlHit)await new Promise(function(rs){setTimeout(rs,conc===1?380:220);});}}var ws=[];for(var w=0;w<Math.min(conc,tg.length);w++)ws.push(worker());await Promise.all(ws);sp.style.display='none';syncArr();if(cfHit||rlHit){var miss=tg.find(function(c){return !map[c.num];});if(miss)fr.value=miss.num;st.textContent='\ud83d\udee1\ufe0f \u062a\u0648\u0642\u0641 \u0645\u0624\u0642\u062a ('+(rlHit?'429':'Cloudflare')+') \u2014 \u062a\u0645 \u0633\u062d\u0628 '+okCnt+' \u0641\u0635\u0644\u060c \u0627\u0646\u0633\u062e\u0647\u0627 \u0648\u0623\u0644\u0635\u0642\u0647\u0627 \u0641\u064a \u0633\u0627\u064a\u0631\u0648 \u062b\u0645 \u0623\u0643\u0645\u0644 \u0645\u0646 '+(miss?miss.num:'')+'!';}else if(okCnt){st.textContent='\u2705 \u0627\u0643\u062a\u0645\u0644 \u0633\u062d\u0628 '+okCnt+'/'+tg.length+' \u0641\u0635\u0644 ('+totPages+' \u0635\u0641\u062d\u0629) \u0645\u0639 \u0627\u0644\u0639\u0646\u0627\u0648\u064a\u0646 \u2014 \u0627\u0636\u063a\u0637 \u00ab\ud83d\udccb \u0646\u0633\u062e \u0627\u0644\u062d\u0632\u0645\u0629\u00bb \u0623\u0648 \u00ab\ud83d\ude80 \u0625\u0631\u0633\u0627\u0644\u00bb!';}else{st.textContent='\u26a0\ufe0f \u0644\u0645 \u064a\u062a\u0645 \u0627\u0644\u0639\u062b\u0648\u0631 \u0639\u0644\u0649 \u0635\u0648\u0631 \u0635\u0641\u062d\u0627\u062a.';}};document.getElementById('smg-cp').onclick=function(){if(!pulledChapters.length){st.textContent='\u0627\u0633\u062d\u0628 \u0641\u0635\u0644\u0627\u064b \u0648\u0627\u062d\u062f\u0627\u064b \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 \u0623\u0648\u0644\u0627\u064b.';return;}var pkg=packMangaPayload(meta,lg.value,pulledChapters);copyTextSafe('SAYRO_MANGA_V1:'+JSON.stringify(pkg));st.textContent='\u2705 \u062a\u0645 \u0646\u0633\u062e \u062d\u0632\u0645\u0629 '+pulledChapters.length+' \u0641\u0635\u0644 \u0644\u0644\u062d\u0627\u0641\u0638\u0629 \u2014 \u0627\u0641\u062a\u062d \u062a\u0637\u0628\u064a\u0642 \u0633\u0627\u064a\u0631\u0648 \u0648\u0623\u0644\u0635\u0642\u0647\u0627 \u0641\u064a \u062e\u0627\u0646\u0629 \u0627\u0644\u0644\u0635\u0642!';};document.getElementById('smg-send').onclick=function(){if(!pulledChapters.length){st.textContent='\u0627\u0633\u062d\u0628 \u0641\u0635\u0644\u0627\u064b \u0648\u0627\u062d\u062f\u0627\u064b \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 \u0642\u0628\u0644 \u0627\u0644\u0625\u0631\u0633\u0627\u0644.';return;}var pkg=packMangaPayload(meta,lg.value,pulledChapters);copyTextSafe('SAYRO_MANGA_V1:'+JSON.stringify(pkg));var enc=toB64Url(pkg),targetUrl='';if(enc.length<=42000){targetUrl=SAYRO_BASE+'#import_manga='+enc;}else{var slim=toB64Url({v:1,k:'mg',t:meta.t,sl:meta.sl,h:meta.h,l:lg.value,cnt:pulledChapters.length});targetUrl=SAYRO_BASE+'#import_manga_clip='+slim;}st.textContent='\ud83d\ude80 \u062c\u0627\u0631\u064a \u0641\u062a\u062d \u0633\u0627\u064a\u0631\u0648 \u0648\u0625\u0631\u0633\u0627\u0644 '+pulledChapters.length+' \u0641\u0635\u0644...';var w=null;try{w=window.open(targetUrl,'_blank');}catch(e){}if(!w){try{location.href=targetUrl;}catch(e){}}};})();";
     const SAYRO_MANGA_BRIDGE_KEY = 'sayro_pending_manga_bridge_v1';
     let ownerMangaBmGuideOpen = false;
@@ -21202,31 +21258,46 @@
 
             <div class="p-4 rounded-xl bg-[#0a0b0f] border border-violet-500/30 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <h4 class="text-xs sm:text-sm font-extrabold text-violet-300">⚡ ${state.lang === 'ar' ? 'السيرفرات التلقائية المتزامنة (Vidora + AniSrc + 1337embed + Videasy + MegaPlay)' : 'Synced Auto-Servers (Vidora + AniSrc + 1337embed + Videasy + MegaPlay)'}</h4>
-                <span class="px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-400/30 text-[10px] font-bold text-violet-200 font-latin">${anisrcCache.subEps ? `${anisrcCache.subEps.size.toLocaleString()} eps` : (state.lang === 'ar' ? 'جاهز للتحميل' : 'Ready')}</span>
+                <h4 class="text-xs sm:text-sm font-extrabold text-violet-300">⚡ ${state.lang === 'ar' ? 'السيرفرات التلقائية وترتيب الأولوية' : 'Synced Auto-Servers & Priority Order'}</h4>
+                <div class="flex items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-400/30 text-[10px] font-bold text-violet-200 font-latin">${anisrcCache.subEps ? `${anisrcCache.subEps.size.toLocaleString()} eps` : (state.lang === 'ar' ? 'جاهز' : 'Ready')}</span>
+                  <button type="button" onclick="ownerResetAutoServerOrder()" class="px-2.5 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/15 border border-white/10 text-[10px] font-bold text-zinc-300 active:scale-95">↺ ${state.lang === 'ar' ? 'الافتراضي' : 'Reset'}</button>
+                </div>
               </div>
-              <p class="text-[11px] text-zinc-400 leading-relaxed">${state.lang === 'ar' ? 'تعمل تلقائياً لجميع الأنميات في سايرو: Vidora (ترجمات عربية متعددة + ملفات .vtt)، وAniSrc، و1337embed (بدون إعلانات)، وVideasy، وMegaPlay — مع حفظ تلقائي لثانية التوقف ومزامنة ألوان الثيم.' : 'Auto-attaches Vidora (multi Arabic subs + .vtt), AniSrc, 1337embed (no ads), Videasy, and MegaPlay across all anime with progress sync & theme matching.'}</p>
-              <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                <label class="flex items-center gap-2 p-2.5 rounded-xl bg-[#12141c] border border-rose-500/25 cursor-pointer text-xs font-bold text-zinc-100">
-                  <input id="owner-vidora-enabled" type="checkbox" ${state.vidoraEnabled !== false ? 'checked' : ''} class="accent-rose-600" />
-                  <span>🔥 Vidora</span>
-                </label>
-                <label class="flex items-center gap-2 p-2.5 rounded-xl bg-[#12141c] border border-white/[0.08] cursor-pointer text-xs font-bold text-zinc-100">
-                  <input id="owner-anisrc-enabled" type="checkbox" ${state.anisrcEnabled !== false ? 'checked' : ''} class="accent-rose-600" />
-                  <span>⚡ AniSrc</span>
-                </label>
-                <label class="flex items-center gap-2 p-2.5 rounded-xl bg-[#12141c] border border-white/[0.08] cursor-pointer text-xs font-bold text-zinc-100">
-                  <input id="owner-embed1337-enabled" type="checkbox" ${state.embed1337Enabled !== false ? 'checked' : ''} class="accent-rose-600" />
-                  <span>🎬 1337embed</span>
-                </label>
-                <label class="flex items-center gap-2 p-2.5 rounded-xl bg-[#12141c] border border-white/[0.08] cursor-pointer text-xs font-bold text-zinc-100">
-                  <input id="owner-videasy-enabled" type="checkbox" ${state.videasyEnabled !== false ? 'checked' : ''} class="accent-rose-600" />
-                  <span>✨ Videasy</span>
-                </label>
-                <label class="flex items-center gap-2 p-2.5 rounded-xl bg-[#12141c] border border-white/[0.08] cursor-pointer text-xs font-bold text-zinc-100">
-                  <input id="owner-megaplay-enabled" type="checkbox" ${state.megaplayEnabled !== false ? 'checked' : ''} class="accent-rose-600" />
-                  <span>🚀 MegaPlay</span>
-                </label>
+              <p class="text-[11px] text-zinc-400 leading-relaxed">${state.lang === 'ar' ? 'تحكّم في تفعيل وترتيب السيرفرات بأسهم الصعود والنزول — السيرفر رقم #1 يعمل تلقائياً عند فتح أي حلقة ويُزامَن لجميع المستخدمين فوراً.' : 'Enable/disable and reorder servers with ↑/↓ arrows — #1 plays automatically for all users.'}</p>
+              <div class="space-y-1.5">
+                ${(() => {
+                  const srvMeta = {
+                    '1337embed': { id: 'owner-embed1337-enabled', label: '🎬 1337embed', checked: state.embed1337Enabled !== false, subAr: 'بدون إعلانات + حفظ التوقف', subEn: 'No ads + progress sync' },
+                    'vidora':    { id: 'owner-vidora-enabled',    label: '🔥 Vidora',    checked: state.vidoraEnabled !== false,    subAr: 'ترجمات عربية متعددة + VTT', subEn: 'Multi Arabic subs + VTT' },
+                    'anisrc':    { id: 'owner-anisrc-enabled',    label: '⚡ AniSrc',    checked: state.anisrcEnabled !== false,    subAr: 'سريع + دعم VTT', subEn: 'Fast + VTT support' },
+                    'megaplay':  { id: 'owner-megaplay-enabled',  label: '🚀 MegaPlay',  checked: state.megaplayEnabled !== false,  subAr: 'مكتبة شاملة', subEn: 'Wide library' },
+                    'videasy':   { id: 'owner-videasy-enabled',   label: '✨ Videasy',   checked: state.videasyEnabled !== false,   subAr: 'مشغّل نظيف عبر AniList', subEn: 'Clean AniList player' }
+                  };
+                  const ord = normalizeAutoServerOrder(state.autoServerOrder);
+                  return ord.map((k, idx) => {
+                    const m = srvMeta[k];
+                    if (!m) return '';
+                    return `
+                      <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#12141c] border ${idx === 0 ? 'accent-border/50 bg-[#171321]' : 'border-white/[0.08]'}">
+                        <label class="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer">
+                          <span class="w-6 h-6 rounded-lg ${idx === 0 ? 'accent-bg text-white' : 'bg-white/[0.07] text-zinc-400'} text-[11px] font-black font-latin flex items-center justify-center shrink-0">#${idx + 1}</span>
+                          <input id="${m.id}" type="checkbox" ${m.checked ? 'checked' : ''} class="accent-rose-600 shrink-0" />
+                          <div class="min-w-0">
+                            <div class="flex items-center gap-1.5">
+                              <span class="text-xs font-extrabold text-white">${m.label}</span>
+                              ${idx === 0 ? `<span class="px-1.5 py-0.5 rounded-md accent-soft-bg accent-text text-[9.5px] font-extrabold">${state.lang === 'ar' ? 'التلقائي الأول' : 'Auto #1'}</span>` : ''}
+                            </div>
+                            <span class="text-[10px] text-zinc-400 block truncate">${state.lang === 'ar' ? m.subAr : m.subEn}</span>
+                          </div>
+                        </label>
+                        <div class="flex items-center gap-1 shrink-0">
+                          <button type="button" ${idx === 0 ? 'disabled' : ''} onclick="ownerMoveAutoServer(${idx}, -1)" aria-label="أعلى / Move up" class="w-7 h-7 rounded-lg bg-white/[0.07] hover:bg-white/15 disabled:opacity-25 text-white text-xs font-black flex items-center justify-center active:scale-90">↑</button>
+                          <button type="button" ${idx === ord.length - 1 ? 'disabled' : ''} onclick="ownerMoveAutoServer(${idx}, 1)" aria-label="أسفل / Move down" class="w-7 h-7 rounded-lg bg-white/[0.07] hover:bg-white/15 disabled:opacity-25 text-white text-xs font-black flex items-center justify-center active:scale-90">↓</button>
+                        </div>
+                      </div>`;
+                  }).join('');
+                })()}
               </div>
               <div class="flex flex-col sm:flex-row gap-2">
                 <input id="owner-anisrc-base" type="url" dir="ltr" value="${escapeHTML(state.anisrcBase || 'https://anisrc.ru')}" placeholder="https://anisrc.ru" class="flex-1 bg-[#12141c] border border-violet-500/25 rounded-xl px-3 py-2 text-xs text-white font-latin" />
@@ -21672,7 +21743,7 @@
     }
 
     const groupMsgsMemCache = {};
-    const GROUP_MSGS_SESS_KEY = 'sayro_grp_msgs_cache_v95';
+    const GROUP_MSGS_SESS_KEY = 'sayro_grp_msgs_cache_v96';
 
     function getCachedGroupMsgs(groupId) {
       if (!groupId) return [];
@@ -24437,7 +24508,7 @@
           <button type="button" onclick="openAboutSayroModal()" class="surface-panel hover:border-white/25 rounded-2xl p-3.5 flex items-center gap-2.5 text-start active:scale-[0.98] transition">
             <span class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 flex items-center justify-center text-base shrink-0">✨</span>
             <div class="min-w-0">
-              <p class="text-xs font-extrabold text-white truncate">${isAr ? 'ما الجديد (v95)' : 'What’s New (v95)'}</p>
+              <p class="text-xs font-extrabold text-white truncate">${isAr ? 'ما الجديد (v96)' : 'What’s New (v96)'}</p>
               <p class="text-[10px] text-zinc-400 truncate">${isAr ? 'حول التطبيق والكاش' : 'About & Cache'}</p>
             </div>
           </button>
@@ -24599,7 +24670,7 @@
 
 
     // =========================================================================
-    // 26. SAYRØ v95 SIGNATURE SUITE:
+    // 26. SAYRØ v96 SIGNATURE SUITE:
     //     • Dedicated Franchise-Grouped Search Results Page
     //     • Panel Snap Studio + Profile Panel Wall (IndexedDB)
     //     • Anime -> Manga Continuation Bridge
@@ -25315,7 +25386,7 @@
     }
 
     // ---- D. CAST & SEIYUU EXPLORER (ANILIST AUTO-HYDRATED) ----
-    const CAST_CACHE_KEY = 'sayro_v95_cast';
+    const CAST_CACHE_KEY = 'sayro_v96_cast';
     let castCache = (() => { try { return JSON.parse(localStorage.getItem(CAST_CACHE_KEY) || '{}'); } catch { return {}; } })();
     const _castInFlight = new Set();
 
@@ -26672,12 +26743,12 @@
 
 
     // =========================================================================
-    // 27. SAYRØ v95 INTUITIVE ESSENTIALS:
+    // 27. SAYRØ v96 INTUITIVE ESSENTIALS:
     //     • Share SAYRØ App/Website + One-Tap Copy URL
     //     • Recent Search History + Clear Search Controls
     //     • Copy Work Title
     //     • Report Broken Link / Missing Chapter / Feedback Modal
-    //     • About SAYRØ v95 + Storage & Cover Cache Cleaner
+    //     • About SAYRØ v96 + Storage & Cover Cache Cleaner
     // =========================================================================
     const SAYRO_PUBLIC_URL = 'https://rhmdan927-pixe.github.io/sayro/';
 
@@ -26846,7 +26917,7 @@
       showToast(state.lang === 'ar' ? '✅ تم إرسال بلاغك بنجاح — شكراً لمساعدتك في تحسين سايرو!' : '✅ Report submitted — thank you for helping improve SAYRØ!');
     }
 
-    // ---- ABOUT SAYRØ v95 + CACHE CLEANER ----
+    // ---- ABOUT SAYRØ v96 + CACHE CLEANER ----
     async function openAboutSayroModal() {
       const modal = document.getElementById('about-sayro-modal');
       const body = document.getElementById('about-sayro-body');
@@ -26854,7 +26925,7 @@
       modal.classList.remove('hidden');
       lockBodyScroll();
       const isAr = state.lang === 'ar';
-      document.getElementById('about-modal-title').textContent = isAr ? '✨ حول سايرو — الإصدار v95' : '✨ About SAYRØ — v95';
+      document.getElementById('about-modal-title').textContent = isAr ? '✨ حول سايرو — الإصدار v96' : '✨ About SAYRØ — v96';
       document.getElementById('about-modal-sub').textContent = isAr ? 'آخر التحديثات وإدارة الذاكرة السريعة' : 'Latest highlights & quick cache manager';
 
       const offCnt = Object.keys(state.offlineChapters || {}).length;
@@ -26872,14 +26943,14 @@
       body.innerHTML = `
         <div class="p-4 rounded-2xl bg-gradient-to-br from-rose-500/15 via-[#10131e] to-violet-500/10 border border-white/12 space-y-2">
           <div class="flex items-center justify-between">
-            <span class="font-latin font-black text-base tracking-[0.14em] text-white">SAYR<span class="accent-text">Ø</span> <span class="text-xs font-bold text-zinc-400">v95</span></span>
+            <span class="font-latin font-black text-base tracking-[0.14em] text-white">SAYR<span class="accent-text">Ø</span> <span class="text-xs font-bold text-zinc-400">v96</span></span>
             <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 text-[10px] font-extrabold">${isAr ? 'محدّث ✓' : 'Latest ✓'}</span>
           </div>
           <p class="text-xs text-zinc-300 leading-relaxed">${t('footerDesc')}</p>
         </div>
 
         <div class="space-y-1.5 text-xs">
-          <p class="font-extrabold text-zinc-300">🆕 ${isAr ? 'أبرز مزايا v95:' : 'Highlights in v95:'}</p>
+          <p class="font-extrabold text-zinc-300">🆕 ${isAr ? 'أبرز مزايا v96:' : 'Highlights in v96:'}</p>
           <ul class="space-y-1.5 text-[11.5px] text-zinc-300 list-disc ps-5 leading-relaxed">
             <li>${isAr ? 'محرك بحث فائق الدقة (عربي/إنجليزي/نطقي) مع سجل بحث أخير وترتيب ذكي للسلاسل' : 'Ultra-precise Arabic/English/phonetic search with recent searches & ordered franchises'}</li>
             <li>${isAr ? 'استوديو لقطات البانل + حلبة 1v1 بصور عالية الدقة متوافقة مع جميع الأجهزة' : 'Panel Snap Studio & 1v1 Arena with full CORS-safe poster rendering'}</li>
@@ -26944,7 +27015,7 @@
       ownerToggleShelfVisible, ownerMoveShelf, ownerSelectShelfToEdit, ownerRenameShelf,
       ownerAddWorkToShelf, ownerRemoveWorkFromShelf, ownerDeleteShelf, ownerCreateCustomShelf,
       ownerToggleRecsSection, ownerToggleRecHidden, ownerToggleRecPinned, ownerDeleteRec, ownerAddOfficialRec,
-      saveOwnerGeminiSettings, saveOwnerAniSrcSettings, ownerRefreshAniSrcIndex,
+      saveOwnerGeminiSettings, saveOwnerAniSrcSettings, ownerMoveAutoServer, ownerResetAutoServerOrder, ownerRefreshAniSrcIndex,
       autoFetchManga, saveOwnerWork, handleOwnerChFiles, saveOwnerChapter, deleteOwnerChapter,
       setupOwnerPin, changeOwnerPin, exportBackupJSON, importBackupJSON,
       renderAnimeView, setCommentSort, toggleCommentLike, toggleReplyForm, submitCommentReply, deleteScopedComment, togglePinComment,
@@ -32304,12 +32375,12 @@ ${squares}`;
       if (skipBtn) skipBtn.textContent = state.lang === 'ar' ? 'تخطي ✕' : 'Skip ✕';
       let seen = false;
       const isBridgeHash = /^#import(?:_clip|_manga|_manga_clip)?=/i.test(String(location.hash || ''));
-      try { seen = isBridgeHash || sessionStorage.getItem('sayro_intro_seen_v95') === '1'; } catch {}
+      try { seen = isBridgeHash || sessionStorage.getItem('sayro_intro_seen_v96') === '1'; } catch {}
       if (seen) {
         sayroSplashDismissed = true;
         document.getElementById('sayro-splash')?.classList.add('is-gone');
       } else {
-        try { sessionStorage.setItem('sayro_intro_seen_v95', '1'); } catch {}
+        try { sessionStorage.setItem('sayro_intro_seen_v96', '1'); } catch {}
         startSayroMarvelIntro();
       }
     })();
