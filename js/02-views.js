@@ -2097,7 +2097,7 @@
           <section class="surface-panel rounded-2xl overflow-hidden shadow-2xl">
             <div class="h-32 sm:h-40 relative" style="${getBannerStyleCSS(prof)}">
               <div class="absolute inset-0 bg-gradient-to-t from-[#12141c] via-[#12141c]/35 to-transparent"></div>
-              <div class="absolute top-3 end-3 flex items-center gap-2 z-10">
+              <div class="absolute top-2.5 inset-x-2.5 flex flex-wrap items-center justify-end gap-1.5 z-10">
                 ${isSubscriptionPaywallActive() ? `<button type="button" onclick="openSayroPlusModal()" class="px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-500 to-rose-500 hover:brightness-110 border border-amber-200/40 text-[11px] font-black text-zinc-950 flex items-center gap-1 shadow-lg active:scale-95"><span>💎</span><span>${isPlusSubscriber() ? 'SAYRØ+' : (state.lang === 'ar' ? 'اشتراك' : 'Plus')}</span></button>` : ''}
                 <button type="button" onclick="openWrappedModal()" class="px-3 py-1.5 rounded-full bg-gradient-to-r from-violet-600 to-rose-600 hover:brightness-110 border border-white/25 text-[11px] font-extrabold text-white flex items-center gap-1.5 shadow-lg active:scale-95" title="${state.lang === 'ar' ? 'ملخصك التفاعلي في سايرو' : 'Your Interactive SAYRØ Wrapped'}"><span>🎁</span><span>Wrapped</span></button>
                 <button type="button" onclick="openTasteCardModal()" class="px-3 py-1.5 rounded-full accent-bg hover:brightness-110 border border-white/20 text-[11px] font-extrabold text-white flex items-center gap-1.5 shadow-lg active:scale-95" title="${state.lang === 'ar' ? 'توليد بطاقة ذوقي القابلة للمشاركة' : 'Generate shareable SAYRØ Taste Card'}"><span>✨</span><span>${state.lang === 'ar' ? 'بطاقة ذوقي' : 'Taste Card'}</span></button>
@@ -2115,7 +2115,7 @@
               <div class="flex items-end gap-4 min-w-0">
                 <div class="relative shrink-0">
                   <div class="w-22 h-22 sm:w-24 sm:h-24 rounded-2xl overflow-hidden flex items-center justify-center text-3xl font-extrabold text-white border-4 border-[#12141c] shadow-2xl" style="width:88px;height:88px;background:${escapeHTML(prof.avatarBg || '#e11d48')}">
-                    ${sanitizeURL(prof.avatarUrl) ? `<img src="${safeAttrURL(prof.avatarUrl)}" alt="" class="w-full h-full object-cover" />` : escapeHTML(prof.avatarEmoji || (u ? (u.name || 'U').charAt(0).toUpperCase() : '✨'))}
+                    ${sanitizeURL(prof.avatarUrl) ? `<img src="${safeAttrURL(prof.avatarUrl)}" alt="" onclick="if(typeof openV100Lightbox==='function')openV100Lightbox(this.src)" class="w-full h-full object-cover cursor-zoom-in" />` : escapeHTML(prof.avatarEmoji || (u ? (u.name || 'U').charAt(0).toUpperCase() : '✨'))}
                   </div>
                   <label class="absolute -bottom-1.5 -end-1.5 w-8 h-8 rounded-full accent-bg border-2 border-[#12141c] text-white flex items-center justify-center text-xs cursor-pointer shadow-lg active:scale-90" title="${escapeHTML(t('uploadAvatar'))}">
                     📷

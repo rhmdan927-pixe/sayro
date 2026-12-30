@@ -2425,3 +2425,148 @@
     // -----------------------------------------------------------------------
     // 17. FULL NO-CODE OWNER CMS (Works, Status, Hide/Delete, Shelves, Hero, Recs, Chapters, Gemini API)
     // -----------------------------------------------------------------------
+
+/* === SAYRØ v101 Media Wrapper (VidLink, VidPlus, PlayAPI, Custom & Overrides) === */
+(function () {
+  'use strict';
+  if (window.__sayroV101MediaWrapped) return;
+  window.__sayroV101MediaWrapped = true;
+
+  function cleanDomain(raw, fallback) {
+    var s = String(raw || "").trim().replace(/^https?:\/\//i, "").split("/")[0].split("?")[0].replace(/\.+$/, "").toLowerCase();
+    return s || fallback;
+  }
+  function getHost(key, fallback) {
+    var ov = window.state && state.serverDomainOverrides && state.serverDomainOverrides[key];
+    return cleanDomain(ov, fallback);
+  }
+  function getExtraAllowedHosts() {
+    var list = ["vidlink.pro", "player.vidplus.to", "vidplus.to", "anime.playapi.cyou", "playapi.cyou"];
+    if (window.state && state.serverDomainOverrides) {
+      Object.values(state.serverDomainOverrides).forEach(function (v) {
+        var d = cleanDomain(v, "");
+        if (d) list.push(d);
+      });
+    }
+    if (window.state && Array.isArray(state.customAnimeServers)) {
+      state.customAnimeServers.forEach(function (cs) {
+        if (!cs || !cs.template) return;
+        try {
+          var h = new URL(String(cs.template).replace(/\{[^}]+\}/g, "1")).hostname.toLowerCase();
+          if (h) list.push(h);
+        } catch (e) {}
+      });
+    }
+    return list;
+  }
+  function hostMatches(h, target) {
+    return h === target || h.endsWith("." + target);
+  }
+
+  if (typeof window.isAllowedIframeHost === "function") {
+    var origAllowed = window.isAllowedIframeHost;
+    window.isAllowedIframeHost = function (hostname) {
+      if (origAllowed(hostname)) return true;
+      var h = String(hostname || "").toLowerCase().replace(/^\.+|\.+$/g, "");
+      if (!h) return false;
+      return getExtraAllowedHosts().some(function (t) { return hostMatches(h, t); });
+    };
+  }
+
+  if (typeof window.isSmartAnimeEmbedUrl === "function") {
+    var origSmart = window.isSmartAnimeEmbedUrl;
+    window.isSmartAnimeEmbedUrl = function (url) {
+      if (origSmart(url)) return true;
+      try {
+        var h = new URL(url).hostname.toLowerCase();
+        return getExtraAllowedHosts().some(function (t) { return hostMatches(h, t); });
+      } catch (e) { return false; }
+    };
+  }
+
+  function applyDomainOverridesToServer(srv) {
+    if (!srv || !Array.isArray(srv.qualities) || !window.state || !state.serverDomainOverrides) return;
+    var map = {
+      is1337Embed: ["1337embed", "1337embed.wtf"],
+      isVidora:    ["vidora", "vidora.ac"],
+      isAniSrc:    ["anisrc", "anisrc.ru"],
+      isMegaPlay:  ["megaplay", "megaplay.buzz"],
+      isVideasy:   ["videasy", "player.videasy.org"]
+    };
+    Object.keys(map).forEach(function (flag) {
+      if (!srv[flag]) return;
+      var key = map[flag][0];
+      var ov = cleanDomain(state.serverDomainOverrides[key], "");
+      if (!ov) return;
+      srv.qualities.forEach(function (q) {
+        if (!q || !q.url) return;
+        try { var u = new URL(q.url); u.hostname = ov; q.url = u.href; } catch (e) {}
+      });
+    });
+  }
+
+  if (typeof window.attachVerifiedAutoServers === "function") {
+    var origAttach = window.attachVerifiedAutoServers;
+    window.attachVerifiedAutoServers = function (anime, ep) {
+      origAttach(anime, ep);
+      if (!anime || !ep || !Array.isArray(ep.servers)) return;
+      ep.servers.forEach(applyDomainOverridesToServer);
+      var aid = Number(anime.anilistId || 0);
+      var malId = Number(anime.malId || 0);
+      var epNum = ep.number || 1;
+      var subUrl = ep.subUrl || "";
+      var accent = (typeof getSayroAccentHexNoHash === "function") ? getSayroAccentHexNoHash() : "E11D48";
+
+      if ((!window.state || state.vidlinkEnabled !== false) && malId > 0 && !ep.servers.some(function (s) { return s && s.isVidLink; })) {
+        var vlHost = getHost("vidlink", "vidlink.pro");
+        ep.servers.push({
+          name: "VidLink 💎", isVidLink: true,
+          qualities: [
+            { label: "SUB (1080p)", url: "https://" + vlHost + "/anime/" + malId + "/" + epNum + "/sub" },
+            { label: "DUB (1080p)", url: "https://" + vlHost + "/anime/" + malId + "/" + epNum + "/dub" }
+          ]
+        });
+      }
+      if ((!window.state || state.vidplusEnabled !== false) && aid > 0 && !ep.servers.some(function (s) { return s && s.isVidPlus; })) {
+        var vpHost = getHost("vidplus", "player.vidplus.to");
+        ep.servers.push({
+          name: "VidPlus ⚡", isVidPlus: true,
+          qualities: [
+            { label: "SUB (1080p)", url: "https://" + vpHost + "/embed/anime/" + aid + "/" + epNum },
+            { label: "DUB (1080p)", url: "https://" + vpHost + "/embed/anime/" + aid + "/" + epNum + "?dub=true" }
+          ]
+        });
+      }
+      if ((!window.state || state.playapiEnabled !== false) && aid > 0 && !ep.servers.some(function (s) { return s && s.isPlayApi; })) {
+        var paHost = getHost("playapi", "anime.playapi.cyou");
+        ep.servers.push({
+          name: "PlayAPI 🎯", isPlayApi: true,
+          qualities: [
+            { label: "SUB (1080p)", url: "https://" + paHost + "/embed/" + aid + "/" + epNum },
+            { label: "DUB (1080p)", url: "https://" + paHost + "/embed/" + aid + "/" + epNum + "?dub=true" }
+          ]
+        });
+      }
+      if (window.state && Array.isArray(state.customAnimeServers)) {
+        state.customAnimeServers.forEach(function (cs) {
+          if (!cs || cs.enabled === false || !cs.template) return;
+          if (ep.servers.some(function (s) { return s && s.customId === cs.id; })) return;
+          var tpl = String(cs.template);
+          if (tpl.indexOf("{malId}") !== -1 && !malId) return;
+          if (tpl.indexOf("{anilistId}") !== -1 && !aid) return;
+          var urlSub = tpl
+            .replace(/\{malId\}/g, String(malId))
+            .replace(/\{anilistId\}/g, String(aid))
+            .replace(/\{ep\}/g, String(epNum))
+            .replace(/\{mode\}/g, "sub")
+            .replace(/\{dubBool\}/g, "false")
+            .replace(/\{accent\}/g, accent)
+            .replace(/\{subUrl\}/g, encodeURIComponent(subUrl));
+          if (/^https:\/\//i.test(urlSub)) {
+            ep.servers.push({ name: cs.name || "Custom", customId: cs.id, isCustom: true, qualities: [{ label: "SUB (1080p)", url: urlSub }] });
+          }
+        });
+      }
+    };
+  }
+})();

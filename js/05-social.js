@@ -41,7 +41,7 @@
     let sayroPlusSelectedPlanId = '3m';
 
     function selectSayroPlusPlan(planId) {
-      if (!SUB_PLANS.some(p => p.id === planId)) return;
+      if (!getDynamicSubPlans().some(p => p.id === planId)) return;
       sayroPlusSelectedPlanId = planId;
       sayroHaptic(6);
       renderSayroPlusModal();
@@ -170,7 +170,7 @@
       mySubState.durationDays = dDays;
       mySubState.expiresAtMs = expMs;
       mySubState.activeCode = String(data.activeCode || '');
-      mySubState.freeEpisodes = Array.isArray(data.freeEpisodes) ? data.freeEpisodes.filter(Boolean).slice(0, FREE_EPISODES_LIMIT) : [];
+      mySubState.freeEpisodes = Array.isArray(data.freeEpisodes) ? data.freeEpisodes.filter(Boolean).slice(0, Math.max(10, getDynamicFreeEpisodesLimit())) : [];
     }
 
     function isSubscriptionPaywallActive() {
@@ -193,7 +193,7 @@
     }
 
     function getFreeEpisodesRemaining() {
-      return Math.max(0, FREE_EPISODES_LIMIT - getFreeEpisodesUsed());
+      return Math.max(0, getDynamicFreeEpisodesLimit() - getFreeEpisodesUsed());
     }
 
     function buildFreeEpisodeKey(animeId, ep) {
@@ -221,7 +221,7 @@
     async function consumeFreeEpisodeSlot(epKey) {
       if (!epKey || isPlusSubscriber()) return true;
       if (hasEpisodeFreeUnlock(epKey)) return true;
-      if (getFreeEpisodesUsed() >= FREE_EPISODES_LIMIT) return false;
+      if (getFreeEpisodesUsed() >= getDynamicFreeEpisodesLimit()) return false;
       if (!fb.ready || !fb.db || !fb.fsMod || !fb.user || fb.user.isAnonymous) return false;
 
       const subRef = fb.fsMod.doc(fb.db, 'subscriptions', fb.user.uid);
@@ -230,7 +230,7 @@
         const existingData = snap.exists() ? snap.data() : null;
         applySubDocToLocal(fb.user.uid, existingData);
         if (isPlusSubscriber() || hasEpisodeFreeUnlock(epKey)) return true;
-        if (getFreeEpisodesUsed() >= FREE_EPISODES_LIMIT) return false;
+        if (getFreeEpisodesUsed() >= getDynamicFreeEpisodesLimit()) return false;
 
         if (!snap.exists()) {
           await fb.fsMod.setDoc(subRef, {
@@ -335,12 +335,12 @@
         ? `<div class="p-3 rounded-2xl bg-amber-500/12 border border-amber-400/35 text-xs font-bold text-amber-100 leading-relaxed">${reasonMap[sayroPlusPromptReason]}</div>`
         : '';
 
-      const selectedPlan = SUB_PLANS.find(p => p.id === sayroPlusSelectedPlanId) || SUB_PLANS[1];
+      const selectedPlan = getDynamicSubPlans().find(p => p.id === sayroPlusSelectedPlanId) || (getDynamicSubPlans()[1] || getDynamicSubPlans()[0]);
       const safeWaUrl = buildWhatsappCheckoutUrl(state.subscriptionWhatsappUrl || '', selectedPlan);
       const safeTgUrl = buildTelegramCheckoutUrl(state.subscriptionTelegramUrl || '', selectedPlan);
       const safeChannelUrl = sanitizeStrictHttpsUrl(state.subscriptionChannelUrl || '');
       const safeStoreUrl = sanitizeStrictHttpsUrl(state.subscriptionStoreUrl || '');
-      const savedVsMonthly = +(Math.max(0, (SUB_PLANS[0].priceSar * selectedPlan.months) - selectedPlan.priceSar)).toFixed(2);
+      const savedVsMonthly = +(Math.max(0, (getDynamicSubPlans()[0].priceSar * selectedPlan.months) - selectedPlan.priceSar)).toFixed(2);
       const savedVsOriginal = +(Math.max(0, selectedPlan.originalSar - selectedPlan.priceSar)).toFixed(2);
 
       body.innerHTML = `
@@ -350,7 +350,7 @@
         <div class="p-4 rounded-2xl ${isPlus ? 'bg-gradient-to-br from-amber-500/20 via-[#12141c] to-rose-500/15 border border-amber-400/40' : 'bg-[#0a0b0f] border border-white/10'} space-y-2">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-extrabold ${isPlus ? 'text-amber-200' : 'text-zinc-300'}">${isPlus ? (isAr ? '✨ اشتراكك في سايرو+ نشط' : '✨ Your SAYRØ+ Plan is Active') : (isAr ? '🎟️ الباقة المجانية' : '🎟️ Free Tier')}</span>
-            ${isPlus ? plusBadgeHTML() : `<span class="px-2.5 py-0.5 rounded-full bg-white/[0.07] border border-white/10 text-[10.5px] font-bold text-zinc-300 font-latin">${usedFree} / ${FREE_EPISODES_LIMIT} ${isAr ? 'حلقات' : 'eps'}</span>`}
+            ${isPlus ? plusBadgeHTML() : `<span class="px-2.5 py-0.5 rounded-full bg-white/[0.07] border border-white/10 text-[10.5px] font-bold text-zinc-300 font-latin">${usedFree} / ${getDynamicFreeEpisodesLimit()} ${isAr ? 'حلقات' : 'eps'}</span>`}
           </div>
           ${isPlus
             ? `<p class="text-xs text-zinc-200">${isCloudOwner()
@@ -362,7 +362,7 @@
                   <strong class="text-white font-latin">${isAr ? `متبقي ${remFree} حلقات` : `${remFree} episodes left`}</strong>
                 </div>
                 <div class="h-2 rounded-full bg-white/[0.07] overflow-hidden">
-                  <div class="h-full accent-bg rounded-full transition-all" style="width:${Math.min(100, Math.round((usedFree / FREE_EPISODES_LIMIT) * 100))}%"></div>
+                  <div class="h-full accent-bg rounded-full transition-all" style="width:${Math.min(100, Math.round((usedFree / getDynamicFreeEpisodesLimit()) * 100))}%"></div>
                 </div>
               </div>`}
         </div>
@@ -375,7 +375,7 @@
           </div>
 
           <div class="grid grid-cols-3 gap-2">
-            ${SUB_PLANS.map(p => {
+            ${getDynamicSubPlans().map(p => {
               const isSel = p.id === selectedPlan.id;
               return `
                 <button type="button" onclick="selectSayroPlusPlan('${p.id}')" class="relative p-2.5 sm:p-3 rounded-2xl border text-center space-y-1 transition active:scale-[0.97] ${isSel ? 'bg-gradient-to-b from-amber-500/25 via-[#171926] to-[#11131d] border-amber-400 ring-2 ring-amber-400/35 shadow-xl scale-[1.02]' : (p.popular ? 'bg-[#12141e] border-amber-400/35 hover:border-amber-400/60' : 'bg-[#0a0b0f] border-white/10 hover:border-white/25')}">
@@ -1808,7 +1808,7 @@
               <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div class="flex items-end gap-4">
                   <div class="w-22 h-22 rounded-2xl overflow-hidden flex items-center justify-center text-3xl font-extrabold text-white border-4 border-[#12141c] shadow-2xl ${isVerifiedFounderUid(target.uid) ? 'owner-avatar-ring' : ''}" style="width:86px;height:86px;background:${escapeHTML(target.avatarBg || '#e11d48')}">
-                    ${sanitizeURL(target.avatarUrl) ? `<img src="${safeAttrURL(target.avatarUrl)}" alt="" class="w-full h-full object-cover" />` : escapeHTML(target.avatarEmoji || (target.name || 'U').charAt(0).toUpperCase())}
+                    ${sanitizeURL(target.avatarUrl) ? `<img src="${safeAttrURL(target.avatarUrl)}" alt="" onclick="if(typeof openV100Lightbox==='function')openV100Lightbox(this.src)" class="w-full h-full object-cover cursor-zoom-in" />` : escapeHTML(target.avatarEmoji || (target.name || 'U').charAt(0).toUpperCase())}
                   </div>
                   <div class="pb-1">
                     <div class="flex flex-wrap items-center gap-2">
@@ -3661,7 +3661,7 @@
                 <p class="text-sm font-black text-white truncate">${isPlusSubscriber() ? (isAr ? 'عضوية سايرو+ نشطة ✨' : 'SAYRØ+ Active ✨') : (isAr ? 'اشترك في سايرو+ أو فعّل كود' : 'Upgrade to SAYRØ+ / Redeem Code')}</p>
                 <p class="text-[11px] text-amber-200/85 truncate">${isPlusSubscriber()
                   ? (isCloudOwner() ? (isAr ? 'وصول المالك الدائم' : 'Owner Unlimited') : (isAr ? `متبقي ${getPlusDaysLeft()} يوم — اضغط للتجديد` : `${getPlusDaysLeft()} days left — tap to renew`))
-                  : (isAr ? `متبقي ${getFreeEpisodesRemaining()} / ${FREE_EPISODES_LIMIT} حلقات مجانية • تبدأ من 11.66 ر.س/شهر` : `${getFreeEpisodesRemaining()}/${FREE_EPISODES_LIMIT} free eps left • from 11.66 SAR/mo`)}</p>
+                  : (isAr ? `متبقي ${getFreeEpisodesRemaining()} / ${getDynamicFreeEpisodesLimit()} حلقات مجانية • تبدأ من 11.66 ر.س/شهر` : `${getFreeEpisodesRemaining()}/ ${getDynamicFreeEpisodesLimit()} free eps left • from 11.66 SAR/mo`)}</p>
               </div>
             </div>
             <span class="text-amber-300 text-lg font-bold">${chev}</span>
@@ -6620,8 +6620,8 @@
     // 22. CHAT UPGRADES (REPLY / REACTIONS / TYPING), NOTIFICATIONS & WATCH PARTY
     // -----------------------------------------------------------------------
     const CHAT_REACTION_EMOJIS = ['❤️', '🔥', '😂', '👍', '😮'];
-    let chatReplyTarget = null;
-    let activeReactionPickerMsgId = null;
+    var chatReplyTarget = null;
+    var activeReactionPickerMsgId = null;
     let _chatTypingLastSent = 0;
     let _chatTypingIdleTimer = null;
     let _chatBubbleHoldTimer = null;

@@ -8115,3 +8115,31 @@
     // =========================================================================
     // 17D. SAYRØ+ SUBSCRIPTION, 10 FREE EPISODES & TAMPER-PROOF REDEEM ENGINE (v99)
     // =========================================================================
+
+/* === SAYRØ v101 Owner Hub Button Injector === */
+(function () {
+  'use strict';
+  if (window.__sayroV101OwnerWrapped) return;
+  window.__sayroV101OwnerWrapped = true;
+  function injectV101HubBtn() {
+    if (!window.ownerUnlocked) return;
+    var body = document.getElementById("owner-modal-body");
+    if (!body || document.getElementById("v101-owner-hub-btn")) return;
+    var btn = document.createElement("button");
+    btn.id = "v101-owner-hub-btn";
+    btn.type = "button";
+    btn.className = "w-full mb-3 py-3 px-4 rounded-2xl bg-gradient-to-r from-rose-600 via-pink-600 to-violet-600 text-white text-xs sm:text-sm font-black shadow-lg active:scale-[0.99]";
+    btn.textContent = "⚡ لوحة تحكم v100 الشاملة (السيرفرات الجديدة • الباقات • البلاغات والحظر • الإعلانات)";
+    btn.onclick = function () { if (typeof window.openV100OwnerHub === "function") window.openV100OwnerHub("servers"); };
+    var inner = body.firstElementChild || body;
+    inner.insertBefore(btn, inner.firstChild);
+  }
+  if (typeof window.renderOwnerModal === "function") {
+    var origRenderOwner = window.renderOwnerModal;
+    window.renderOwnerModal = async function () {
+      var res = await origRenderOwner.apply(this, arguments);
+      injectV101HubBtn();
+      return res;
+    };
+  }
+})();

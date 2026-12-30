@@ -882,7 +882,7 @@
       recommendations: STARTER_RECS
     };
 
-    const DEFAULT_AUTO_SERVER_ORDER = ['1337embed', 'vidora', 'anisrc', 'megaplay', 'videasy'];
+    const DEFAULT_AUTO_SERVER_ORDER = ['1337embed', 'vidora', 'anisrc', 'megaplay', 'videasy', 'vidlink', 'vidplus', 'playapi'];
 
     function normalizeAutoServerOrder(raw) {
       const valid = new Set(DEFAULT_AUTO_SERVER_ORDER);

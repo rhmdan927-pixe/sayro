@@ -4258,7 +4258,7 @@ ${squares}`;
     document.getElementById('v100-owner-hub-modal')?.classList.add('hidden');
   };
 
-  async function loadV100ReportsAndBans() {
+  window.loadV100ReportsAndBans = async function loadV100ReportsAndBans() {
     if (!window.fb || !fb.ready || !fb.db || !fb.fsMod) return;
     try {
       const [repSnap, banSnap] = await Promise.all([
@@ -4667,5 +4667,57 @@ ${squares}`;
       window.v100ClaimDailyLogin();
       window.v100CheckMyBanStatus();
     }, 1400);
+  });
+})();
+
+
+/* === SAYRØ v101 Direct Cropper & Delegated Lightbox Wrapper === */
+(function () {
+  'use strict';
+  if (window.__sayroV101ArcadePatched) return;
+  window.__sayroV101ArcadePatched = true;
+
+  if (typeof window.handleProfilePhotoUpload === "function") {
+    var origUpload = window.handleProfilePhotoUpload;
+    window.handleProfilePhotoUpload = function (e, kind) {
+      var file = e && e.target && e.target.files && e.target.files[0];
+      if (file && file.type && file.type.indexOf("image/") === 0 && typeof window.openV100ImageCropper === "function") {
+        var mode = kind === "banner" ? "banner" : "avatar";
+        window.openV100ImageCropper(file, mode, function (_croppedFile, dataUrl) {
+          if (!dataUrl || !window.state) return;
+          if (!state.userProfile) state.userProfile = {};
+          state.userProfile[mode === "banner" ? "bannerUrl" : "avatarUrl"] = dataUrl;
+          if (typeof saveState === "function") saveState();
+          if (typeof syncUserCloudProfile === "function") syncUserCloudProfile();
+          if (typeof syncPublicUserRecord === "function") syncPublicUserRecord();
+          if (typeof renderNavMenus === "function") renderNavMenus();
+          if (typeof renderProfileView === "function") renderProfileView();
+          if (typeof showToast === "function") showToast(!window.state || state.lang !== "en" ? "✅ تم قص وحفظ الصورة بنجاح!" : "✅ Photo cropped & saved!");
+        });
+        try { if (e && e.target) e.target.value = ""; } catch (err) {}
+        return;
+      }
+      return origUpload.apply(this, arguments);
+    };
+  }
+
+  document.addEventListener("click", function (e) {
+    if (typeof window.openV100Lightbox !== "function") return;
+    var target = e.target;
+    if (!target || target.closest("button, a, label, input, select, textarea")) return;
+    var inProfile = target.closest("#public-profile-body, #app-content");
+    if (!inProfile) return;
+    if (target.tagName === "IMG" && target.src && !target.closest(".manga-card, .shelf-track")) {
+      var box = target.closest(".rounded-2xl, .rounded-full");
+      if (box && (target.clientWidth >= 60 && target.clientWidth <= 140)) {
+        window.openV100Lightbox(target.src, "");
+        return;
+      }
+    }
+    var bannerEl = target.closest("div[style*=\"background-image\"]");
+    if (bannerEl && bannerEl.style && bannerEl.style.backgroundImage) {
+      var m = bannerEl.style.backgroundImage.match(/url\(["']?(https?:\/\/[^"'\)]+|data:image\/[^"'\)]+)["']?\)/i);
+      if (m && m[1]) window.openV100Lightbox(m[1], "");
+    }
   });
 })();
