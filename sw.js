@@ -1,14 +1,14 @@
-/* SAYRØ / سايرو — Smart PWA Service Worker (v98 — Instant Offline + Dedicated Cover Cache) */
-const CACHE_VERSION = 'sayro-pwa-v98';
+/* SAYRØ / سايرو — Smart PWA Service Worker (v99 — Instant Offline + Dedicated Cover Cache) */
+const CACHE_VERSION = 'sayro-pwa-v99';
 const OFFLINE_MEDIA_CACHE = 'sayro-offline-pages-v1';
 const COVERS_CACHE = 'sayro-covers-v2';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './manifest.json?v=98',
-  './icon-192.png?v=98',
-  './icon-512.png?v=98',
-  './apple-touch-icon.png?v=98'
+  './manifest.json?v=99',
+  './icon-192.png?v=99',
+  './icon-512.png?v=99',
+  './apple-touch-icon.png?v=99'
 ];
 const CORE_CDN_ASSETS = [
   'https://cdn.tailwindcss.com'
