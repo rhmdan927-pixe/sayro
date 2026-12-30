@@ -6278,10 +6278,10 @@ let wpLastShownReactionId = '';
     (() => {
       const PUBLIC_OWNER_ENTRY_ALLOWLIST = new Set([
         'openOwnerModal', 'closeOwnerModal', 'verifyOwnerPin', 'setupOwnerPin',
-        'ownerQuickEditWork', 'openOwnerAnimeEpisodes', 'lockOwnerPanelNow'
-      ]);
+        'ownerQuickEditWork', 'openOwnerAnimeEpisodes', 'lockOwnerPanelNow', 'ownerBadgeHTML']);
       const OWNER_EXPORT_RX = /^(?:owner|saveOwner|loadOwner|commitBulk|runOwner|undoLastBulk|exportBackup|importBackup|changeOwnerPin|clearOwnerErrorLogs|emailOwnerErrorReport|testOwnerProxyUrl|resyncOwnerChapter|deleteOwnerChapter|autoFetchManga|setBulkImpOption|cancelBulkImport|toggleBulkPreviewItem|clearBulkPreviewQueue)/;
       Object.keys(window).forEach((k) => {
+        if (k === 'ownerBadgeHTML') return;
         if (!OWNER_EXPORT_RX.test(k) || PUBLIC_OWNER_ENTRY_ALLOWLIST.has(k)) return;
         const orig = window[k];
         if (typeof orig !== 'function') return;
@@ -8302,3 +8302,13 @@ let wpLastShownReactionId = '';
 
 
     // ---- PROFILE BADGES & ACHIEVEMENTS ENGINE ----
+/* === SAYRØ v103 UNWRAPPED FOUNDER BADGE GUARD === */
+(function () {
+  function __sayroCleanOwnerBadgeHTML() {
+    return `<span class="owner-crown-badge">👑 ${state.lang === 'ar' ? 'المؤسس' : 'Founder'}</span>`;
+  }
+  try {
+    window.ownerBadgeHTML = __sayroCleanOwnerBadgeHTML;
+  } catch (e) {}
+})();
+/* === END SAYRØ v103 FOUNDER BADGE GUARD === */
