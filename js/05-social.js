@@ -1,3 +1,23 @@
+/* === SAYRØ v102 HOISTED WATCH PARTY & CHAT STATE === */
+let wpHlsInstance = null;
+let wpVideoEl = null;
+let wpCollapsed = false;
+let wpSuppressLocalPush = false;
+let wpPickerGroupId = null;
+let wpPickerAnimeId = '';
+let wpClockInterval = null;
+let wpActiveGroupId = '';
+let wpIsIframeMode = false;
+let wpIsAniSrcMode = false;
+let wpAniSrcBaseUrl = '';
+let wpAniSrcSubUrl = '';
+let wpCinemaFull = false;
+let wpCinemaManualExit = false;
+let wpCinemaManualPortrait = false;
+let wpCinemaDimTimer = null;
+let wpPickerSearchQuery = '';
+let wpLastShownReactionId = '';
+/* === END HOISTED STATE === */
 
     const FREE_EPISODES_LIMIT = 10;
     function getDynamicFreeEpisodesLimit() {
@@ -6252,80 +6272,7 @@
     // -----------------------------------------------------------------------
     // 18. EXPOSE TO WINDOW & IMMEDIATE SYNCHRONOUS BOOT
     // -----------------------------------------------------------------------
-    Object.assign(window, {
-      handleBrandTap, switchView, cycleTheme, toggleSiteLang, openSearchModal, closeSearchModal, renderInstantSearch,
-      openRandomManga, openQuickUploadModal, closeQuickUploadModal, handleQuickFileChange, launchQuickUpload,
-      openAccountModal, closeAccountModal, handleAuthSubmit, handleSignOut,
-      setProfileTab, toggleFavGenre, setProfileAvatar, saveProfileDetails, renderProfileView,
-      scrollShelf, setSmartShelfSeed, nextHero, prevHero, goHero, toggleLibraryQuick,
-      onBrowseQuery, onBrowseFilter, cycleGenre, resetFilters, setLibraryFilter, clearHistory, createCustomList, deleteCustomList,
-      openDetailModal, closeDetailModal, toggleDetailDescLang, setDetailChTab, setLibraryStatus, rateWorkSayro,
-      submitRecommendation, onRecPickerSearchInput, selectRecPickerWork, clearRecPickerSelection, runOwnerPullMangaForExistingAnime, ownerToggleAllTitleFix, upvoteRec, postWorkComment, likeWorkComment, deleteWorkComment,
-      openListPicker, closeListPicker, toggleInCustomList,
-      openRealChapter, closeReader, toggleTranslatorMode, toggleReaderMode, toggleReaderSettings,
-      updateReaderWidth, updateReaderBrightness, updateBubbleFontScale, stepBubbleFontScale, updateBubbleFontFamily,
-      updateWhiteningPad, toggleTranslateSfx, toggleAutoTranslate, toggleOriginalView, handleReaderScroll,
-      translateActivePage, translatePageByNumber, drawOverlayCanvas,
-      onPagePointerDown, onPagePointerUp, onPagePointerCancel, nextPage, prevPage, jumpToChapterById, nextChapter, prevChapter,
-      toggleChapterCommentsDrawer, postChapterComment, likeChapterComment,
-      openOwnerModal, closeOwnerModal, setOwnerTab, verifyOwnerPin, ownerQuickEditWork, lockOwnerPanelNow, ownerRefreshAnalytics, openSayroPlusModal, closeSayroPlusModal, selectSayroPlusPlan, submitRedeemSayroCode, ownerToggleAllAnimeArabicSub, ownerToggleSubscriptionsEnabled, ownerToggleMangaTranslatorEnabled, ownerSaveSubscriptionSettings, ownerGenerateRedeemCodes, ownerDeleteRedeemCode, ownerSetCodesFilter, ownerCopyCodeText, ownerManualGrantPlus, loadOwnerSubscriptionsAdmin,
-      ownerSetWorksQuery, ownerSetWorksFilter, ownerStartEditWork, ownerQuickChangeStatus, ownerToggleHideWork,
-      ownerDeleteWork, ownerRestoreWork, ownerRestoreAllDeleted, ownerSaveWorkEdit,
-      ownerToggleHeroVisible, ownerAddHeroWork, ownerRemoveHeroWork, ownerToggleSmartBecause,
-      ownerToggleShelfVisible, ownerMoveShelf, ownerSelectShelfToEdit, ownerRenameShelf,
-      ownerAddWorkToShelf, ownerRemoveWorkFromShelf, ownerDeleteShelf, ownerCreateCustomShelf,
-      ownerToggleRecsSection, ownerToggleRecHidden, ownerToggleRecPinned, ownerDeleteRec, ownerAddOfficialRec,
-      saveOwnerGeminiSettings, saveOwnerAniSrcSettings, ownerMoveAutoServer, ownerResetAutoServerOrder, ownerRefreshAniSrcIndex,
-      autoFetchManga, saveOwnerWork, handleOwnerChFiles, saveOwnerChapter, deleteOwnerChapter,
-      setupOwnerPin, changeOwnerPin, exportBackupJSON, importBackupJSON,
-      renderAnimeView, setCommentSort, toggleCommentLike, toggleReplyForm, submitCommentReply, deleteScopedComment, togglePinComment,
-      setProfileBannerPreset, handleProfilePhotoUpload, clearProfilePhoto,
-      toggleTranslatorStyleDrawer, dismissAiNotice,
-      openAnimePlayer, closeAnimePlayer, setAnimeSpeed, toggleAnimeAutoNextPref, toggleAnimePlayerSettings,
-      switchAnimeServer, switchAnimeQuality, prevAnimeEpisode, nextAnimeEpisode,
-      reloadAnimeSource, switchAnimeToFastStream, switchAnimeToArchiveEmbed, tryNextAnimeServerOrQuality, openCurrentAnimeDirect,
-      enterAnimeCinemaMode, exitAnimeCinemaMode, toggleAnimeCinemaFit, toggleAnimeCinemaRotate, pulseCinemaExitButton, requestCinemaTrueFullscreen, enterWatchPartyCinemaMode, exitWatchPartyCinemaMode, toggleWatchPartyCinemaFit, toggleWatchPartyCinemaRotate, pulseWatchPartyCinemaBar, toggleAnimeViewerGuide, togglePlayerAdShield, onWatchPartySearchInput, onGroupPollSearchInput, ownerCycleArabicSubFlag, ownerRunDuplicateScan, ownerDismissDuplicateScan, ownerCleanAllDetectedDuplicates, ownerRunTitleFixScan, ownerToggleTitleFixItem, ownerEditTitleFixValue, ownerDismissTitleFixScan, ownerApplyTitleFixes, ownerToggleMangaBmGuide, ownerCopyMangaBookmarklet, ownerPasteMangaBridgeFromClipboard, ownerLoadMangaBridgeFromText, ownerSetMangaBridgeTarget, ownerSetMangaBridgeLang, ownerToggleMangaBridgeSkipExisting, ownerToggleMangaBridgeChapter, ownerSelectAllMangaBridgeChapters, ownerDismissMangaBridge, ownerSetChFilterManga, ownerDeleteAllChaptersForManga, ownerPublishMangaBridgeQueue, toggleReaderAutoScroll, setReaderAutoScrollSpeed, toggleReaderPageGap, setReaderModeExplicit, onReaderScrubInput, onReaderScrubCommit, hideReaderScrubBubble, toggleReaderChaptersSheet, closeReaderChaptersSheet, toggleReaderChaptersSort, toggleDetailChSort, toggleDetailChLayout, setDetailChSearch, loadMoreDetailChapters, renderReaderChaptersSheetList, jumpToBrowseGenre, toggleApEpisodesSort, onApEpisodesSearch, setLibrarySearchQuery, sayroHaptic, openOfflineVaultNow, toggleShRoomSearch, onShRoomSearch, toggleShComposerSpoiler, toggleShEmojiTray, insertShQuickChip, setShDmFilter, handleShMsgsScroll, scrollShToBottom, cancelOfflineBatchDownload, toggleOfflineMangaExpand, setOfflineClearAllConfirm, requestRemoveOfflineManga, cancelRemoveOfflineManga, removeOfflineManga, submitFullSearchPage, openSearchResultsPage, closeSearchResultsPage, submitSearchResultsInline, onSearchResultsInput, setSearchResultsFormat, openPanelSnapStudio, closePanelSnapStudio, setPanelSnapCrop, setPanelSnapPan, setPanelSnapStyle, setPanelSnapQuote, downloadPanelSnap, sharePanelSnap, savePanelSnapToWall, downloadSavedPanelSnap, deletePanelSnapFromWall, jumpFromAnimeToMangaBridge, toggleMangaBridgeEditor, saveCustomMangaBridge, openSeiyuuExplorer, closeSeiyuuModal, setReaderAmbientMode, updateReaderAmbientVolume, openArenaModal, closeArenaModal, setArenaConfig, startArenaTournament, pickArenaWinner, downloadArenaCard, shareArenaCard, openTheoriesModal, closeTheoriesModal, showTheoriesListTab, openTheoryComposeFromReader, openTheoryComposeFromPlayer, openTheoryComposeForWork, submitNewTheory, cycleTheoryStatus, deleteTheoryItem, jumpToTheoryMoment, renderTheoriesModal, openMoodModal, closeMoodModal, setMoodStepChoice, toggleMoodExcludeCompleted, shuffleMoodPicks, openWrappedModal, closeWrappedModal, shareSayroApp, copySayroAppUrl, copyWorkTitle, applyRecentSearch, clearRecentSearches, clearInstantSearchInput, clearSearchResultsInput, openReportIssueModal, openReportIssueFromPlayer, closeReportIssueModal, setReportReason, submitReportIssue, openAboutSayroModal, closeAboutSayroModal, clearSayroCoversCache, nextWrappedSlide, prevWrappedSlide, goWrappedSlide, downloadWrappedCard, shareWrappedCard, openShelfExplorer, closeShelfExplorer, setShelfExplorerQuery, setShelfExplorerSort, toggleShelfExplorerArOnly, loadMoreShelfExplorer, ownerHandleSubFileUpload, ownerParseSubTextArea, ownerDownloadDirectVtt, ownerCopySubPromptForAI, ownerAssembleTranslatedVtt, ownerApplyBulkSubtitlePattern, ownerShiftSubTiming, runOwnerScanMissingSeasons, skipDailyGuessForHint, startSayroTour, nextSayroTourStep, prevSayroTourStep, skipSayroTour, finishSayroTour, replayAllSayroTours, dismissSayroSplash,
-      toggleEpisodeCommentsDrawer, postEpisodeComment,
-      ownerSelectAnimeForEps, ownerAddAnimeServerRow, ownerRemoveAnimeServerRow, ownerAddAnimeQualityRow, ownerRemoveAnimeQualityRow,
-      ownerAutoFetchEpisodeTitle, ownerSaveAnimeEpisode, ownerEditAnimeEpisode, ownerDeleteAnimeEpisode,
-      ownerSetAnimePanelMode, ownerSetBatchSubMode, ownerFetchArchiveFolder, ownerAutoConvertPatternFromUrl,
-      ownerGeneratePatternBatch, ownerParseBulkPasteBatch, ownerBatchUpdateItem, ownerBatchRemoveItem,
-      ownerBatchClearQueue, ownerBatchFetchMalTitles, ownerCommitBatchEpisodes,
-      ownerRequestClearAllAnimeEps, ownerConfirmClearAllAnimeEps,
-      showToast, renderOwnerModal, syncUserCloudProfile,
-      setHomeFormatFilter, openFullCommentsPage, closeFullCommentsPage,
-      startNextEpisodeCountdown, cancelNextEpisodeCountdown, playNextEpisodeNow,
-      setSearchTab, openCreatorWorks, closeCreatorWorks, signInWithProvider,
-      checkUsernameLive, pickSuggestedUsername, claimProfileUsername,
-      openPublicProfile, closePublicProfile, toggleFollowUser,
-      openSocialHub, closeSocialHub, setSocialHubTab, exitSocialChatRoom, renderSocialHubBody,
-      startPrivateChatWith, startDmByUsername, createSocialGroup, joinGroupById, joinPrivateGroupByCode,
-      openChatRoom, sendSocialMessage, saveOwnerAlertWebhook, clearOwnerErrorLogs, emailOwnerErrorReport,
-      dismissHomeGreeting, openProfileSettingsMenu, closeProfileSettingsMenu, renderProfileSettingsMenu,
-      openOwnerAnimeEpisodes, ownerCancelAnimeEpEdit,
-      saveDisplayNameQuick, togglePrivateAccount, setDmPrivacy, toggleBlockUser,
-      openFollowListModal, closeFollowListModal, toggleFollowFromList,
-      syncSocialHubViewport, onShDmSearchInput, toggleShCreateGroup, toggleShJoinCode, onShGroupSearch,
-      setSiteTheme, clearAnimeHistory, clearReadingHistory, ownerForceSyncCloud,
-      openShareWorkPicker, openQuickShareToChat, closeShareWorkPicker, setShareWorkFilter,
-      onShareWorkSearch, selectWorkToShare, clearSelectedShareWork, confirmSendSharedWork, openSharedWorkFromChat,
-      openPwaInstallModal, closePwaInstallModal, triggerNativePwaInstall, applyPwaUpdate,
-      shareWorkDirectLink, shareUserDirectLink, shareMyProfileLink,
-      setReaderTint,
-      openTasteCardModal, closeTasteCardModal, setTasteCardFormat, setTasteCardAccent, downloadTasteCard, shareTasteCard,
-      setChatReplyTarget, cancelChatReply, toggleReactionPicker, toggleMessageReaction, scrollToChatMessage,
-      onChatBubbleTouchStart, onChatBubbleTouchMove, onChatBubbleTouchEnd, handleChatTypingInput,
-      openNotificationsCenter, closeNotificationsCenter, setNotificationFilter, markAllNotificationsRead, clearAllNotifications, openNotificationTarget,
-      openWatchPartyPicker, closeWatchPartyPicker, selectWatchPartyAnime, launchGroupWatchParty, endGroupWatchParty, toggleWatchPartyCollapse, manualResyncWatchParty, retryMountWatchParty,
-      sendWatchPartyReaction, toggleWatchPartyHostOnly, watchPartyNextEpisode, watchPartyCycleServer, wpStartIframeCountdown, wpToggleIframeClock, wpNudgeIframeClock, wpResetIframeClock,
-      toggleChapterOffline, saveAllChaptersOffline, removeOfflineChapter, clearAllOfflineChapters,
-      openDailyGuessModal, closeDailyGuessModal, startPracticeGuessRound, onDailyGuessSearch, submitDailyGuess, shareDailyGuessResult,
-      openReadAlongPicker, closeReadAlongPicker, selectReadAlongManga, launchGroupReadAlong, endGroupReadAlong, toggleReadAlongCollapse, toggleReadAlongTall, toggleReadAlongHostOnly, stepReadAlongPage, sendReadAlongReaction,
-      openGroupPollModal, closeGroupPollModal, togglePollCandidate, launchGroupPoll, voteGroupPoll, closeGroupPoll, toggleGroupPollCollapse, launchWinningPollAnime,
-      setSleepTimer, cycleQuickSleepTimer,
-      openScheduleModal, closeScheduleModal, setScheduleDayTab, toggleAiringReminder, ownerAddScheduleItem, ownerRemoveScheduleItem,
-      openLeaderboardModal, closeLeaderboardModal, setLeaderboardTab, openGroupTasteModal, closeGroupTasteModal, testOwnerProxyUrl, copyGroupInviteCode, handleForgotPassword, sendAccountVerificationEmail, refreshEmailVerificationStatus, requestDeleteComment, cancelDeleteComment, scrollToCommentNode, resyncOwnerChapter, openDeleteAccountModal, closeDeleteAccountModal, onDeleteAccountInput, confirmDeleteAccount, openWelcomeAuthModal, closeWelcomeAuthModal, toggleModalEmailForm, toggleProfileEmailForm, loadMoreBrowseResults, setBulkImpOption, runOwnerBulkImport, cancelBulkImport, toggleBulkPreviewItem, clearBulkPreviewQueue, commitBulkImportQueue, undoLastBulkImportBatch, ownerToggleArchPreferArabic, ownerAutoSearchArchiveForAnime, cancelOwnerArchiveSearch, ownerToggleArchivePreview, ownerSeekArchivePreview, ownerImportArchiveSearchResult, ownerOnAnimeSearchInput, ownerClearAnimeSearch, ownerCloseAnimeSuggestions, ownerCopySafariBookmarklet, ownerToggleBookmarkletGuide, ownerPasteClipboardIntoBulk, ownerClearBatchPasteInput, ownerSetShelvesTargetFilter, ownerToggleBatchItemPreview, ownerQuickTrustHost, ownerAddCustomTrustedHostFromInput, ownerRemoveTrustedHost, ownerBridgeCommitAndSync, ownerBridgeCreateAnimeFromAniList, ownerBridgeSelectAnime, ownerBridgeDismiss, ownerBridgePasteClipboard, ownerExploreArchiveUploader, ownerImportFromUploaderItem, ownerBridgeRemoveServer, ownerMigrateEpisodesToSeparateDocs, ownerRenumberBatchFromStart
-    });
+    /* [v102] Window exports safely relocated to 06-v100-arcade.js */
 
     // --- UNIFIED OWNER EXPORT SECURITY GUARD (Protects ALL 90+ Owner Functions Against Unauthorized Console/Script Calls) ---
     (() => {
@@ -6966,22 +6913,22 @@
     }
 
     // ---- GROUP WATCH PARTY ENGINE (SYNCED PLAY / PAUSE / SEEK + LIVE GROUP CHAT) ----
-    let wpHlsInstance = null;
-    let wpVideoEl = null;
-    let wpCollapsed = false;
-    let wpSuppressLocalPush = false;
-    let wpPickerGroupId = null;
-    let wpPickerAnimeId = '';
-    let wpClockInterval = null;
-    let wpActiveGroupId = '';
-    let wpIsIframeMode = false;
-    let wpIsAniSrcMode = false;
-    let wpAniSrcBaseUrl = '';
-    let wpAniSrcSubUrl = '';
-    let wpCinemaFull = false;
-    let wpCinemaManualExit = false;
-    let wpCinemaManualPortrait = false;
-    let wpCinemaDimTimer = null;
+// [v102] hoisted to top
+// [v102] hoisted to top
+// [v102] hoisted to top
+// [v102] hoisted to top
+// [v102] hoisted to top
+// [v102] hoisted to top
+// [v102] hoisted to top
+// [v102] hoisted to top
+// [v102] hoisted to top
+// [v102] hoisted to top
+// [v102] hoisted to top
+// [v102] hoisted to top
+// [v102] hoisted to top
+// [v102] hoisted to top
+// [v102] hoisted to top
+// [v102] hoisted to top
 
     function formatWpClock(sec) {
       const s = Math.max(0, Math.floor(Number(sec) || 0));
@@ -7144,7 +7091,7 @@
       if (cd) cd.classList.add('hidden');
     }
 
-    let wpPickerSearchQuery = '';
+// [v102] hoisted to top
 
     function extractWpStreamSnapshot(ep, serverIdx = 0, qualityIdx = 0) {
       if (!ep || !Array.isArray(ep.servers) || !ep.servers.length) {
@@ -7462,7 +7409,7 @@
     }
 
     const WP_LIVE_REACTIONS = ['🔥', '😂', '😱', '❤️', '👏'];
-    let wpLastShownReactionId = '';
+// [v102] hoisted to top
 
     function renderWatchPartyTheaterShellHTML(groupId, wp, wpKey, isAr) {
       const me = getActiveUser();
