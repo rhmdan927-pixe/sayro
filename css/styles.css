@@ -1642,16 +1642,47 @@
 }
 .v100-xp-ltr { direction: ltr; unicode-bidi: isolate; }
 
-/* === SAYRØ v105 STYLES START === */
+/* === SAYRØ v106 STYLES START === */
 #toast-container { z-index: 999999 !important; }
-#v100-global-banner { position: relative; z-index: 39; border-bottom: 1px solid rgba(255,255,255,0.12); }
-#v100-maintenance-overlay { position: fixed; inset: 0; z-index: 99980; background: #07080d; background-image: radial-gradient(circle at 50% 18%, rgba(225,29,72,0.22), #07080d 62%); display: flex; align-items: center; justify-content: center; padding: 20px; }
-.v105-popup-backdrop { position: fixed; inset: 0; z-index: 99975; background: rgba(4,5,10,0.84); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); display: flex; align-items: center; justify-content: center; padding: 16px; }
-.v105-arcade-shell { background: linear-gradient(155deg, rgba(225,29,72,0.14) 0%, rgba(14,16,24,0.97) 48%, rgba(139,92,246,0.16) 100%); border-bottom: 1px solid rgba(255,255,255,0.14); }
-.v105-timer-bar { height: 4px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; }
-.v105-timer-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #10b981, #f59e0b, #e11d48); transition: width 0.25s linear; }
-.v105-xp-fill { min-width: 6px; background: linear-gradient(90deg, var(--accent), var(--accent-hover)); }
-@keyframes v105Pop { from { opacity:0; transform: scale(0.92); } to { opacity:1; transform: scale(1); } }
-.v105-pop { animation: v105Pop 0.26s cubic-bezier(0.22,1,0.36,1) both; }
-.v100-xp-ltr { direction: ltr; unicode-bidi: isolate; }
-/* === SAYRØ v105 STYLES END === */
+#v100-owner-hub-modal {
+  z-index: 95000 !important;
+  padding: max(62px, calc(env(safe-area-inset-top, 48px) + 14px)) 10px max(18px, env(safe-area-inset-bottom, 16px)) 10px !important;
+  align-items: flex-start !important;
+}
+#v100-owner-hub-card {
+  max-height: calc(100dvh - max(84px, calc(env(safe-area-inset-top, 48px) + 34px))) !important;
+}
+#v100-global-banner {
+  position: relative;
+  z-index: 39;
+  border-bottom: 1px solid rgba(255,255,255,0.12);
+}
+#v100-maintenance-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99980;
+  background: #07080d !important;
+  background-image: radial-gradient(circle at 50% 18%, rgba(225,29,72,0.22), #07080d 65%) !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+#v100-popup-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 99975;
+  background: rgba(4,5,10,0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+.v106-arcade-timer-bar { height: 5px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
+.v106-arcade-timer-fill { height: 100%; background: linear-gradient(90deg, #10b981, #f59e0b, #e11d48); transition: width 0.25s linear; }
+.v106-xp-fill { min-width: 6px; background: linear-gradient(90deg, var(--accent), var(--accent-hover)); }
+@keyframes v106Pop { from { opacity:0; transform: scale(0.93); } to { opacity:1; transform: scale(1); } }
+.v106-pop { animation: v106Pop 0.24s cubic-bezier(0.22,1,0.36,1) both; }
+/* === SAYRØ v106 STYLES END === */
