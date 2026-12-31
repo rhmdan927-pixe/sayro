@@ -5291,3 +5291,620 @@ ${squares}`;
     }
   });
 })();
+
+
+/* SAYRO_V104_MASTER_UPGRADE */
+(function () {
+  'use strict';
+  if (typeof state !== "undefined" && !window.state) window.state = state;
+  if (typeof fb !== "undefined" && !window.fb) window.fb = fb;
+  const getSt = () => window.state || (typeof state !== "undefined" ? state : null);
+  const getFb = () => window.fb || (typeof fb !== "undefined" ? fb : null);
+  const isAr = () => { const s = getSt(); return !s || s.lang !== "en"; };
+  const escH = (v) => (typeof escapeHTML === "function" ? escapeHTML(v) : String(v || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c])));
+  const toast = (m, t, ms) => { if (typeof showToast === "function") showToast(m, t, ms); };
+
+  // Ensure toast container sits above all v104 overlays
+  function liftToastContainer() {
+    const tc = document.getElementById("toast-container");
+    if (tc) tc.style.zIndex = "999999";
+  }
+
+  // -------------------------------------------------------------------------
+  // A. OWNER CONTROL HUB (4 FULL TABS + LAUNCHER INSIDE #owner-modal-body)
+  // -------------------------------------------------------------------------
+  window.v100OwnerHubOpen = false;
+  window.v100OwnerHubTab = "servers";
+  window.v100ReportsCache = [];
+  window.v100BansCache = [];
+  window.v104ReportsLoading = false;
+  window.v104ReportsError = "";
+
+  window.openV100OwnerHub = function (tab) {
+    if (typeof requireOwnerAccess === "function" && !requireOwnerAccess()) return;
+    window.v100OwnerHubTab = tab || window.v100OwnerHubTab || "servers";
+    window.v100OwnerHubOpen = true;
+    let modal = document.getElementById("v100-owner-hub-modal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "v100-owner-hub-modal";
+      modal.style.zIndex = "95000";
+      modal.className = "fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-2 sm:p-4";
+      document.body.appendChild(modal);
+    }
+    modal.classList.remove("hidden");
+    if (window.v100OwnerHubTab === "reports") window.loadV100ReportsAndBans();
+    window.renderV100OwnerHub();
+  };
+
+  window.closeV100OwnerHub = function () {
+    window.v100OwnerHubOpen = false;
+    document.getElementById("v100-owner-hub-modal")?.classList.add("hidden");
+  };
+
+  window.loadV100ReportsAndBans = async function () {
+    const f = getFb();
+    if (!f || !f.ready || !f.db || !f.fsMod) {
+      window.v104ReportsError = isAr() ? "Firebase غير متصل حالياً" : "Firebase not ready";
+      if (window.v100OwnerHubOpen) window.renderV100OwnerHub();
+      return;
+    }
+    window.v104ReportsLoading = true;
+    window.v104ReportsError = "";
+    if (window.v100OwnerHubOpen) window.renderV100OwnerHub();
+    try {
+      const [repSnap, banSnap] = await Promise.all([
+        f.fsMod.getDocs(f.fsMod.collection(f.db, "errorLogs")),
+        f.fsMod.getDocs(f.fsMod.collection(f.db, "bannedUsers"))
+      ]);
+      const reps = [];
+      repSnap.forEach(d => {
+        const x = Object.assign({ id: d.id }, d.data());
+        if (x.type === "Comment Report" || x.type === "User Report") reps.push(x);
+      });
+      reps.sort((a, b) => Number(b.ts || 0) - Number(a.ts || 0));
+      const bans = [];
+      banSnap.forEach(d => bans.push(Object.assign({ uid: d.id }, d.data())));
+      window.v100ReportsCache = reps;
+      window.v100BansCache = bans;
+    } catch (err) {
+      window.v104ReportsError = (err && (err.code || err.message)) || "Load error";
+    } finally {
+      window.v104ReportsLoading = false;
+      if (window.v100OwnerHubOpen) window.renderV100OwnerHub();
+    }
+  };
+
+  window.v104MoveServer = function (idx, delta) {
+    const s = getSt(); if (!s) return;
+    const ord = typeof normalizeAutoServerOrder === "function" ? normalizeAutoServerOrder(s.autoServerOrder) : ["1337embed","vidora","anisrc","megaplay","videasy","vidlink","vidplus","playapi"];
+    const nxt = idx + delta;
+    if (idx < 0 || nxt < 0 || nxt >= ord.length) return;
+    const t = ord[idx]; ord[idx] = ord[nxt]; ord[nxt] = t;
+    s.autoServerOrder = ord;
+    if (typeof saveState === "function") saveState();
+    window.renderV100OwnerHub();
+  };
+
+  window.v104SyncServersNow = async function () {
+    if (typeof saveState === "function") saveState();
+    if (typeof scheduleOwnerCatalogSync === "function") scheduleOwnerCatalogSync();
+    const ok = typeof syncOwnerCatalogCloud === "function" ? await syncOwnerCatalogCloud() : false;
+    toast(ok ? (isAr() ? "✅ تم حفظ ومزامنة السيرفرات الـ 8 والنطاقات للجميع!" : "✅ Servers synced!") : (isAr() ? "⚠️ تم الحفظ محلياً — تحقق من اتصال السحابة" : "⚠️ Saved locally"), ok ? undefined : "danger");
+  };
+
+  window.v104ManualBanSubmit = async function () {
+    const raw = (document.getElementById("v104-ban-uid")?.value || "").trim();
+    const dur = document.getElementById("v104-ban-dur")?.value || "7d";
+    const reason = (document.getElementById("v104-ban-rsn")?.value || "").trim();
+    if (!raw) { toast(isAr() ? "أدخل @اليوزر أو UID العضو" : "Enter @username or UID", "danger"); return; }
+    let uid = raw;
+    if (typeof resolveUserFromCloud === "function") {
+      try { const r = await resolveUserFromCloud(raw); if (r && r.uid) uid = r.uid; } catch (e) {}
+    }
+    if (typeof window.ownerBanUser === "function") await window.ownerBanUser(uid, dur, reason, raw);
+  };
+
+  window.renderV100OwnerHub = function () {
+    const modal = document.getElementById("v100-owner-hub-modal");
+    const s = getSt(); if (!modal || !s) return;
+    const ar = isAr();
+    const tab = window.v100OwnerHubTab;
+    const tabs = [
+      ["servers", ar ? "🖥️ السيرفرات والترتيب" : "🖥️ Servers"],
+      ["plans", ar ? "💎 الباقات والأسعار" : "💎 Plans"],
+      ["reports", ar ? "🚩 البلاغات والحظر" : "🚩 Reports & Bans"],
+      ["live", ar ? "📢 الإعلان والصيانة" : "📢 Live Config"]
+    ];
+
+    let bodyHtml = "";
+    if (tab === "servers") {
+      const meta = {
+        "1337embed": ["embed1337Enabled", "1337embed.wtf", "1337embed 🎬"],
+        "vidora":    ["vidoraEnabled",    "vidora.ac", "Vidora 🔥"],
+        "anisrc":    ["anisrcEnabled",    "anisrc.ru", "AniSrc ⚡"],
+        "megaplay":  ["megaplayEnabled",  "megaplay.buzz", "MegaPlay 🚀"],
+        "videasy":   ["videasyEnabled",   "player.videasy.org", "Videasy ✨"],
+        "vidlink":   ["vidlinkEnabled",   "vidlink.pro", "VidLink 💎"],
+        "vidplus":   ["vidplusEnabled",   "player.vidplus.to", "VidPlus ⚡"],
+        "playapi":   ["playapiEnabled",   "anime.playapi.cyou", "PlayAPI 🎯"]
+      };
+      const ord = typeof normalizeAutoServerOrder === "function" ? normalizeAutoServerOrder(s.autoServerOrder) : Object.keys(meta);
+      const ov = s.serverDomainOverrides || {};
+      const sb = s.serverSandboxOverrides || {};
+      const custom = Array.isArray(s.customAnimeServers) ? s.customAnimeServers : [];
+      bodyHtml = "<div class=\"space-y-4 text-xs\">"
+        + "<div class=\"p-3.5 rounded-2xl bg-[#0a0b0f] border border-white/10 space-y-2.5\">"
+        + "<h4 class=\"font-black text-white\">🖥️ " + (ar ? "السيرفرات الـ 8 المدمجة (الترتيب • التفعيل • النطاق • Sandbox)" : "8 Built-in Servers") + "</h4>"
+        + ord.map((k, idx) => {
+            const m = meta[k]; if (!m) return "";
+            const flag = m[0], defDom = m[1], lbl = m[2];
+            const on = s[flag] !== false;
+            return "<div class=\"p-2.5 rounded-xl bg-[#12141c] border " + (idx === 0 ? "border-rose-500/45" : "border-white/[0.07]") + " space-y-2\">"
+              + "<div class=\"flex items-center justify-between gap-2\">"
+              + "<div class=\"flex items-center gap-1.5\"><span class=\"px-1.5 py-0.5 rounded bg-white/10 font-latin font-black\">#" + (idx + 1) + "</span><span class=\"font-extrabold text-white\">" + lbl + "</span></div>"
+              + "<div class=\"flex items-center gap-1\">"
+              + "<button type=\"button\" " + (idx === 0 ? "disabled" : "") + " onclick=\"v104MoveServer(" + idx + ",-1)\" class=\"w-7 h-7 rounded-lg bg-white/10 text-white font-black disabled:opacity-25\">↑</button>"
+              + "<button type=\"button\" " + (idx === ord.length - 1 ? "disabled" : "") + " onclick=\"v104MoveServer(" + idx + ",1)\" class=\"w-7 h-7 rounded-lg bg-white/10 text-white font-black disabled:opacity-25\">↓</button>"
+              + "<button type=\"button\" onclick=\"window.state." + flag + "=!(window.state." + flag + "!==false);saveState();renderV100OwnerHub();\" class=\"px-2.5 py-1 rounded-lg font-black " + (on ? "bg-emerald-500 text-zinc-950" : "bg-zinc-800 text-zinc-400") + "\">" + (on ? "ON" : "OFF") + "</button>"
+              + "<button type=\"button\" onclick=\"window.state.serverSandboxOverrides=window.state.serverSandboxOverrides||{};window.state.serverSandboxOverrides['" + k + "']=!window.state.serverSandboxOverrides['" + k + "'];saveState();renderV100OwnerHub();\" class=\"px-2 py-1 rounded-lg border border-white/10 text-[10px] font-bold " + (sb[k] ? "bg-amber-500/20 text-amber-300" : "text-zinc-400") + "\">SB:" + (sb[k] ? "ON" : "Auto") + "</button>"
+              + "</div></div>"
+              + "<input type=\"text\" dir=\"ltr\" value=\"" + escH(ov[k] || "") + "\" placeholder=\"" + defDom + "\" onchange=\"window.state.serverDomainOverrides=window.state.serverDomainOverrides||{};window.state.serverDomainOverrides['" + k + "']=this.value.trim();saveState();\" class=\"w-full bg-[#0a0b0f] border border-white/10 rounded-lg px-2.5 py-1.5 text-[11px] font-latin text-white\" />"
+              + "</div>";
+          }).join("")
+        + "<button type=\"button\" onclick=\"v104SyncServersNow()\" class=\"w-full py-3 rounded-xl bg-emerald-500 text-zinc-950 font-black\">💾 " + (ar ? "حفظ ومزامنة السيرفرات فوراً" : "Save & Sync Servers") + "</button>"
+        + "</div>"
+        + "<div class=\"p-3.5 rounded-2xl bg-[#0a0b0f] border border-rose-500/25 space-y-2.5\">"
+        + "<h4 class=\"font-black text-rose-300\">➕ " + (ar ? "إضافة سيرفر أنمي مخصص (بدون GitHub)" : "Add Custom Server") + "</h4>"
+        + "<p class=\"text-[10.5px] text-zinc-400 font-latin\">{malId} {anilistId} {ep} {mode} {dubBool} {accent} {subUrl}</p>"
+        + "<input id=\"v100-cs-name\" type=\"text\" placeholder=\"" + (ar ? "اسم السيرفر (مثال: ArabEmbed 🇸🇦)" : "Server name") + "\" class=\"w-full bg-[#12141c] border border-white/15 rounded-xl px-3 py-2 text-white\" />"
+        + "<input id=\"v100-cs-tpl\" type=\"text\" dir=\"ltr\" placeholder=\"https://example.com/embed/{anilistId}/{ep}/{mode}\" class=\"w-full bg-[#12141c] border border-white/15 rounded-xl px-3 py-2 text-white font-latin\" />"
+        + "<button type=\"button\" onclick=\"v100AddCustomServer()\" class=\"w-full py-2.5 rounded-xl bg-rose-600 text-white font-black\">➕ " + (ar ? "إضافة ومزامنة فورية" : "Add & Sync") + "</button>"
+        + custom.map((cs, idx) => "<div class=\"flex items-center justify-between gap-2 p-2 rounded-xl bg-[#12141c] border border-white/10\"><div class=\"min-w-0\"><div class=\"font-bold text-white truncate\">" + escH(cs.name) + "</div><div class=\"text-[10px] text-zinc-400 font-latin truncate\">" + escH(cs.template) + "</div></div><button type=\"button\" onclick=\"window.state.customAnimeServers.splice(" + idx + ",1);v104SyncServersNow();renderV100OwnerHub();\" class=\"px-2 py-1 rounded-lg bg-rose-500/20 text-rose-300 font-bold\">✕</button></div>").join("")
+        + "</div></div>";
+    } else if (tab === "plans") {
+      const plans = typeof getDynamicSubPlans === "function" ? getDynamicSubPlans() : [];
+      const freeLim = typeof getDynamicFreeEpisodesLimit === "function" ? getDynamicFreeEpisodesLimit() : 10;
+      bodyHtml = "<div class=\"space-y-4 text-xs\">"
+        + "<div class=\"p-3.5 rounded-2xl bg-[#0a0b0f] border border-white/10 space-y-2\">"
+        + "<label class=\"font-black text-white block\">🎟️ " + (ar ? "عدد الحلقات المجانية قبل الاشتراك:" : "Free Episodes Limit:") + "</label>"
+        + "<input id=\"v100-free-lim\" type=\"number\" min=\"0\" max=\"999\" value=\"" + freeLim + "\" class=\"w-full bg-[#12141c] border border-white/15 rounded-xl px-3 py-2 text-white font-latin\" />"
+        + "</div>"
+        + plans.map((p, i) => "<div class=\"p-3.5 rounded-2xl bg-[#0a0b0f] border border-amber-400/25 space-y-2\">"
+            + "<div class=\"flex items-center justify-between gap-2\"><span class=\"font-black text-amber-300\">" + escH(p.ar || p.id) + " • خصم " + p.discountPct + "% • " + p.perMonthSar + " ر.س/شهر</span>"
+            + "<label class=\"flex items-center gap-1 text-[11px] font-bold text-white\"><input id=\"v100-p-pop-" + i + "\" type=\"checkbox\" " + (p.popular ? "checked" : "") + " class=\"accent-amber-500\" />مميز</label></div>"
+            + "<div class=\"grid grid-cols-2 gap-2\">"
+            + "<input id=\"v100-p-ar-" + i + "\" type=\"text\" value=\"" + escH(p.ar || "") + "\" placeholder=\"اسم الباقة\" class=\"bg-[#12141c] border border-white/15 rounded-xl px-2.5 py-2 text-white\" />"
+            + "<input id=\"v100-p-badge-" + i + "\" type=\"text\" value=\"" + escH(p.badgeAr || "") + "\" placeholder=\"نص الشارة\" class=\"bg-[#12141c] border border-white/15 rounded-xl px-2.5 py-2 text-white\" />"
+            + "</div><div class=\"grid grid-cols-3 gap-2\">"
+            + "<input id=\"v100-p-days-" + i + "\" type=\"number\" value=\"" + p.days + "\" placeholder=\"الأيام\" class=\"bg-[#12141c] border border-white/15 rounded-xl px-2.5 py-2 text-white font-latin\" />"
+            + "<input id=\"v100-p-price-" + i + "\" type=\"number\" step=\"0.01\" value=\"" + p.priceSar + "\" placeholder=\"السعر\" class=\"bg-[#12141c] border border-white/15 rounded-xl px-2.5 py-2 text-white font-latin\" />"
+            + "<input id=\"v100-p-orig-" + i + "\" type=\"number\" step=\"0.01\" value=\"" + p.originalSar + "\" placeholder=\"الأصلي\" class=\"bg-[#12141c] border border-white/15 rounded-xl px-2.5 py-2 text-white font-latin\" />"
+            + "</div></div>").join("")
+        + "<button type=\"button\" onclick=\"v100SavePlansConfig()\" class=\"w-full py-3 rounded-xl bg-emerald-500 text-zinc-950 font-black\">💾 " + (ar ? "حفظ ومزامنة الباقات (للتطبيق وبوت تليجرام)" : "Save & Sync Plans") + "</button>"
+        + "</div>";
+    } else if (tab === "reports") {
+      const reps = window.v100ReportsCache || [];
+      const bans = window.v100BansCache || [];
+      bodyHtml = "<div class=\"space-y-4 text-xs\">"
+        + "<div class=\"flex items-center justify-between\"><h4 class=\"font-black text-white\">🚩 " + (ar ? "بلاغات التعليقات والمستخدمين" : "Reports") + " (" + reps.length + ")</h4>"
+        + "<button type=\"button\" onclick=\"loadV100ReportsAndBans()\" class=\"px-3 py-1 rounded-lg bg-white/10 text-white font-bold\">🔄</button></div>"
+        + (window.v104ReportsLoading ? "<p class=\"text-center text-amber-300 font-bold py-2\">⏳ جاري التحميل...</p>" : "")
+        + (window.v104ReportsError ? "<p class=\"p-2.5 rounded-xl bg-rose-500/15 text-rose-200 font-bold\">⚠️ " + escH(window.v104ReportsError) + "</p>" : "")
+        + (reps.length ? reps.slice(0, 40).map(r => "<div class=\"p-3 rounded-2xl bg-[#0a0b0f] border border-white/10 space-y-2\">"
+            + "<div class=\"flex items-center justify-between gap-1 text-[11px]\"><span class=\"px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 font-bold\">" + escH(r.type) + "</span><span class=\"text-zinc-400\">" + (r.ts && typeof timeAgo === "function" ? timeAgo(r.ts) : "") + "</span></div>"
+            + "<p class=\"text-zinc-200 leading-relaxed\">" + escH(r.message || "") + "</p>"
+            + "<div class=\"flex flex-wrap gap-1.5 text-[10.5px]\">"
+            + (r.reporterUid ? "<button type=\"button\" onclick=\"closeV100OwnerHub();openPublicProfile('" + escH(r.reporterUid) + "')\" class=\"px-2 py-1 rounded-lg bg-white/10 text-sky-300 font-bold\">المُبلِّغ: " + escH(r.reporterName || r.reporterUid.slice(0, 8)) + "</button>" : "")
+            + (r.reportedUid ? "<button type=\"button\" onclick=\"closeV100OwnerHub();openPublicProfile('" + escH(r.reportedUid) + "')\" class=\"px-2 py-1 rounded-lg bg-white/10 text-amber-300 font-bold\">المُبلَّغ عنه: " + escH(r.reportedName || r.reportedUid.slice(0, 8)) + "</button>" : "")
+            + "</div><div class=\"flex flex-wrap gap-1.5 pt-1\">"
+            + (r.reportedUid ? "<button type=\"button\" onclick=\"openOwnerBanModal('" + escH(r.reportedUid) + "','" + escH(r.reportedName || "") + "')\" class=\"px-2.5 py-1 rounded-lg bg-rose-600 text-white font-black\">🚫 حظر</button>" : "")
+            + "<button type=\"button\" onclick=\"v100DismissReport('" + escH(r.id) + "')\" class=\"px-2.5 py-1 rounded-lg bg-white/10 text-zinc-300 font-bold\">✓ أرشفة</button>"
+            + "</div></div>").join("") : "<p class=\"text-center text-zinc-500 py-4\">" + (ar ? "لا توجد بلاغات حالياً" : "No reports") + "</p>")
+        + "<div class=\"p-3.5 rounded-2xl bg-[#0a0b0f] border border-rose-500/25 space-y-2.5\">"
+        + "<h4 class=\"font-black text-rose-300\">🚫 " + (ar ? "حظر يدوي بـ UID أو @يوزر + المحظورون" : "Manual Ban & Banned Users") + " (" + bans.length + ")</h4>"
+        + "<div class=\"grid grid-cols-2 gap-2\">"
+        + "<input id=\"v104-ban-uid\" type=\"text\" dir=\"ltr\" placeholder=\"@username أو UID\" class=\"bg-[#12141c] border border-white/15 rounded-xl px-2.5 py-2 text-white font-latin\" />"
+        + "<select id=\"v104-ban-dur\" class=\"bg-[#12141c] border border-white/15 rounded-xl px-2.5 py-2 text-white font-bold\"><option value=\"1d\">24 ساعة</option><option value=\"7d\" selected>7 أيام</option><option value=\"30d\">30 يوماً</option><option value=\"perm\">دائم</option></select>"
+        + "</div><div class=\"flex gap-2\"><input id=\"v104-ban-rsn\" type=\"text\" placeholder=\"سبب الحظر...\" class=\"flex-1 bg-[#12141c] border border-white/15 rounded-xl px-2.5 py-2 text-white\" /><button type=\"button\" onclick=\"v104ManualBanSubmit()\" class=\"px-3.5 py-2 rounded-xl bg-rose-600 text-white font-black shrink-0\">🚫 حظر</button></div>"
+        + (bans.length ? bans.map(b => "<div class=\"flex items-center justify-between gap-2 p-2 rounded-xl bg-[#12141c]\"><div><div class=\"font-bold text-white\">" + escH(b.name || b.uid) + "</div><div class=\"text-[10px] text-zinc-400\">" + escH(b.reason || "") + "</div></div><button type=\"button\" onclick=\"ownerUnbanUser('" + escH(b.uid) + "')\" class=\"px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold\">🔓 فك الحظر</button></div>").join("") : "<p class=\"text-zinc-500 text-center py-2\">—</p>")
+        + "</div></div>";
+    } else {
+      const gb = s.globalBanner || {};
+      const mm = s.maintenanceMode || {};
+      const ft = s.featureToggles || {};
+      bodyHtml = "<div class=\"space-y-4 text-xs\">"
+        + "<div class=\"p-3.5 rounded-2xl bg-[#0a0b0f] border border-white/10 space-y-2.5\">"
+        + "<div class=\"flex items-center justify-between\"><h4 class=\"font-black text-white\">📢 " + (ar ? "شريط الإعلان العلوي العالمي" : "Global Banner") + "</h4>"
+        + "<label class=\"flex items-center gap-1.5 font-bold\"><input id=\"v100-gb-on\" type=\"checkbox\" " + (gb.active ? "checked" : "") + " class=\"accent-rose-600\" />مفعّل</label></div>"
+        + "<input id=\"v100-gb-ar\" type=\"text\" value=\"" + escH(gb.textAr || "") + "\" placeholder=\"نص الإعلان بالعربية...\" class=\"w-full bg-[#12141c] border border-white/15 rounded-xl px-3 py-2 text-white\" />"
+        + "<input id=\"v100-gb-en\" type=\"text\" value=\"" + escH(gb.textEn || "") + "\" placeholder=\"English banner text...\" class=\"w-full bg-[#12141c] border border-white/15 rounded-xl px-3 py-2 text-white font-latin\" />"
+        + "<div class=\"grid grid-cols-2 gap-2\">"
+        + "<input id=\"v100-gb-url\" type=\"url\" dir=\"ltr\" value=\"" + escH(gb.linkUrl || "") + "\" placeholder=\"https://t.me/...\" class=\"bg-[#12141c] border border-white/15 rounded-xl px-3 py-2 text-white font-latin\" />"
+        + "<select id=\"v100-gb-tone\" class=\"bg-[#12141c] border border-white/15 rounded-xl px-3 py-2 text-white font-bold\">"
+        + [["crimson","قرمزي"],["amber","ذهبي"],["emerald","زمردي"],["violet","بنفسجي"]].map(([tk, tl]) => "<option value=\"" + tk + "\"" + ((gb.tone || "crimson") === tk ? " selected" : "") + ">" + tl + "</option>").join("")
+        + "</select></div></div>"
+        + "<div class=\"p-3.5 rounded-2xl bg-[#0a0b0f] border border-amber-500/25 space-y-2.5\">"
+        + "<div class=\"flex items-center justify-between\"><h4 class=\"font-black text-amber-300\">🛠️ " + (ar ? "وضع الصيانة السريع (يغلق الموقع للزوار فقط)" : "Maintenance Mode") + "</h4>"
+        + "<label class=\"flex items-center gap-1.5 font-bold\"><input id=\"v100-mm-on\" type=\"checkbox\" " + (mm.active ? "checked" : "") + " class=\"accent-amber-500\" />مفعّل</label></div>"
+        + "<input id=\"v100-mm-ar\" type=\"text\" value=\"" + escH(mm.msgAr || "") + "\" placeholder=\"رسالة الصيانة بالعربية...\" class=\"w-full bg-[#12141c] border border-white/15 rounded-xl px-3 py-2 text-white\" />"
+        + "<input id=\"v100-mm-en\" type=\"text\" value=\"" + escH(mm.msgEn || "") + "\" placeholder=\"English maintenance message...\" class=\"w-full bg-[#12141c] border border-white/15 rounded-xl px-3 py-2 text-white font-latin\" />"
+        + "</div>"
+        + "<div class=\"p-3.5 rounded-2xl bg-[#0a0b0f] border border-white/10 grid grid-cols-2 gap-2\">"
+        + [["comments","التعليقات"],["chat","الشات"],["groups","المجموعات"],["arcade","ألعاب المجموعات"]].map(([k, lbl]) => "<label class=\"flex items-center gap-2 p-2 rounded-xl bg-[#12141c] font-bold\"><input id=\"v100-ft-" + k + "\" type=\"checkbox\" " + (ft[k] !== false ? "checked" : "") + " class=\"accent-rose-600\" />" + lbl + "</label>").join("")
+        + "<label class=\"flex items-center gap-2 p-2 rounded-xl bg-[#12141c] font-bold\"><input id=\"v100-ft-subs\" type=\"checkbox\" " + (s.subscriptionsEnabled !== false ? "checked" : "") + " class=\"accent-rose-600\" />الاشتراكات</label>"
+        + "</div>"
+        + "<button type=\"button\" onclick=\"v100SaveLiveConfig()\" class=\"w-full py-3 rounded-xl bg-rose-600 text-white font-black\">💾 " + (ar ? "حفظ ونشر الإعدادات الحية للجميع" : "Save & Publish Live Config") + "</button>"
+        + "</div>";
+    }
+
+    modal.innerHTML = "<div class=\"max-w-2xl w-full max-h-[88dvh] flex flex-col rounded-3xl bg-[#12141c] border border-white/15 shadow-2xl overflow-hidden\">"
+      + "<div class=\"px-4 py-3 border-b border-white/10 flex items-center justify-between gap-2 bg-[#0e1017]\">"
+      + "<h3 class=\"text-sm font-black text-white\">⚡ " + (ar ? "لوحة تحكم v104 الشاملة" : "SAYRØ v104 Control Hub") + "</h3>"
+      + "<button type=\"button\" onclick=\"closeV100OwnerHub()\" class=\"w-8 h-8 rounded-full bg-white/10 text-white font-black\">✕</button></div>"
+      + "<div class=\"px-3 py-2 border-b border-white/10 flex items-center gap-1.5 overflow-x-auto no-scrollbar\">"
+      + tabs.map(([k, lbl]) => "<button type=\"button\" onclick=\"openV100OwnerHub('" + k + "')\" class=\"px-3 py-1.5 rounded-xl text-xs font-extrabold shrink-0 " + (tab === k ? "bg-rose-600 text-white" : "bg-[#0a0b0f] text-zinc-400") + "\">" + lbl + "</button>").join("")
+      + "</div><div class=\"flex-1 overflow-y-auto p-4\">" + bodyHtml + "</div></div>";
+  };
+
+  window.v100SavePlansConfig = async function () {
+    const s = getSt(); if (!s) return;
+    s.freeEpisodesLimit = Math.max(0, Math.min(999, parseInt(document.getElementById("v100-free-lim")?.value || "10", 10) || 0));
+    const base = typeof getDynamicSubPlans === "function" ? getDynamicSubPlans() : [];
+    s.subPlansConfig = base.map((p, i) => {
+      const days = Math.max(1, parseInt(document.getElementById("v100-p-days-" + i)?.value || p.days, 10) || p.days);
+      const priceSar = Math.max(1, parseFloat(document.getElementById("v100-p-price-" + i)?.value || p.priceSar) || p.priceSar);
+      const originalSar = Math.max(priceSar, parseFloat(document.getElementById("v100-p-orig-" + i)?.value || p.originalSar) || priceSar);
+      const ar = (document.getElementById("v100-p-ar-" + i)?.value || p.ar || "").trim();
+      const badgeAr = (document.getElementById("v100-p-badge-" + i)?.value || p.badgeAr || "").trim();
+      const popular = Boolean(document.getElementById("v100-p-pop-" + i)?.checked);
+      return Object.assign({}, p, { ar, badgeAr, days, priceSar, originalSar, popular });
+    });
+    if (typeof saveState === "function") saveState();
+    if (typeof scheduleOwnerCatalogSync === "function") scheduleOwnerCatalogSync();
+    if (typeof syncOwnerCatalogCloud === "function") await syncOwnerCatalogCloud();
+    window.renderV100OwnerHub();
+    toast(isAr() ? "✅ تم حفظ ومزامنة الباقات والأسعار للتطبيق وبوت تليجرام!" : "✅ Plans saved & synced!");
+  };
+
+  window.v100SaveLiveConfig = async function () {
+    const s = getSt(); if (!s) return;
+    s.globalBanner = {
+      active: Boolean(document.getElementById("v100-gb-on")?.checked),
+      textAr: (document.getElementById("v100-gb-ar")?.value || "").trim(),
+      textEn: (document.getElementById("v100-gb-en")?.value || "").trim(),
+      linkUrl: (document.getElementById("v100-gb-url")?.value || "").trim(),
+      tone: document.getElementById("v100-gb-tone")?.value || "crimson",
+      updatedAt: Date.now()
+    };
+    s.maintenanceMode = {
+      active: Boolean(document.getElementById("v100-mm-on")?.checked),
+      msgAr: (document.getElementById("v100-mm-ar")?.value || "").trim(),
+      msgEn: (document.getElementById("v100-mm-en")?.value || "").trim()
+    };
+    s.featureToggles = {
+      comments: Boolean(document.getElementById("v100-ft-comments")?.checked),
+      chat: Boolean(document.getElementById("v100-ft-chat")?.checked),
+      groups: Boolean(document.getElementById("v100-ft-groups")?.checked),
+      arcade: Boolean(document.getElementById("v100-ft-arcade")?.checked)
+    };
+    const subChk = document.getElementById("v100-ft-subs");
+    if (subChk) s.subscriptionsEnabled = Boolean(subChk.checked);
+    if (typeof saveState === "function") saveState();
+    if (typeof scheduleOwnerCatalogSync === "function") scheduleOwnerCatalogSync();
+    if (typeof syncOwnerCatalogCloud === "function") await syncOwnerCatalogCloud();
+    if (typeof window.sayroV100ApplyLiveConfig === "function") window.sayroV100ApplyLiveConfig();
+    toast(isAr() ? "✅ تم نشر الإعدادات الحية للجميع!" : "✅ Live config published!");
+  };
+
+  function injectV104OwnerLauncher() {
+    const oldFloating = document.getElementById("v100-owner-hub-launcher");
+    const om = document.getElementById("owner-modal");
+    const body = document.getElementById("owner-modal-body");
+    if (oldFloating && (!body || !body.contains(oldFloating))) oldFloating.remove();
+    if (!om || om.classList.contains("hidden") || !body) return;
+    const unlocked = Boolean(window.ownerUnlocked) || Boolean(body.querySelector("button[onclick*=\"setOwnerTab\"]"));
+    if (!unlocked) return;
+    if (document.getElementById("v104-owner-hub-launcher")) return;
+    const inner = body.firstElementChild || body;
+    const btn = document.createElement("button");
+    btn.id = "v104-owner-hub-launcher";
+    btn.type = "button";
+    btn.onclick = () => window.openV100OwnerHub("servers");
+    btn.className = "w-full mb-3 py-3 px-4 rounded-2xl bg-gradient-to-r from-rose-600 via-pink-600 to-violet-600 text-white text-xs sm:text-sm font-black shadow-lg active:scale-[0.99]";
+    btn.textContent = isAr()
+      ? "⚡ لوحة تحكم v104 الشاملة — السيرفرات الـ 8 • الأسعار والباقات • البلاغات والحظر • الإعلان والصيانة"
+      : "⚡ SAYRØ v104 Control Hub — 8 Servers • Plans • Reports & Bans • Banner & Maintenance";
+    inner.insertBefore(btn, inner.firstChild);
+  }
+
+  // -------------------------------------------------------------------------
+  // B. FIXED COMMENT REPORTING (NEVER FAILS SILENTLY)
+  // -------------------------------------------------------------------------
+  window.submitV100CommentReport = async function () {
+    const ctx = window.__v100ReportCtx;
+    const f = getFb();
+    const ar = isAr();
+    if (!ctx) return;
+    if (!f || !f.ready || !f.db || !f.fsMod || !f.user || f.user.isAnonymous) {
+      toast(ar ? "⚠️ سجّل الدخول بحساب موثّق وتأكد من الاتصال بالإنترنت لإرسال البلاغ" : "⚠️ Sign in and check connection to report", "danger", 6000);
+      return;
+    }
+    const modal = document.getElementById("v100-cmt-report-modal");
+    const btn = modal ? modal.querySelector("button[onclick*=\"submitV100CommentReport\"]") : null;
+    if (btn) { btn.disabled = true; btn.textContent = ar ? "⏳ جاري الإرسال..." : "⏳ Sending..."; }
+    const reason = document.getElementById("v100-crep-reason")?.value || "abuse";
+    const me = typeof getActiveUser === "function" ? getActiveUser() : { uid: f.user.uid, name: "Member" };
+    const now = Date.now();
+    const repId = "crep_" + now + "_" + Math.random().toString(36).slice(2, 6);
+    try {
+      await f.fsMod.setDoc(f.fsMod.doc(f.db, "errorLogs", repId), {
+        id: repId, type: "Comment Report", reason,
+        message: "[" + reason + "] " + String((ctx.item && ctx.item.text) || "").slice(0, 260),
+        scope: String(ctx.scope || "work"), targetId: String(ctx.targetId || ""),
+        commentId: String(ctx.cid || ""), replyId: String(ctx.replyId || ""),
+        reportedUid: String((ctx.item && ctx.item.uid) || ""),
+        reportedName: String((ctx.item && ctx.item.author) || "User").slice(0, 60),
+        reporterUid: f.user.uid,
+        reporterName: String((me && me.name) || "Member").slice(0, 60),
+        ts: now
+      });
+      modal?.classList.add("hidden");
+      toast(ar ? "✅ تم إرسال بلاغ التعليق لإدارة سايرو بنجاح!" : "✅ Comment report sent!");
+    } catch (err) {
+      toast((ar ? "❌ تعذر إرسال البلاغ: " : "❌ Report failed: ") + ((err && (err.code || err.message)) || "error"), "danger", 6500);
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "🚩 " + (ar ? "إرسال البلاغ للإدارة" : "Send Report"); }
+    }
+  };
+
+  // -------------------------------------------------------------------------
+  // C. FIXED & UPGRADED ONLINE GROUP ARCADE (24+ QUESTIONS + INSTANT UI)
+  // -------------------------------------------------------------------------
+  const V104_ARCADE_BANK = [
+    { cat: "anime", q: { ar: "ما اسم السيف الأول لزورو في ون بيس؟", en: "Zoro’s first white sword?" }, opts: [{ ar: "وادو إيتشيمونجي", en: "Wado Ichimonji" }, { ar: "إنما", en: "Enma" }, { ar: "شوسوي", en: "Shusui" }, { ar: "كيتيتسو", en: "Kitetsu" }], ans: 0 },
+    { cat: "anime", q: { ar: "من مؤلف مانجا هجوم العمالقة؟", en: "Creator of Attack on Titan?" }, opts: [{ ar: "هاجيمي إيساياما", en: "Hajime Isayama" }, { ar: "إييتشيرو أودا", en: "Eiichiro Oda" }, { ar: "غيجي أكوتامي", en: "Gege Akutami" }, { ar: "تايت كوبو", en: "Tite Kubo" }], ans: 0 },
+    { cat: "anime", q: { ar: "كم عدد كرات التنين في دراغون بول؟", en: "How many Dragon Balls?" }, opts: [{ ar: "5", en: "5" }, { ar: "7", en: "7" }, { ar: "9", en: "9" }, { ar: "12", en: "12" }], ans: 1 },
+    { cat: "anime", q: { ar: "ما اسم توسيع مجال غوجو ساتورو؟", en: "Gojo Satoru’s Domain Expansion?" }, opts: [{ ar: "المعبد الخبيث", en: "Malevolent Shrine" }, { ar: "الفراغ اللامحدود", en: "Unlimited Void" }, { ar: "حديقة الظلال", en: "Chimera Shadow Garden" }, { ar: "التابوت الحديدي", en: "Coffin of Iron" }], ans: 1 },
+    { cat: "anime", q: { ar: "ما اسم الشينيغامي المرافق للايت في ديث نوت؟", en: "Light’s Shinigami in Death Note?" }, opts: [{ ar: "ريم", en: "Rem" }, { ar: "ريوك", en: "Ryuk" }, { ar: "جيروس", en: "Gelus" }, { ar: "سيدو", en: "Sidoh" }], ans: 1 },
+    { cat: "anime", q: { ar: "من بطل مانهوا سولو ليفلينغ؟", en: "Lead of Solo Leveling?" }, opts: [{ ar: "سونغ جين وو", en: "Sung Jinwoo" }, { ar: "كيم دوكجا", en: "Kim Dokja" }, { ar: "بام", en: "Bam" }, { ar: "آرثر ليوين", en: "Arthur Leywin" }], ans: 0 },
+    { cat: "anime", q: { ar: "ما اسم سيف غاتس العملاق في بيرسيرك؟", en: "Name of Guts’ giant sword?" }, opts: [{ ar: "قاتل التنانين", en: "Dragonslayer" }, { ar: "زانغيتسو", en: "Zangetsu" }, { ar: "إكسكاليبر", en: "Excalibur" }, { ar: "موراساما", en: "Muramasa" }], ans: 0 },
+    { cat: "anime", q: { ar: "من الشرير الرئيسي في أنمي مونستر؟", en: "Main villain of Monster?" }, opts: [{ ar: "يوهان ليبرت", en: "Johan Liebert" }, { ar: "تينما", en: "Tenma" }, { ar: "غريمر", en: "Grimmer" }, { ar: "رونج", en: "Lunge" }], ans: 0 },
+    { cat: "anime", q: { ar: "من أفضل صديق لغون في القناص؟", en: "Gon’s best friend in HxH?" }, opts: [{ ar: "كورابيكا", en: "Kurapika" }, { ar: "كيلوا", en: "Killua" }, { ar: "هيسوكا", en: "Hisoka" }, { ar: "ليوريو", en: "Leorio" }], ans: 1 },
+    { cat: "anime", q: { ar: "ما اسم الكلب الشيطاني لدينجي في رجل المنشار؟", en: "Denji’s chainsaw devil dog?" }, opts: [{ ar: "بوتشيتا", en: "Pochita" }, { ar: "ماكيما", en: "Makima" }, { ar: "باور", en: "Power" }, { ar: "آكي", en: "Aki" }], ans: 0 },
+    { cat: "anime", q: { ar: "ما اسم الاستوديو المنتج لأنمي هجوم العمالقة الموسم الأخير؟", en: "Studio behind AoT Final Season?" }, opts: [{ ar: "MAPPA", en: "MAPPA" }, { ar: "Madhouse", en: "Madhouse" }, { ar: "Bones", en: "Bones" }, { ar: "Toei", en: "Toei" }], ans: 0 },
+    { cat: "anime", q: { ar: "في الخيميائي الفولاذي، ما اسم شقيق إدوارد؟", en: "Edward’s brother in FMA?" }, opts: [{ ar: "ألفونس", en: "Alphonse" }, { ar: "روي", en: "Roy" }, { ar: "سكار", en: "Scar" }, { ar: "هوهنهايم", en: "Hohenheim" }], ans: 0 },
+    { cat: "general", q: { ar: "ما هو أكبر كوكب في المجموعة الشمسية؟", en: "Largest planet in the solar system?" }, opts: [{ ar: "زحل", en: "Saturn" }, { ar: "المشتري", en: "Jupiter" }, { ar: "المريخ", en: "Mars" }, { ar: "نبتون", en: "Neptune" }], ans: 1 },
+    { cat: "general", q: { ar: "كم عدد قارات العالم؟", en: "Number of continents on Earth?" }, opts: [{ ar: "5", en: "5" }, { ar: "6", en: "6" }, { ar: "7", en: "7" }, { ar: "8", en: "8" }], ans: 2 },
+    { cat: "general", q: { ar: "ما عاصمة اليابان؟", en: "Capital of Japan?" }, opts: [{ ar: "كيوتو", en: "Kyoto" }, { ar: "أوساكا", en: "Osaka" }, { ar: "طوكيو", en: "Tokyo" }, { ar: "سابورو", en: "Sapporo" }], ans: 2 },
+    { cat: "general", q: { ar: "ما أسرع حيوان بري في العالم؟", en: "Fastest land animal?" }, opts: [{ ar: "الأسد", en: "Lion" }, { ar: "الفهد", en: "Cheetah" }, { ar: "الغزال", en: "Gazelle" }, { ar: "الحصان", en: "Horse" }], ans: 1 },
+    { cat: "general", q: { ar: "كم عدد ألوان قوس قزح؟", en: "How many colors in a rainbow?" }, opts: [{ ar: "5", en: "5" }, { ar: "6", en: "6" }, { ar: "7", en: "7" }, { ar: "9", en: "9" }], ans: 2 },
+    { cat: "riddles", q: { ar: "شيء كلما أخذت منه كبر، فما هو؟", en: "Gets bigger the more you take?" }, opts: [{ ar: "الحفرة", en: "A hole" }, { ar: "الظل", en: "A shadow" }, { ar: "العمر", en: "Age" }, { ar: "البحر", en: "The sea" }], ans: 0 },
+    { cat: "riddles", q: { ar: "له أسنان ولا يعض، فما هو؟", en: "Has teeth but cannot bite?" }, opts: [{ ar: "المشط", en: "A comb" }, { ar: "المقص", en: "Scissors" }, { ar: "الساعة", en: "A clock" }, { ar: "الباب", en: "A door" }], ans: 0 },
+    { cat: "riddles", q: { ar: "يمشي بلا أرجل ويبكي بلا عيون؟", en: "Walks without legs, cries without eyes?" }, opts: [{ ar: "السحاب", en: "Cloud" }, { ar: "الريح", en: "Wind" }, { ar: "النهر", en: "River" }, { ar: "الظل", en: "Shadow" }], ans: 0 },
+    { cat: "party", q: { ar: "لو خيروك: تعيش في عالم ون بيس أم عالم ناروتو؟", en: "Live in One Piece or Naruto?" }, opts: [{ ar: "عالم ون بيس 🏴‍☠️", en: "One Piece 🏴‍☠️" }, { ar: "عالم ناروتو 🍥", en: "Naruto 🍥" }], ans: -1 },
+    { cat: "party", q: { ar: "مين أكثر شخص في المجموعة يسهر للفجر على أنمي؟", en: "Who binges anime until dawn?" }, opts: [{ ar: "أنا أكيد 😂", en: "Definitely me 😂" }, { ar: "مؤسس المجموعة 👑", en: "Group Founder 👑" }, { ar: "أول شخص يجاوب ⚡", en: "First to answer ⚡" }, { ar: "كلنا سوا 🔥", en: "All of us 🔥" }], ans: -1 },
+    { cat: "party", q: { ar: "أفضل وقت لمشاهدة الأنمي بالنسبة لك؟", en: "Best time to watch anime?" }, opts: [{ ar: "آخر الليل 🌙", en: "Late night 🌙" }, { ar: "العصر ☀️", en: "Afternoon ☀️" }, { ar: "مع الأكل 🍜", en: "With food 🍜" }, { ar: "في أي وقت 🔥", en: "Anytime 🔥" }], ans: -1 },
+    { cat: "party", q: { ar: "تفضل المانجا أم الأنمي أكثر؟", en: "Prefer Manga or Anime?" }, opts: [{ ar: "الأنمي 🎬", en: "Anime 🎬" }, { ar: "المانجا والمانهوا 📖", en: "Manga & Manhwa 📖" }, { ar: "الاثنين سوا 🔥", en: "Both 🔥" }], ans: -1 }
+  ];
+
+  function assignTeam(uid) {
+    let h = 0; const s = String(uid || "");
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+    return Math.abs(h) % 2 === 0 ? "red" : "blue";
+  }
+
+  window.startV100GroupGame = async function (groupId, gameType) {
+    const st = getSt(); const f = getFb(); const ar = isAr();
+    if (!groupId || !st) return;
+    const mode = document.getElementById("v100-arc-mode")?.value || "ffa";
+    document.getElementById("v100-arcade-picker")?.classList.add("hidden");
+    let item = null;
+    if (gameType === "cover" || gameType === "duel") {
+      const pool = typeof getAllManga === "function" ? getAllManga().filter(w => w && w.title && w.coverUrl) : [];
+      const picks = pool.slice().sort(() => Math.random() - 0.5).slice(0, 4);
+      if (picks.length >= 2 && gameType === "duel") {
+        const a = picks[0], b = picks[1];
+        const sa = Number(a.malScore || 7.5), sb = Number(b.malScore || 7.5);
+        item = { q: { ar: "أيهما أعلى تقييماً في MAL؟", en: "Higher MAL rating?" }, opts: [{ ar: a.title.ar || a.title.en, en: a.title.en || a.title.ar }, { ar: b.title.ar || b.title.en, en: b.title.en || b.title.ar }], ans: sa >= sb ? 0 : 1 };
+      } else if (picks.length >= 4) {
+        const tgt = picks[0];
+        item = { coverUrl: tgt.coverUrl, q: { ar: "خمّن اسم العمل من الغلاف المموّه!", en: "Guess the title from the blurred cover!" }, opts: picks.map(w => ({ ar: w.title.ar || w.title.en, en: w.title.en || w.title.ar })), ans: 0 };
+      }
+    }
+    if (!item) {
+      const filtered = gameType === "party" ? V104_ARCADE_BANK.filter(x => x.cat === "party") : V104_ARCADE_BANK.filter(x => x.cat !== "party");
+      item = filtered[Math.floor(Math.random() * filtered.length)] || V104_ARCADE_BANK[0];
+    }
+    const myUid = (f && f.user && f.user.uid) || (typeof getCurrentUid === "function" ? getCurrentUid() : "local");
+    const activeGame = {
+      active: true, id: "gm_" + Date.now(), type: gameType, mode, hostUid: myUid,
+      startedAt: Date.now(), question: item.q, options: item.opts, correctIdx: item.ans,
+      coverUrl: item.coverUrl || "", answers: {}, teams: {}
+    };
+    if (st.groups && st.groups[groupId]) {
+      st.groups[groupId].activeGame = activeGame;
+      const slot = document.getElementById("v100-arcade-slot");
+      if (slot) slot.innerHTML = window.renderV100GroupArcadeCardHTML(groupId, st.groups[groupId]);
+    }
+    if (f && f.ready && f.db && f.fsMod && f.user) {
+      try {
+        await f.fsMod.updateDoc(f.fsMod.doc(f.db, "groups", groupId), { activeGame, updatedAt: Date.now() });
+        toast(ar ? "🎮 بدأت الجولة! جاوب بسرعة!" : "🎮 Round started! Answer fast!");
+      } catch (err) {
+        toast((ar ? "⚠️ تعذرت مزامنة اللعبة (" : "⚠️ Game sync error (") + ((err && (err.code || err.message)) || "error") + ")", "danger", 6000);
+      }
+    }
+  };
+
+  window.submitV100ArcadeAnswer = async function (groupId, optIdx, teamChoice) {
+    const st = getSt(); const f = getFb();
+    if (!groupId || !st || !st.groups || !st.groups[groupId] || !st.groups[groupId].activeGame) return;
+    const ag = st.groups[groupId].activeGame;
+    const me = typeof getActiveUser === "function" ? getActiveUser() : { uid: (f && f.user && f.user.uid) || "local", name: "Player" };
+    const myUid = me.uid || "local";
+    const team = teamChoice || assignTeam(myUid);
+    const ansObj = { uid: myUid, name: me.name || "Player", optIdx: Number(optIdx), team, ts: Date.now() };
+    if (!ag.answers) ag.answers = {};
+    ag.answers[myUid] = ansObj;
+    const slot = document.getElementById("v100-arcade-slot");
+    if (slot) slot.innerHTML = window.renderV100GroupArcadeCardHTML(groupId, st.groups[groupId]);
+    const isCorrect = ag.correctIdx >= 0 && Number(optIdx) === Number(ag.correctIdx);
+    if (typeof window.v100AddBonusXp === "function") {
+      window.v100AddBonusXp(isCorrect ? 25 : 10, isCorrect ? "🏆 إجابة صحيحة في ألعاب المجموعة!" : "🎮 مشاركة في ألعاب المجموعة", isCorrect ? "🏆 Correct Arcade Answer!" : "🎮 Group Arcade Play");
+    }
+    if (f && f.ready && f.db && f.fsMod && f.user) {
+      try { await f.fsMod.updateDoc(f.fsMod.doc(f.db, "groups", groupId), { ["activeGame.answers." + myUid]: ansObj }); } catch (e) {}
+    }
+  };
+
+  window.endV100GroupGame = async function (groupId) {
+    const st = getSt(); const f = getFb();
+    if (st && st.groups && st.groups[groupId] && st.groups[groupId].activeGame) {
+      st.groups[groupId].activeGame.active = false;
+      const slot = document.getElementById("v100-arcade-slot");
+      if (slot) slot.innerHTML = "";
+    }
+    if (f && f.ready && f.db && f.fsMod) {
+      try { await f.fsMod.updateDoc(f.fsMod.doc(f.db, "groups", groupId), { "activeGame.active": false, updatedAt: Date.now() }); } catch (e) {}
+    }
+  };
+
+  window.renderV100GroupArcadeCardHTML = function (groupId, g) {
+    if (!g || !g.activeGame || !g.activeGame.active) return "";
+    const ag = g.activeGame; const f = getFb(); const ar = isAr();
+    const myUid = (f && f.user && f.user.uid) || (typeof getCurrentUid === "function" ? getCurrentUid() : "local");
+    const answers = ag.answers || {};
+    const myAns = answers[myUid];
+    const ansList = Object.values(answers).filter(Boolean).sort((a, b) => Number(a.ts || 0) - Number(b.ts || 0));
+    const qText = ar ? (ag.question?.ar || ag.question?.en || "") : (ag.question?.en || ag.question?.ar || "");
+    let teamHtml = "";
+    if (ag.mode === "teams") {
+      const red = ansList.filter(a => a.team === "red" && (ag.correctIdx < 0 || a.optIdx === ag.correctIdx)).length;
+      const blue = ansList.filter(a => a.team === "blue" && (ag.correctIdx < 0 || a.optIdx === ag.correctIdx)).length;
+      teamHtml = "<div class=\"flex items-center justify-center gap-3 text-[11px] font-black\"><span class=\"px-2 py-0.5 rounded bg-rose-500/20 text-rose-300\">🔴 الأحمر: " + red + "</span><span class=\"px-2 py-0.5 rounded bg-sky-500/20 text-sky-300\">🔵 الأزرق: " + blue + "</span></div>";
+    }
+    const winners = ag.correctIdx >= 0 ? ansList.filter(a => a.optIdx === ag.correctIdx) : [];
+    const winnerHtml = (myAns && winners.length) ? "<div class=\"text-[11px] text-emerald-300 font-bold\">⚡ " + (ar ? "الأسرع صحيحاً: " : "Fastest correct: ") + escH(winners[0].name || "Player") + "</div>" : "";
+    return "<div class=\"v100-arcade-box p-3.5 space-y-2.5 text-xs\">"
+      + "<div class=\"flex items-center justify-between gap-2\"><span class=\"font-black text-white\">🎮 " + (ar ? "جولة أونلاين نشطة" : "Live Arcade") + " (" + ansList.length + ")</span>"
+      + "<div class=\"flex gap-1.5\"><button type=\"button\" onclick=\"openV100GroupArcade('" + escH(groupId) + "')\" class=\"px-2.5 py-1 rounded-lg bg-white/10 text-white font-bold\">↻ " + (ar ? "سؤال / جولة جديدة" : "New") + "</button>"
+      + "<button type=\"button\" onclick=\"endV100GroupGame('" + escH(groupId) + "')\" class=\"px-2 py-1 rounded-lg bg-rose-500/20 text-rose-300 font-bold\">✕</button></div></div>"
+      + teamHtml + winnerHtml
+      + (ag.coverUrl ? "<div class=\"flex justify-center\"><img src=\"" + escH(ag.coverUrl) + "\" class=\"w-24 aspect-[5/7] rounded-xl object-cover border border-white/15\" style=\"filter:blur(" + (myAns ? "0px" : "10px") + ")\" /></div>" : "")
+      + "<p class=\"font-extrabold text-sm text-white\">" + escH(qText) + "</p>"
+      + "<div class=\"grid grid-cols-2 gap-2\">"
+      + (ag.options || []).map((opt, idx) => {
+          const lbl = ar ? (opt.ar || opt.en) : (opt.en || opt.ar);
+          const votes = ansList.filter(a => a.optIdx === idx).length;
+          const isMine = myAns && myAns.optIdx === idx;
+          const isRight = myAns && ag.correctIdx >= 0 && ag.correctIdx === idx;
+          return "<button type=\"button\" " + (myAns ? "disabled" : "") + " onclick=\"submitV100ArcadeAnswer('" + escH(groupId) + "'," + idx + ")\" class=\"p-2.5 rounded-xl border text-start font-bold transition " + (isRight ? "bg-emerald-500/25 border-emerald-400 text-emerald-100" : (isMine ? "bg-rose-500/25 border-rose-400 text-white" : "bg-[#0a0b0f]/90 border-white/10 text-zinc-200 hover:border-white/30")) + "\"><span>" + escH(lbl) + "</span>" + (myAns ? " <span class=\"font-latin text-[10px] opacity-80\">(" + votes + ")</span>" : "") + "</button>";
+        }).join("")
+      + "</div></div>";
+  };
+
+  // -------------------------------------------------------------------------
+  // D. DAILY GUESS ENDLESS MODE (♾️ الوضع اللانهائي)
+  // -------------------------------------------------------------------------
+  let v104EndlessSess = null;
+
+  function modeBarHtml(active) {
+    const ar = isAr();
+    return "<div class=\"grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#0a0b0f] border border-white/10 mb-3 text-[11px]\">"
+      + "<button type=\"button\" onclick=\"openDailyGuessModal('daily')\" class=\"py-1.5 rounded-xl font-extrabold " + (active === "daily" ? "bg-rose-600 text-white" : "text-zinc-400") + "\">🎯 " + (ar ? "التحدي اليومي" : "Daily") + "</button>"
+      + "<button type=\"button\" onclick=\"startEndlessGuessRound()\" class=\"py-1.5 rounded-xl font-extrabold " + (active === "endless" ? "bg-violet-600 text-white" : "text-zinc-400") + "\">♾️ " + (ar ? "الوضع اللانهائي" : "Endless") + "</button>"
+      + "<button type=\"button\" onclick=\"startPracticeGuessRound(false)\" class=\"py-1.5 rounded-xl font-extrabold " + (active === "practice" ? "bg-emerald-600 text-white" : "text-zinc-400") + "\">🎮 " + (ar ? "تدريبي" : "Practice") + "</button>"
+      + "</div>";
+  }
+
+  window.startEndlessGuessRound = function () {
+    const st = getSt();
+    const pool = typeof getAllManga === "function" ? getAllManga().filter(w => w && w.id) : [];
+    if (!pool.length) return;
+    if (st && !st.dailyGuess) st.dailyGuess = { streak: 0, bestStreak: 0, wins: 0, history: {}, endlessStreak: 0, endlessBest: 0 };
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    v104EndlessSess = { targetId: pick.id, guesses: [], status: "playing" };
+    renderEndlessUI();
+  };
+
+  window.v104EndlessPick = function (workId) {
+    const st = getSt(); if (!v104EndlessSess || v104EndlessSess.status !== "playing") return;
+    if (v104EndlessSess.guesses.includes(workId)) return;
+    v104EndlessSess.guesses.push(workId);
+    if (workId === v104EndlessSess.targetId) {
+      v104EndlessSess.status = "won";
+      st.dailyGuess.endlessStreak = Number(st.dailyGuess.endlessStreak || 0) + 1;
+      st.dailyGuess.endlessBest = Math.max(Number(st.dailyGuess.endlessBest || 0), st.dailyGuess.endlessStreak);
+      if (typeof window.v100AddBonusXp === "function") window.v100AddBonusXp(15, "♾️ فوز في الوضع اللانهائي!", "♾️ Endless Win!");
+    } else if (v104EndlessSess.guesses.length >= 5) {
+      v104EndlessSess.status = "lost";
+      st.dailyGuess.endlessStreak = 0;
+      if (typeof saveState === "function") saveState();
+    }
+    renderEndlessUI();
+  };
+
+  window.v104EndlessSearch = function (val) {
+    const box = document.getElementById("v104-eg-ac"); if (!box) return;
+    const q = String(val || "").trim(); if (!q) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+    const tried = new Set((v104EndlessSess && v104EndlessSess.guesses) || []);
+    const matches = typeof getAllManga === "function" ? getAllManga().filter(w => !tried.has(w.id) && typeof smartMatches === "function" && smartMatches(w, q)).slice(0, 7) : [];
+    box.classList.remove("hidden");
+    box.innerHTML = matches.length ? matches.map(w => "<button type=\"button\" data-id=\"" + escH(w.id) + "\" onclick=\"v104EndlessPick(this.dataset.id)\" class=\"w-full px-3 py-2 hover:bg-white/10 text-start text-xs font-bold text-white block\">" + escH(typeof loc === "function" ? loc(w.title) : w.id) + "</button>").join("") : "<p class=\"p-2 text-xs text-zinc-500\">لا توجد نتائج</p>";
+  };
+
+  function renderEndlessUI() {
+    const body = document.getElementById("daily-guess-body");
+    const st = getSt(); if (!body || !v104EndlessSess) return;
+    const ar = isAr();
+    const all = typeof getAllManga === "function" ? getAllManga() : [];
+    const tgt = all.find(w => w.id === v104EndlessSess.targetId) || all[0];
+    if (!tgt) return;
+    const tries = v104EndlessSess.guesses.length;
+    const fin = v104EndlessSess.status !== "playing";
+    const blur = fin ? 0 : [15, 10, 6, 2.5, 0.8][Math.min(4, tries)];
+    const curS = Number((st && st.dailyGuess && st.dailyGuess.endlessStreak) || 0);
+    const bestS = Number((st && st.dailyGuess && st.dailyGuess.endlessBest) || 0);
+    body.innerHTML = modeBarHtml("endless")
+      + "<div class=\"p-2.5 rounded-xl bg-violet-500/15 border border-violet-400/35 flex items-center justify-between text-xs font-extrabold text-violet-200 mb-3\"><span>♾️ " + (ar ? "السلسلة: " + curS + " 🔥" : "Streak: " + curS + " 🔥") + "</span><span>🏆 " + (ar ? "الأفضل: " + bestS : "Best: " + bestS) + "</span></div>"
+      + "<div class=\"flex items-center gap-3.5 mb-3\"><div class=\"w-24 aspect-[5/7] rounded-2xl overflow-hidden border border-white/15 bg-[#12141c] shrink-0\"><img src=\"" + escH(tgt.coverUrl || "") + "\" class=\"w-full h-full object-cover\" style=\"filter:blur(" + blur + "px)\" /></div>"
+      + "<div class=\"text-xs text-zinc-300 space-y-1\"><div>★ " + escH(tgt.malScore || "") + " • " + escH(tgt.year || "") + "</div><div>" + (ar ? "المحاولات: " + tries + " / 5" : "Tries: " + tries + "/5") + "</div></div></div>"
+      + (fin ? ("<div class=\"p-4 rounded-2xl bg-[#0e1017] border border-white/15 text-center space-y-2.5\"><p class=\"font-black text-white text-sm\">" + (v104EndlessSess.status === "won" ? "🎉 إجابة صحيحة! " : "❌ الإجابة: ") + escH(typeof loc === "function" ? loc(tgt.title) : tgt.id) + "</p><button type=\"button\" onclick=\"startEndlessGuessRound()\" class=\"w-full py-2.5 rounded-xl bg-violet-600 text-white text-xs font-black\">➡️ " + (ar ? "الجولة التالية في اللانهائي" : "Next Endless Round") + "</button></div>")
+             : ("<div class=\"space-y-1.5\"><input type=\"text\" oninput=\"v104EndlessSearch(this.value)\" placeholder=\"" + (ar ? "اكتب اسم العمل لتخمينه..." : "Type title to guess...") + "\" class=\"w-full bg-[#0a0b0f] border border-white/15 rounded-xl px-3.5 py-2.5 text-xs text-white\" /><div id=\"v104-eg-ac\" class=\"hidden rounded-xl bg-[#12141c] border border-white/15 max-h-48 overflow-y-auto\"></div></div>"));
+  }
+
+  if (typeof window.renderDailyGuessModal === "function" && !window.renderDailyGuessModal.__v104Wrapped) {
+    const origDg = window.renderDailyGuessModal;
+    window.renderDailyGuessModal = function () {
+      const res = origDg.apply(this, arguments);
+      const body = document.getElementById("daily-guess-body");
+      if (body) body.insertAdjacentHTML("afterbegin", modeBarHtml(typeof dgMode !== "undefined" && dgMode === "practice" ? "practice" : "daily"));
+      return res;
+    };
+    window.renderDailyGuessModal.__v104Wrapped = true;
+  }
+
+  // -------------------------------------------------------------------------
+  // E. OBSERVER & SAFE BOOTSTRAP
+  // -------------------------------------------------------------------------
+  const omBodyEl = document.getElementById("owner-modal-body");
+  if (omBodyEl && typeof MutationObserver !== "undefined") {
+    new MutationObserver(() => injectV104OwnerLauncher()).observe(omBodyEl, { childList: true, subtree: true });
+  }
+  if (typeof MutationObserver !== "undefined") {
+    const omEl = document.getElementById("owner-modal");
+    if (omEl) new MutationObserver(() => injectV104OwnerLauncher()).observe(omEl, { attributes: true, attributeFilter: ["class"] });
+  }
+
+  window.addEventListener("load", () => {
+    liftToastContainer();
+    setTimeout(() => {
+      liftToastContainer();
+      try { if (typeof window.sayroV100ApplyLiveConfig === "function") window.sayroV100ApplyLiveConfig(); } catch (e) {}
+      try { if (typeof window.v100ClaimDailyLogin === "function") window.v100ClaimDailyLogin(); } catch (e) {}
+      try { if (typeof window.v100CheckMyBanStatus === "function") window.v100CheckMyBanStatus(); } catch (e) {}
+      injectV104OwnerLauncher();
+    }, 1000);
+  });
+})();

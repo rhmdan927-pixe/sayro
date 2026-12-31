@@ -3150,6 +3150,8 @@ let wpLastShownReactionId = '';
           if (rbSlot) rbSlot.innerHTML = renderChatReplyBannerHTML(replyBanner, isAr);
           const pollSlot = document.getElementById('sh-group-poll-slot');
           if (pollSlot) pollSlot.innerHTML = hasActivePoll ? renderGroupPollCardHTML(activeChatId, room.activePoll, isAr) : '';
+          const arcSlot = document.getElementById('v100-arcade-slot');
+          if (arcSlot && activeChatType === 'group' && typeof renderV100GroupArcadeCardHTML === 'function') arcSlot.innerHTML = renderV100GroupArcadeCardHTML(activeChatId, room);
           if (keepWpAlive) syncWatchPartyRemoteState(room.watchParty);
           if (keepRaAlive) syncReadAlongRemoteState(activeChatId, room.readAlong);
           requestAnimationFrame(() => {

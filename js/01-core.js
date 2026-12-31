@@ -970,6 +970,10 @@
         if (typeof merged.embed1337Enabled !== 'boolean') merged.embed1337Enabled = true;
         if (typeof merged.videasyEnabled !== 'boolean') merged.videasyEnabled = true;
         if (typeof merged.megaplayEnabled !== 'boolean') merged.megaplayEnabled = true;
+        if (typeof merged.vidlinkEnabled !== 'boolean') merged.vidlinkEnabled = true;
+        if (typeof merged.vidplusEnabled !== 'boolean') merged.vidplusEnabled = true;
+        if (typeof merged.playapiEnabled !== 'boolean') merged.playapiEnabled = true;
+        merged.v100BonusXp = Number(merged.v100BonusXp || 0);
         merged.autoServerOrder = normalizeAutoServerOrder(merged.autoServerOrder);
         merged.allAnimeArabicSubDefault = Boolean(merged.allAnimeArabicSubDefault);
         if (typeof merged.subscriptionsEnabled !== 'boolean') merged.subscriptionsEnabled = true;
@@ -979,8 +983,7 @@
         if (typeof merged.subscriptionStoreUrl !== 'string') merged.subscriptionStoreUrl = '';
         if (typeof merged.subscriptionStoreNote !== 'string') merged.subscriptionStoreNote = '';
         merged.mangaTranslatorEnabled = Boolean(merged.mangaTranslatorEnabled);
-        delete merged.vidlinkEnabled;
-        delete merged.vidplusEnabled;
+
         if (!merged.seenTours || typeof merged.seenTours !== 'object' || Array.isArray(merged.seenTours)) merged.seenTours = {};
         if ('geminiApiKey' in merged) delete merged.geminiApiKey;
         if (merged.localUser && String(merged.localUser.uid || '').startsWith('local-')) merged.localUser = null;
@@ -1070,6 +1073,7 @@
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && _saveStatePending) saveState(); });
 
     const state = loadState();
+    window.state = state;
     let coverCache = (() => { try { return JSON.parse(localStorage.getItem(COVER_CACHE_KEY) || '{}'); } catch { return {}; } })();
     let customWorks = [];
     let chapterCounts = {};
@@ -1204,6 +1208,7 @@
 
     // Firebase runtime container
     const fb = { ready: false, appId: 'sayro-default', auth: null, db: null, authMod: null, fsMod: null, user: null };
+    window.fb = fb;
 
     function t(key) { return (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key; }
     function loc(obj, forceLang) {
@@ -3692,11 +3697,26 @@
       const animeWatchCnt = (state.animeHistory || []).length;
       const likesCnt = Object.keys(state.likedComments || {}).length + Object.keys(state.likedRecs || {}).length;
       const guessWins = Number((state.dailyGuess && state.dailyGuess.wins) || 0);
-      const xp = totalLib * 12 + completedCnt * 25 + (histCnt + animeWatchCnt) * 18 + ratedCnt * 15 + (wCom + cCom + eCom) * 10 + likesCnt * 3 + guessWins * 30;
-      let rank = { ar: 'قارئ جديد', en: 'New Reader', icon: '🌱', nextXp: 60 };
-      if (xp >= 400) rank = { ar: 'أسطورة سايرو', en: 'SAYRØ Legend', icon: '👑', nextXp: 1000 };
-      else if (xp >= 200) rank = { ar: 'خبير مانجا', en: 'Manga Veteran', icon: '⚔️', nextXp: 400 };
-      else if (xp >= 60) rank = { ar: 'مستكشف نشيط', en: 'Active Explorer', icon: '🔥', nextXp: 200 };
+      const xp = totalLib * 12 + completedCnt * 25 + (histCnt + animeWatchCnt) * 18 + ratedCnt * 15 + (wCom + cCom + eCom) * 10 + likesCnt * 3 + guessWins * 30 + Number(state.v100BonusXp || 0);
+      let rank = null;
+      if (typeof window.getV100RankByXp === "function") {
+        const r = window.getV100RankByXp(xp);
+        rank = { ar: r.cur.ar, en: r.cur.en, icon: r.cur.icon, nextXp: r.next ? r.next.minXp : Math.max(5000, xp), tier: r.cur.tier, frame: r.cur.frame };
+      } else {
+        const fbRanks = [
+          { tier: 1, minXp: 0, icon: "🌱", ar: "مبتدئ سايرو", en: "SAYRØ Novice", frame: "sayro-rank-frame-1" },
+          { tier: 2, minXp: 150, icon: "⚡", ar: "مستكشف", en: "Explorer", frame: "sayro-rank-frame-2" },
+          { tier: 3, minXp: 400, icon: "🛡️", ar: "حارس الأرشيف", en: "Archive Guardian", frame: "sayro-rank-frame-3" },
+          { tier: 4, minXp: 800, icon: "🔮", ar: "سيد الفصول", en: "Chapter Master", frame: "sayro-rank-frame-4" },
+          { tier: 5, minXp: 1400, icon: "🔥", ar: "قائد الساحة", en: "Arena Commander", frame: "sayro-rank-frame-5" },
+          { tier: 6, minXp: 2200, icon: "⚔️", ar: "إمبراطور الأنمي", en: "Anime Emperor", frame: "sayro-rank-frame-6" },
+          { tier: 7, minXp: 3500, icon: "🌌", ar: "أسطورة كونية", en: "Cosmic Legend", frame: "sayro-rank-frame-7" },
+          { tier: 8, minXp: 5000, icon: "👑", ar: "خالد سايرو", en: "SAYRØ Immortal", frame: "sayro-rank-frame-8" }
+        ];
+        let cur = fbRanks[0], nxt = fbRanks[1];
+        for (let i = 0; i < fbRanks.length; i++) { if (xp >= fbRanks[i].minXp) { cur = fbRanks[i]; nxt = fbRanks[i + 1] || null; } }
+        rank = { ar: cur.ar, en: cur.en, icon: cur.icon, nextXp: nxt ? nxt.minXp : Math.max(5000, xp), tier: cur.tier, frame: cur.frame };
+      }
       return { totalLib, readingCnt, completedCnt, favCnt, histCnt, ratedCnt, commentsCnt: wCom + cCom, xp, rank };
     }
 
