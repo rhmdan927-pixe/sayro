@@ -2435,199 +2435,239 @@
     // -----------------------------------------------------------------------
 
 
-/* === SAYRØ v105 MEDIA ENGINE === */
+/* === SAYRØ v106 MEDIA ENGINE START === */
 (() => {
   'use strict';
 
+  const V106_SERVER_DEFAULTS = {
+    '1337embed': '1337embed.wtf',
+    'playapi':   'anime.playapi.cyou',
+    'vidnest':   'vidnest.fun',
+    'vidora':    'vidora.ac',
+    'anisrc':    'anisrc.ru',
+    'megaplay':  'megaplay.buzz',
+    'videasy':   'player.videasy.org',
+    'vidlink':   'vidlink.pro',
+    'vidplus':   'player.vidplus.to'
+  };
+  const V106_ALL_KEYS = ['1337embed', 'playapi', 'vidnest', 'vidora', 'anisrc', 'megaplay', 'videasy', 'vidlink', 'vidplus'];
   const origAllowedHost = typeof window.isAllowedIframeHost === 'function' ? window.isAllowedIframeHost : (() => false);
-  const origAniSrc = typeof window.buildAniSrcEmbedUrl === 'function' ? window.buildAniSrcEmbedUrl : (() => '');
-  const orig1337 = typeof window.build1337EmbedUrl === 'function' ? window.build1337EmbedUrl : (() => '');
-  const origVidora = typeof window.buildVidoraEmbedUrl === 'function' ? window.buildVidoraEmbedUrl : (() => '');
-  const origMegaPlay = typeof window.buildMegaPlayEmbedUrl === 'function' ? window.buildMegaPlayEmbedUrl : (() => '');
-  const origVideasy = typeof window.buildVideasyEmbedUrl === 'function' ? window.buildVideasyEmbedUrl : (() => '');
+  const origLoadAnimeSource = typeof window.loadCurrentAnimeSource === 'function' ? window.loadCurrentAnimeSource : null;
 
-  function getDom(key, fallback) {
-    if (typeof window.getV100ServerDomain === 'function') return window.getV100ServerDomain(key, fallback);
-    const ov = (typeof state !== 'undefined' && state.serverDomainOverrides && state.serverDomainOverrides[key]) ? String(state.serverDomainOverrides[key]).trim() : '';
-    return ov ? ov.replace(/^https?:\/\//i, '').replace(/\/+$/, '') : fallback;
+  function getSt() { return typeof window.state !== 'undefined' ? window.state : (typeof state !== 'undefined' ? state : {}); }
+
+  function getV100ServerDomain(key, fallback) {
+    const def = fallback || V106_SERVER_DEFAULTS[key] || '';
+    const st = getSt();
+    const ov = st && st.serverDomainOverrides && st.serverDomainOverrides[key] ? String(st.serverDomainOverrides[key]).trim() : '';
+    if (!ov) return def;
+    const cleaned = ov.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').trim();
+    return cleaned || def;
   }
+  window.getV100ServerDomain = getV100ServerDomain;
 
-  function replaceHost(url, newHost) {
-    if (!url || !newHost) return url;
-    try { const u = new URL(url); u.host = newHost; return u.toString(); } catch { return url; }
-  }
-
-  window.buildVidNestEmbedUrl = function(anime, epNum, opts) {
+  function buildVidNestEmbedUrl(anime, epNum, opts) {
     const aid = Number((anime && anime.anilistId) || 0);
     if (!aid) return '';
-    const dom = getDom('vidnest', 'vidnest.fun');
+    const dom = getV100ServerDomain('vidnest', 'vidnest.fun');
     const mode = (opts && opts.dub) ? 'dub' : 'sub';
     return 'https://' + dom + '/anime/' + aid + '/' + Math.max(1, Number(epNum) || 1) + '/' + mode;
-  };
+  }
+  window.buildVidNestEmbedUrl = buildVidNestEmbedUrl;
 
-  window.v105ResolveServerSandbox = function(srv, url) {
-    const u = String(url || '').toLowerCase();
-    const ov = (typeof state !== 'undefined' && state.serverSandboxOverrides) || {};
-    const isCustom = Boolean(srv && (srv.isCustom || srv.customId));
-    if (isCustom) {
-      return { forceSandbox: srv.sandbox === true ? true : false, isModern: true, noSandboxDefault: true };
-    }
-    let key = (srv && srv.serverKey) || '';
-    if (!key) {
-      if (srv && srv.isVidNest || /vidnest/.test(u)) key = 'vidnest';
-      else if (srv && srv.isPlayApi || /playapi/.test(u)) key = 'playapi';
-      else if (srv && srv.isVidLink || /vidlink/.test(u)) key = 'vidlink';
-      else if (srv && srv.isVidPlus || /vidplus/.test(u)) key = 'vidplus';
-      else if (srv && srv.is1337Embed || /1337embed/.test(u)) key = '1337embed';
-      else if (srv && srv.isVidora || /vidora/.test(u)) key = 'vidora';
-      else if (srv && srv.isVideasy || /videasy/.test(u)) key = 'videasy';
-      else if (srv && srv.isMegaPlay || /megaplay/.test(u)) key = 'megaplay';
-      else if (srv && srv.isAniSrc || /anisrc/.test(u)) key = 'anisrc';
-    }
-    const ovVal = key ? ov[key] : undefined;
-    if (ovVal === true || ovVal === 'on') return { forceSandbox: true, isModern: true, noSandboxDefault: false };
-    if (ovVal === false || ovVal === 'off') return { forceSandbox: false, isModern: true, noSandboxDefault: true };
-    if (key === 'vidnest') return { forceSandbox: false, isModern: true, noSandboxDefault: true };
-    if (key === 'playapi' || key === 'vidlink' || key === 'vidplus') return { forceSandbox: null, isModern: true, noSandboxDefault: true };
-    if (/vidora|1337embed|videasy|megaplay/.test(key)) return { forceSandbox: null, isModern: true, noSandboxDefault: false };
-    return { forceSandbox: null, isModern: false, noSandboxDefault: false };
-  };
+  function hasAnyAutoAnimeServerEnabled() {
+    const st = getSt();
+    if (!st) return true;
+    return st.embed1337Enabled !== false || st.playapiEnabled !== false || st.vidnestEnabled !== false
+      || st.vidoraEnabled !== false || st.anisrcEnabled !== false || st.megaplayEnabled !== false
+      || st.videasyEnabled !== false || st.vidlinkEnabled !== false || st.vidplusEnabled !== false
+      || (Array.isArray(st.customAnimeServers) && st.customAnimeServers.some(cs => cs && cs.enabled !== false && cs.template));
+  }
+  window.hasAnyAutoAnimeServerEnabled = hasAnyAutoAnimeServerEnabled;
 
-  window.isAllowedIframeHost = function(host) {
+  function isAllowedIframeHost(host) {
     const h = String(host || '').toLowerCase();
-    if (/vidnest\.fun|vidlink\.pro|vidplus\.to|playapi\.cyou|vidora\.ac|1337embed\.wtf|videasy\.org|megaplay\.buzz|anisrc\.org/.test(h)) return true;
-    if (typeof state !== 'undefined' && state.serverDomainOverrides && Object.values(state.serverDomainOverrides).some(d => d && h.includes(String(d).toLowerCase()))) return true;
-    if (typeof state !== 'undefined' && Array.isArray(state.customAnimeServers)) {
-      for (const cs of state.customAnimeServers) {
+    if (!h) return false;
+    if (Object.values(V106_SERVER_DEFAULTS).some(d => h === d || h.endsWith('.' + d))) return true;
+    const st = getSt();
+    if (st && st.serverDomainOverrides && Object.values(st.serverDomainOverrides).some(d => d && h.includes(String(d).toLowerCase()))) return true;
+    if (st && Array.isArray(st.customAnimeServers)) {
+      for (const cs of st.customAnimeServers) {
         if (!cs || !cs.template) continue;
         try { if (h === new URL(cs.template.replace(/\{[^}]+\}/g, '1')).hostname.toLowerCase()) return true; } catch {}
       }
     }
     return origAllowedHost(host);
-  };
+  }
+  window.isAllowedIframeHost = isAllowedIframeHost;
 
-  window.isUnsandboxedSmartEmbed = function(url) {
+  function isUnsandboxedSmartEmbed(url) {
     const u = String(url || '').toLowerCase();
-    if (/vidora|1337embed|videasy|megaplay|vidnest|vidlink|vidplus|playapi/.test(u)) return true;
-    if (typeof state !== 'undefined' && state.serverDomainOverrides && Object.values(state.serverDomainOverrides).some(d => d && u.includes(String(d).toLowerCase()))) return true;
-    if (typeof state !== 'undefined' && Array.isArray(state.customAnimeServers)) {
-      for (const cs of state.customAnimeServers) {
+    if (!u) return false;
+    if (Object.values(V106_SERVER_DEFAULTS).some(d => u.includes(d))) return true;
+    const st = getSt();
+    if (st && st.serverDomainOverrides && Object.values(st.serverDomainOverrides).some(d => d && u.includes(String(d).toLowerCase()))) return true;
+    if (st && Array.isArray(st.customAnimeServers)) {
+      for (const cs of st.customAnimeServers) {
         if (!cs || !cs.template) continue;
         try { if (u.includes(new URL(cs.template.replace(/\{[^}]+\}/g, '1')).hostname.toLowerCase())) return true; } catch {}
       }
     }
     return false;
-  };
+  }
+  window.isUnsandboxedSmartEmbed = isUnsandboxedSmartEmbed;
+  window.isSmartAnimeEmbedUrl = function(url) { return isUnsandboxedSmartEmbed(url); };
 
-  window.isSmartAnimeEmbedUrl = function(url) {
-    const u = String(url || '').toLowerCase();
-    return /anisrc/.test(u) || window.isUnsandboxedSmartEmbed(u);
-  };
-
-  window.hasAnyAutoAnimeServerEnabled = function() {
-    if (typeof state === 'undefined') return true;
-    return state.embed1337Enabled !== false || state.playapiEnabled !== false || state.vidnestEnabled !== false
-      || state.vidoraEnabled !== false || state.anisrcEnabled !== false || state.megaplayEnabled !== false
-      || state.videasyEnabled !== false || state.vidlinkEnabled !== false || state.vidplusEnabled !== false
-      || (Array.isArray(state.customAnimeServers) && state.customAnimeServers.some(cs => cs && cs.enabled !== false && cs.template));
-  };
-
-  window.attachVerifiedAutoServers = function(anime, ep) {
+  function attachVerifiedAutoServers(anime, ep) {
     if (!ep) return ep;
-    const base = Array.isArray(ep.servers) ? ep.servers.slice() : [];
-    const epNum = Math.max(1, Number(ep.number) || 1);
+    const st = getSt();
     const aid = Number((anime && anime.anilistId) || 0);
-    const mid = Number((anime && anime.malId) || aid || 0);
-    const accent = 'e11d48';
+    const malId = Number((anime && anime.malId) || 0);
+    const epNum = Math.max(1, Number(ep.number) || 1);
     const subUrl = encodeURIComponent(String(ep.subUrl || ''));
+    const accent = typeof window.getSayroAccentHexNoHash === 'function' ? window.getSayroAccentHexNoHash() : 'E11D48';
+
+    // Strip any previously attached auto/custom servers so repeated calls NEVER duplicate!
+    const manualOnly = (Array.isArray(ep.servers) ? ep.servers : []).filter(s => s && !(
+      s.isAutoV106 || s.is1337Embed || s.isVidora || s.isAniSrc || s.isMegaPlay ||
+      s.isVideasy || s.isVidLink || s.isVidPlus || s.isPlayApi || s.isVidNest ||
+      s.isCustom || s.customId
+    ));
 
     const builders = {
-      '1337embed': () => {
-        if (state.embed1337Enabled === false) return [];
-        const dom = getDom('1337embed', '1337embed.wtf');
-        const sub = replaceHost(orig1337(anime, epNum, { dub: false }), dom);
-        const dub = replaceHost(orig1337(anime, epNum, { dub: true }), dom);
-        const out = [];
-        if (sub) out.push({ name: '1337embed — SUB (1080p)', url: sub, serverKey: '1337embed', is1337Embed: true, isAuto: true });
-        if (dub) out.push({ name: '1337embed — DUB (1080p)', url: dub, serverKey: '1337embed', is1337Embed: true, isAuto: true });
-        return out;
-      },
-      'playapi': () => {
-        if (state.playapiEnabled === false || !aid) return [];
-        const dom = getDom('playapi', 'anime.playapi.cyou');
-        return [
-          { name: 'PlayAPI — SUB (1080p)', url: 'https://' + dom + '/embed?id=' + aid + '&ep=' + epNum + '&audio=sub', serverKey: 'playapi', isPlayApi: true, isAuto: true },
-          { name: 'PlayAPI — DUB (1080p)', url: 'https://' + dom + '/embed?id=' + aid + '&ep=' + epNum + '&audio=dub', serverKey: 'playapi', isPlayApi: true, isAuto: true }
-        ];
-      },
-      'vidnest': () => {
-        if (state.vidnestEnabled === false || !aid) return [];
-        return [
-          { name: 'VidNest — SUB (1080p)', url: window.buildVidNestEmbedUrl(anime, epNum, { dub: false }), serverKey: 'vidnest', isVidNest: true, isAuto: true },
-          { name: 'VidNest — DUB (1080p)', url: window.buildVidNestEmbedUrl(anime, epNum, { dub: true }), serverKey: 'vidnest', isVidNest: true, isAuto: true }
-        ];
-      },
-      'vidora': () => {
-        if (state.vidoraEnabled === false) return [];
-        const u = replaceHost(origVidora(anime, epNum), getDom('vidora', 'vidora.ac'));
-        return u ? [{ name: 'Vidora — SUB (1080p)', url: u, serverKey: 'vidora', isVidora: true, isAuto: true }] : [];
-      },
-      'anisrc': () => {
-        if (state.anisrcEnabled === false) return [];
-        const u = replaceHost(origAniSrc(anime, epNum), getDom('anisrc', 'anisrc.org'));
-        return u ? [{ name: 'AniSrc — SUB (1080p)', url: u, serverKey: 'anisrc', isAniSrc: true, isAuto: true }] : [];
-      },
-      'megaplay': () => {
-        if (state.megaplayEnabled === false) return [];
-        const u = replaceHost(origMegaPlay(anime, epNum), getDom('megaplay', 'megaplay.buzz'));
-        return u ? [{ name: 'MegaPlay — SUB (1080p)', url: u, serverKey: 'megaplay', isMegaPlay: true, isAuto: true }] : [];
-      },
-      'videasy': () => {
-        if (state.videasyEnabled === false) return [];
-        const u = replaceHost(origVideasy(anime, epNum), getDom('videasy', 'player.videasy.org'));
-        return u ? [{ name: 'Videasy — SUB (1080p)', url: u, serverKey: 'videasy', isVideasy: true, isAuto: true }] : [];
-      },
-      'vidlink': () => {
-        if (state.vidlinkEnabled === false || !aid) return [];
-        const dom = getDom('vidlink', 'vidlink.pro');
-        return [{ name: 'VidLink — SUB (1080p)', url: 'https://' + dom + '/anime/' + aid + '/' + epNum + '/sub', serverKey: 'vidlink', isVidLink: true, isAuto: true }];
-      },
-      'vidplus': () => {
-        if (state.vidplusEnabled === false || !aid) return [];
-        const dom = getDom('vidplus', 'player.vidplus.to');
-        return [{ name: 'VidPlus — SUB (1080p)', url: 'https://' + dom + '/embed/anime/' + aid + '/' + epNum, serverKey: 'vidplus', isVidPlus: true, isAuto: true }];
-      }
+      '1337embed': () => (st.embed1337Enabled !== false && aid > 0)
+        ? { name: '1337embed — 1080p', url: 'https://' + getV100ServerDomain('1337embed', '1337embed.wtf') + '/embed/anime/' + aid + '/' + epNum + '/sub', serverKey: '1337embed', is1337Embed: true, isAutoV106: true } : null,
+      'playapi': () => (st.playapiEnabled !== false && aid > 0)
+        ? { name: 'PlayAPI — 1080p', url: 'https://' + getV100ServerDomain('playapi', 'anime.playapi.cyou') + '/embed?id=' + aid + '&ep=' + epNum + '&audio=sub', serverKey: 'playapi', isPlayApi: true, isAutoV106: true } : null,
+      'vidnest': () => (st.vidnestEnabled !== false && aid > 0)
+        ? { name: 'VidNest — 1080p', url: buildVidNestEmbedUrl(anime, epNum, { dub: false }), serverKey: 'vidnest', isVidNest: true, isAutoV106: true } : null,
+      'vidora': () => (st.vidoraEnabled !== false && (aid > 0 || malId > 0))
+        ? { name: 'Vidora — 1080p', url: 'https://' + getV100ServerDomain('vidora', 'vidora.ac') + '/embed/anime/' + (aid || malId) + '/' + epNum + '?type=sub&colour=' + accent, serverKey: 'vidora', isVidora: true, isAutoV106: true } : null,
+      'anisrc': () => (st.anisrcEnabled !== false && (aid > 0 || malId > 0))
+        ? { name: 'AniSrc — 1080p', url: 'https://' + getV100ServerDomain('anisrc', 'anisrc.ru') + '/embed/' + (aid || malId) + '/' + epNum, serverKey: 'anisrc', isAniSrc: true, isAutoV106: true } : null,
+      'megaplay': () => (st.megaplayEnabled !== false && aid > 0)
+        ? { name: 'MegaPlay — 1080p', url: 'https://' + getV100ServerDomain('megaplay', 'megaplay.buzz') + '/stream/s-2/' + aid + '/' + epNum + '/sub', serverKey: 'megaplay', isMegaPlay: true, isAutoV106: true } : null,
+      'videasy': () => (st.videasyEnabled !== false && aid > 0)
+        ? { name: 'Videasy — 1080p', url: 'https://' + getV100ServerDomain('videasy', 'player.videasy.org') + '/anime/' + aid + '/' + epNum + '?dub=false&color=' + accent, serverKey: 'videasy', isVideasy: true, isAutoV106: true } : null,
+      'vidlink': () => (st.vidlinkEnabled !== false && (aid > 0 || malId > 0))
+        ? { name: 'VidLink — 1080p', url: 'https://' + getV100ServerDomain('vidlink', 'vidlink.pro') + '/anime/' + (aid || malId) + '/' + epNum + '/sub?primaryColor=' + accent, serverKey: 'vidlink', isVidLink: true, isAutoV106: true } : null,
+      'vidplus': () => (st.vidplusEnabled !== false && aid > 0)
+        ? { name: 'VidPlus — 1080p', url: 'https://' + getV100ServerDomain('vidplus', 'player.vidplus.to') + '/embed/anime/' + aid + '/' + epNum + '?dub=false&primarycolor=' + accent, serverKey: 'vidplus', isVidPlus: true, isAutoV106: true } : null
     };
 
-    const order = typeof normalizeAutoServerOrder === 'function'
-      ? normalizeAutoServerOrder(state && state.autoServerOrder)
-      : ['1337embed', 'playapi', 'vidnest', 'vidora', 'anisrc', 'megaplay', 'videasy', 'vidlink', 'vidplus'];
-    const autoList = [];
-    order.forEach(k => { if (builders[k]) autoList.push(...builders[k]()); });
+    const order = typeof window.normalizeAutoServerOrder === 'function'
+      ? window.normalizeAutoServerOrder(st.autoServerOrder)
+      : (Array.isArray(st.autoServerOrder) ? st.autoServerOrder.slice() : V106_ALL_KEYS.slice());
+    V106_ALL_KEYS.forEach(k => { if (!order.includes(k)) order.push(k); });
 
-    if (Array.isArray(state && state.customAnimeServers)) {
-      state.customAnimeServers.forEach(cs => {
+    const autoList = [];
+    order.forEach(k => {
+      if (builders[k]) {
+        const s = builders[k]();
+        if (s && s.url) autoList.push(s);
+      }
+    });
+
+    if (Array.isArray(st.customAnimeServers)) {
+      st.customAnimeServers.forEach(cs => {
         if (!cs || cs.enabled === false || !cs.template) return;
         const tpl = String(cs.template);
-        const buildU = (isDub) => tpl
+        if (tpl.includes('{anilistId}') && !aid) return;
+        if (tpl.includes('{malId}') && !malId) return;
+        const url = tpl
           .replace(/\{anilistId\}/g, String(aid || ''))
-          .replace(/\{malId\}/g, String(mid || ''))
+          .replace(/\{malId\}/g, String(malId || ''))
           .replace(/\{ep\}/g, String(epNum))
-          .replace(/\{mode\}/g, isDub ? 'dub' : 'sub')
-          .replace(/\{dubBool\}/g, isDub ? 'true' : 'false')
+          .replace(/\{mode\}/g, 'sub')
+          .replace(/\{dubBool\}/g, 'false')
           .replace(/\{accent\}/g, accent)
           .replace(/\{subUrl\}/g, subUrl);
-        if (/\{mode\}|\{dubBool\}/.test(tpl)) {
-          autoList.push({ name: cs.name + ' — SUB (1080p)', url: buildU(false), serverKey: 'custom:' + cs.id, customId: cs.id, isCustom: true, sandbox: cs.sandbox === true, isAuto: true });
-          autoList.push({ name: cs.name + ' — DUB (1080p)', url: buildU(true), serverKey: 'custom:' + cs.id, customId: cs.id, isCustom: true, sandbox: cs.sandbox === true, isAuto: true });
-        } else {
-          autoList.push({ name: cs.name, url: buildU(false), serverKey: 'custom:' + cs.id, customId: cs.id, isCustom: true, sandbox: cs.sandbox === true, isAuto: true });
-        }
+        autoList.push({ name: cs.name || 'Custom', url, serverKey: 'custom:' + cs.id, isCustom: true, customId: cs.id, customSandbox: Boolean(cs.sandbox), isAutoV106: true });
       });
     }
 
-    const seen = new Set(base.map(s => s && s.url));
-    autoList.forEach(s => { if (s && s.url && !seen.has(s.url)) { seen.add(s.url); base.push(s); } });
-    return Object.assign({}, ep, { servers: base });
-  };
+    ep.servers = manualOnly.concat(autoList);
+    return ep;
+  }
+  window.attachVerifiedAutoServers = attachVerifiedAutoServers;
+
+  function getEffectiveAnimeEpisodes(anime) {
+    if (!anime) return [];
+    const st = getSt();
+    const list = ((st && st.animeEpisodes && st.animeEpisodes[anime.id]) || []).map(ep => Object.assign({}, ep, { servers: Array.isArray(ep.servers) ? ep.servers.slice() : [] }));
+    const existingNums = new Set(list.map(ep => Number(ep.number)));
+    const aid = Number(anime.anilistId || 0);
+    const malId = Number(anime.malId || 0);
+
+    if (hasAnyAutoAnimeServerEnabled() && (aid > 0 || malId > 0)) {
+      const ac = typeof anisrcCache !== 'undefined' ? anisrcCache : (window.anisrcCache || null);
+      const availNums = (ac && ac.byAnime && aid) ? ac.byAnime.get(aid) : null;
+      if (Array.isArray(availNums) && availNums.length > 0) {
+        availNums.forEach(num => {
+          const n = Number(num);
+          if (n > 0 && !existingNums.has(n)) {
+            existingNums.add(n);
+            list.push({ id: 'auto_' + anime.id + '_' + n, number: n, title: '', isAutoVirtual: true, servers: [] });
+          }
+        });
+      }
+      if (list.length === 0) {
+        let fbCount = 0;
+        if (anime.seasonLabel) {
+          const lbl = typeof anime.seasonLabel === 'string' ? anime.seasonLabel : ((anime.seasonLabel.ar || '') + ' ' + (anime.seasonLabel.en || ''));
+          const m = lbl.match(/(\d{1,4})\s*(?:حلقة|حلقات|ep|eps|episode)/i);
+          if (m) fbCount = Number(m[1] || 0);
+        }
+        if (!fbCount) fbCount = Number(anime.episodes || anime.totalEpisodes || (st.animeEpisodeCounts && st.animeEpisodeCounts[anime.id]) || 0);
+        if (!fbCount) fbCount = 12;
+        const capped = Math.min(2000, Math.max(1, fbCount));
+        for (let n = 1; n <= capped; n++) {
+          if (!existingNums.has(n)) {
+            existingNums.add(n);
+            list.push({ id: 'auto_' + anime.id + '_' + n, number: n, title: '', isAutoVirtual: true, servers: [] });
+          }
+        }
+      }
+    }
+
+    list.forEach(ep => attachVerifiedAutoServers(anime, ep));
+    return list.filter(ep => Array.isArray(ep.servers) && ep.servers.length > 0).sort((a, b) => Number(a.number) - Number(b.number));
+  }
+  window.getEffectiveAnimeEpisodes = getEffectiveAnimeEpisodes;
+
+  if (origLoadAnimeSource) {
+    window.loadCurrentAnimeSource = function() {
+      const ret = origLoadAnimeSource.apply(this, arguments);
+      try {
+        const host = document.getElementById('ap-video-host');
+        const ifr = host ? host.querySelector('iframe') : null;
+        if (!ifr) return ret;
+        const cur = typeof window.getCurrentAnimeAndEp === 'function' ? window.getCurrentAnimeAndEp() : null;
+        const ap = typeof animePlayer !== 'undefined' ? animePlayer : (window.animePlayer || null);
+        const curSrv = (cur && cur.ep && Array.isArray(cur.ep.servers) && ap) ? cur.ep.servers[ap.serverIdx || 0] : null;
+        if (!curSrv) return ret;
+        const st = getSt();
+        const srvKey = curSrv.serverKey || (curSrv.customId ? ('custom:' + curSrv.customId) : '');
+        const sbOverride = st.serverSandboxOverrides && srvKey ? st.serverSandboxOverrides[srvKey] : undefined;
+        const isVidNest = srvKey === 'vidnest' || Boolean(curSrv.isVidNest);
+        const isCustom = Boolean(curSrv.isCustom);
+
+        let wantSb = ifr.hasAttribute('sandbox');
+        if (sbOverride === true || curSrv.customSandbox === true) wantSb = true;
+        else if (sbOverride === false || isVidNest || isCustom) wantSb = false;
+
+        const curSb = ifr.hasAttribute('sandbox');
+        const curRef = ifr.getAttribute('referrerpolicy') || '';
+        if (curSb !== wantSb || curRef !== 'origin') {
+          const clone = ifr.cloneNode(false);
+          if (wantSb) clone.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation allow-forms');
+          else clone.removeAttribute('sandbox');
+          clone.setAttribute('referrerpolicy', 'origin');
+          ifr.replaceWith(clone);
+        }
+      } catch {}
+      return ret;
+    };
+  }
 })();
+/* === SAYRØ v106 MEDIA ENGINE END === */

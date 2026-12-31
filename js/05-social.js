@@ -568,7 +568,7 @@ let wpLastShownReactionId = '';
         logSiteError('Redeem Code', (err && (err.code || err.message)) || 'Redeem failed');
         const isPerm = Boolean(err && err.code === 'permission-denied');
         showToast(isPerm
-          ? (isAr ? '🛡️ تعذر التفعيل — تأكد من نشر قواعد Firestore v105 أو أن الكود لم يُستخدم' : '🛡️ Redemption rejected — verify Firestore v105 rules or code validity')
+          ? (isAr ? '🛡️ تعذر التفعيل — تأكد من نشر قواعد Firestore v106 أو أن الكود لم يُستخدم' : '🛡️ Redemption rejected — verify Firestore v106 rules or code validity')
           : (isAr ? 'تعذر إتمام التفعيل حالياً — حاول مجدداً' : 'Redemption failed — please retry'), 'danger', 7500);
       } finally {
         sayroPlusRedeemBusy = false;
@@ -714,7 +714,7 @@ let wpLastShownReactionId = '';
       } catch (err) {
         const isPerm = Boolean(err && err.code === 'permission-denied');
         showToast(isPerm
-          ? (isAr ? '🛡️ انشر قواعد firestore.rules الجديدة لنسخة v105 في Firebase Console أولاً!' : '🛡️ Publish v105 firestore.rules in Firebase Console first!')
+          ? (isAr ? '🛡️ انشر قواعد firestore.rules الجديدة لنسخة v106 في Firebase Console أولاً!' : '🛡️ Publish v106 firestore.rules in Firebase Console first!')
           : (isAr ? 'تعذر توليد الأكواد — حاول مجدداً' : 'Failed to generate codes'), 'danger', 8000);
       }
     }
@@ -786,13 +786,13 @@ let wpLastShownReactionId = '';
         }
         await loadOwnerSubscriptionsAdmin(true);
       } catch (err) {
-        showToast(isAr ? 'تعذر تحديث اشتراك العضو — تأكد من نشر قواعد v105' : 'Failed updating member subscription', 'danger');
+        showToast(isAr ? 'تعذر تحديث اشتراك العضو — تأكد من نشر قواعد v106' : 'Failed updating member subscription', 'danger');
       }
     }
 
     function subscribeExtendedCloud() {
       if (!fb.ready || !fb.db || !fb.fsMod) return;
-      // Scalable v105: Only bounded recent ratings on boot (max 40 docs); chapters, comments & publicUsers load ON-DEMAND!
+      // Scalable v106: Only bounded recent ratings on boot (max 40 docs); chapters, comments & publicUsers load ON-DEMAND!
       loadRecentRatingsFromCloud();
     }
 
@@ -894,7 +894,7 @@ let wpLastShownReactionId = '';
     }
 
     const groupMsgsMemCache = {};
-    const GROUP_MSGS_SESS_KEY = 'sayro_grp_msgs_cache_v105';
+    const GROUP_MSGS_SESS_KEY = 'sayro_grp_msgs_cache_v106';
 
     function getCachedGroupMsgs(groupId) {
       if (!groupId) return [];
@@ -3766,7 +3766,7 @@ let wpLastShownReactionId = '';
           <button type="button" onclick="openAboutSayroModal()" class="surface-panel hover:border-white/25 rounded-2xl p-3.5 flex items-center gap-2.5 text-start active:scale-[0.98] transition">
             <span class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 flex items-center justify-center text-base shrink-0">✨</span>
             <div class="min-w-0">
-              <p class="text-xs font-extrabold text-white truncate">${isAr ? 'ما الجديد (v105)' : 'What’s New (v105)'}</p>
+              <p class="text-xs font-extrabold text-white truncate">${isAr ? 'ما الجديد (v106)' : 'What’s New (v106)'}</p>
               <p class="text-[10px] text-zinc-400 truncate">${isAr ? 'حول التطبيق والكاش' : 'About & Cache'}</p>
             </div>
           </button>
@@ -3928,7 +3928,7 @@ let wpLastShownReactionId = '';
 
 
     // =========================================================================
-    // 26. SAYRØ v105 SIGNATURE SUITE:
+    // 26. SAYRØ v106 SIGNATURE SUITE:
     //     • Dedicated Franchise-Grouped Search Results Page
     //     • Panel Snap Studio + Profile Panel Wall (IndexedDB)
     //     • Anime -> Manga Continuation Bridge
@@ -4644,7 +4644,7 @@ let wpLastShownReactionId = '';
     }
 
     // ---- D. CAST & SEIYUU EXPLORER (ANILIST AUTO-HYDRATED) ----
-    const CAST_CACHE_KEY = 'sayro_v105_cast';
+    const CAST_CACHE_KEY = 'sayro_v106_cast';
     let castCache = (() => { try { return JSON.parse(localStorage.getItem(CAST_CACHE_KEY) || '{}'); } catch { return {}; } })();
     const _castInFlight = new Set();
 
@@ -6006,12 +6006,12 @@ let wpLastShownReactionId = '';
 
 
     // =========================================================================
-    // 27. SAYRØ v105 INTUITIVE ESSENTIALS:
+    // 27. SAYRØ v106 INTUITIVE ESSENTIALS:
     //     • Share SAYRØ App/Website + One-Tap Copy URL
     //     • Recent Search History + Clear Search Controls
     //     • Copy Work Title
     //     • Report Broken Link / Missing Chapter / Feedback Modal
-    //     • About SAYRØ v105 + Storage & Cover Cache Cleaner
+    //     • About SAYRØ v106 + Storage & Cover Cache Cleaner
     // =========================================================================
     const SAYRO_PUBLIC_URL = 'https://rhmdan927-pixe.github.io/sayro/';
 
@@ -6198,7 +6198,7 @@ let wpLastShownReactionId = '';
       showToast(state.lang === 'ar' ? '✅ تم إرسال بلاغك مباشرة لفريق سايرو — شكراً لمساعدتك!' : '✅ Report delivered to SAYRØ team — thank you!');
     }
 
-    // ---- ABOUT SAYRØ v105 + CACHE CLEANER ----
+    // ---- ABOUT SAYRØ v106 + CACHE CLEANER ----
     async function openAboutSayroModal() {
       const modal = document.getElementById('about-sayro-modal');
       const body = document.getElementById('about-sayro-body');
@@ -6206,7 +6206,7 @@ let wpLastShownReactionId = '';
       modal.classList.remove('hidden');
       lockBodyScroll();
       const isAr = state.lang === 'ar';
-      document.getElementById('about-modal-title').textContent = isAr ? '✨ حول سايرو — الإصدار v105' : '✨ About SAYRØ — v105';
+      document.getElementById('about-modal-title').textContent = isAr ? '✨ حول سايرو — الإصدار v106' : '✨ About SAYRØ — v106';
       document.getElementById('about-modal-sub').textContent = isAr ? 'آخر التحديثات وإدارة الذاكرة السريعة' : 'Latest highlights & quick cache manager';
 
       const offCnt = Object.keys(state.offlineChapters || {}).length;
@@ -6224,14 +6224,14 @@ let wpLastShownReactionId = '';
       body.innerHTML = `
         <div class="p-4 rounded-2xl bg-gradient-to-br from-rose-500/15 via-[#10131e] to-violet-500/10 border border-white/12 space-y-2">
           <div class="flex items-center justify-between">
-            <span class="font-latin font-black text-base tracking-[0.14em] text-white">SAYR<span class="accent-text">Ø</span> <span class="text-xs font-bold text-zinc-400">v105</span></span>
+            <span class="font-latin font-black text-base tracking-[0.14em] text-white">SAYR<span class="accent-text">Ø</span> <span class="text-xs font-bold text-zinc-400">v106</span></span>
             <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 text-[10px] font-extrabold">${isAr ? 'محدّث ✓' : 'Latest ✓'}</span>
           </div>
           <p class="text-xs text-zinc-300 leading-relaxed">${t('footerDesc')}</p>
         </div>
 
         <div class="space-y-1.5 text-xs">
-          <p class="font-extrabold text-zinc-300">🆕 ${isAr ? 'أبرز مزايا v105:' : 'Highlights in v105:'}</p>
+          <p class="font-extrabold text-zinc-300">🆕 ${isAr ? 'أبرز مزايا v106:' : 'Highlights in v106:'}</p>
           <ul class="space-y-1.5 text-[11.5px] text-zinc-300 list-disc ps-5 leading-relaxed">
             <li>${isAr ? 'محرك بحث فائق الدقة (عربي/إنجليزي/نطقي) مع سجل بحث أخير وترتيب ذكي للسلاسل' : 'Ultra-precise Arabic/English/phonetic search with recent searches & ordered franchises'}</li>
             <li>${isAr ? 'استوديو لقطات البانل + حلبة 1v1 بصور عالية الدقة متوافقة مع جميع الأجهزة' : 'Panel Snap Studio & 1v1 Arena with full CORS-safe poster rendering'}</li>
@@ -6279,7 +6279,7 @@ let wpLastShownReactionId = '';
 
     // --- UNIFIED OWNER EXPORT SECURITY GUARD (Protects ALL 90+ Owner Functions Against Unauthorized Console/Script Calls) ---
     (() => {
-      const PUBLIC_OWNER_ENTRY_ALLOWLIST = new Set(['loadOwnerLock', 'saveOwnerLock', 
+      const PUBLIC_OWNER_ENTRY_ALLOWLIST = new Set(['closeV100OwnerHub', 'openV100OwnerHub', 'loadOwnerLock', 'saveOwnerLock', 
         'openOwnerModal', 'closeOwnerModal', 'verifyOwnerPin', 'setupOwnerPin',
         'ownerQuickEditWork', 'openOwnerAnimeEpisodes', 'lockOwnerPanelNow', 'ownerBadgeHTML']);
       const OWNER_EXPORT_RX = /^(?:owner|saveOwner|loadOwner|commitBulk|runOwner|undoLastBulk|exportBackup|importBackup|changeOwnerPin|clearOwnerErrorLogs|emailOwnerErrorReport|testOwnerProxyUrl|resyncOwnerChapter|deleteOwnerChapter|autoFetchManga|setBulkImpOption|cancelBulkImport|toggleBulkPreviewItem|clearBulkPreviewQueue)/;

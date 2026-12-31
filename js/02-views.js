@@ -662,7 +662,7 @@
                   </div>
                   <span class="text-zinc-500 shrink-0">${timeAgo(c.ts)}</span>
                 </div>
-                ${c.deleted ? `<p class="text-xs text-zinc-500 italic">${isAr ? 'تم حذف هذا التعليق' : 'This comment was deleted'}</p>` : `<p onclick="this.classList.add('revealed')" class="text-xs sm:text-[13px] text-zinc-200 leading-relaxed break-words whitespace-pre-wrap ${c.spoiler ? 'spoiler-blur' : ''}" title="${c.spoiler ? escapeHTML(t('spoilerClick')) : ''}">${escapeHTML(c.text)}</p>`}
+                ${c.deleted ? `<p class="text-xs text-zinc-500 italic">${isAr ? 'تم حذف هذا التعليق' : 'This comment was deleted'}</p>` : `${c.deleted ? `<p class="text-xs text-zinc-500 italic">${isAr ? 'تم حذف هذا التعليق' : 'This comment was deleted'}</p>` : `<p onclick="this.classList.add('revealed')" class="text-xs sm:text-[13px] text-zinc-200 leading-relaxed break-words whitespace-pre-wrap ${c.spoiler ? 'spoiler-blur' : ''}" title="${c.spoiler ? escapeHTML(t('spoilerClick')) : ''}">${escapeHTML(c.text)}</p>`}`}
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 text-[11px]">
                   <div class="flex items-center gap-2">
                     <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" onclick="toggleCommentLike(this.dataset.scope, this.dataset.targetId, this.dataset.cid, null)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border font-bold transition active:scale-90 ${liked ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f]/80 border-white/10 text-zinc-300 hover:text-white'}">♥ <span class="font-latin">${c.likes || 0}</span></button>

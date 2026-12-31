@@ -2368,6 +2368,7 @@
         if (data.globalBanner && typeof data.globalBanner === 'object') state.globalBanner = Object.assign({}, data.globalBanner);
         if (data.maintenanceMode && typeof data.maintenanceMode === 'object') state.maintenanceMode = Object.assign({}, data.maintenanceMode);
         if (data.featureToggles && typeof data.featureToggles === 'object') state.featureToggles = Object.assign({}, data.featureToggles);
+        if (typeof window.applyCloudLiveConfigDoc === 'function') window.applyCloudLiveConfigDoc(data);
         if (typeof window.sayroV100ApplyLiveConfig === 'function') window.sayroV100ApplyLiveConfig();
         if (Array.isArray(data.autoServerOrder) && data.autoServerOrder.length) {
           state.autoServerOrder = normalizeAutoServerOrder(data.autoServerOrder);
@@ -2650,6 +2651,11 @@
         globalBanner: state.globalBanner || null,
         maintenanceMode: state.maintenanceMode || null,
         featureToggles: state.featureToggles || null,
+        vidnestEnabled: state.vidnestEnabled !== false,
+        popupBanner: state.popupBanner || null,
+        homeWidgetsConfig: state.homeWidgetsConfig || { showDailyGuess: true, showCommunityStrip: true },
+        customFooterDesc: state.customFooterDesc || '',
+        defaultSiteTheme: state.defaultSiteTheme || 'crimson',
         autoServerOrder: normalizeAutoServerOrder(state.autoServerOrder),
         allAnimeArabicSubDefault: Boolean(state.allAnimeArabicSubDefault),
         subscriptionsEnabled: state.subscriptionsEnabled !== false,
@@ -2862,6 +2868,11 @@
         unsubs.push(fb.fsMod.onSnapshot(fb.fsMod.doc(fb.db, 'catalog', 'main'), (snap) => {
           if (snap.exists()) applyCloudCatalogDoc(snap.data());
         }));
+      } catch {}
+      try {
+        unsubs.push(fb.fsMod.onSnapshot(fb.fsMod.doc(fb.db, 'config', 'live'), (snap) => {
+          if (snap.exists() && typeof window.applyCloudLiveConfigDoc === 'function') window.applyCloudLiveConfigDoc(snap.data());
+        }, () => {}));
       } catch {}
       loadRecentRecommendationsFromCloud();
       subscribeExtendedCloud();
@@ -3447,7 +3458,7 @@
             <button type="button" onclick="openAboutSayroModal()" class="hover:text-white">✨ ${state.lang === 'ar' ? 'حول التطبيق' : 'About'}</button>
             <button type="button" onclick="openReportIssueModal()" class="hover:text-white">🚩 ${state.lang === 'ar' ? 'إبلاغ عن مشكلة' : 'Report'}</button>
           </div>
-          <p class="text-[11px] text-zinc-600 font-latin">© 2026 SAYRØ • v105</p>
+          <p class="text-[11px] text-zinc-600 font-latin">© 2026 SAYRØ • v106</p>
         </div>`;
     }
 
@@ -5411,3 +5422,137 @@
     }
 
     // ---- UNIFIED COMMENT ENGINE (Works, Chapters, & Anime Episodes) ----
+
+
+/* === SAYRØ v106 CORE PATCH START === */
+(() => {
+  'use strict';
+
+  const V106_RANKS_CORE = [
+    { tier: 1, minXp: 0,    nextXp: 150,  ar: 'مبتدئ سايرو',    en: 'SAYRØ Novice',   icon: '🌱', frame: 'ring-2 ring-emerald-500/40' },
+    { tier: 2, minXp: 150,  nextXp: 400,  ar: 'مستكشف',         en: 'Explorer',       icon: '⚡', frame: 'ring-2 ring-sky-400/55 shadow-[0_0_14px_rgba(56,189,248,0.28)]' },
+    { tier: 3, minXp: 400,  nextXp: 800,  ar: 'حارس الأرشيف',   en: 'Archive Keeper', icon: '🛡️', frame: 'ring-2 ring-indigo-400/60 shadow-[0_0_16px_rgba(129,140,248,0.32)]' },
+    { tier: 4, minXp: 800,  nextXp: 1400, ar: 'سيد الفصول',     en: 'Chapter Master', icon: '🔮', frame: 'ring-2 ring-violet-400/70 shadow-[0_0_18px_rgba(167,139,250,0.38)]' },
+    { tier: 5, minXp: 1400, nextXp: 2200, ar: 'قائد الساحة',    en: 'Arena Captain',  icon: '🔥', frame: 'ring-2 ring-orange-400/75 shadow-[0_0_20px_rgba(251,146,60,0.42)]' },
+    { tier: 6, minXp: 2200, nextXp: 3500, ar: 'إمبراطور الأنمي', en: 'Anime Emperor',  icon: '⚔️', frame: 'ring-2 ring-rose-500/80 shadow-[0_0_22px_rgba(244,63,94,0.45)]' },
+    { tier: 7, minXp: 3500, nextXp: 5000, ar: 'أسطورة كونية',   en: 'Cosmic Legend',  icon: '🌌', frame: 'ring-2 ring-fuchsia-400/85 shadow-[0_0_26px_rgba(232,121,249,0.5)]' },
+    { tier: 8, minXp: 5000, nextXp: 5000, ar: 'خالد سايرو',     en: 'SAYRØ Immortal', icon: '👑', frame: 'ring-2 ring-amber-400 shadow-[0_0_28px_rgba(251,191,36,0.6)]' }
+  ];
+
+  window.applyCloudLiveConfigDoc = function(data) {
+    if (!data || typeof data !== 'object' || typeof state === 'undefined') return;
+    const liveTs = Number(data.liveUpdatedAt || data.updatedAt || 0);
+    if (liveTs > 0 && Number(state._liveConfigTs || 0) > liveTs) return;
+    if (liveTs > 0) state._liveConfigTs = liveTs;
+
+    const keys = [
+      'globalBanner', 'popupBanner', 'maintenanceMode', 'featureToggles',
+      'subPlansConfig', 'freeEpisodesLimit', 'autoServerOrder',
+      'embed1337Enabled', 'vidoraEnabled', 'anisrcEnabled', 'anisrcBase',
+      'megaplayEnabled', 'videasyEnabled', 'vidlinkEnabled', 'vidplusEnabled',
+      'playapiEnabled', 'vidnestEnabled', 'serverDomainOverrides',
+      'serverSandboxOverrides', 'customAnimeServers', 'homeWidgetsConfig',
+      'customFooterDesc', 'defaultSiteTheme', 'subscriptionsEnabled'
+    ];
+    keys.forEach(k => { if (data[k] !== undefined) state[k] = data[k]; });
+    if (!state.anisrcBase || /anisrc\.org/i.test(String(state.anisrcBase))) {
+      state.anisrcBase = 'https://anisrc.ru';
+    }
+    if (data.defaultSiteTheme && typeof THEMES !== 'undefined' && THEMES.includes(data.defaultSiteTheme)) {
+      try {
+        if (!localStorage.getItem('sayro_user_picked_theme')) {
+          state.theme = data.defaultSiteTheme;
+          document.body.setAttribute('data-theme', state.theme);
+        }
+      } catch {}
+    }
+    if (typeof saveState === 'function') saveState();
+    if (typeof window.sayroV100ApplyLiveConfig === 'function') {
+      try { window.sayroV100ApplyLiveConfig(); } catch {}
+    }
+    if (typeof renderFooter === 'function') try { renderFooter(); } catch {}
+    if (typeof currentView !== 'undefined' && currentView === 'home' && typeof renderHomeView === 'function') {
+      try { renderHomeView(); } catch {}
+    }
+  };
+
+  window.sayroV106BuildLiveConfigPayload = function() {
+    const now = Date.now();
+    const st = typeof state !== 'undefined' ? state : {};
+    return {
+      globalBanner: st.globalBanner || null,
+      popupBanner: st.popupBanner || null,
+      maintenanceMode: st.maintenanceMode || null,
+      featureToggles: st.featureToggles || null,
+      subPlansConfig: st.subPlansConfig || null,
+      freeEpisodesLimit: typeof st.freeEpisodesLimit === 'number' ? st.freeEpisodesLimit : 10,
+      autoServerOrder: Array.isArray(st.autoServerOrder) ? st.autoServerOrder : ['1337embed', 'playapi', 'vidnest', 'vidora', 'anisrc', 'megaplay', 'videasy', 'vidlink', 'vidplus'],
+      embed1337Enabled: st.embed1337Enabled !== false,
+      vidoraEnabled: st.vidoraEnabled !== false,
+      anisrcEnabled: st.anisrcEnabled !== false,
+      anisrcBase: st.anisrcBase || 'https://anisrc.ru',
+      megaplayEnabled: st.megaplayEnabled !== false,
+      videasyEnabled: st.videasyEnabled !== false,
+      vidlinkEnabled: st.vidlinkEnabled !== false,
+      vidplusEnabled: st.vidplusEnabled !== false,
+      playapiEnabled: st.playapiEnabled !== false,
+      vidnestEnabled: st.vidnestEnabled !== false,
+      serverDomainOverrides: st.serverDomainOverrides || {},
+      serverSandboxOverrides: st.serverSandboxOverrides || {},
+      customAnimeServers: Array.isArray(st.customAnimeServers) ? st.customAnimeServers : [],
+      homeWidgetsConfig: st.homeWidgetsConfig || { showDailyGuess: true, showCommunityStrip: true },
+      customFooterDesc: st.customFooterDesc || '',
+      defaultSiteTheme: st.defaultSiteTheme || 'crimson',
+      subscriptionsEnabled: st.subscriptionsEnabled !== false,
+      liveUpdatedAt: now,
+      updatedAt: now
+    };
+  };
+
+  window.sayroV106PublishLiveConfig = async function(patch) {
+    if (patch && typeof patch === 'object' && typeof state !== 'undefined') {
+      Object.assign(state, patch);
+    }
+    const payload = window.sayroV106BuildLiveConfigPayload();
+    window.applyCloudLiveConfigDoc(payload);
+
+    let liveOk = false, catalogOk = false, err = '';
+    if (typeof fb !== 'undefined' && fb.ready && fb.db && fb.fsMod) {
+      const [r1, r2] = await Promise.allSettled([
+        fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'config', 'live'), payload, { merge: true }),
+        fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'catalog', 'main'), payload, { merge: true })
+      ]);
+      if (r1.status === 'fulfilled') liveOk = true;
+      else err = (r1.reason && (r1.reason.code || r1.reason.message)) || 'config/live error';
+      if (r2.status === 'fulfilled') catalogOk = true;
+      else if (!err) err = (r2.reason && (r2.reason.code || r2.reason.message)) || 'catalog/main error';
+    } else {
+      err = 'Firebase not ready';
+    }
+    return { ok: liveOk || catalogOk, liveOk, catalogOk, err };
+  };
+
+  if (typeof window.getUserStats === 'function') {
+    const _origGetUserStats = window.getUserStats;
+    window.getUserStats = function() {
+      const res = _origGetUserStats.apply(this, arguments) || { xp: 0, rank: {} };
+      const xp = Math.max(0, Number(res.xp || 0));
+      let idx = 0;
+      for (let i = 0; i < V106_RANKS_CORE.length; i++) {
+        if (xp >= V106_RANKS_CORE[i].minXp) idx = i;
+      }
+      const cur = V106_RANKS_CORE[idx];
+      const nxt = V106_RANKS_CORE[idx + 1] || null;
+      res.rank = {
+        ar: cur.ar, en: cur.en, icon: cur.icon,
+        minXp: cur.minXp,
+        nextXp: nxt ? nxt.minXp : Math.max(5000, xp),
+        tier: cur.tier,
+        frame: cur.frame,
+        isMax: !nxt
+      };
+      return res;
+    };
+  }
+})();
+/* === SAYRØ v106 CORE PATCH END === */
