@@ -1,22 +1,22 @@
 /* SAYRØ / سايرو — Smart PWA Service Worker (v100 — Modular Assets + Offline) */
-const CACHE_VERSION = 'sayro-pwa-v105';
+const CACHE_VERSION = 'sayro-pwa-v106';
 const OFFLINE_MEDIA_CACHE = 'sayro-offline-pages-v1';
 const COVERS_CACHE = 'sayro-covers-v2';
 
 const CORE_ASSETS = [
   './',
   './index.html',
-  './css/styles.css?v=105',
-  './js/01-core.js?v=105',
-  './js/02-views.js?v=105',
-  './js/03-media.js?v=105',
-  './js/04-owner.js?v=105',
-  './js/05-social.js?v=105',
-  './js/06-v100-arcade.js?v=105',
-  './manifest.json?v=105',
-  './icon-192.png?v=105',
-  './icon-512.png?v=105',
-  './apple-touch-icon.png?v=105'
+  './css/styles.css?v=106',
+  './js/01-core.js?v=106',
+  './js/02-views.js?v=106',
+  './js/03-media.js?v=106',
+  './js/04-owner.js?v=106',
+  './js/05-social.js?v=106',
+  './js/06-v100-arcade.js?v=106',
+  './manifest.json?v=106',
+  './icon-192.png?v=106',
+  './icon-512.png?v=106',
+  './apple-touch-icon.png?v=106'
 ];
 
 self.addEventListener('install', (event) => {
