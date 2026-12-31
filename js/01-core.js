@@ -882,7 +882,7 @@
       recommendations: STARTER_RECS
     };
 
-    const DEFAULT_AUTO_SERVER_ORDER = ['1337embed', 'vidora', 'anisrc', 'megaplay', 'videasy', 'vidlink', 'vidplus', 'playapi'];
+    const DEFAULT_AUTO_SERVER_ORDER = ['1337embed', 'playapi', 'vidnest', 'vidora', 'anisrc', 'megaplay', 'videasy', 'vidlink', 'vidplus'];
 
     function normalizeAutoServerOrder(raw) {
       const valid = new Set(DEFAULT_AUTO_SERVER_ORDER);
@@ -973,6 +973,8 @@
         if (typeof merged.vidlinkEnabled !== 'boolean') merged.vidlinkEnabled = true;
         if (typeof merged.vidplusEnabled !== 'boolean') merged.vidplusEnabled = true;
         if (typeof merged.playapiEnabled !== 'boolean') merged.playapiEnabled = true;
+        if (typeof merged.vidnestEnabled !== 'boolean') merged.vidnestEnabled = true;
+        if (!merged.homeWidgetsConfig || typeof merged.homeWidgetsConfig !== 'object') merged.homeWidgetsConfig = { showDailyGuess: true, showCommunityStrip: true };
         merged.v100BonusXp = Number(merged.v100BonusXp || 0);
         merged.autoServerOrder = normalizeAutoServerOrder(merged.autoServerOrder);
         merged.allAnimeArabicSubDefault = Boolean(merged.allAnimeArabicSubDefault);
@@ -2354,6 +2356,10 @@
         if (typeof data.vidlinkEnabled === 'boolean') state.vidlinkEnabled = data.vidlinkEnabled;
         if (typeof data.vidplusEnabled === 'boolean') state.vidplusEnabled = data.vidplusEnabled;
         if (typeof data.playapiEnabled === 'boolean') state.playapiEnabled = data.playapiEnabled;
+        if (typeof data.vidnestEnabled === 'boolean') state.vidnestEnabled = data.vidnestEnabled;
+        if (data.popupAnnouncement && typeof data.popupAnnouncement === 'object') state.popupAnnouncement = Object.assign({}, data.popupAnnouncement);
+        if (data.homeWidgetsConfig && typeof data.homeWidgetsConfig === 'object') state.homeWidgetsConfig = Object.assign({}, state.homeWidgetsConfig || {}, data.homeWidgetsConfig);
+        if (typeof data.customFooterDesc === 'string') state.customFooterDesc = data.customFooterDesc;
         if (data.serverDomainOverrides && typeof data.serverDomainOverrides === 'object') state.serverDomainOverrides = Object.assign({}, data.serverDomainOverrides);
         if (data.serverSandboxOverrides && typeof data.serverSandboxOverrides === 'object') state.serverSandboxOverrides = Object.assign({}, data.serverSandboxOverrides);
         if (Array.isArray(data.customAnimeServers)) state.customAnimeServers = data.customAnimeServers.slice();
@@ -2632,6 +2638,10 @@
         vidlinkEnabled: state.vidlinkEnabled !== false,
         vidplusEnabled: state.vidplusEnabled !== false,
         playapiEnabled: state.playapiEnabled !== false,
+        vidnestEnabled: state.vidnestEnabled !== false,
+        popupAnnouncement: state.popupAnnouncement || null,
+        homeWidgetsConfig: state.homeWidgetsConfig || { showDailyGuess: true, showCommunityStrip: true },
+        customFooterDesc: state.customFooterDesc || '',
         serverDomainOverrides: state.serverDomainOverrides || {},
         serverSandboxOverrides: state.serverSandboxOverrides || {},
         customAnimeServers: Array.isArray(state.customAnimeServers) ? state.customAnimeServers : [],
@@ -3427,7 +3437,7 @@
               <span class="w-px h-4 bg-white/15"></span>
               <span dir="rtl" class="font-display text-2xl text-white">سايرو</span>
             </div>
-            <p class="text-xs text-zinc-500 text-center md:text-start max-w-md leading-relaxed">${t('footerDesc')}</p>
+            <p class="text-xs text-zinc-500 text-center md:text-start max-w-md leading-relaxed">${escapeHTML(state.customFooterDesc || t('footerDesc'))}</p>
           </div>
           <div class="flex flex-wrap items-center justify-center gap-4 text-xs text-zinc-400 font-medium">
             <button type="button" onclick="switchView('home')" class="hover:text-white">${t('home')}</button>
@@ -3437,7 +3447,7 @@
             <button type="button" onclick="openAboutSayroModal()" class="hover:text-white">✨ ${state.lang === 'ar' ? 'حول التطبيق' : 'About'}</button>
             <button type="button" onclick="openReportIssueModal()" class="hover:text-white">🚩 ${state.lang === 'ar' ? 'إبلاغ عن مشكلة' : 'Report'}</button>
           </div>
-          <p class="text-[11px] text-zinc-600 font-latin">© 2026 SAYRØ • v99</p>
+          <p class="text-[11px] text-zinc-600 font-latin">© 2026 SAYRØ • v105</p>
         </div>`;
     }
 
@@ -3701,7 +3711,7 @@
       let rank = null;
       if (typeof window.getV100RankByXp === "function") {
         const r = window.getV100RankByXp(xp);
-        rank = { ar: r.cur.ar, en: r.cur.en, icon: r.cur.icon, nextXp: r.next ? r.next.minXp : Math.max(5000, xp), tier: r.cur.tier, frame: r.cur.frame };
+        rank = { ar: r.cur.ar, en: r.cur.en, icon: r.cur.icon, minXp: r.cur.minXp, nextXp: r.next ? r.next.minXp : Math.max(5000, xp), isMax: !r.next, tier: r.cur.tier, maxTier: 8, frame: r.cur.frame };
       } else {
         const fbRanks = [
           { tier: 1, minXp: 0, icon: "🌱", ar: "مبتدئ سايرو", en: "SAYRØ Novice", frame: "sayro-rank-frame-1" },
@@ -3715,7 +3725,7 @@
         ];
         let cur = fbRanks[0], nxt = fbRanks[1];
         for (let i = 0; i < fbRanks.length; i++) { if (xp >= fbRanks[i].minXp) { cur = fbRanks[i]; nxt = fbRanks[i + 1] || null; } }
-        rank = { ar: cur.ar, en: cur.en, icon: cur.icon, nextXp: nxt ? nxt.minXp : Math.max(5000, xp), tier: cur.tier, frame: cur.frame };
+        rank = { ar: cur.ar, en: cur.en, icon: cur.icon, minXp: cur.minXp, nextXp: nxt ? nxt.minXp : Math.max(5000, xp), isMax: !nxt, tier: cur.tier, maxTier: 8, frame: cur.frame };
       }
       return { totalLib, readingCnt, completedCnt, favCnt, histCnt, ratedCnt, commentsCnt: wCom + cCom, xp, rank };
     }
@@ -4199,8 +4209,8 @@
           ${greetingHTML}
           ${formatSwitcherHTML}
           ${heroHTML}
-          ${renderDailyGuessHomeCardHTML()}
-          ${renderHomeQuickCommunityStripHTML()}
+          ${(!state.homeWidgetsConfig || state.homeWidgetsConfig.showDailyGuess !== false) ? renderDailyGuessHomeCardHTML() : ''}
+          ${(!state.homeWidgetsConfig || state.homeWidgetsConfig.showCommunityStrip !== false) ? renderHomeQuickCommunityStripHTML() : ''}
           ${continueHTML}
           ${savedWorks.length ? renderNetflixShelf('saved', t('savedShelf'), savedWorks) : ''}
           ${smartBecauseHTML}

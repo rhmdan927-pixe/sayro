@@ -619,6 +619,7 @@
               <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[10px]">
                 <div class="flex items-center gap-2">
                   <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" data-rid="${escapeHTML(r.id)}" onclick="toggleCommentLike(this.dataset.scope, this.dataset.targetId, this.dataset.cid, this.dataset.rid)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-bold active:scale-90 transition ${rLiked ? 'accent-bg border-transparent text-white' : 'bg-[#12141c] border-white/10 text-zinc-400 hover:text-white'}">♥ <span class="font-latin">${r.likes || 0}</span></button>
+                  <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" data-rid="${escapeHTML(r.id)}" onclick="openCommentReportModal(this.dataset.scope, this.dataset.targetId, this.dataset.cid, this.dataset.rid)" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border bg-[#12141c] border-white/10 text-zinc-400 hover:text-rose-300 text-[9.5px] font-bold transition" title="Report">🚩</button>
                   <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" data-pid="${escapeHTML(r.id)}" onclick="toggleReplyForm(this.dataset.scope, this.dataset.targetId, this.dataset.cid, this.dataset.pid)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border font-bold transition ${isReplyingHere ? 'accent-soft-bg accent-border text-white' : 'bg-[#12141c] border-white/10 text-zinc-400 hover:text-white'}">💬 ${t('replyBtn')}</button>
                 </div>
                 ${canDelR ? (isConfirmDel ? `
@@ -661,7 +662,7 @@
                   </div>
                   <span class="text-zinc-500 shrink-0">${timeAgo(c.ts)}</span>
                 </div>
-                <p onclick="this.classList.add('revealed')" class="text-xs sm:text-[13px] text-zinc-200 leading-relaxed break-words whitespace-pre-wrap ${c.spoiler ? 'spoiler-blur' : ''}" title="${c.spoiler ? escapeHTML(t('spoilerClick')) : ''}">${escapeHTML(c.text)}</p>
+                ${c.deleted ? `<p class="text-xs text-zinc-500 italic">${isAr ? 'تم حذف هذا التعليق' : 'This comment was deleted'}</p>` : `<p onclick="this.classList.add('revealed')" class="text-xs sm:text-[13px] text-zinc-200 leading-relaxed break-words whitespace-pre-wrap ${c.spoiler ? 'spoiler-blur' : ''}" title="${c.spoiler ? escapeHTML(t('spoilerClick')) : ''}">${escapeHTML(c.text)}</p>`}
                 <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 text-[11px]">
                   <div class="flex items-center gap-2">
                     <button type="button" data-scope="${escapeHTML(scope)}" data-target-id="${escapeHTML(targetId)}" data-cid="${escapeHTML(c.id)}" onclick="toggleCommentLike(this.dataset.scope, this.dataset.targetId, this.dataset.cid, null)" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border font-bold transition active:scale-90 ${liked ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f]/80 border-white/10 text-zinc-300 hover:text-white'}">♥ <span class="font-latin">${c.likes || 0}</span></button>
@@ -1797,7 +1798,7 @@
       const prof = state.userProfile || {};
       const stats = getUserStats();
       const all = getAllManga();
-      const xpPct = Math.min(100, Math.round((stats.xp / Math.max(1, stats.rank.nextXp)) * 100));
+      const xpMin = Number(stats.rank.minXp || 0); const xpMax = Math.max(xpMin + 1, Number(stats.rank.nextXp || 150)); const xpPct = stats.rank.isMax ? 100 : Math.max(4, Math.min(100, Math.round(((stats.xp - xpMin) / (xpMax - xpMin)) * 100)));
       const animeWatchCnt = (state.animeHistory || []).length;
       const likesGivenCnt = Object.keys(state.likedComments || {}).length + Object.keys(state.likedRecs || {}).length;
 
@@ -2114,7 +2115,7 @@
             <div class="px-5 sm:px-7 pb-6 -mt-14 relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div class="flex items-end gap-4 min-w-0">
                 <div class="relative shrink-0">
-                  <div class="w-22 h-22 sm:w-24 sm:h-24 rounded-2xl overflow-hidden flex items-center justify-center text-3xl font-extrabold text-white border-4 border-[#12141c] shadow-2xl" style="width:88px;height:88px;background:${escapeHTML(prof.avatarBg || '#e11d48')}">
+                  <div class="w-22 h-22 sm:w-24 sm:h-24 rounded-2xl overflow-hidden flex items-center justify-center text-3xl font-extrabold text-white border-4 border-[#12141c] shadow-2xl ${stats.rank.frame || ''} ${isOwnerUser() ? 'owner-avatar-ring' : ''}" style="width:88px;height:88px;background:${escapeHTML(prof.avatarBg || '#e11d48')}">
                     ${sanitizeURL(prof.avatarUrl) ? `<img src="${safeAttrURL(prof.avatarUrl)}" alt="" onclick="if(typeof openV100Lightbox==='function')openV100Lightbox(this.src)" class="w-full h-full object-cover cursor-zoom-in" />` : escapeHTML(prof.avatarEmoji || (u ? (u.name || 'U').charAt(0).toUpperCase() : '✨'))}
                   </div>
                   <label class="absolute -bottom-1.5 -end-1.5 w-8 h-8 rounded-full accent-bg border-2 border-[#12141c] text-white flex items-center justify-center text-xs cursor-pointer shadow-lg active:scale-90" title="${escapeHTML(t('uploadAvatar'))}">
@@ -2147,7 +2148,7 @@
                   <span class="accent-text font-latin">${stats.xp} / ${stats.rank.nextXp} XP</span>
                 </div>
                 <div class="h-2 rounded-full bg-[#0a0b0f] overflow-hidden border border-white/10">
-                  <div class="h-full accent-bg rounded-full transition-all" style="width:${xpPct}%"></div>
+                  <div class="h-full v105-xp-fill rounded-full transition-all duration-500" style="width:${xpPct}%"></div>
                 </div>
               </div>
             </div>
@@ -2173,10 +2174,14 @@
               </div>
               <div class="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-zinc-400">
                 <span class="font-bold text-zinc-300">${state.lang === 'ar' ? 'الرتب:' : 'Ranks:'}</span>
-                <span class="px-2 py-0.5 rounded-md bg-white/[0.05]">🌱 ${state.lang === 'ar' ? 'قارئ جديد' : 'New Reader'} (0)</span>
-                <span class="px-2 py-0.5 rounded-md bg-white/[0.05]">🔥 ${state.lang === 'ar' ? 'مستكشف نشيط' : 'Explorer'} (60)</span>
-                <span class="px-2 py-0.5 rounded-md bg-white/[0.05]">⚔️ ${state.lang === 'ar' ? 'خبير مانجا' : 'Veteran'} (200)</span>
-                <span class="px-2 py-0.5 rounded-md accent-soft-bg accent-text font-bold">👑 ${state.lang === 'ar' ? 'أسطورة سايرو' : 'Legend'} (400+)</span>
+                <span class="px-2 py-0.5 rounded-md bg-white/[0.05]">🌱 ${state.lang === 'ar' ? 'مبتدئ' : 'Novice'} (0)</span>
+                <span class="px-2 py-0.5 rounded-md bg-white/[0.05]">⚡ ${state.lang === 'ar' ? 'مستكشف' : 'Explorer'} (150)</span>
+                <span class="px-2 py-0.5 rounded-md bg-white/[0.05]">🛡️ ${state.lang === 'ar' ? 'حارس' : 'Keeper'} (400)</span>
+                <span class="px-2 py-0.5 rounded-md bg-white/[0.05]">🔮 ${state.lang === 'ar' ? 'سيد الفصول' : 'Master'} (800)</span>
+                <span class="px-2 py-0.5 rounded-md bg-white/[0.05]">🔥 ${state.lang === 'ar' ? 'قائد الساحة' : 'Captain'} (1400)</span>
+                <span class="px-2 py-0.5 rounded-md bg-white/[0.05]">⚔️ ${state.lang === 'ar' ? 'إمبراطور' : 'Emperor'} (2200)</span>
+                <span class="px-2 py-0.5 rounded-md bg-white/[0.05]">🌌 ${state.lang === 'ar' ? 'أسطورة' : 'Legend'} (3500)</span>
+                <span class="px-2 py-0.5 rounded-md accent-soft-bg accent-text font-bold">👑 ${state.lang === 'ar' ? 'خالد سايرو' : 'Immortal'} (5000+)</span>
               </div>
             </div>
           </section>
