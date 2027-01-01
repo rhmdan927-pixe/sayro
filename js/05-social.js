@@ -940,6 +940,7 @@ let wpLastShownReactionId = '';
         ? prevGrp.messages
         : getCachedGroupMsgs(g.id);
       state.groups[g.id] = Object.assign({}, cleanMeta, { messages: preservedMsgs });
+      if (typeof window.sayroV107OnGroupDocUpdate === 'function') window.sayroV107OnGroupDocUpdate(g.id);
 
       const incomingId = g.lastMessageId || (g.lastMessageTs ? `${g.id}_${g.lastMessageTs}` : '');
       const isMember = Array.isArray(g.members) && g.members.includes(user.uid);
@@ -2086,6 +2087,7 @@ let wpLastShownReactionId = '';
 
     function closeSocialHub() {
       destroyWatchPartyMedia();
+      if (typeof window.closeV107ArcadeArena === 'function') window.closeV107ArcadeArena(true);
       if (activeChatType === 'dm' && activeChatId) clearMyTypingStatus(activeChatId);
       chatReplyTarget = null;
       activeReactionPickerMsgId = null;
@@ -2121,6 +2123,7 @@ let wpLastShownReactionId = '';
 
     function exitSocialChatRoom() {
       destroyWatchPartyMedia();
+      if (typeof window.closeV107ArcadeArena === 'function') window.closeV107ArcadeArena(true);
       if (activeChatType === 'dm' && activeChatId) clearMyTypingStatus(activeChatId);
       chatReplyTarget = null;
       activeReactionPickerMsgId = null;
@@ -6206,7 +6209,7 @@ let wpLastShownReactionId = '';
       modal.classList.remove('hidden');
       lockBodyScroll();
       const isAr = state.lang === 'ar';
-      document.getElementById('about-modal-title').textContent = isAr ? '✨ حول سايرو — الإصدار v106' : '✨ About SAYRØ — v106';
+      document.getElementById('about-modal-title').textContent = isAr ? '✨ حول سايرو — الإصدار v107' : '✨ About SAYRØ — v107';
       document.getElementById('about-modal-sub').textContent = isAr ? 'آخر التحديثات وإدارة الذاكرة السريعة' : 'Latest highlights & quick cache manager';
 
       const offCnt = Object.keys(state.offlineChapters || {}).length;

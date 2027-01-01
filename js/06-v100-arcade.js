@@ -5156,3 +5156,1423 @@ ${squares}`;
   }, 800);
 })();
 /* === SAYRØ v106 MASTER ENGINE END === */
+
+
+/* === SAYRØ v107 ARCADE ARENA ENGINE START === */
+(() => {
+  'use strict';
+
+  /* -------------------------------------------------------------------------
+     1. WEB AUDIO SYNTH DJ & INTERACTIVE SFX (ZERO EXTERNAL MP3s, iOS SAFE)
+     ------------------------------------------------------------------------- */
+  const MUSIC_MODES = [
+    { id: 'auto',  lbl: '🎵 تلقائي' },
+    { id: 'lofi',  lbl: '🌙 Lo-Fi' },
+    { id: 'synth', lbl: '⚡ Synth' },
+    { id: 'sfx',   lbl: '🔔 مؤثرات' },
+    { id: 'mute',  lbl: '🔇 صامت' }
+  ];
+
+  const SayroArcadeAudio = {
+    ctx: null,
+    mode: localStorage.getItem('sayro_v107_audio_mode') || 'auto',
+    seqTimer: null,
+    step: 0,
+    activeTrack: 'none',
+    ensureCtx() {
+      if (this.mode === 'mute') return null;
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        if (!this.ctx) this.ctx = new AC();
+        if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        return this.ctx;
+      } catch { return null; }
+    },
+    tone(freq, startOffset, dur, type, vol) {
+      const ctx = this.ensureCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime + (startOffset || 0);
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = type || 'sine';
+        o.frequency.setValueAtTime(freq, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(vol || 0.06, now + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        o.connect(g);
+        g.connect(ctx.destination);
+        o.start(now);
+        o.stop(now + dur + 0.02);
+      } catch {}
+    },
+    playSfx(kind, streak) {
+      if (this.mode === 'mute') return;
+      const st = Math.min(8, Math.max(0, Number(streak) || 0));
+      if (kind === 'click') this.tone(620, 0, 0.045, 'triangle', 0.045);
+      else if (kind === 'join') { this.tone(523, 0, 0.08, 'sine', 0.07); this.tone(784, 0.07, 0.12, 'sine', 0.07); }
+      else if (kind === 'tick') this.tone(980, 0, 0.055, 'square', 0.035);
+      else if (kind === 'go') { this.tone(880, 0, 0.09, 'triangle', 0.09); this.tone(1320, 0.08, 0.16, 'triangle', 0.09); }
+      else if (kind === 'trap') { this.tone(190, 0, 0.18, 'sawtooth', 0.08); this.tone(135, 0.12, 0.22, 'sawtooth', 0.07); }
+      else if (kind === 'react') this.tone(740 + Math.random() * 180, 0, 0.06, 'sine', 0.04);
+      else if (kind === 'correct') {
+        const base = 523 * Math.pow(1.06, st);
+        this.tone(base, 0, 0.09, 'triangle', 0.08);
+        this.tone(base * 1.25, 0.08, 0.16, 'triangle', 0.09);
+      } else if (kind === 'wrong') {
+        this.tone(240, 0, 0.13, 'sawtooth', 0.06);
+        this.tone(185, 0.11, 0.18, 'sawtooth', 0.055);
+      } else if (kind === 'victory') {
+        [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone(f, i * 0.09, 0.24, 'triangle', 0.085));
+      }
+    },
+    startMusic(track) {
+      if (this.mode === 'mute' || this.mode === 'sfx') { this.stopMusic(); return; }
+      const effective = this.mode === 'auto' ? track : this.mode;
+      if (this.activeTrack === effective && this.seqTimer) return;
+      this.stopMusic();
+      if (!effective || effective === 'none') return;
+      this.activeTrack = effective;
+      this.step = 0;
+
+      const lofiChords = [[220, 261.6, 329.6], [174.6, 220, 261.6], [196, 246.9, 293.6], [164.8, 196, 246.9]];
+      const synthBass = [110, 110, 130.8, 146.8, 110, 110, 164.8, 146.8];
+      const suspense = [82.4, 87.3, 82.4, 98.0];
+
+      const intervalMs = effective === 'lofi' ? 1650 : (effective === 'suspense' ? 920 : 340);
+      const tickFn = () => {
+        if (document.visibilityState === 'hidden') { this.stopMusic(); return; }
+        const ctx = this.ensureCtx();
+        if (!ctx) return;
+        const s = this.step++;
+        if (effective === 'lofi') {
+          const ch = lofiChords[s % lofiChords.length];
+          ch.forEach(f => this.tone(f, 0, 1.4, 'sine', 0.022));
+        } else if (effective === 'suspense') {
+          const f = suspense[s % suspense.length];
+          this.tone(f, 0, 0.45, 'triangle', 0.032);
+          if (s % 2 === 1) this.tone(f * 3, 0.15, 0.12, 'sine', 0.015);
+        } else {
+          const b = synthBass[s % synthBass.length];
+          this.tone(b, 0, 0.18, 'sawtooth', 0.018);
+          if (s % 2 === 0) this.tone(b * 4, 0.02, 0.11, 'triangle', 0.016);
+        }
+      };
+      tickFn();
+      this.seqTimer = setInterval(tickFn, intervalMs);
+    },
+    stopMusic() {
+      if (this.seqTimer) { clearInterval(this.seqTimer); this.seqTimer = null; }
+      this.activeTrack = 'none';
+    },
+    cycleMode() {
+      const idx = MUSIC_MODES.findIndex(m => m.id === this.mode);
+      this.mode = MUSIC_MODES[(idx + 1) % MUSIC_MODES.length].id;
+      try { localStorage.setItem('sayro_v107_audio_mode', this.mode); } catch {}
+      if (this.mode === 'mute' || this.mode === 'sfx') this.stopMusic();
+      this.playSfx('click');
+      return this.mode;
+    },
+    label() {
+      return (MUSIC_MODES.find(m => m.id === this.mode) || MUSIC_MODES[0]).lbl;
+    }
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') SayroArcadeAudio.stopMusic();
+  });
+
+  /* -------------------------------------------------------------------------
+     2. 85+ HANDCRAFTED BILINGUAL QUESTIONS + DYNAMIC CATALOG GENERATOR + SPOTLIGHT
+     ------------------------------------------------------------------------- */
+  const V107_BLITZ_BANK = [
+    { q: 'من مؤلف مانجا ون بيس (One Piece)؟', opts: ['إييتشيرو أودا', 'ماساشي كيشيموتو', 'تيتي كوبو', 'أكيرا تورياما'], ans: 0 },
+    { q: 'ما الاستوديو الذي أنتج الموسم الأول من هجوم العمالقة؟', opts: ['WIT Studio', 'MAPPA', 'Madhouse', 'Bones'], ans: 0 },
+    { q: 'ما اسم سيف زورو الأسطوري في آرك وانو؟', opts: ['إنما', 'وادو إيتشيمونجي', 'شوسوي', 'يوباشيري'], ans: 0 },
+    { q: 'من المؤسس الأصلي لمنظمة الأكاتسكي؟', opts: ['ياهيكو', 'أوبيتو', 'مادارا', 'إيتاتشي'], ans: 0 },
+    { q: 'ما رقم شارة غون في اختبار الصيادين؟', opts: ['405', '99', '403', '44'], ans: 0 },
+    { q: 'ما اسم الشينيغامي صاحب مذكرة الموت الخاصة بلايت؟', opts: ['ريوك', 'ريم', 'شيدو', 'جيلوس'], ans: 0 },
+    { q: 'ما اسم تقنية غوجو ساتورو الدفاعية؟', opts: ['اللانهاية', 'الضريح الخبيث', 'الظلال العشرة', 'اللهب الأسود'], ans: 0 },
+    { q: 'ما اسم قرية ناروتو أوزوماكي؟', opts: ['كونوها', 'سونا', 'كيري', 'كومو'], ans: 0 },
+    { q: 'ما اسم أخت تانجيرو في قاتل الشياطين؟', opts: ['نيزوكو', 'كاناو', 'شينوبو', 'ميتسوري'], ans: 0 },
+    { q: 'من مؤلف مانجا بيرسيرك (Berserk)؟', opts: ['كينتارو ميورا', 'تاكيهيكو إينوي', 'ناوكي أوراساوا', 'ماكوتو يوكيمورا'], ans: 0 },
+    { q: 'ما اسم بطل مانهوا Solo Leveling؟', opts: ['سونغ جين وو', 'بام', 'كيم دوكجا', 'آرثر ليوين'], ans: 0 },
+    { q: 'ما اسم زانباكتو إيتشيغو كوروساكي في بليتش؟', opts: ['زانغيتسو', 'سينبونزاكورا', 'هيورينمارو', 'كيوكا سويغيتسو'], ans: 0 },
+    { q: 'ما اسم القوة التي حصل عليها لولوش في Code Geass؟', opts: ['الغياس', 'النين', 'الهاكي', 'الشاكرا'], ans: 0 },
+    { q: 'من بطل أنمي Chainsaw Man؟', opts: ['دينجي', 'أكي', 'باور', 'ماكيما'], ans: 0 },
+    { q: 'ما اسم أخ إدوارد في Fullmetal Alchemist؟', opts: ['ألفونس', 'روي', 'سكار', 'لينغ'], ans: 0 },
+    { q: 'ما اسم الكوكب الأصلي للسايانز في دراغون بول؟', opts: ['فيجيتا', 'ناميك', 'الأرض', 'ياردرات'], ans: 0 },
+    { q: 'من بطل أنمي Vinland Saga؟', opts: ['ثورفين', 'أسكيلاد', 'كانوت', 'ثوركيل'], ans: 0 },
+    { q: 'من بطل أنمي Steins;Gate؟', opts: ['أوكابي رينتارو', 'دارو', 'كوريستينا', 'مويكا'], ans: 0 },
+    { q: 'من بطل أنمي Tokyo Ghoul؟', opts: ['كين كانيكي', 'توكا', 'جوزو', 'أريما'], ans: 0 },
+    { q: 'ما نوع النين الخاص بكيلوا زولديك؟', opts: ['التحويل', 'التعزيز', 'التجسيد', 'التلاعب'], ans: 0 },
+    { q: 'ما اسم سفينة قراصنة قبعة القش الثانية؟', opts: ['ثاوزند ساني', 'غوينغ ميري', 'موبي ديك', 'أورو جاكسون'], ans: 0 },
+    { q: 'من مؤلف مانجا Monster و 20th Century Boys؟', opts: ['ناوكي أوراساوا', 'إييتشيرو أودا', 'يوشيهيرو توغاشي', 'تسوجومي أوبا'], ans: 0 },
+    { q: 'ما اسم بطل مانهوا Omniscient Reader؟', opts: ['كيم دوكجا', 'يو جونغ هيوك', 'سونغ جين وو', 'كايودين'], ans: 0 },
+    { q: 'ما اسم بطل مانهوا Tower of God؟', opts: ['بام الخامس والعشرون', 'خون', 'راك', 'جاهارد'], ans: 0 },
+    { q: 'ما اسم العملاق الذي يمتلكه إيرين ييغر؟', opts: ['العملاق المهاجم', 'العملاق المدرع', 'العملاق الضخم', 'العملاق الوحش'], ans: 0 },
+    { q: 'ما اسم تقنية لوفي في الطور الخامس (Gear 5)؟', opts: ['نيكا إله الشمس', 'الرجل المطاطي', 'رجل الثعبان', 'رجل الدبابة'], ans: 0 },
+    { q: 'ما اسم بطل أنمي Frieren؟', opts: ['فريرين', 'فيرن', 'ستارك', 'هيميل'], ans: 0 },
+    { q: 'ما اسم بطل أنمي Blue Lock؟', opts: ['إيساغي يويتشي', 'باشيرا', 'رين إيتوشي', 'ناغي'], ans: 0 },
+    { q: 'ما اسم بطل أنمي Black Clover؟', opts: ['أستا', 'يونو', 'يامي', 'نويل'], ans: 0 },
+    { q: 'ما اسم بطل أنمي My Hero Academia؟', opts: ['إيزوكو ميدوريا', 'باكوغو', 'تودوروكي', 'أول مايت'], ans: 0 },
+    { q: 'ما اسم بطل أنمي Mob Psycho 100؟', opts: ['شيغيو كاغياما (موب)', 'ريغين', 'تيروكي', 'ديمبل'], ans: 0 },
+    { q: 'ما اسم بطل أنمي One Punch Man؟', opts: ['سايتاما', 'جينوس', 'غارو', 'كينغ'], ans: 0 },
+    { q: 'ما اسم بطل أنمي Haikyuu؟', opts: ['هيناتا شويو', 'كاغياما', 'أويكاوا', 'كورو'], ans: 0 },
+    { q: 'ما اسم بطل أنمي Slam Dunk؟', opts: ['هاناميتشي ساكوراغي', 'روكاوا', 'ميتسوي', 'أكاغي'], ans: 0 },
+    { q: 'ما اسم بطل أنمي Vagabond؟', opts: ['مياموتو موساشي', 'ساساكي كوجيرو', 'ماتاهاتشي', 'تاكوان'], ans: 0 },
+    { q: 'ما اسم بطل أنمي Kingdom؟', opts: ['شين (لي شين)', 'إي سي', 'أوكي', 'كانكي'], ans: 0 },
+    { q: 'ما اسم بطل أنمي Spy x Family؟', opts: ['لويد فورجر (توايلايت)', 'يور', 'آنيا', 'بوند'], ans: 0 },
+    { q: 'ما اسم بطل أنمي Jujutsu Kaisen؟', opts: ['يوجي إيتادوري', 'ميغومي', 'نوبارا', 'يوتا'], ans: 0 },
+    { q: 'ما اسم بطل أنمي Bleach؟', opts: ['إيتشيغو كوروساكي', 'آيزن', 'بياكويا', 'كينباتشي'], ans: 0 },
+    { q: 'ما اسم بطل أنمي Naruto؟', opts: ['ناروتو أوزوماكي', 'ساسكي', 'كاكاشي', 'ميناتو'], ans: 0 },
+    { q: 'ما اسم بطل أنمي Death Note؟', opts: ['لايت ياغامي', 'إل (L)', 'نير', 'ميلو'], ans: 0 },
+    { q: 'ما اسم بطل أنمي Cowboy Bebop؟', opts: ['سبايك سبيغل', 'جيت بلاك', 'فاي فالنتاين', 'فيشوس'], ans: 0 },
+    { q: 'ما اسم بطل أنمي Gintama؟', opts: ['غينتوكي ساكاتا', 'شينباتشي', 'كاغورا', 'هيجيكاتا'], ans: 0 },
+    { q: 'ما اسم بطل أنمي JoJo Part 3؟', opts: ['جوتارو كوجو', 'جوزيف جوستار', 'جورنو', 'جوسكي'], ans: 0 },
+    { q: 'ما اسم بطل أنمي Re:Zero؟', opts: ['سوبارو ناتسوكي', 'إيميليا', 'ريم', 'راينهارد'], ans: 0 },
+    { q: 'ما اسم بطل أنمي Mushoku Tensei؟', opts: ['روديوس غريرات', 'إيريس', 'روكسي', 'سيلفي'], ans: 0 },
+    { q: 'ما اسم بطل أنمي That Time I Got Reincarnated as a Slime؟', opts: ['ريمورو تيمبست', 'فيلدورا', 'بيني مارو', 'ميليم'], ans: 0 },
+    { q: 'ما اسم بطل أنمي Overlord؟', opts: ['آينز أوال غون', 'ألبيدو', 'ديميورغ', 'شالتير'], ans: 0 },
+    { q: 'ما اسم بطل أنمي Classroom of the Elite؟', opts: ['كيوتاكا أيانوكوجي', 'هوريكيتا', 'ريوين', 'ساكاياناغي'], ans: 0 },
+    { q: 'ما اسم بطل أنمي Oshi no Ko؟', opts: ['أكوا هوشينو', 'روبي', 'آي هوشينو', 'كانا'], ans: 0 },
+    { q: 'ما اسم بطل أنمي Dandadan؟', opts: ['أوكارون (كين تاكاكورا)', 'مومو أياسي', 'جيجي', 'تيربو غراني'], ans: 0 },
+    { q: 'ما اسم بطل أنمي Kaiju No. 8؟', opts: ['كافكا هيبينو', 'مينا أشيرو', 'رينو', 'كيكورو'], ans: 0 },
+    { q: 'ما هو أكبر كوكب في المجموعة الشمسية؟', opts: ['المشتري', 'زحل', 'نبتون', 'المريخ'], ans: 0 },
+    { q: 'ما هي عاصمة اليابان؟', opts: ['طوكيو', 'كيوتو', 'أوساكا', 'سابورو'], ans: 0 },
+    { q: 'كم عدد القارات في العالم؟', opts: ['7 قارات', '5 قارات', '6 قارات', '8 قارات'], ans: 0 },
+    { q: 'ما أسرع حيوان بري في العالم؟', opts: ['الفهد', 'الأسد', 'الغزال', 'الحصان'], ans: 0 },
+    { q: 'ما العنصر الكيميائي الذي رمزه Au؟', opts: ['الذهب', 'الفضة', 'النحاس', 'الحديد'], ans: 0 },
+    { q: 'ما أطول نهر في العالم؟', opts: ['النيل', 'الأمازون', 'اليانغتسي', 'المسيسيبي'], ans: 0 },
+    { q: 'ما أعلى جبل في العالم؟', opts: ['إيفرست', 'كليمنجارو', 'فوجي', 'مون بلان'], ans: 0 },
+    { q: 'في أي عام هبط الإنسان على القمر لأول مرة؟', opts: ['1969', '1965', '1972', '1959'], ans: 0 },
+    { q: 'ما أكبر محيط على وجه الأرض؟', opts: ['المحيط الهادئ', 'الأطلسي', 'الهندي', 'المتجمد الشمالي'], ans: 0 },
+    { q: 'كم عدد ألوان قوس قزح؟', opts: ['7 ألوان', '6 ألوان', '8 ألوان', '5 ألوان'], ans: 0 },
+    { q: 'ما الغاز الأكثر وفرة في الغلاف الجوي للأرض؟', opts: ['النيتروجين', 'الأكسجين', 'ثاني أكسيد الكربون', 'الهيدروجين'], ans: 0 },
+    { q: 'ما هي لغة البرازيل الرسمية؟', opts: ['البرتغالية', 'الإسبانية', 'الفرنسية', 'الإنجليزية'], ans: 0 },
+    { q: 'كم عدد الكواكب في المجموعة الشمسية؟', opts: ['8 كواكب', '9 كواكب', '7 كواكب', '10 كواكب'], ans: 0 },
+    { q: 'ما اسم أسرع طائر في العالم عند الانقضاض؟', opts: ['صقر الشاهين', 'النسر الذهبي', 'النعامة', 'السنونو'], ans: 0 },
+    { q: 'كم عدد أسنان الإنسان البالغ عادة؟', opts: ['32 سناً', '28 سناً', '30 سناً', '36 سناً'], ans: 0 },
+    { q: 'ما هو الكوكب الأحمر؟', opts: ['المريخ', 'الزهرة', 'عطارد', 'زحل'], ans: 0 },
+    { q: 'ما هي أصغر دولة في العالم من حيث المساحة؟', opts: ['الفاتيكان', 'موناكو', 'سان مارينو', 'مالطا'], ans: 0 },
+    { q: 'كم عدد قلوب الأخطبوط؟', opts: ['3 قلوب', 'قلب واحد', 'قلبان', '4 قلوب'], ans: 0 },
+    { q: 'ما اسم العملية التي تصنع بها النباتات غذاءها؟', opts: ['البناء الضوئي', 'التنفس الخلوي', 'التبخر', 'التخمر'], ans: 0 },
+    { q: 'في أي قارة تقع اليابان؟', opts: ['آسيا', 'أوروبا', 'أوقيانوسيا', 'أمريكا'], ans: 0 },
+    { q: 'لغز: شيء كلما أخذت منه كبر، فما هو؟', opts: ['الحفرة', 'العمر', 'الظل', 'البحر'], ans: 0 },
+    { q: 'لغز: ما الشيء الذي يكتب ولا يقرأ؟', opts: ['القلم', 'الكتاب', 'الورقة', 'السبورة'], ans: 0 },
+    { q: 'لغز: له أسنان ولا يعض، ما هو؟', opts: ['المشط', 'المنشار', 'المفتاح', 'الساعة'], ans: 0 },
+    { q: 'لغز: يمشي بلا رجلين ويبكي بلا عينين؟', opts: ['السحاب', 'النهر', 'الريح', 'الوقت'], ans: 0 },
+    { q: 'لغز: بيت بلا أبواب ولا نوافذ، ما هو؟', opts: ['بيت الشعر', 'البيضة', 'الكهف', 'القوقعة'], ans: 0 },
+    { q: 'لغز: ما الشيء الذي تذبحه وتبكي عليه؟', opts: ['البصل', 'الثوم', 'الفلفل', 'الليمون'], ans: 0 },
+    { q: 'لغز: شيء موجود في القرن مرة وفي الدقيقة مرتين؟', opts: ['حرف القاف', 'الوقت', 'الثانية', 'الساعة'], ans: 0 },
+    { q: 'لغز: ما الشيء الذي كلما زاد نقص؟', opts: ['العمر', 'المال', 'العلم', 'الليل'], ans: 0 },
+    { q: 'لغز: له عين واحدة ولا يرى بها؟', opts: ['الإبرة', 'الكاميرا', 'الساعة', 'العاصفة'], ans: 0 },
+    { q: 'لغز: يدخل الماء ولا يبتل؟', opts: ['الضوء', 'السمك', 'السفينة', 'الحجر'], ans: 0 },
+    { q: 'لغز: يجري ولا يمشي، له فم ولا يتكلم؟', opts: ['النهر', 'الريح', 'القطار', 'البرق'], ans: 0 },
+    { q: 'لغز: ينبض بلا قلب ويقف إذا توقف؟', opts: ['الساعة', 'البوصلة', 'الجرس', 'القطار'], ans: 0 },
+    { q: 'لغز: أخضر في الأرض وأسود في السوق وأحمر في البيت؟', opts: ['الشاي', 'القهوة', 'التفاح', 'النعناع'], ans: 0 }
+  ];
+
+  const V107_SPOTLIGHT_PROMPTS = [
+    'مين أكثر شخص يسهر للفجر يتابع أنمي؟ 🌙',
+    'مين أول شخص يحرق الأحداث في المجموعة بالغلط؟ 🙊',
+    'لو دخلنا عالم ون بيس، مين بيكون قائد الطاقم؟ 🏴‍☠️',
+    'مين أذكى واحد لو انحبسنا في لعبة بقاء؟ 🧠',
+    'مين أكثر شخص يبكي على المشاهد الحزينة؟ 😭',
+    'مين أكثر واحد يقول «حلقة واحدة وأنام» ويكمل 12 حلقة؟ 🍿',
+    'مين اللي ذوقه في الأنمي والمانجا لا يُعلى عليه؟ 👑',
+    'مين أكثر شخص يغيّر صورته الشخصية كل أسبوع؟ 🖼️',
+    'لو تحولنا لشخصيات أنمي، مين بيكون الشرير العبقري؟ 😈',
+    'مين أكثر شخص ينسى يرد على الرسائل؟ 📱',
+    'مين أكثر واحد يتحمس للقتالات ويصارخ؟ 🔥',
+    'مين اللي مستحيل يتخطى شارة البداية (Opening)؟ 🎵',
+    'مين أكثر شخص يعشق المانهوا الملونة أكثر من المانجا؟ 🎨',
+    'مين أكثر واحد يتابع أنميات قديمة وكلاسيكية؟ 📼',
+    'مين الشخص اللي دايم ينقذ جو المجموعة بنكته؟ 😂',
+    'لو صارت نهاية العالم، مين أول واحد بينجو؟ ⚔️',
+    'مين أكثر شخص يقيّم الأعمال بصرامة (ما يعطي 10 بسهولة)؟ ⭐',
+    'مين اللي لو فتحنا مشاهدة جماعية بيتأخر 10 دقائق؟ ⏰',
+    'مين أكثر شخص يحب شخصيات الأشرار أكثر من الأبطال؟ 🖤',
+    'مين أسرع واحد في الكتابة بالشات؟ ⚡',
+    'مين أكثر شخص عنده أعمال في قائمة «أخطط لمشاهدتها» وما بدأها؟ 📚',
+    'مين اللي يقرأ المانجا عشان ما ينتظر الموسم الجاي؟ 📖',
+    'مين أكثر شخص هادئ وفجأة يرمي قنبلة في النقاش؟ 💣',
+    'لو سوينا بطولة 1v1، مين بيكون أصعب خصم؟ 🏆',
+    'مين أكثر شخص يحب تصنيف الغموض والتحقيق؟ 🕵️',
+    'مين أكثر واحد يعيد مشاهدة نفس الأنمي أكثر من 3 مرات؟ 🔁',
+    'مين اللي دايم يكتشف أنميات رهيبة قبل ما تنشهر؟ 💎',
+    'مين أكثر شخص يتفاعل بالإيموجي في الشات؟ 😎',
+    'لو كنا في عالم هنتر x هنتر، مين بيعدّي اختبار الصيادين بسهولة؟ 🎯',
+    'مين أكثر شخص تحس إنه بطل أنمي في الحقيقة؟ ✨',
+    'مين اللي لو مسك المايك في السهرة ما يسكت؟ 🎤',
+    'مين أكثر شخص يضحك على نفسه في الألعاب؟ 🤣'
+  ];
+
+  function shuffleFY(items, correctIdx) {
+    const arr = items.map((t, i) => ({ t, ok: i === correctIdx }));
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+    }
+    return { opts: arr.map(x => x.t), correctIdx: correctIdx < 0 ? -1 : arr.findIndex(x => x.ok) };
+  }
+
+  function safeLoc(obj) {
+    if (!obj) return '';
+    if (typeof loc === 'function') return loc(obj);
+    if (typeof obj === 'string') return obj;
+    return obj.ar || obj.en || '';
+  }
+
+  function getCatalogPool() {
+    const raw = typeof getAllManga === 'function' ? getAllManga() : [];
+    return (Array.isArray(raw) ? raw : []).filter(w => w && w.id && w.title);
+  }
+
+  function buildDynamicCatalogQuestion(usedSet) {
+    const pool = getCatalogPool().filter(w => w.author || w.year);
+    if (pool.length < 6) return null;
+    const candidates = pool.filter(w => !usedSet.has('dyn_' + w.id));
+    const src = candidates.length ? candidates : pool;
+    const tgt = src[Math.floor(Math.random() * src.length)];
+    const title = safeLoc(tgt.title);
+    const kindRoll = Math.random();
+
+    if (kindRoll < 0.55 && tgt.author) {
+      const trueAuthor = safeLoc(tgt.author);
+      if (trueAuthor && trueAuthor.length > 1) {
+        const otherAuthors = Array.from(new Set(
+          pool.map(w => safeLoc(w.author)).filter(a => a && a !== trueAuthor)
+        )).sort(() => Math.random() - 0.5).slice(0, 3);
+        if (otherAuthors.length === 3) {
+          const sh = shuffleFY([trueAuthor].concat(otherAuthors), 0);
+          return {
+            key: 'dyn_' + tgt.id,
+            q: (tgt.format === 'anime' ? '🏢 أي استوديو أنتج أنمي «' : '✍️ من مؤلف عمل «') + title + '»؟',
+            opts: sh.opts,
+            correctIdx: sh.correctIdx,
+            coverUrl: tgt.coverUrl || '',
+            source: 'catalog'
+          };
+        }
+      }
+    }
+    if (tgt.year && Number(tgt.year) > 1970) {
+      const y = Number(tgt.year);
+      const fakeYears = new Set();
+      [y - 3, y - 2, y - 1, y + 1, y + 2, y + 3, y - 4, y + 4]
+        .filter(v => v >= 1980 && v <= 2026 && v !== y)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3)
+        .forEach(v => fakeYears.add(String(v)));
+      if (fakeYears.size === 3) {
+        const sh = shuffleFY([String(y)].concat(Array.from(fakeYears)), 0);
+        return {
+          key: 'dyn_' + tgt.id,
+          q: '📅 في أي سنة صدر عمل «' + title + '»؟',
+          opts: sh.opts,
+          correctIdx: sh.correctIdx,
+          coverUrl: tgt.coverUrl || '',
+          source: 'catalog'
+        };
+      }
+    }
+    return null;
+  }
+
+  function genV107Question(gameType, usedIds, playersMap, roundIdx) {
+    const used = new Set(Array.isArray(usedIds) ? usedIds : []);
+    let effective = gameType;
+    if (gameType === 'mix') {
+      effective = ['blitz', 'cover', 'higher'][Number(roundIdx || 0) % 3];
+    }
+
+    if (effective === 'cover') {
+      const pool = getCatalogPool().filter(w => w.coverUrl);
+      if (pool.length >= 4) {
+        const fresh = pool.filter(w => !used.has('cov_' + w.id));
+        const src = fresh.length ? fresh : pool;
+        const tgt = src[Math.floor(Math.random() * src.length)];
+        const sameFmt = pool.filter(w => w.id !== tgt.id && w.format === tgt.format);
+        const distPool = sameFmt.length >= 3 ? sameFmt : pool.filter(w => w.id !== tgt.id);
+        const dist = distPool.sort(() => Math.random() - 0.5).slice(0, 3);
+        const names = [tgt].concat(dist).map(w => safeLoc(w.title));
+        const sh = shuffleFY(names, 0);
+        return { key: 'cov_' + tgt.id, kind: 'cover', q: '🖼️ سباق الغلاف المموّه: ما اسم هذا العمل؟', coverUrl: tgt.coverUrl, opts: sh.opts, correctIdx: sh.correctIdx };
+      }
+    }
+
+    if (effective === 'higher') {
+      const scored = getCatalogPool().filter(w => w.coverUrl && Number(w.malScore) > 0).sort(() => Math.random() - 0.5);
+      if (scored.length >= 2) {
+        const a = scored[0];
+        const b = scored.find(x => x.id !== a.id && Number(x.malScore) !== Number(a.malScore)) || scored[1];
+        const na = safeLoc(a.title), nb = safeLoc(b.title);
+        return {
+          key: 'hi_' + a.id + '_' + b.id,
+          kind: 'higher',
+          q: '⚖️ أيهما أعلى تقييماً في MAL؟',
+          opts: [na, nb],
+          covers: [a.coverUrl, b.coverUrl],
+          correctIdx: Number(a.malScore) >= Number(b.malScore) ? 0 : 1,
+          note: na + ' (★' + a.malScore + ')  vs  ' + nb + ' (★' + b.malScore + ')'
+        };
+      }
+    }
+
+    if (effective === 'spotlight') {
+      const pList = Object.values(playersMap || {}).slice(0, 6);
+      const freshP = V107_SPOTLIGHT_PROMPTS.filter((_, i) => !used.has('sp_' + i));
+      const srcP = freshP.length ? freshP : V107_SPOTLIGHT_PROMPTS;
+      const promptTxt = srcP[Math.floor(Math.random() * srcP.length)];
+      const pIdx = V107_SPOTLIGHT_PROMPTS.indexOf(promptTxt);
+      const opts = pList.length >= 2
+        ? pList.map(p => p.name || 'Player')
+        : ['أنا بالتأكيد 😎', 'مدير المجموعة 👑', 'أهدأ عضو 🤫', 'الكل بلا استثناء 😂'];
+      return { key: 'sp_' + pIdx, kind: 'spotlight', q: '🎭 ' + promptTxt, opts, correctIdx: -1 };
+    }
+
+    // Blitz: 40% dynamic catalog question, 60% handcrafted 85+ bank
+    if (Math.random() < 0.4) {
+      const dyn = buildDynamicCatalogQuestion(used);
+      if (dyn) return Object.assign({ kind: 'blitz' }, dyn);
+    }
+    const freshB = V107_BLITZ_BANK.filter((_, i) => !used.has('bz_' + i));
+    const srcB = freshB.length ? freshB : V107_BLITZ_BANK;
+    const picked = srcB[Math.floor(Math.random() * srcB.length)];
+    const bIdx = V107_BLITZ_BANK.indexOf(picked);
+    const sh = shuffleFY(picked.opts, picked.ans);
+    return { key: 'bz_' + bIdx, kind: 'blitz', q: picked.q, opts: sh.opts, correctIdx: sh.correctIdx, source: 'bank' };
+  }
+
+  function buildImpostorRound(playersMap) {
+    const uids = Object.keys(playersMap || {});
+    const impostorUid = uids.length ? uids[Math.floor(Math.random() * uids.length)] : '';
+    const pool = getCatalogPool().filter(w => w.coverUrl);
+    const src = pool.length ? pool : [{ id: 'one-piece', title: { ar: 'ون بيس', en: 'One Piece' }, coverUrl: '', genres: ['action'] }];
+    const secret = src[Math.floor(Math.random() * src.length)];
+    const secretTitle = safeLoc(secret.title);
+    const distractors = src.filter(w => w.id !== secret.id).sort(() => Math.random() - 0.5).slice(0, 5).map(w => safeLoc(w.title));
+    const sh = shuffleFY([secretTitle].concat(distractors), 0);
+    return {
+      impostorUid,
+      secretId: secret.id,
+      secretTitle,
+      secretCover: secret.coverUrl || '',
+      secretGenre: (Array.isArray(secret.genres) && secret.genres[0]) ? secret.genres[0] : 'anime',
+      guessOpts: sh.opts,
+      guessCorrectIdx: sh.correctIdx,
+      clues: {},
+      votes: {},
+      impostorGuess: -1,
+      winner: ''
+    };
+  }
+
+  /* -------------------------------------------------------------------------
+     3. DUEL 1v1 TACTICAL X-O BOT & WIN CHECKER
+     ------------------------------------------------------------------------- */
+  const XO_LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+  function checkXoWinner(board) {
+    for (const ln of XO_LINES) {
+      const [a, b, c] = ln;
+      if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+        return { winner: board[a], line: ln };
+      }
+    }
+    if (board.every(c => c)) return { winner: 'draw', line: [] };
+    return null;
+  }
+
+  function v107ComputeXoBotMove(board, botMark) {
+    const b = Array.isArray(board) ? board.slice(0, 9) : Array(9).fill('');
+    const opp = botMark === 'X' ? 'O' : 'X';
+    const empty = [];
+    for (let i = 0; i < 9; i++) if (!b[i]) empty.push(i);
+    if (!empty.length) return -1;
+    // 1. Play winning move
+    for (const i of empty) {
+      b[i] = botMark;
+      if (checkXoWinner(b)?.winner === botMark) return i;
+      b[i] = '';
+    }
+    // 2. Block opponent winning move
+    for (const i of empty) {
+      b[i] = opp;
+      if (checkXoWinner(b)?.winner === opp) return i;
+      b[i] = '';
+    }
+    // 3. Center, then corners, then random
+    if (!b[4]) return 4;
+    const corners = [0, 2, 6, 8].filter(i => !b[i]);
+    if (corners.length) return corners[Math.floor(Math.random() * corners.length)];
+    return empty[Math.floor(Math.random() * empty.length)];
+  }
+
+  /* -------------------------------------------------------------------------
+     4. ARENA STATE, FIRESTORE ATOMIC TRANSACTIONS & REAL-TIME SYNC
+     ------------------------------------------------------------------------- */
+  const BOT_UID = '__sayro_bot__';
+  let arenaGroupId = '';
+  let arenaUnsub = null;
+  let arenaSetupState = { gameType: 'blitz', mode: 'ffa', totalRounds: 5, roundSec: 15, duelSub: 'xo', duelSeatMode: 'open', inviteUid: '' };
+  let localElimOpts = {}; // { roundKey: [idx1, idx2] }
+  let localDoubleRound = '';
+  let localImpRevealed = false;
+  let lastReactionId = '';
+  let advLockKey = '';
+  let confettiActive = false;
+
+  function myUid() { return typeof getCurrentUid === 'function' ? getCurrentUid() : ''; }
+  function myProfileObj() {
+    const u = typeof getActiveUser === 'function' ? getActiveUser() : { name: 'Player' };
+    const p = (typeof state !== 'undefined' && state.userProfile) || {};
+    return {
+      uid: myUid(),
+      name: (u && u.name) || 'Player',
+      avatarUrl: p.avatarUrl || '',
+      avatarEmoji: p.avatarEmoji || '⚡',
+      avatarBg: p.avatarBg || '#e11d48'
+    };
+  }
+
+  function getGroupObj(gid) {
+    return (typeof state !== 'undefined' && state.groups && state.groups[gid]) || null;
+  }
+
+  async function mutateActiveGameTx(gid, mutatorFn) {
+    if (!gid || typeof fb === 'undefined' || !fb.db || !fb.fsMod) return false;
+    const ref = fb.fsMod.doc(fb.db, 'groups', String(gid));
+    try {
+      await fb.fsMod.runTransaction(fb.db, async (tx) => {
+        const snap = await tx.get(ref);
+        if (!snap.exists()) return;
+        const cur = snap.data().activeGame || null;
+        const next = mutatorFn(cur ? JSON.parse(JSON.stringify(cur)) : null);
+        if (next === undefined) return;
+        tx.update(ref, { activeGame: next, updatedAt: Date.now() });
+      });
+      return true;
+    } catch { return false; }
+  }
+
+  function spawnV107FloatReaction(emoji, senderName) {
+    const layer = document.getElementById('v107-float-layer');
+    if (!layer || !emoji) return;
+    SayroArcadeAudio.playSfx('react');
+    for (let i = 0; i < 2; i++) {
+      const p = document.createElement('div');
+      p.className = 'v107-float-pill';
+      p.style.left = (10 + Math.floor(Math.random() * 72)) + '%';
+      p.style.animationDelay = (i * 0.14) + 's';
+      p.innerHTML = '<span style="font-size:17px;line-height:1;">' + escapeHTML(emoji) + '</span>' + (i === 0 && senderName ? '<span>' + escapeHTML(senderName) + '</span>' : '');
+      layer.appendChild(p);
+      setTimeout(() => p.remove(), 2500);
+    }
+  }
+
+  async function sendV107ArenaReaction(gid, emoji) {
+    if (!gid || !emoji || typeof fb === 'undefined' || !fb.db || !fb.fsMod) return;
+    const me = myProfileObj();
+    const rObj = { id: 'ar_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5), emoji, sender: me.name, ts: Date.now() };
+    lastReactionId = rObj.id;
+    spawnV107FloatReaction(emoji, me.name);
+    try {
+      await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'groups', String(gid)), { 'activeGame.lastReaction': rObj, updatedAt: Date.now() });
+    } catch {}
+  }
+
+  function startV107Confetti() {
+    if (confettiActive) return;
+    const c = document.getElementById('v107-confetti-canvas');
+    if (!c) return;
+    confettiActive = true;
+    c.width = window.innerWidth;
+    c.height = window.innerHeight;
+    const ctx = c.getContext('2d');
+    const colors = ['#e11d48', '#fbbf24', '#10b981', '#38bdf8', '#a78bfa', '#ffffff'];
+    const parts = Array.from({ length: 75 }, () => ({
+      x: Math.random() * c.width,
+      y: -20 - Math.random() * 140,
+      vx: (Math.random() - 0.5) * 4,
+      vy: 2.5 + Math.random() * 4.5,
+      sz: 5 + Math.random() * 6,
+      rot: Math.random() * 6.28,
+      col: colors[Math.floor(Math.random() * colors.length)]
+    }));
+    let frames = 0;
+    const step = () => {
+      if (!confettiActive || frames++ > 160) {
+        confettiActive = false;
+        ctx.clearRect(0, 0, c.width, c.height);
+        return;
+      }
+      ctx.clearRect(0, 0, c.width, c.height);
+      parts.forEach(p => {
+        p.x += p.vx; p.y += p.vy; p.rot += 0.1;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+        ctx.fillStyle = p.col; ctx.fillRect(-p.sz / 2, -p.sz / 2, p.sz, p.sz * 0.6);
+        ctx.restore();
+      });
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  /* -------------------------------------------------------------------------
+     5. LOBBY, SEATS, GAME ACTIONS & PHASE ADVANCEMENT
+     ------------------------------------------------------------------------- */
+  async function v107CreateLobby(gid) {
+    const me = myProfileObj();
+    if (!gid || !me.uid) return;
+    SayroArcadeAudio.playSfx('join');
+    const now = Date.now();
+    const s = arenaSetupState;
+    const isDuel = s.gameType === 'duel1v1';
+    const players = {};
+    if (!isDuel || s.duelSeatMode !== 'referee') {
+      players[me.uid] = Object.assign({}, me, { ready: true, team: 'red', streak: 0, used5050: false, usedDouble: false });
+    }
+    const duelSeats = isDuel ? {
+      p1: s.duelSeatMode === 'referee' ? null : me.uid,
+      p2: null,
+      invitedUid: (s.duelSeatMode === 'invite' && s.inviteUid) ? s.inviteUid : '',
+      seatMode: s.duelSeatMode,
+      subGame: s.duelSub || 'xo',
+      crownStreak: 0
+    } : null;
+
+    const gameObj = {
+      v: 107,
+      id: 'arc107_' + now,
+      active: true,
+      phase: 'lobby',
+      gameType: s.gameType,
+      mode: isDuel ? '1v1' : s.mode,
+      totalRounds: isDuel && s.duelSub === 'xo' ? 1 : (isDuel && s.duelSub === 'reflex' ? 5 : Number(s.totalRounds || 5)),
+      roundSec: Number(s.roundSec || 15),
+      roundIdx: 0,
+      hostUid: me.uid,
+      hostName: me.name,
+      players,
+      scores: isDuel ? {} : { [me.uid]: 0 },
+      predictions: {},
+      usedIds: [],
+      duel: duelSeats,
+      createdAt: now,
+      updatedAt: now
+    };
+    await mutateActiveGameTx(gid, () => gameObj);
+    renderV107Arena();
+  }
+
+  async function v107ToggleJoinLobby(gid, team) {
+    const me = myProfileObj();
+    if (!gid || !me.uid) return;
+    SayroArcadeAudio.playSfx('join');
+    await mutateActiveGameTx(gid, (g) => {
+      if (!g || !g.active || g.phase !== 'lobby') return undefined;
+      if (!g.players) g.players = {};
+      if (!g.scores) g.scores = {};
+      if (g.players[me.uid] && !team) {
+        delete g.players[me.uid];
+      } else {
+        const redCnt = Object.values(g.players).filter(p => p.team === 'red').length;
+        const blueCnt = Object.values(g.players).filter(p => p.team === 'blue').length;
+        const assignedTeam = team || (redCnt <= blueCnt ? 'red' : 'blue');
+        g.players[me.uid] = Object.assign({}, me, { ready: true, team: assignedTeam, streak: 0, used5050: false, usedDouble: false });
+        if (g.scores[me.uid] === undefined) g.scores[me.uid] = 0;
+      }
+      return g;
+    });
+  }
+
+  async function v107ClaimDuelSeat(gid, slot, useBot) {
+    const me = myProfileObj();
+    if (!gid) return;
+    SayroArcadeAudio.playSfx('join');
+    await mutateActiveGameTx(gid, (g) => {
+      if (!g || !g.active || !g.duel) return undefined;
+      if (!g.players) g.players = {};
+      if (!g.scores) g.scores = {};
+      if (useBot) {
+        g.duel.p2 = BOT_UID;
+        g.duel.invitedUid = '';
+        g.players[BOT_UID] = { uid: BOT_UID, name: '🤖 بوت سايرو', avatarEmoji: '🤖', avatarBg: '#8b5cf6', ready: true, team: 'blue' };
+        g.scores[BOT_UID] = 0;
+        return g;
+      }
+      if (!me.uid) return undefined;
+      if (slot === 'decline') {
+        if (g.duel.invitedUid === me.uid) g.duel.invitedUid = '';
+        return g;
+      }
+      if (slot === 'p1' && (!g.duel.p1 || g.duel.p1 === me.uid)) {
+        g.duel.p1 = me.uid;
+        g.players[me.uid] = Object.assign({}, me, { ready: true, team: 'red' });
+        g.scores[me.uid] = 0;
+      } else if (slot === 'p2' && (!g.duel.p2 || g.duel.p2 === BOT_UID) && g.duel.p1 !== me.uid) {
+        g.duel.p2 = me.uid;
+        g.duel.invitedUid = '';
+        g.players[me.uid] = Object.assign({}, me, { ready: true, team: 'blue' });
+        g.scores[me.uid] = 0;
+      }
+      return g;
+    });
+  }
+
+  async function v107SpectatorPredict(gid, targetUid) {
+    const uid = myUid();
+    if (!gid || !uid || !targetUid) return;
+    SayroArcadeAudio.playSfx('click');
+    await mutateActiveGameTx(gid, (g) => {
+      if (!g || !g.active) return undefined;
+      if (!g.predictions) g.predictions = {};
+      g.predictions[uid] = targetUid;
+      return g;
+    });
+  }
+
+  async function v107StartMatch(gid) {
+    const now = Date.now();
+    SayroArcadeAudio.playSfx('go');
+    localElimOpts = {};
+    localDoubleRound = '';
+    localImpRevealed = false;
+    await mutateActiveGameTx(gid, (g) => {
+      if (!g || !g.active || g.phase !== 'lobby') return undefined;
+      const pCount = Object.keys(g.players || {}).length;
+      if (g.gameType === 'impostor' && pCount < 3) return undefined;
+      if (g.gameType === 'duel1v1') {
+        if (!g.duel || !g.duel.p1 || !g.duel.p2) return undefined;
+        g.scores = { [g.duel.p1]: 0, [g.duel.p2]: 0 };
+        if (g.duel.subGame === 'xo') {
+          g.phase = 'xo_play';
+          g.xo = { board: Array(9).fill(''), turnUid: g.duel.p1, marks: { [g.duel.p1]: 'X', [g.duel.p2]: 'O' }, winLine: [], winnerUid: '' };
+          g.phaseEndsAt = now + 10000;
+        } else if (g.duel.subGame === 'reflex') {
+          g.phase = 'reflex_play';
+          const delay = 1800 + Math.floor(Math.random() * 2400);
+          g.reflex = { signalAt: now + delay, isTrap: Math.random() < 0.25, tappedBy: '', reactionMs: 0, note: '' };
+          g.phaseEndsAt = now + delay + 3500;
+        } else {
+          const q = genV107Question('higher', [], g.players, 0);
+          g.phase = 'question';
+          g.currentQ = q;
+          g.usedIds = [q.key];
+          g.answers = {};
+          g.phaseEndsAt = now + 12000;
+        }
+        return g;
+      }
+      if (g.gameType === 'impostor') {
+        g.phase = 'imp_role';
+        g.impostor = buildImpostorRound(g.players);
+        g.phaseEndsAt = now + 6000;
+        return g;
+      }
+      const q = genV107Question(g.gameType, [], g.players, 0);
+      g.phase = 'question';
+      g.roundIdx = 0;
+      g.currentQ = q;
+      g.usedIds = [q.key];
+      g.answers = {};
+      g.phaseEndsAt = now + (Number(g.roundSec) || 15) * 1000;
+      return g;
+    });
+  }
+
+  function v107UsePowerUp(gid, kind) {
+    const g = getGroupObj(gid)?.activeGame;
+    const uid = myUid();
+    if (!g || g.phase !== 'question' || !uid || !g.players || !g.players[uid]) return;
+    const rk = g.id + '_' + g.roundIdx;
+    if (kind === '5050' && !g.players[uid].used5050 && g.currentQ && g.currentQ.opts.length >= 4) {
+      const wrong = g.currentQ.opts.map((_, i) => i).filter(i => i !== g.currentQ.correctIdx).sort(() => Math.random() - 0.5).slice(0, 2);
+      localElimOpts[rk] = wrong;
+      SayroArcadeAudio.playSfx('click');
+      mutateActiveGameTx(gid, (cur) => { if (cur?.players?.[uid]) cur.players[uid].used5050 = true; return cur; });
+      renderV107Arena();
+    } else if (kind === 'double' && !g.players[uid].usedDouble) {
+      localDoubleRound = rk;
+      SayroArcadeAudio.playSfx('go');
+      mutateActiveGameTx(gid, (cur) => { if (cur?.players?.[uid]) cur.players[uid].usedDouble = true; return cur; });
+      renderV107Arena();
+    }
+  }
+
+  async function v107SubmitAnswer(gid, optIdx) {
+    const uid = myUid();
+    const now = Date.now();
+    if (!gid || !uid) return;
+    const gLocal = getGroupObj(gid)?.activeGame;
+    if (!gLocal || gLocal.phase !== 'question' || (gLocal.answers && gLocal.answers[uid])) return;
+    const rk = gLocal.id + '_' + gLocal.roundIdx;
+    const isDouble = localDoubleRound === rk;
+    const ok = gLocal.currentQ && (gLocal.currentQ.correctIdx === -1 || Number(optIdx) === Number(gLocal.currentQ.correctIdx));
+    const prevStreak = Number((gLocal.players && gLocal.players[uid] && gLocal.players[uid].streak) || 0);
+    SayroArcadeAudio.playSfx(ok ? 'correct' : 'wrong', ok ? prevStreak + 1 : 0);
+
+    await mutateActiveGameTx(gid, (g) => {
+      if (!g || g.phase !== 'question' || (g.answers && g.answers[uid])) return undefined;
+      if (!g.players || !g.players[uid]) return undefined;
+      if (!g.answers) g.answers = {};
+      if (!g.scores) g.scores = {};
+      const totalMs = Math.max(5000, (Number(g.roundSec) || 15) * 1000);
+      const rem = Math.max(0, Number(g.phaseEndsAt || 0) - now);
+      let earned = 0;
+      if (g.currentQ.correctIdx === -1) {
+        earned = 50;
+      } else if (Number(optIdx) === Number(g.currentQ.correctIdx)) {
+        const base = g.currentQ.kind === 'cover' ? (60 + Math.round((rem / totalMs) * 140)) : (100 + Math.round((rem / totalMs) * 60));
+        const nextSt = Number(g.players[uid].streak || 0) + 1;
+        g.players[uid].streak = nextSt;
+        earned = (base + Math.min(80, (nextSt - 1) * 20)) * (isDouble ? 2 : 1);
+      } else {
+        g.players[uid].streak = 0;
+      }
+      g.answers[uid] = { opt: Number(optIdx), ts: now, earned };
+      g.scores[uid] = Number(g.scores[uid] || 0) + earned;
+      const activeIds = Object.keys(g.players).filter(id => id !== BOT_UID);
+      if (activeIds.length > 0 && activeIds.every(id => g.answers[id])) {
+        g.phaseEndsAt = Math.min(Number(g.phaseEndsAt || now), now + 650);
+      }
+      return g;
+    });
+  }
+
+  async function v107SubmitImpostorClue(gid) {
+    const uid = myUid();
+    const inp = document.getElementById('v107-imp-clue-inp');
+    const txt = (inp ? inp.value : '').trim().slice(0, 70);
+    if (!gid || !uid || !txt) return;
+    SayroArcadeAudio.playSfx('click');
+    await mutateActiveGameTx(gid, (g) => {
+      if (!g || g.phase !== 'imp_clue' || !g.impostor) return undefined;
+      if (!g.impostor.clues) g.impostor.clues = {};
+      g.impostor.clues[uid] = txt;
+      const pIds = Object.keys(g.players || {});
+      if (pIds.length && pIds.every(id => g.impostor.clues[id])) {
+        g.phaseEndsAt = Math.min(Number(g.phaseEndsAt || Date.now()), Date.now() + 500);
+      }
+      return g;
+    });
+  }
+
+  async function v107SubmitImpostorVote(gid, targetUid) {
+    const uid = myUid();
+    if (!gid || !uid || !targetUid || targetUid === uid) return;
+    SayroArcadeAudio.playSfx('click');
+    await mutateActiveGameTx(gid, (g) => {
+      if (!g || g.phase !== 'imp_vote' || !g.impostor) return undefined;
+      if (!g.impostor.votes) g.impostor.votes = {};
+      g.impostor.votes[uid] = targetUid;
+      const pIds = Object.keys(g.players || {});
+      if (pIds.length && pIds.every(id => g.impostor.votes[id])) {
+        g.phaseEndsAt = Math.min(Number(g.phaseEndsAt || Date.now()), Date.now() + 500);
+      }
+      return g;
+    });
+  }
+
+  async function v107SubmitImpostorGuess(gid, optIdx) {
+    const uid = myUid();
+    if (!gid || !uid) return;
+    await mutateActiveGameTx(gid, (g) => {
+      if (!g || g.phase !== 'imp_guess' || !g.impostor || g.impostor.impostorUid !== uid) return undefined;
+      g.impostor.impostorGuess = Number(optIdx);
+      const stole = Number(optIdx) === Number(g.impostor.guessCorrectIdx);
+      g.impostor.winner = stole ? 'impostor' : 'crew';
+      if (!g.scores) g.scores = {};
+      if (stole) {
+        g.scores[uid] = Number(g.scores[uid] || 0) + 300;
+      } else {
+        Object.keys(g.players || {}).forEach(id => { if (id !== uid) g.scores[id] = Number(g.scores[id] || 0) + 150; });
+      }
+      g.phase = 'finished';
+      return g;
+    });
+    SayroArcadeAudio.playSfx('victory');
+  }
+
+  async function v107PlayXoCell(gid, cellIdx, forcedUid) {
+    const uid = forcedUid || myUid();
+    if (!gid || !uid || cellIdx < 0 || cellIdx > 8) return;
+    SayroArcadeAudio.playSfx('click');
+    const now = Date.now();
+    await mutateActiveGameTx(gid, (g) => {
+      if (!g || g.phase !== 'xo_play' || !g.xo || g.xo.turnUid !== uid || g.xo.board[cellIdx]) return undefined;
+      const mark = g.xo.marks[uid] || 'X';
+      g.xo.board[cellIdx] = mark;
+      const res = checkXoWinner(g.xo.board);
+      if (res) {
+        g.xo.winLine = res.line || [];
+        if (res.winner === 'draw') {
+          g.xo.winnerUid = 'draw';
+        } else {
+          g.xo.winnerUid = uid;
+          g.scores[uid] = Number(g.scores[uid] || 0) + 100;
+          g.duel.crownStreak = (g.duel.crownUid === uid ? Number(g.duel.crownStreak || 0) : 0) + 1;
+          g.duel.crownUid = uid;
+        }
+        g.phase = 'finished';
+      } else {
+        const nextUid = uid === g.duel.p1 ? g.duel.p2 : g.duel.p1;
+        g.xo.turnUid = nextUid;
+        g.phaseEndsAt = now + 10000;
+      }
+      return g;
+    });
+  }
+
+  async function v107TapReflex(gid, forcedUid) {
+    const uid = forcedUid || myUid();
+    const now = Date.now();
+    if (!gid || !uid) return;
+    await mutateActiveGameTx(gid, (g) => {
+      if (!g || g.phase !== 'reflex_play' || !g.reflex || g.reflex.tappedBy) return undefined;
+      if (uid !== g.duel.p1 && uid !== g.duel.p2) return undefined;
+      const opp = uid === g.duel.p1 ? g.duel.p2 : g.duel.p1;
+      g.reflex.tappedBy = uid;
+      if (now < Number(g.reflex.signalAt || 0)) {
+        g.scores[uid] = Math.max(0, Number(g.scores[uid] || 0) - 1);
+        g.reflex.note = '⚠️ ' + (g.players[uid]?.name || '') + ' ضغط مبكراً! (-1)';
+        SayroArcadeAudio.playSfx('trap');
+      } else if (g.reflex.isTrap) {
+        g.scores[uid] = Math.max(0, Number(g.scores[uid] || 0) - 1);
+        g.reflex.note = '🔴 ' + (g.players[uid]?.name || '') + ' وقع في الفخ! (-1)';
+        SayroArcadeAudio.playSfx('trap');
+      } else {
+        g.reflex.reactionMs = Math.max(40, now - Number(g.reflex.signalAt));
+        g.scores[uid] = Number(g.scores[uid] || 0) + 1;
+        g.reflex.note = '⚡ ' + (g.players[uid]?.name || '') + ' الأسرع بـ ' + g.reflex.reactionMs + 'ms (+1)';
+        SayroArcadeAudio.playSfx('correct', 3);
+      }
+      if (Number(g.scores[uid] || 0) >= 3) {
+        g.duel.crownStreak = (g.duel.crownUid === uid ? Number(g.duel.crownStreak || 0) : 0) + 1;
+        g.duel.crownUid = uid;
+        g.phase = 'finished';
+      } else {
+        g.phase = 'reflex_reveal';
+        g.phaseEndsAt = now + 2200;
+      }
+      return g;
+    });
+  }
+
+  async function v107AdvancePhase(gid, g) {
+    if (!gid || !g) return;
+    const lock = g.id + '_' + g.roundIdx + '_' + g.phase;
+    if (advLockKey === lock) return;
+    advLockKey = lock;
+    const now = Date.now();
+    await mutateActiveGameTx(gid, (cur) => {
+      if (!cur || !cur.active || cur.phase !== g.phase || cur.roundIdx !== g.roundIdx) return undefined;
+      if (cur.phase === 'question') {
+        cur.phase = 'reveal';
+        cur.phaseEndsAt = now + 3200;
+      } else if (cur.phase === 'reveal') {
+        const nextIdx = Number(cur.roundIdx || 0) + 1;
+        if (nextIdx >= Number(cur.totalRounds || 5)) {
+          cur.phase = 'finished';
+        } else {
+          const nq = genV107Question(cur.gameType, cur.usedIds || [], cur.players, nextIdx);
+          cur.phase = 'question';
+          cur.roundIdx = nextIdx;
+          cur.currentQ = nq;
+          cur.usedIds = (cur.usedIds || []).concat([nq.key]);
+          cur.answers = {};
+          cur.phaseEndsAt = now + (Number(cur.roundSec) || 15) * 1000;
+        }
+      } else if (cur.phase === 'imp_role') {
+        cur.phase = 'imp_clue';
+        cur.phaseEndsAt = now + 35000;
+      } else if (cur.phase === 'imp_clue') {
+        cur.phase = 'imp_vote';
+        cur.phaseEndsAt = now + 25000;
+      } else if (cur.phase === 'imp_vote') {
+        const tally = {};
+        Object.values(cur.impostor.votes || {}).forEach(v => { tally[v] = (tally[v] || 0) + 1; });
+        const sorted = Object.entries(tally).sort((a, b) => b[1] - a[1]);
+        const accused = sorted[0] ? sorted[0][0] : '';
+        if (accused && accused === cur.impostor.impostorUid) {
+          cur.phase = 'imp_guess';
+          cur.phaseEndsAt = now + 15000;
+        } else {
+          cur.impostor.winner = 'impostor';
+          if (!cur.scores) cur.scores = {};
+          cur.scores[cur.impostor.impostorUid] = Number(cur.scores[cur.impostor.impostorUid] || 0) + 250;
+          cur.phase = 'finished';
+        }
+      } else if (cur.phase === 'imp_guess') {
+        cur.impostor.winner = 'crew';
+        if (!cur.scores) cur.scores = {};
+        Object.keys(cur.players || {}).forEach(id => { if (id !== cur.impostor.impostorUid) cur.scores[id] = Number(cur.scores[id] || 0) + 150; });
+        cur.phase = 'finished';
+      } else if (cur.phase === 'xo_play') {
+        const move = v107ComputeXoBotMove(cur.xo.board, cur.xo.marks[cur.xo.turnUid]);
+        if (move >= 0) {
+          cur.xo.board[move] = cur.xo.marks[cur.xo.turnUid];
+          const res = checkXoWinner(cur.xo.board);
+          if (res) {
+            cur.xo.winLine = res.line || [];
+            cur.xo.winnerUid = res.winner === 'draw' ? 'draw' : cur.xo.turnUid;
+            cur.phase = 'finished';
+          } else {
+            cur.xo.turnUid = cur.xo.turnUid === cur.duel.p1 ? cur.duel.p2 : cur.duel.p1;
+            cur.phaseEndsAt = now + 10000;
+          }
+        }
+      } else if (cur.phase === 'reflex_play' || cur.phase === 'reflex_reveal') {
+        const delay = 1800 + Math.floor(Math.random() * 2400);
+        cur.phase = 'reflex_play';
+        cur.reflex = { signalAt: now + delay, isTrap: Math.random() < 0.25, tappedBy: '', reactionMs: 0, note: '' };
+        cur.phaseEndsAt = now + delay + 3500;
+      }
+      return cur;
+    });
+  }
+
+  async function v107KingOfTheHillChallenge(gid) {
+    const me = myProfileObj();
+    if (!gid || !me.uid) return;
+    SayroArcadeAudio.playSfx('go');
+    const now = Date.now();
+    await mutateActiveGameTx(gid, (g) => {
+      if (!g || !g.duel) return undefined;
+      const champUid = g.duel.crownUid || g.duel.p1;
+      if (me.uid === champUid) return undefined;
+      g.phase = 'lobby';
+      g.id = 'arc107_' + now;
+      g.duel.p1 = champUid;
+      g.duel.p2 = me.uid;
+      g.duel.invitedUid = '';
+      if (!g.players) g.players = {};
+      g.players[me.uid] = Object.assign({}, me, { ready: true, team: 'blue' });
+      g.scores = { [champUid]: 0, [me.uid]: 0 };
+      g.predictions = {};
+      return g;
+    });
+  }
+
+  async function v107EndGame(gid) {
+    if (!gid) return;
+    SayroArcadeAudio.stopMusic();
+    await mutateActiveGameTx(gid, () => null);
+    closeV107ArcadeArena(true);
+  }
+
+  /* -------------------------------------------------------------------------
+     6. LIVE CHAT CARD + FULL-SCREEN ARENA RENDERER (DOM-PRESERVING)
+     ------------------------------------------------------------------------- */
+  const GAME_META = {
+    blitz:     { icon: '⚡', title: 'بليتز الأوتاكو', sub: 'أسئلة أنمي وكتالوج + قدرات' },
+    cover:     { icon: '🖼️', title: 'سباق الغلاف', sub: 'اكشف الغلاف المموّه أسرع' },
+    impostor:  { icon: '🕵️‍♂️', title: 'الدخيل (Impostor)', sub: '3+ لاعبين • اكتشف الجاسوس' },
+    duel1v1:   { icon: '⚔️', title: 'مواجهة 1 ضد 1', sub: 'X-O / سرعة بديهة / أعلى أم أقل' },
+    spotlight: { icon: '🎭', title: 'كرسي الصراحة', sub: 'تصويت مرح بأسماء الأعضاء' },
+    mix:       { icon: '🎲', title: 'كوكتيل سايرو', sub: 'تبديل تلقائي كل جولة' }
+  };
+
+  function renderV100GroupArcadeCardHTML(groupId, room) {
+    if (!room || !room.activeGame || !room.activeGame.active) return '';
+    const g = room.activeGame;
+    const uid = myUid();
+    const meta = GAME_META[g.gameType] || GAME_META.blitz;
+    const pCnt = Object.keys(g.players || {}).length;
+    const isInvited = Boolean(g.duel && g.duel.invitedUid === uid && !g.duel.p2);
+    const phaseTxt = g.phase === 'lobby' ? 'بانتظار اللاعبين (' + pCnt + ')'
+      : (g.phase === 'finished' ? '🏆 انتهت المباراة!' : '🔴 جارية الآن • ' + pCnt + ' لاعبين');
+    return '<div class="px-3 py-2.5 bg-gradient-to-r from-rose-600/20 via-[#12141e] to-violet-600/20 border-b border-white/15 flex items-center justify-between gap-2.5">'
+      + '<div class="flex items-center gap-2.5 min-w-0">'
+      + '<span class="w-10 h-10 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center text-lg shrink-0">' + meta.icon + '</span>'
+      + '<div class="min-w-0"><p class="text-xs font-black text-white truncate">' + meta.title + '</p><p class="text-[10.5px] text-zinc-300 truncate">' + phaseTxt + '</p></div></div>'
+      + '<button type="button" onclick="window.openV100GroupArcade(\'' + escapeHTML(groupId) + '\')" class="px-3.5 py-2 rounded-xl accent-bg text-white text-xs font-black shadow-lg active:scale-95 shrink-0">'
+      + (isInvited ? '⚔️ لديك دعوة نزال!' : '🎮 دخول الساحة') + '</button></div>';
+  }
+
+  function openV100GroupArcade(groupId) {
+    if (!groupId) return;
+    if (typeof state !== 'undefined' && state.featureToggles && state.featureToggles.arcade === false) {
+      if (typeof showToast === 'function') showToast('🎮 ألعاب المجموعات متوقفة مؤقتاً', 'danger');
+      return;
+    }
+    arenaGroupId = groupId;
+    const root = document.getElementById('sayro-arcade-arena-root');
+    if (!root) return;
+    root.classList.remove('hidden');
+    SayroArcadeAudio.playSfx('click');
+
+    if (arenaUnsub) { try { arenaUnsub(); } catch {} arenaUnsub = null; }
+    if (typeof fb !== 'undefined' && fb.ready && fb.db && fb.fsMod) {
+      arenaUnsub = fb.fsMod.onSnapshot(fb.fsMod.doc(fb.db, 'groups', String(groupId)), (snap) => {
+        if (!snap.exists()) return;
+        const d = snap.data();
+        if (state.groups && state.groups[groupId]) {
+          state.groups[groupId].activeGame = d.activeGame || null;
+        }
+        const g = d.activeGame;
+        if (g && g.lastReaction && g.lastReaction.id && g.lastReaction.id !== lastReactionId && (Date.now() - Number(g.lastReaction.ts || 0)) < 6000) {
+          lastReactionId = g.lastReaction.id;
+          spawnV107FloatReaction(g.lastReaction.emoji, g.lastReaction.sender);
+        }
+        renderV107Arena();
+      }, () => {});
+    }
+    renderV107Arena();
+  }
+
+  function closeV107ArcadeArena(stopMusicFlag) {
+    if (stopMusicFlag) SayroArcadeAudio.stopMusic();
+    if (arenaUnsub) { try { arenaUnsub(); } catch {} arenaUnsub = null; }
+    arenaGroupId = '';
+    document.getElementById('sayro-arcade-arena-root')?.classList.add('hidden');
+  }
+
+  function sayroV107OnGroupDocUpdate(gid) {
+    if (arenaGroupId && arenaGroupId === gid) renderV107Arena();
+  }
+
+  async function v107SendMiniChat(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const inp = document.getElementById('v107-mini-inp');
+    const txt = (inp ? inp.value : '').trim();
+    if (!txt || !arenaGroupId) return;
+    inp.value = '';
+    if (typeof sendSocialMessage === 'function') {
+      await sendSocialMessage(null, { roomType: 'group', roomId: arenaGroupId, text: txt });
+    }
+  }
+
+  function renderV107Arena() {
+    const root = document.getElementById('sayro-arcade-arena-root');
+    if (!root || root.classList.contains('hidden') || !arenaGroupId) return;
+    const room = getGroupObj(arenaGroupId);
+    const g = room && room.activeGame && room.activeGame.active ? room.activeGame : null;
+    const uid = myUid();
+
+    // Preserve active inputs across live snapshots
+    const prevMini = document.getElementById('v107-mini-inp');
+    const miniVal = prevMini ? prevMini.value : '';
+    const miniFocus = prevMini && document.activeElement === prevMini;
+    const prevClue = document.getElementById('v107-imp-clue-inp');
+    const clueVal = prevClue ? prevClue.value : '';
+    const clueFocus = prevClue && document.activeElement === prevClue;
+
+    // Sync background music track
+    if (!g || g.phase === 'lobby') SayroArcadeAudio.startMusic('lofi');
+    else if (g.phase === 'finished') SayroArcadeAudio.stopMusic();
+    else if (g.gameType === 'impostor') SayroArcadeAudio.startMusic('suspense');
+    else SayroArcadeAudio.startMusic('synth');
+
+    const isHostOrAdmin = !g || g.hostUid === uid || (room && room.ownerUid === uid) || (typeof isCloudOwner === 'function' && isCloudOwner());
+    const meta = g ? (GAME_META[g.gameType] || GAME_META.blitz) : { icon: '🎮', title: 'ساحة ألعاب سايرو' };
+
+    let stageHtml = '';
+
+    /* --- VIEW A: SETUP SCREEN (NO ACTIVE GAME) --- */
+    if (!g) {
+      const s = arenaSetupState;
+      const members = (room && Array.isArray(room.members) ? room.members : []).filter(id => id && id !== uid);
+      stageHtml = '<div class="max-w-xl mx-auto space-y-4">'
+        + '<div class="text-center space-y-1"><h2 class="text-lg font-black text-white">اختر لعبتك وابدأ السهرة 🎮</h2><p class="text-xs text-zinc-400">ساحة كاملة مع موسيقى تفاعلية ومكافآت XP حقيقية</p></div>'
+        + '<div class="grid grid-cols-2 gap-2.5">'
+        + Object.entries(GAME_META).map(([k, m]) => '<button type="button" onclick="window.v107SetSetup(\'gameType\',\'' + k + '\')" class="v107-game-card ' + (s.gameType === k ? 'is-picked' : '') + '"><div class="text-2xl mb-1">' + m.icon + '</div><div class="text-xs sm:text-sm font-black text-white">' + m.title + '</div><div class="text-[10.5px] text-zinc-400 mt-0.5">' + m.sub + '</div></button>').join('')
+        + '</div>'
+        + (s.gameType === 'duel1v1' ? (
+            '<div class="p-3.5 rounded-2xl bg-[#12141e] border border-white/10 space-y-2.5 text-xs">'
+            + '<strong class="text-amber-300 block">⚔️ إعدادات مواجهة 1 ضد 1:</strong>'
+            + '<div class="grid grid-cols-3 gap-1.5">'
+            + [['xo','⭕❌ X-O'],['reflex','⚡ سرعة بديهة'],['higher','⚖️ أعلى/أقل']].map(([k,l]) => '<button type="button" onclick="window.v107SetSetup(\'duelSub\',\'' + k + '\')" class="py-2 rounded-xl font-extrabold border ' + (s.duelSub === k ? 'accent-bg border-transparent text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300') + '">' + l + '</button>').join('')
+            + '</div><div class="grid grid-cols-3 gap-1.5">'
+            + [['open','🪑 مقعد مفتوح'],['invite','🎯 تحدي عضو'],['referee','🧑‍⚖️ أنا حكم']].map(([k,l]) => '<button type="button" onclick="window.v107SetSetup(\'duelSeatMode\',\'' + k + '\')" class="py-2 rounded-xl font-extrabold border ' + (s.duelSeatMode === k ? 'bg-violet-600 border-transparent text-white' : 'bg-[#0a0b0f] border-white/10 text-zinc-300') + '">' + l + '</button>').join('')
+            + '</div>'
+            + (s.duelSeatMode === 'invite' ? '<select onchange="window.v107SetSetup(\'inviteUid\',this.value)" class="w-full p-2.5 rounded-xl bg-[#0a0b0f] border border-white/15 text-white font-bold"><option value="">— اختر الخصم من المجموعة —</option>' + members.map(id => { const pu = state.publicUsers && state.publicUsers[id]; return '<option value="' + escapeHTML(id) + '"' + (s.inviteUid === id ? ' selected' : '') + '>' + escapeHTML((pu && pu.name) || id.slice(0, 8)) + '</option>'; }).join('') + '</select>' : '')
+            + '</div>'
+          ) : (
+            '<div class="p-3.5 rounded-2xl bg-[#12141e] border border-white/10 grid grid-cols-2 gap-2 text-xs">'
+            + (s.gameType !== 'impostor' ? '<select onchange="window.v107SetSetup(\'mode\',this.value)" class="p-2.5 rounded-xl bg-[#0a0b0f] border border-white/15 text-white font-bold"><option value="ffa"' + (s.mode === 'ffa' ? ' selected' : '') + '>🔥 الكل ضد الكل</option><option value="teams"' + (s.mode === 'teams' ? ' selected' : '') + '>🔴 أحمر ضد 🔵 أزرق</option></select>'
+            + '<select onchange="window.v107SetSetup(\'totalRounds\',Number(this.value))" class="p-2.5 rounded-xl bg-[#0a0b0f] border border-white/15 text-white font-bold"><option value="5"' + (s.totalRounds === 5 ? ' selected' : '') + '>5 جولات</option><option value="10"' + (s.totalRounds === 10 ? ' selected' : '') + '>10 جولات</option><option value="15"' + (s.totalRounds === 15 ? ' selected' : '') + '>15 جولة</option></select>' : '<p class="col-span-2 text-amber-200 font-bold">🕵️‍♂️ لعبة الدخيل تتطلب 3 لاعبين على الأقل في اللوبي.</p>')
+            + '</div>'
+          ))
+        + '<button type="button" onclick="window.v107CreateLobby(\'' + escapeHTML(arenaGroupId) + '\')" class="w-full py-3.5 rounded-2xl accent-bg text-white text-sm font-black shadow-xl active:scale-95">🚀 فتح لوبي اللعبة</button></div>';
+
+    /* --- VIEW B: LOBBY --- */
+    } else if (g.phase === 'lobby') {
+      const pArr = Object.values(g.players || {});
+      const inLobby = Boolean(g.players && g.players[uid]);
+      if (g.gameType === 'duel1v1' && g.duel) {
+        const p1 = g.duel.p1 ? g.players[g.duel.p1] : null;
+        const p2 = g.duel.p2 ? g.players[g.duel.p2] : null;
+        const isInv = g.duel.invitedUid === uid && !p2;
+        stageHtml = '<div class="max-w-lg mx-auto space-y-4 text-center">'
+          + '<h2 class="text-lg font-black text-white">⚔️ لوبي المواجهة 1 ضد 1</h2>'
+          + '<div class="grid grid-cols-2 gap-3">'
+          + '<div class="p-4 rounded-2xl bg-[#12141e] border border-rose-500/40 space-y-2"><span class="text-xs font-black text-rose-300">المتحدّي #1</span>'
+          + (p1 ? '<div class="text-sm font-black text-white">' + escapeHTML(p1.name) + '</div>' : '<button type="button" onclick="window.v107ClaimDuelSeat(\'' + escapeHTML(arenaGroupId) + '\',\'p1\',false)" class="w-full py-2 rounded-xl accent-bg text-white text-xs font-black">🪑 اجلس هنا</button>') + '</div>'
+          + '<div class="p-4 rounded-2xl bg-[#12141e] border border-sky-500/40 space-y-2"><span class="text-xs font-black text-sky-300">المتحدّي #2</span>'
+          + (p2 ? '<div class="text-sm font-black text-white">' + escapeHTML(p2.name) + '</div>'
+              : (isInv ? '<div class="flex gap-1.5"><button type="button" onclick="window.v107ClaimDuelSeat(\'' + escapeHTML(arenaGroupId) + '\',\'p2\',false)" class="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black">✅ قبول</button><button type="button" onclick="window.v107ClaimDuelSeat(\'' + escapeHTML(arenaGroupId) + '\',\'decline\',false)" class="px-3 py-2 rounded-xl bg-rose-600 text-white text-xs font-black">✕</button></div>'
+                : '<button type="button" onclick="window.v107ClaimDuelSeat(\'' + escapeHTML(arenaGroupId) + '\',\'p2\',false)" class="w-full py-2 rounded-xl bg-sky-600 text-white text-xs font-black">🪑 اجلس كمنافس</button>'))
+          + (!p2 && isHostOrAdmin ? '<button type="button" onclick="window.v107ClaimDuelSeat(\'' + escapeHTML(arenaGroupId) + '\',\'p2\',true)" class="w-full py-1.5 rounded-xl bg-violet-600/30 border border-violet-400/40 text-violet-200 text-[11px] font-extrabold">🤖 العب ضد بوت سايرو</button>' : '')
+          + '</div></div>'
+          + (p1 && p2 && uid !== p1.uid && uid !== p2.uid ? '<div class="p-3 rounded-2xl bg-[#12141e] border border-amber-400/30 space-y-2"><p class="text-xs font-bold text-amber-200">🔮 أنت في مدرج المشاهدين — توقّع الفائز (+10 XP):</p><div class="grid grid-cols-2 gap-2"><button type="button" onclick="window.v107SpectatorPredict(\'' + escapeHTML(arenaGroupId) + '\',\'' + escapeHTML(p1.uid) + '\')" class="py-2 rounded-xl text-xs font-black border ' + (g.predictions?.[uid] === p1.uid ? 'accent-bg border-transparent text-white' : 'bg-white/5 border-white/10 text-zinc-200') + '">' + escapeHTML(p1.name) + '</button><button type="button" onclick="window.v107SpectatorPredict(\'' + escapeHTML(arenaGroupId) + '\',\'' + escapeHTML(p2.uid) + '\')" class="py-2 rounded-xl text-xs font-black border ' + (g.predictions?.[uid] === p2.uid ? 'bg-sky-600 border-transparent text-white' : 'bg-white/5 border-white/10 text-zinc-200') + '">' + escapeHTML(p2.name) + '</button></div></div>' : '')
+          + (isHostOrAdmin ? '<button type="button" ' + (!(p1 && p2) ? 'disabled' : '') + ' onclick="window.v107StartMatch(\'' + escapeHTML(arenaGroupId) + '\')" class="w-full py-3.5 rounded-2xl accent-bg text-white text-sm font-black disabled:opacity-40">⚔️ ابدأ النزال الآن!</button>' : '<p class="text-xs text-zinc-400">بانتظار المضيف لبدء النزال...</p>')
+          + '</div>';
+      } else {
+        const canStart = g.gameType === 'impostor' ? pArr.length >= 3 : pArr.length >= 1;
+        stageHtml = '<div class="max-w-lg mx-auto space-y-4">'
+          + '<div class="text-center"><h2 class="text-lg font-black text-white">' + meta.icon + ' لوبي ' + meta.title + '</h2><p class="text-xs text-zinc-400">اللاعبون الجاهزون (' + pArr.length + ') — من لا ينضم يشاهد ويشجّع</p></div>'
+          + '<div class="flex flex-wrap gap-2 justify-center">' + pArr.map(p => '<span class="px-3 py-1.5 rounded-full text-xs font-extrabold border ' + (g.mode === 'teams' ? (p.team === 'red' ? 'bg-rose-500/20 border-rose-400/50 text-rose-200' : 'bg-sky-500/20 border-sky-400/50 text-sky-200') : 'bg-white/10 border-white/15 text-white') + '">' + escapeHTML(p.name) + ' ✓</span>').join('') + '</div>'
+          + (g.mode === 'teams'
+              ? '<div class="grid grid-cols-2 gap-2"><button type="button" onclick="window.v107ToggleJoinLobby(\'' + escapeHTML(arenaGroupId) + '\',\'red\')" class="py-2.5 rounded-xl bg-rose-600/30 border border-rose-400/50 text-rose-200 text-xs font-black">🔴 انضم للأحمر</button><button type="button" onclick="window.v107ToggleJoinLobby(\'' + escapeHTML(arenaGroupId) + '\',\'blue\')" class="py-2.5 rounded-xl bg-sky-600/30 border border-sky-400/50 text-sky-200 text-xs font-black">🔵 انضم للأزرق</button></div>'
+              : '<button type="button" onclick="window.v107ToggleJoinLobby(\'' + escapeHTML(arenaGroupId) + '\',\'\')" class="w-full py-2.5 rounded-xl border text-xs font-black ' + (inLobby ? 'bg-white/10 border-white/15 text-zinc-200' : 'bg-emerald-600 border-transparent text-white') + '">' + (inLobby ? '🚪 مغادرة اللوبي (مشاهد)' : '✋ انضمام للعب') + '</button>')
+          + (isHostOrAdmin ? '<button type="button" ' + (!canStart ? 'disabled' : '') + ' onclick="window.v107StartMatch(\'' + escapeHTML(arenaGroupId) + '\')" class="w-full py-3.5 rounded-2xl accent-bg text-white text-sm font-black disabled:opacity-40">🚀 ابدأ المباراة!' + (g.gameType === 'impostor' && pArr.length < 3 ? ' (يلزم 3 لاعبين)' : '') + '</button>' : '<p class="text-center text-xs text-zinc-400">بانتظار المضيف لبدء المباراة...</p>')
+          + '</div>';
+      }
+
+    /* --- VIEW C: FINISHED / PODIUM --- */
+    } else if (g.phase === 'finished') {
+      const sorted = Object.entries(g.scores || {}).map(([id, pts]) => ({ uid: id, name: (g.players && g.players[id] && g.players[id].name) || 'Player', pts: Number(pts || 0) })).sort((a, b) => b.pts - a.pts);
+      const winner = sorted[0];
+      const xpKey = 'sayro_v107_xp_' + g.id;
+      if (uid && !localStorage.getItem(xpKey)) {
+        localStorage.setItem(xpKey, '1');
+        if (winner && winner.uid === uid && typeof v100AddBonusXp === 'function') v100AddBonusXp(35, 'بطل ساحة ألعاب سايرو 🏆', 'Arcade Arena Champion 🏆');
+        else if (g.players && g.players[uid] && typeof v100AddBonusXp === 'function') v100AddBonusXp(15, 'مشاركة في ساحة الألعاب 🎮', 'Arcade Participation 🎮');
+        else if (g.predictions && winner && g.predictions[uid] === winner.uid && typeof v100AddBonusXp === 'function') v100AddBonusXp(10, 'توقّع صحيح في المدرج 🔮', 'Correct Spectator Prediction 🔮');
+      }
+      setTimeout(startV107Confetti, 80);
+      const isDuelSpectator = Boolean(g.gameType === 'duel1v1' && g.duel && uid && uid !== (g.duel.crownUid || g.duel.p1));
+      stageHtml = '<div class="max-w-lg mx-auto space-y-4 text-center">'
+        + '<div class="text-4xl">🏆</div><h2 class="text-xl font-black text-amber-300">منصة التتويج النهائية</h2>'
+        + (g.impostor ? '<div class="p-3 rounded-2xl bg-white/5 border border-white/10 text-xs font-bold text-zinc-200">' + (g.impostor.winner === 'impostor' ? '😈 فاز الدخيل!' : '🎉 فاز الطاقم وكشفوا الدخيل!') + ' • العمل السري: <strong class="text-amber-300">' + escapeHTML(g.impostor.secretTitle) + '</strong></div>' : '')
+        + '<div class="grid grid-cols-3 gap-2 items-end pt-2">'
+        + [sorted[1], sorted[0], sorted[2]].map((p, idx) => {
+            if (!p) return '<div></div>';
+            const cls = idx === 1 ? 'v107-podium-1 py-5' : (idx === 0 ? 'v107-podium-2 py-3.5' : 'v107-podium-3 py-3');
+            const med = idx === 1 ? '🥇' : (idx === 0 ? '🥈' : '🥉');
+            return '<div class="v107-podium-col ' + cls + '"><div class="text-2xl">' + med + '</div><div class="text-xs font-black text-white truncate mt-1">' + escapeHTML(p.name) + '</div><div class="text-xs font-black text-amber-300 font-latin mt-0.5">' + p.pts + '</div></div>';
+          }).join('')
+        + '</div>'
+        + (isDuelSpectator ? '<button type="button" onclick="window.v107KingOfTheHillChallenge(\'' + escapeHTML(arenaGroupId) + '\')" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-rose-600 text-zinc-950 text-sm font-black shadow-xl">👑 تحدَّ البطل! (الملك على الكرسي)</button>' : '')
+        + '<div class="flex gap-2">'
+        + (isHostOrAdmin ? '<button type="button" onclick="window.v107EndGame(\'' + escapeHTML(arenaGroupId) + '\')" class="flex-1 py-2.5 rounded-xl bg-white/10 text-white text-xs font-black">إنهاء والعودة للشات</button>' : '<button type="button" onclick="window.closeV107ArcadeArena(true)" class="flex-1 py-2.5 rounded-xl bg-white/10 text-white text-xs font-black">إغلاق الساحة</button>')
+        + '</div></div>';
+
+    /* --- VIEW D: X-O DUEL --- */
+    } else if (g.phase === 'xo_play' && g.xo) {
+      const myTurn = g.xo.turnUid === uid;
+      const turnName = g.players?.[g.xo.turnUid]?.name || 'Player';
+      const remSec = Math.max(0, Math.ceil((Number(g.phaseEndsAt || 0) - Date.now()) / 1000));
+      stageHtml = '<div class="max-w-md mx-auto space-y-4 text-center">'
+        + '<div class="flex items-center justify-between text-xs font-black"><span class="text-rose-300">❌ ' + escapeHTML(g.players?.[g.duel.p1]?.name || '') + '</span><span id="v107-sec" class="px-2.5 py-1 rounded-full bg-white/10 text-white font-latin">' + remSec + 's</span><span class="text-sky-300">⭕ ' + escapeHTML(g.players?.[g.duel.p2]?.name || '') + '</span></div>'
+        + '<p class="text-xs font-extrabold ' + (myTurn ? 'text-emerald-300' : 'text-zinc-400') + '">' + (myTurn ? '⚡ دورك الآن! اختر مربعاً' : '⏳ دور: ' + escapeHTML(turnName)) + '</p>'
+        + '<div class="v107-xo-grid">'
+        + g.xo.board.map((cell, i) => {
+            const cls = cell === 'X' ? 'is-x' : (cell === 'O' ? 'is-o' : '');
+            const win = (g.xo.winLine || []).includes(i) ? 'is-win' : '';
+            return '<button type="button" ' + (cell || !myTurn ? 'disabled' : '') + ' onclick="window.v107PlayXoCell(\'' + escapeHTML(arenaGroupId) + '\',' + i + ')" class="v107-xo-cell ' + cls + ' ' + win + '">' + (cell || '') + '</button>';
+          }).join('')
+        + '</div></div>';
+
+    /* --- VIEW E: REFLEX & TRAP DUEL --- */
+    } else if ((g.phase === 'reflex_play' || g.phase === 'reflex_reveal') && g.reflex) {
+      const now = Date.now();
+      const isPlayer = uid === g.duel.p1 || uid === g.duel.p2;
+      const ready = now >= Number(g.reflex.signalAt || 0);
+      const padCls = g.phase === 'reflex_reveal' ? 'is-wait' : (!ready ? 'is-wait' : (g.reflex.isTrap ? 'is-trap' : 'is-go'));
+      const padTxt = g.phase === 'reflex_reveal' ? (g.reflex.note || 'الجولة التالية...') : (!ready ? '⏳ استعد... لا تضغط بعد!' : (g.reflex.isTrap ? '🔴 فخ! لا تضغط!' : '🟢 اضغط الآن!!'));
+      stageHtml = '<div class="max-w-md mx-auto space-y-4 text-center">'
+        + '<div class="flex justify-between text-xs font-black"><span class="text-rose-300">' + escapeHTML(g.players?.[g.duel.p1]?.name || '') + ': ' + Number(g.scores?.[g.duel.p1] || 0) + '/3</span><span class="text-sky-300">' + escapeHTML(g.players?.[g.duel.p2]?.name || '') + ': ' + Number(g.scores?.[g.duel.p2] || 0) + '/3</span></div>'
+        + '<button id="v107-reflex-pad" type="button" ' + (!isPlayer || g.phase === 'reflex_reveal' ? 'disabled' : '') + ' onclick="window.v107TapReflex(\'' + escapeHTML(arenaGroupId) + '\')" class="v107-reflex-pad ' + padCls + '"><span style="font-size:24px;">' + escapeHTML(padTxt) + '</span>' + (!isPlayer ? '<span class="text-xs opacity-75">أنت تشاهد النزال 👁️</span>' : '') + '</button></div>';
+
+    /* --- VIEW F: IMPOSTOR PHASES --- */
+    } else if (g.phase.startsWith('imp_') && g.impostor) {
+      const imp = g.impostor;
+      const isImp = imp.impostorUid === uid;
+      const isPlayer = Boolean(g.players && g.players[uid]);
+      const remSec = Math.max(0, Math.ceil((Number(g.phaseEndsAt || 0) - Date.now()) / 1000));
+      if (g.phase === 'imp_role') {
+        stageHtml = '<div class="max-w-md mx-auto space-y-4 text-center">'
+          + '<span id="v107-sec" class="px-3 py-1 rounded-full bg-white/10 text-xs font-black font-latin">' + remSec + 's</span>'
+          + '<div onclick="window.v107ToggleImpReveal()" class="v107-imp-card ' + (localImpRevealed && isImp ? 'is-impostor' : '') + '">'
+          + (!isPlayer ? '<p class="text-sm font-black">👁️ أنت مشاهد في هذه الجولة</p>'
+            : (!localImpRevealed ? '<div class="text-4xl mb-2">🃏</div><p class="text-sm font-black">اضغط لكشف بطاقتك السرية</p>'
+              : (isImp ? '<div class="text-4xl mb-2">😈</div><h3 class="text-lg font-black text-rose-300">أنت الدخيل!</h3><p class="text-xs text-zinc-300 mt-1">لا تعرف اسم العمل! اقرأ تلميحاتهم وتظاهر أنك تعرفه.</p>'
+                : '<div class="text-xs text-emerald-300 font-black mb-2">🛡️ أنت من الطاقم — العمل السري:</div>' + (imp.secretCover ? '<img src="' + escapeHTML(sanitizeURL(imp.secretCover)) + '" class="w-24 h-36 mx-auto rounded-xl object-cover mb-2 border border-white/15" />' : '') + '<h3 class="text-lg font-black text-white">' + escapeHTML(imp.secretTitle) + '</h3>')))
+          + '</div></div>';
+      } else if (g.phase === 'imp_clue') {
+        const myClue = imp.clues && imp.clues[uid];
+        stageHtml = '<div class="max-w-md mx-auto space-y-3">'
+          + '<div class="flex justify-between text-xs font-black"><span class="text-amber-300">✍️ اكتب تلميحاً قصيراً بدون ذكر الاسم</span><span id="v107-sec" class="font-latin">' + remSec + 's</span></div>'
+          + (isPlayer && !myClue ? '<div class="flex gap-2"><input id="v107-imp-clue-inp" maxlength="70" placeholder="تلميحك..." class="flex-1 p-2.5 rounded-xl bg-[#0a0b0f] border border-white/15 text-xs text-white" /><button type="button" onclick="window.v107SubmitImpostorClue(\'' + escapeHTML(arenaGroupId) + '\')" class="px-4 rounded-xl accent-bg text-white text-xs font-black">إرسال</button></div>' : '<p class="text-xs text-emerald-300 font-bold text-center">✓ تم إرسال تلميحك — بانتظار البقية...</p>')
+          + '<div class="space-y-1.5">' + Object.entries(imp.clues || {}).map(([id, c]) => '<div class="p-2.5 rounded-xl bg-white/5 text-xs"><strong class="text-rose-300">' + escapeHTML(g.players?.[id]?.name || '') + ':</strong> ' + escapeHTML(c) + '</div>').join('') + '</div></div>';
+      } else if (g.phase === 'imp_vote') {
+        const myVote = imp.votes && imp.votes[uid];
+        stageHtml = '<div class="max-w-md mx-auto space-y-3">'
+          + '<div class="flex justify-between text-xs font-black"><span class="text-rose-300">🗳️ صوّت لكشف الدخيل!</span><span id="v107-sec" class="font-latin">' + remSec + 's</span></div>'
+          + '<div class="space-y-2">' + Object.values(g.players || {}).map(p => '<button type="button" ' + (!isPlayer || myVote || p.uid === uid ? 'disabled' : '') + ' onclick="window.v107SubmitImpostorVote(\'' + escapeHTML(arenaGroupId) + '\',\'' + escapeHTML(p.uid) + '\')" class="w-full v107-opt-btn ' + (myVote === p.uid ? 'is-selected' : '') + '"><div class="flex justify-between"><span>' + escapeHTML(p.name) + '</span><span class="text-[11px] text-zinc-400">"' + escapeHTML((imp.clues && imp.clues[p.uid]) || '—') + '"</span></div></button>').join('') + '</div></div>';
+      } else {
+        stageHtml = '<div class="max-w-md mx-auto space-y-3 text-center">'
+          + '<div class="flex justify-between text-xs font-black"><span class="text-amber-300">😈 انكشف الدخيل! فرصة أخيرة لسرقة الفوز</span><span id="v107-sec" class="font-latin">' + remSec + 's</span></div>'
+          + (isImp ? '<div class="grid grid-cols-2 gap-2">' + (imp.guessOpts || []).map((o, i) => '<button type="button" onclick="window.v107SubmitImpostorGuess(\'' + escapeHTML(arenaGroupId) + '\',' + i + ')" class="v107-opt-btn">' + escapeHTML(o) + '</button>').join('') + '</div>' : '<p class="text-xs text-zinc-300 py-6">⏳ الدخيل يحاول تخمين اسم العمل السري الآن...</p>')
+          + '</div>';
+      }
+
+    /* --- VIEW G: QUESTION / REVEAL (BLITZ, COVER, HIGHER, SPOTLIGHT, MIX) --- */
+    } else {
+      const q = g.currentQ || { q: '', opts: [], correctIdx: 0 };
+      const remMs = Math.max(0, Number(g.phaseEndsAt || 0) - Date.now());
+      const totMs = Math.max(5000, (Number(g.roundSec) || 15) * 1000);
+      const pct = g.phase === 'reveal' ? 0 : Math.max(0, Math.min(100, Math.round((remMs / totMs) * 100)));
+      const blurPx = g.phase === 'reveal' ? 0 : Math.max(1, Math.round(1 + (pct / 100) * 17));
+      const myAns = g.answers && g.answers[uid];
+      const isPlayer = Boolean(g.players && g.players[uid]);
+      const rk = g.id + '_' + g.roundIdx;
+      const elim = localElimOpts[rk] || [];
+
+      stageHtml = '<div class="max-w-xl mx-auto space-y-3">'
+        + '<div class="flex items-center justify-between text-xs font-black"><span class="text-rose-300">' + meta.icon + ' الجولة ' + (Number(g.roundIdx || 0) + 1) + ' / ' + Number(g.totalRounds || 5) + '</span><span id="v107-sec" class="px-2.5 py-0.5 rounded-full bg-white/10 text-white font-latin">' + (g.phase === 'reveal' ? '✨ النتيجة' : (Math.ceil(remMs / 1000) + 's')) + '</span></div>'
+        + '<div class="v106-arcade-timer-bar"><div id="v107-bar" class="v106-arcade-timer-fill" style="width:' + pct + '%"></div></div>'
+        + '<p class="text-sm sm:text-base font-black text-white text-center">' + escapeHTML(q.q) + '</p>'
+        + (q.kind === 'cover' && q.coverUrl ? '<div class="w-32 h-48 mx-auto rounded-2xl overflow-hidden border border-white/15 shadow-2xl"><img id="v107-cov" src="' + escapeHTML(sanitizeURL(q.coverUrl)) + '" alt="" style="width:100%;height:100%;object-fit:cover;filter:blur(' + blurPx + 'px);" /></div>' : '')
+        + (Array.isArray(q.covers) && q.covers.length === 2 ? '<div class="grid grid-cols-2 gap-3 max-w-[260px] mx-auto">' + q.covers.map(c => '<img src="' + escapeHTML(sanitizeURL(c)) + '" class="w-full h-36 object-cover rounded-2xl border border-white/15" />').join('') + '</div>' : '')
+        + (isPlayer && g.phase === 'question' && q.kind === 'blitz' && !myAns ? '<div class="flex justify-center gap-2">'
+            + (!g.players[uid].used5050 ? '<button type="button" onclick="window.v107UsePowerUp(\'' + escapeHTML(arenaGroupId) + '\',\'5050\')" class="px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[11px] font-black">✂️ 50/50</button>' : '')
+            + (!g.players[uid].usedDouble ? '<button type="button" onclick="window.v107UsePowerUp(\'' + escapeHTML(arenaGroupId) + '\',\'double\')" class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[11px] font-black">⚡ تدبيل ×2</button>' : '')
+            + '</div>' : '')
+        + '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">'
+        + (q.opts || []).map((o, i) => {
+            let cls = '';
+            if (g.phase === 'reveal') {
+              if (q.correctIdx === i) cls = 'is-correct';
+              else if (myAns && myAns.opt === i) cls = 'is-wrong';
+            } else {
+              if (myAns && myAns.opt === i) cls = 'is-selected';
+              else if (elim.includes(i)) cls = 'is-elim';
+            }
+            const vCnt = g.phase === 'reveal' && q.correctIdx === -1 ? Object.values(g.answers || {}).filter(a => a.opt === i).length : 0;
+            return '<button type="button" ' + (!isPlayer || myAns || g.phase === 'reveal' ? 'disabled' : '') + ' onclick="window.v107SubmitAnswer(\'' + escapeHTML(arenaGroupId) + '\',' + i + ')" class="v107-opt-btn ' + cls + ' flex items-center justify-between gap-2"><span>' + escapeHTML(o) + '</span>' + (vCnt ? '<span class="text-xs text-amber-300 font-latin">' + vCnt + ' 🗳️</span>' : '') + '</button>';
+          }).join('')
+        + '</div>'
+        + (g.phase === 'reveal' && q.note ? '<p class="text-xs text-amber-300 text-center font-bold">' + escapeHTML(q.note) + '</p>' : '')
+        + '</div>';
+    }
+
+    const recentMsgs = (room && Array.isArray(room.messages) ? room.messages : []).slice(-2);
+
+    root.innerHTML = ''
+      + '<div class="v107-arena-header">'
+      + '<div class="flex items-center gap-2 min-w-0"><span class="text-lg">' + meta.icon + '</span><strong class="text-xs sm:text-sm font-black text-white truncate">' + meta.title + '</strong></div>'
+      + '<div class="flex items-center gap-1.5 shrink-0">'
+      + '<button type="button" onclick="window.v107CycleAudio()" class="px-2.5 py-1.5 rounded-xl bg-white/10 text-[11px] font-extrabold text-zinc-100">' + SayroArcadeAudio.label() + '</button>'
+      + '<button type="button" onclick="window.closeV107ArcadeArena(true)" class="px-2.5 py-1.5 rounded-xl bg-white/10 text-[11px] font-extrabold text-zinc-100">⬇ الشات</button>'
+      + (g && isHostOrAdmin ? '<button type="button" onclick="window.v107EndGame(\'' + escapeHTML(arenaGroupId) + '\')" class="px-2.5 py-1.5 rounded-xl bg-rose-600 text-[11px] font-black text-white">✕</button>' : '')
+      + '</div></div>'
+      + '<div class="v107-arena-stage">' + stageHtml + '</div>'
+      + '<div id="v107-float-layer"></div><canvas id="v107-confetti-canvas"></canvas>'
+      + '<div class="v107-arena-footer space-y-2">'
+      + '<div class="flex items-center justify-center gap-1.5">'
+      + ['🔥','😂','😱','👏','💀','👑'].map(em => '<button type="button" onclick="window.sendV107ArenaReaction(\'' + escapeHTML(arenaGroupId) + '\',\'' + em + '\')" class="w-9 h-8 rounded-full bg-white/10 active:scale-125 text-base flex items-center justify-center">' + em + '</button>').join('')
+      + '</div>'
+      + (recentMsgs.length ? '<div class="text-[11px] text-zinc-400 space-y-0.5 max-w-xl mx-auto">' + recentMsgs.map(m => '<p class="truncate"><strong class="text-zinc-200">' + escapeHTML(m.author || '') + ':</strong> ' + escapeHTML(m.text || '') + '</p>').join('') + '</div>' : '')
+      + '<form onsubmit="window.v107SendMiniChat(event)" class="flex gap-1.5 max-w-xl mx-auto"><input id="v107-mini-inp" type="text" maxlength="200" placeholder="رسالة سريعة للمجموعة..." class="flex-1 bg-[#161926] border border-white/15 rounded-full px-3.5 py-2 text-xs text-white focus:outline-none" /><button type="submit" class="px-4 py-2 rounded-full accent-bg text-white text-xs font-black">إرسال</button></form>'
+      + '</div>';
+
+    // Restore preserved inputs
+    const nextMini = document.getElementById('v107-mini-inp');
+    if (nextMini && miniVal) { nextMini.value = miniVal; if (miniFocus) nextMini.focus(); }
+    const nextClue = document.getElementById('v107-imp-clue-inp');
+    if (nextClue && clueVal) { nextClue.value = clueVal; if (clueFocus) nextClue.focus(); }
+  }
+
+  /* -------------------------------------------------------------------------
+     7. 250ms MASTER TICKER (TIMERS, UNBLUR, BOT AI, HOST FAILOVER)
+     ------------------------------------------------------------------------- */
+  let _lastUrgentSec = -1;
+  setInterval(() => {
+    if (!arenaGroupId) return;
+    const room = getGroupObj(arenaGroupId);
+    const g = room && room.activeGame;
+    if (!g || !g.active || g.phase === 'lobby' || g.phase === 'finished') return;
+    const now = Date.now();
+    const uid = myUid();
+    const isHost = uid && g.hostUid === uid;
+    const isPlayer = Boolean(uid && g.players && g.players[uid]);
+
+    // Bot AI for X-O
+    if (g.phase === 'xo_play' && g.xo && g.xo.turnUid === BOT_UID && isHost) {
+      const mv = v107ComputeXoBotMove(g.xo.board, g.xo.marks[BOT_UID] || 'O');
+      if (mv >= 0) v107PlayXoCell(arenaGroupId, mv, BOT_UID);
+      return;
+    }
+
+    // Reflex signal flip & Bot reaction
+    if (g.phase === 'reflex_play' && g.reflex) {
+      const pad = document.getElementById('v107-reflex-pad');
+      if (pad && now >= Number(g.reflex.signalAt || 0) && pad.classList.contains('is-wait')) {
+        pad.classList.remove('is-wait');
+        pad.classList.add(g.reflex.isTrap ? 'is-trap' : 'is-go');
+        pad.firstChild.textContent = g.reflex.isTrap ? '🔴 فخ! لا تضغط!' : '🟢 اضغط الآن!!';
+        SayroArcadeAudio.playSfx(g.reflex.isTrap ? 'trap' : 'go');
+      }
+      if (isHost && g.duel && g.duel.p2 === BOT_UID && !g.reflex.tappedBy && !g.reflex.isTrap && now >= Number(g.reflex.signalAt || 0) + 420) {
+        v107TapReflex(arenaGroupId, BOT_UID);
+        return;
+      }
+    }
+
+    const rem = Math.max(0, Number(g.phaseEndsAt || 0) - now);
+    const sec = Math.ceil(rem / 1000);
+    const secEl = document.getElementById('v107-sec');
+    if (secEl && g.phase !== 'reveal') secEl.textContent = sec + 's';
+    if (g.phase === 'question') {
+      const tot = Math.max(5000, (Number(g.roundSec) || 15) * 1000);
+      const pct = Math.max(0, Math.min(100, Math.round((rem / tot) * 100)));
+      const bar = document.getElementById('v107-bar'); if (bar) bar.style.width = pct + '%';
+      const cov = document.getElementById('v107-cov'); if (cov) cov.style.filter = 'blur(' + Math.max(1, Math.round(1 + (pct / 100) * 17)) + 'px)';
+      if (sec <= 5 && sec > 0 && sec !== _lastUrgentSec) { _lastUrgentSec = sec; SayroArcadeAudio.playSfx('tick'); }
+    }
+
+    // Host advances at 0ms; Failover player advances at +3200ms
+    if ((isHost && rem <= 0) || (isPlayer && now > Number(g.phaseEndsAt || 0) + 3200)) {
+      v107AdvancePhase(arenaGroupId, g);
+    }
+  }, 250);
+
+  Object.assign(window, {
+    SayroArcadeAudio,
+    V107_BLITZ_BANK,
+    V107_SPOTLIGHT_PROMPTS,
+    v107ComputeXoBotMove,
+    genV107Question,
+    buildImpostorRound,
+    renderV100GroupArcadeCardHTML,
+    renderV100ActiveGameCardHTML: (room) => renderV100GroupArcadeCardHTML(room && room.id, room),
+    openV100GroupArcade,
+    closeV107ArcadeArena,
+    sayroV107OnGroupDocUpdate,
+    sendV107ArenaReaction,
+    v107SetSetup: (k, v) => { arenaSetupState[k] = v; SayroArcadeAudio.playSfx('click'); renderV107Arena(); },
+    v107CycleAudio: () => { SayroArcadeAudio.cycleMode(); renderV107Arena(); },
+    v107ToggleImpReveal: () => { localImpRevealed = !localImpRevealed; SayroArcadeAudio.playSfx('click'); renderV107Arena(); },
+    v107CreateLobby,
+    v107ToggleJoinLobby,
+    v107ClaimDuelSeat,
+    v107SpectatorPredict,
+    v107StartMatch,
+    v107UsePowerUp,
+    v107SubmitAnswer,
+    v107SubmitImpostorClue,
+    v107SubmitImpostorVote,
+    v107SubmitImpostorGuess,
+    v107PlayXoCell,
+    v107TapReflex,
+    v107KingOfTheHillChallenge,
+    v107EndGame,
+    v107SendMiniChat
+  });
+})();
+/* === SAYRØ v107 ARCADE ARENA ENGINE END === */
