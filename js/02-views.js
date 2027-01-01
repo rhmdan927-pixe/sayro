@@ -1571,19 +1571,14 @@
       });
     }
 
-    function openSayroImageCropper(file, kind) {
+    function openSayroImageCropper(source, kind) {
       return new Promise((resolve, reject) => {
-        if (!file || !file.type || !file.type.startsWith('image/')) { reject(new Error('NOT_IMAGE')); return; }
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error('READ_ERR'));
-        reader.onload = () => {
-          const img = new Image();
-          img.onerror = () => reject(new Error('LOAD_ERR'));
-          img.onload = () => {
+        const launchWithImg = (img) => {
+          try {
             const isAvatar = kind === 'avatar';
             const isAr = state.lang === 'ar';
-            const outW = isAvatar ? 280 : 960;
-            const outH = isAvatar ? 280 : 360;
+            const outW = isAvatar ? 420 : 1080;
+            const outH = isAvatar ? 420 : 405;
             const aspect = outW / outH;
 
             document.getElementById('sayro-cropper-modal')?.remove();
@@ -1727,17 +1722,89 @@
               octx.fillStyle = '#0a0b0f';
               octx.fillRect(0, 0, outW, outH);
               octx.drawImage(img, dx, dy, drawW, drawH);
-              const dataUrl = outC.toDataURL('image/jpeg', isAvatar ? 0.85 : 0.82);
+              const dataUrl = outC.toDataURL('image/jpeg', isAvatar ? 0.88 : 0.84);
               cleanup();
               resolve(dataUrl);
             };
-          };
+          } catch (err) {
+            reject(err);
+          }
+        };
+
+        if (typeof source === 'string' && source.trim()) {
+          const srcStr = source.trim();
+          if (srcStr.startsWith('data:')) {
+            const img = new Image();
+            img.onerror = () => reject(new Error('LOAD_ERR'));
+            img.onload = () => launchWithImg(img);
+            img.src = srcStr;
+            return;
+          }
+          if (typeof loadCanvasImageSafe === 'function') {
+            loadCanvasImageSafe(srcStr, 6500).then((loadedImg) => {
+              if (loadedImg) launchWithImg(loadedImg);
+              else reject(new Error('LOAD_ERR'));
+            }).catch(() => reject(new Error('LOAD_ERR')));
+            return;
+          }
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onerror = () => reject(new Error('LOAD_ERR'));
+          img.onload = () => launchWithImg(img);
+          img.src = srcStr;
+          return;
+        }
+
+        const file = source;
+        if (!file || (file.type && !file.type.startsWith('image/'))) { reject(new Error('NOT_IMAGE')); return; }
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('READ_ERR'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('LOAD_ERR'));
+          img.onload = () => launchWithImg(img);
           img.src = reader.result;
         };
         reader.readAsDataURL(file);
       });
     }
     window.openSayroImageCropper = openSayroImageCropper;
+
+    async function editExistingProfilePhoto(kind) {
+      const prof = state.userProfile || {};
+      const src = kind === 'avatar' ? sanitizeURL(prof.avatarUrl || '') : sanitizeURL(prof.bannerUrl || '');
+      if (!src) {
+        triggerProfilePhotoPicker(kind);
+        return;
+      }
+      try {
+        const croppedUrl = await openSayroImageCropper(src, kind);
+        if (!croppedUrl) return;
+        if (!state.userProfile) state.userProfile = structuredClone(defaultState.userProfile);
+        if (kind === 'avatar') state.userProfile.avatarUrl = croppedUrl;
+        else state.userProfile.bannerUrl = croppedUrl;
+        saveState(); syncUserCloudProfile(); syncPublicUserRecord();
+        renderNavMenus();
+        renderProfileView();
+        showToast(state.lang === 'ar' ? 'تم قص وتحديث الصورة بنجاح ✨' : 'Photo cropped & updated ✨');
+      } catch {
+        showToast(state.lang === 'ar' ? 'تعذر قص الصورة الحالية — جرّب اختيار صورة جديدة من جهازك' : 'Could not crop current image — try uploading a new one', 'danger');
+      }
+    }
+    window.editExistingProfilePhoto = editExistingProfilePhoto;
+
+    function triggerProfilePhotoPicker(kind) {
+      const inp = document.createElement('input');
+      inp.type = 'file';
+      inp.accept = 'image/*';
+      inp.style.cssText = 'position:fixed;top:-9999px;opacity:0;';
+      inp.onchange = (ev) => {
+        handleProfilePhotoUpload(ev, kind).finally(() => inp.remove());
+      };
+      document.body.appendChild(inp);
+      inp.click();
+    }
+    window.triggerProfilePhotoPicker = triggerProfilePhotoPicker;
 
     async function handleProfilePhotoUpload(e, kind) {
       const inputEl = e && e.target;
@@ -2269,7 +2336,7 @@
       document.getElementById('app-content').innerHTML = `
         <div class="space-y-6">
           <section class="surface-panel rounded-2xl overflow-hidden shadow-2xl">
-            <div class="h-32 sm:h-40 relative ${sanitizeURL(prof.bannerUrl) ? 'cursor-zoom-in' : ''}" style="${getBannerStyleCSS(prof)}" ${sanitizeURL(prof.bannerUrl) ? `data-banner-src="${safeAttrURL(prof.bannerUrl)}" onclick="if(!event.target.closest('button,label,input,a') && typeof openV100Lightbox==='function')openV100Lightbox(this.dataset.bannerSrc)"` : ''}>
+            <div class="h-32 sm:h-40 relative ${sanitizeURL(prof.bannerUrl) ? 'cursor-zoom-in' : ''}" style="${getBannerStyleCSS(prof)}" ${sanitizeURL(prof.bannerUrl) ? `data-banner-src="${safeAttrURL(prof.bannerUrl)}" onclick="if(!event.target.closest('button,label,input,a') && typeof openV100Lightbox==='function')openV100Lightbox(this.dataset.bannerSrc, {kind:'banner', editable:true})"` : ''}>
               <div class="absolute inset-0 bg-gradient-to-t from-[#12141c] via-[#12141c]/35 to-transparent pointer-events-none"></div>
               <div class="absolute top-2.5 inset-x-2.5 flex flex-wrap items-center justify-end gap-1.5 z-10">
                 ${isSubscriptionPaywallActive() ? `<button type="button" onclick="openSayroPlusModal()" class="px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-500 to-rose-500 hover:brightness-110 border border-amber-200/40 text-[11px] font-black text-zinc-950 flex items-center gap-1 shadow-lg active:scale-95"><span>💎</span><span>${isPlusSubscriber() ? 'SAYRØ+' : (state.lang === 'ar' ? 'اشتراك' : 'Plus')}</span></button>` : ''}
@@ -2289,7 +2356,7 @@
               <div class="flex items-end gap-4 min-w-0">
                 <div class="relative shrink-0">
                   <div class="w-22 h-22 sm:w-24 sm:h-24 rounded-2xl overflow-hidden flex items-center justify-center text-3xl font-extrabold text-white border-4 border-[#12141c] shadow-2xl ${stats.rank.frame || ''} ${isOwnerUser() ? 'owner-avatar-ring' : ''}" style="width:88px;height:88px;background:${escapeHTML(prof.avatarBg || '#e11d48')}">
-                    ${sanitizeURL(prof.avatarUrl) ? `<img src="${safeAttrURL(prof.avatarUrl)}" alt="" onclick="if(typeof openV100Lightbox==='function')openV100Lightbox(this.src)" class="w-full h-full object-cover cursor-zoom-in" />` : escapeHTML(prof.avatarEmoji || (u ? (u.name || 'U').charAt(0).toUpperCase() : '✨'))}
+                    ${sanitizeURL(prof.avatarUrl) ? `<img src="${safeAttrURL(prof.avatarUrl)}" alt="" onclick="if(typeof openV100Lightbox==='function')openV100Lightbox(this.src, {kind:'avatar', editable:true})" class="w-full h-full object-cover cursor-zoom-in" />` : escapeHTML(prof.avatarEmoji || (u ? (u.name || 'U').charAt(0).toUpperCase() : '✨'))}
                   </div>
                   <label class="absolute -bottom-1.5 -end-1.5 w-8 h-8 rounded-full accent-bg border-2 border-[#12141c] text-white flex items-center justify-center text-xs cursor-pointer shadow-lg active:scale-90" title="${escapeHTML(t('uploadAvatar'))}">
                     📷

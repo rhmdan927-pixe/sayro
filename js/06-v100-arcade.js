@@ -4498,7 +4498,7 @@ ${squares}`;
     btn.id = 'v106-owner-hub-launcher';
     btn.type = 'button';
     btn.className = 'w-full mb-3 py-3 px-4 rounded-2xl bg-gradient-to-r from-rose-600 via-amber-500 to-violet-600 text-white text-xs sm:text-sm font-black shadow-xl active:scale-[0.98] transition flex items-center justify-center gap-2';
-    btn.innerHTML = '<span>👑</span><span>لوحة التحكم الشاملة — SAYRØ Control Hub v106</span>';
+    btn.innerHTML = '<span>👑</span><span>لوحة التحكم الشاملة — SAYRØ Control Hub v108</span>';
     btn.onclick = () => openV100OwnerHub('servers');
     body.prepend(btn);
   }
@@ -4898,7 +4898,7 @@ ${squares}`;
     }
 
     modal.innerHTML = '<div id="v100-owner-hub-card" style="max-width:680px;width:100%;background:#12141c;border:1px solid rgba(255,255,255,0.16);border-radius:24px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.85);">'
-      + '<div style="padding:14px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.1);flex-shrink:0;"><h2 style="margin:0;color:#fff;font-size:15px;font-weight:900;">👑 SAYRØ Control Hub v106</h2><button type="button" onclick="window.closeV100OwnerHub()" style="padding:6px 12px;border-radius:10px;background:#e11d48;color:#fff;border:none;font-size:12px;font-weight:900;cursor:pointer;">✕ إغلاق</button></div>'
+      + '<div style="padding:14px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.1);flex-shrink:0;"><h2 style="margin:0;color:#fff;font-size:15px;font-weight:900;">👑 SAYRØ Control Hub v108</h2><button type="button" onclick="window.closeV100OwnerHub()" style="padding:6px 12px;border-radius:10px;background:#e11d48;color:#fff;border:none;font-size:12px;font-weight:900;cursor:pointer;">✕ إغلاق</button></div>'
       + '<div style="padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid rgba(255,255,255,0.08);flex-shrink:0;">' + tabs.map(([k,l]) => '<button type="button" onclick="window.openV100OwnerHub(\'' + k + '\')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold ' + (v106HubTab === k ? 'accent-bg text-white shadow' : 'bg-[#0b0d14] text-zinc-400') + '">' + l + '</button>').join('') + '</div>'
       + '<div style="padding:14px;overflow-y:auto;flex:1;">' + body + '</div>'
       + '<div style="padding:10px 14px;border-top:1px solid rgba(255,255,255,0.1);background:#0d0f16;flex-shrink:0;"><button type="button" onclick="window.closeV100OwnerHub()" style="width:100%;padding:10px;border-radius:12px;background:#1f2332;border:1px solid rgba(255,255,255,0.14);color:#e4e4e7;font-size:12.5px;font-weight:800;cursor:pointer;">✕ إغلاق اللوحة</button></div>'
@@ -4949,12 +4949,19 @@ ${squares}`;
     } catch { if (typeof showToast === 'function') showToast('تعذر حذف الرسالة', 'danger'); }
   }
 
-  function openV100Lightbox(src) {
+  function openV100Lightbox(src, opts) {
     if (!src) return;
+    const cfg = (opts && typeof opts === 'object') ? opts : {};
+    const kind = cfg.kind === 'banner' ? 'banner' : (cfg.kind === 'avatar' ? 'avatar' : 'image');
+    const editable = Boolean(cfg.editable);
+    const isAr = (typeof state === 'undefined') || state.lang !== 'en';
+
     document.getElementById('v106-lb')?.remove();
     const lb = document.createElement('div');
     lb.id = 'v106-lb';
-    lb.style.cssText = 'position:fixed;inset:0;z-index:99985;background:rgba(4,5,10,0.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:18px;';
+    lb.style.cssText = 'position:fixed;inset:0;z-index:99985;background:rgba(4,5,10,0.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:max(56px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));overflow:hidden;';
+
+    let zoomed = false;
     const closeLb = () => {
       document.removeEventListener('keydown', onKey);
       lb.remove();
@@ -4962,8 +4969,53 @@ ${squares}`;
     const onKey = (ev) => { if (ev.key === 'Escape') closeLb(); };
     document.addEventListener('keydown', onKey);
     lb.addEventListener('click', (ev) => { if (ev.target === lb) closeLb(); });
-    lb.innerHTML = '<button type="button" aria-label="إغلاق" style="position:fixed;top:max(16px,env(safe-area-inset-top));inset-inline-end:16px;width:40px;height:40px;border-radius:999px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.22);color:#fff;font-size:16px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:2;">✕</button><img class="v106-pop" src="' + escapeHTML(src) + '" alt="" style="max-width:94vw;max-height:86vh;object-fit:contain;border-radius:18px;box-shadow:0 28px 80px rgba(0,0,0,0.85);border:1px solid rgba(255,255,255,0.14);" />';
-    lb.querySelector('button').onclick = closeLb;
+
+    const imgStyle = kind === 'avatar'
+      ? 'width:min(88vw,430px);height:min(88vw,430px);max-height:70vh;object-fit:cover;border-radius:26px;box-shadow:0 28px 80px rgba(0,0,0,0.88);border:2px solid rgba(255,255,255,0.18);transition:transform 0.25s cubic-bezier(0.22,1,0.36,1);cursor:zoom-in;'
+      : 'width:min(94vw,860px);max-height:74vh;object-fit:contain;border-radius:18px;box-shadow:0 28px 80px rgba(0,0,0,0.88);border:1.5px solid rgba(255,255,255,0.16);transition:transform 0.25s cubic-bezier(0.22,1,0.36,1);cursor:zoom-in;';
+
+    const actionsHtml = editable
+      ? '<div id="v106-lb-bar" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;z-index:3;">'
+          + '<button type="button" id="v106-lb-zoom" style="padding:10px 15px;border-radius:14px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.18);color:#fff;font-size:12px;font-weight:800;cursor:pointer;">🔍 ' + (isAr ? 'تكبير' : 'Zoom') + '</button>'
+          + '<button type="button" id="v106-lb-crop" style="padding:10px 16px;border-radius:14px;background:linear-gradient(135deg,#e11d48,#be123c);border:none;color:#fff;font-size:12px;font-weight:900;cursor:pointer;box-shadow:0 8px 24px rgba(225,29,72,0.35);">✂️ ' + (isAr ? 'قص وتعديل' : 'Crop & Edit') + '</button>'
+          + '<button type="button" id="v106-lb-change" style="padding:10px 15px;border-radius:14px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);color:#fff;font-size:12px;font-weight:800;cursor:pointer;">📷 ' + (isAr ? 'تغيير الصورة' : 'Change Photo') + '</button>'
+          + '</div>'
+      : '<div id="v106-lb-bar" style="display:flex;align-items:center;justify-content:center;gap:8px;z-index:3;">'
+          + '<button type="button" id="v106-lb-zoom" style="padding:9px 16px;border-radius:14px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.18);color:#fff;font-size:12px;font-weight:800;cursor:pointer;">🔍 ' + (isAr ? 'تكبير / تصغير' : 'Toggle Zoom') + '</button>'
+          + '</div>';
+
+    lb.innerHTML = '<button type="button" id="v106-lb-close" aria-label="إغلاق" style="position:fixed;top:max(16px,env(safe-area-inset-top));inset-inline-end:16px;width:42px;height:42px;border-radius:999px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.24);color:#fff;font-size:16px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:4;">✕</button>'
+      + '<div id="v106-lb-stage" style="display:flex;align-items:center;justify-content:center;max-width:100%;max-height:76vh;overflow:auto;border-radius:26px;">'
+      + '<img id="v106-lb-img" class="v106-pop" src="' + escapeHTML(src) + '" alt="" style="' + imgStyle + '" />'
+      + '</div>'
+      + actionsHtml;
+
+    const imgEl = lb.querySelector('#v106-lb-img');
+    const zoomBtn = lb.querySelector('#v106-lb-zoom');
+    const toggleZoom = () => {
+      zoomed = !zoomed;
+      imgEl.style.transform = zoomed ? 'scale(1.55)' : 'scale(1)';
+      imgEl.style.cursor = zoomed ? 'zoom-out' : 'zoom-in';
+      if (zoomBtn) zoomBtn.textContent = zoomed ? (isAr ? '🔎 تصغير' : '🔎 Fit') : (isAr ? '🔍 تكبير' : '🔍 Zoom');
+    };
+    imgEl.onclick = toggleZoom;
+    if (zoomBtn) zoomBtn.onclick = toggleZoom;
+    lb.querySelector('#v106-lb-close').onclick = closeLb;
+
+    const cropBtn = lb.querySelector('#v106-lb-crop');
+    if (cropBtn) {
+      cropBtn.onclick = () => {
+        closeLb();
+        if (typeof window.editExistingProfilePhoto === 'function') window.editExistingProfilePhoto(kind);
+      };
+    }
+    const changeBtn = lb.querySelector('#v106-lb-change');
+    if (changeBtn) {
+      changeBtn.onclick = () => {
+        closeLb();
+        if (typeof window.triggerProfilePhotoPicker === 'function') window.triggerProfilePhotoPicker(kind);
+      };
+    }
     document.body.appendChild(lb);
   }
 
@@ -5714,14 +5766,56 @@ ${squares}`;
   let lastRevealSfxKey = '';
   let advLockKey = '';
 
+  function ensureV107ArenaRoot() {
+    let root = document.getElementById('sayro-arcade-arena-root');
+    if (!root) {
+      root = document.createElement('div');
+      root.id = 'sayro-arcade-arena-root';
+      root.className = 'hidden';
+      document.body.appendChild(root);
+    }
+    return root;
+  }
+
   function ensureV108ArcadeNeutralStyles() {
     if (document.getElementById('sayro-v108-arcade-styles')) return;
     const st = document.createElement('style');
     st.id = 'sayro-v108-arcade-styles';
     st.textContent = [
+      '#sayro-arcade-arena-root { position: fixed; inset: 0; z-index: 99960; background: radial-gradient(circle at 50% 0%, rgba(225,29,72,0.16), #08090f 52%); display: flex; flex-direction: column; height: 100dvh; max-height: 100dvh; overflow: hidden; color: #f4f4f5; }',
+      '#sayro-arcade-arena-root.hidden { display: none !important; }',
+      '.v107-arena-header { padding: max(12px, env(safe-area-inset-top)) 14px 12px; background: rgba(14,16,24,0.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }',
+      '.v107-arena-stage { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px 14px 20px; }',
+      '.v107-arena-footer { padding: 10px 12px max(12px, env(safe-area-inset-bottom)); background: rgba(12,14,21,0.96); border-top: 1px solid rgba(255,255,255,0.1); flex-shrink: 0; }',
+      '.v107-game-card { width: 100%; text-align: center; padding: 14px 10px; border-radius: 18px; background: #121520; border: 1.5px solid rgba(255,255,255,0.1); transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease; cursor: pointer; }',
+      '.v107-game-card:active { transform: scale(0.97); }',
+      '.v107-game-card.is-picked { background: linear-gradient(145deg, rgba(225,29,72,0.22), rgba(139,92,246,0.18)); border-color: var(--accent, #e11d48); box-shadow: 0 10px 26px rgba(225,29,72,0.22); }',
+      '.v107-opt-btn { width: 100%; padding: 13px 14px; border-radius: 16px; background: #121520; border: 1.5px solid rgba(255,255,255,0.12); color: #f4f4f5; font-size: 13px; font-weight: 800; text-align: start; transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease; cursor: pointer; }',
+      '.v107-opt-btn:active:not(:disabled) { transform: scale(0.98); }',
+      '.v107-opt-btn:disabled { cursor: default; }',
+      '.v107-opt-btn.is-elim { opacity: 0.28; text-decoration: line-through; pointer-events: none; }',
       '.v107-opt-btn.is-selected { background: linear-gradient(135deg, rgba(59,130,246,0.28), rgba(139,92,246,0.3)) !important; border-color: #818cf8 !important; color: #eef2ff !important; box-shadow: 0 0 0 1px rgba(129,140,248,0.45), 0 8px 20px rgba(99,102,241,0.22) !important; }',
       '.v107-opt-btn.is-correct { background: rgba(16,185,129,0.26) !important; border-color: #34d399 !important; color: #d1fae5 !important; }',
-      '.v107-opt-btn.is-wrong { background: rgba(244,63,94,0.24) !important; border-color: #fb7185 !important; color: #ffe4e6 !important; }'
+      '.v107-opt-btn.is-wrong { background: rgba(244,63,94,0.24) !important; border-color: #fb7185 !important; color: #ffe4e6 !important; }',
+      '.v107-xo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 290px; margin: 0 auto; }',
+      '.v107-xo-cell { aspect-ratio: 1; border-radius: 18px; background: #121520; border: 1.5px solid rgba(255,255,255,0.14); font-size: 36px; font-weight: 900; color: #fff; display: flex; align-items: center; justify-content: center; transition: transform 0.14s ease, border-color 0.14s ease; }',
+      '.v107-xo-cell.is-x { color: #fb7185; border-color: rgba(251,113,133,0.45); background: rgba(225,29,72,0.12); }',
+      '.v107-xo-cell.is-o { color: #38bdf8; border-color: rgba(56,189,248,0.45); background: rgba(56,189,248,0.12); }',
+      '.v107-xo-cell.is-win { box-shadow: 0 0 0 2px #fbbf24, 0 0 24px rgba(251,191,36,0.4); border-color: #fbbf24; }',
+      '.v107-reflex-pad { width: 100%; min-height: 220px; border-radius: 26px; border: 2px solid rgba(255,255,255,0.16); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-weight: 900; color: #fff; transition: background 0.12s ease, transform 0.1s ease; }',
+      '.v107-reflex-pad.is-wait { background: #141824; border-color: rgba(255,255,255,0.14); color: #cbd5e1; }',
+      '.v107-reflex-pad.is-go { background: linear-gradient(135deg, #059669, #10b981); border-color: #6ee7b7; box-shadow: 0 18px 44px rgba(16,185,129,0.4); }',
+      '.v107-reflex-pad.is-trap { background: linear-gradient(135deg, #9f1239, #e11d48); border-color: #fda4af; box-shadow: 0 18px 44px rgba(225,29,72,0.4); }',
+      '.v107-imp-card { padding: 28px 18px; border-radius: 24px; background: linear-gradient(145deg, #141826, #0d1018); border: 1.5px solid rgba(255,255,255,0.16); cursor: pointer; box-shadow: 0 18px 44px rgba(0,0,0,0.45); }',
+      '.v107-imp-card.is-impostor { background: linear-gradient(145deg, rgba(159,18,57,0.38), #120912); border-color: rgba(251,113,133,0.55); }',
+      '.v107-podium-col { border-radius: 18px; padding-left: 8px; padding-right: 8px; background: #131622; border: 1px solid rgba(255,255,255,0.12); }',
+      '.v107-podium-1 { background: linear-gradient(180deg, rgba(251,191,36,0.22), #151824); border-color: rgba(251,191,36,0.5); }',
+      '.v107-podium-2 { background: linear-gradient(180deg, rgba(148,163,184,0.2), #131622); border-color: rgba(148,163,184,0.4); }',
+      '.v107-podium-3 { background: linear-gradient(180deg, rgba(217,119,6,0.18), #131622); border-color: rgba(217,119,6,0.38); }',
+      '#v107-float-layer { position: fixed; inset: 0; pointer-events: none; z-index: 99965; overflow: hidden; }',
+      '.v107-float-pill { position: absolute; bottom: 110px; padding: 6px 12px; border-radius: 999px; background: rgba(15,18,28,0.88); border: 1px solid rgba(255,255,255,0.18); color: #fff; font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; gap: 6px; animation: v107FloatUp 2.3s cubic-bezier(0.22,1,0.36,1) forwards; }',
+      '@keyframes v107FloatUp { 0% { opacity: 0; transform: translateY(16px) scale(0.85); } 18% { opacity: 1; transform: translateY(0) scale(1); } 100% { opacity: 0; transform: translateY(-240px) scale(1.1); } }',
+      '#v107-confetti-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 99964; }'
     ].join('\n');
     (document.head || document.documentElement).appendChild(st);
   }
@@ -6299,9 +6393,9 @@ ${squares}`;
       if (typeof showToast === 'function') showToast('🎮 ألعاب المجموعات متوقفة مؤقتاً', 'danger');
       return;
     }
+    ensureV108ArcadeNeutralStyles();
     arenaGroupId = groupId;
-    const root = document.getElementById('sayro-arcade-arena-root');
-    if (!root) return;
+    const root = ensureV107ArenaRoot();
     root.classList.remove('hidden');
     SayroArcadeAudio.playSfx('click');
 

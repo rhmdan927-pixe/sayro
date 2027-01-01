@@ -885,11 +885,14 @@
 
     const DEFAULT_AUTO_SERVER_ORDER = ['1337embed', 'playapi', 'vidnest', 'vidora', 'anisrc', 'megaplay', 'videasy', 'vidlink', 'vidplus'];
 
-    function normalizeAutoServerOrder(raw) {
+    function normalizeAutoServerOrder(raw, customListOverride) {
       const valid = new Set(DEFAULT_AUTO_SERVER_ORDER);
-      const customIds = (typeof state !== 'undefined' && state && Array.isArray(state.customAnimeServers))
-        ? state.customAnimeServers.map(cs => cs && String(cs.id || '').trim()).filter(Boolean)
-        : [];
+      const customSrc = Array.isArray(customListOverride)
+        ? customListOverride
+        : ((typeof window !== 'undefined' && window.state && Array.isArray(window.state.customAnimeServers))
+            ? window.state.customAnimeServers
+            : []);
+      const customIds = customSrc.map(cs => cs && String(cs.id || '').trim()).filter(Boolean);
       customIds.forEach(id => valid.add(id));
       const out = [];
       if (Array.isArray(raw)) {
@@ -985,7 +988,7 @@
         if (typeof merged.vidnestEnabled !== 'boolean') merged.vidnestEnabled = true;
         if (!merged.homeWidgetsConfig || typeof merged.homeWidgetsConfig !== 'object') merged.homeWidgetsConfig = { showDailyGuess: true, showCommunityStrip: true };
         merged.v100BonusXp = Number(merged.v100BonusXp || 0);
-        merged.autoServerOrder = normalizeAutoServerOrder(merged.autoServerOrder);
+        merged.autoServerOrder = normalizeAutoServerOrder(merged.autoServerOrder, merged.customAnimeServers);
         if (!merged.serverIosHidden || typeof merged.serverIosHidden !== 'object') merged.serverIosHidden = {};
         merged.allAnimeArabicSubDefault = Boolean(merged.allAnimeArabicSubDefault);
         if (typeof merged.subscriptionsEnabled !== 'boolean') merged.subscriptionsEnabled = true;
@@ -3467,7 +3470,7 @@
             <button type="button" onclick="openAboutSayroModal()" class="hover:text-white">✨ ${state.lang === 'ar' ? 'حول التطبيق' : 'About'}</button>
             <button type="button" onclick="openReportIssueModal()" class="hover:text-white">🚩 ${state.lang === 'ar' ? 'إبلاغ عن مشكلة' : 'Report'}</button>
           </div>
-          <p class="text-[11px] text-zinc-600 font-latin">© 2026 SAYRØ • v106</p>
+          <p class="text-[11px] text-zinc-600 font-latin">© 2026 SAYRØ • v108</p>
         </div>`;
     }
 

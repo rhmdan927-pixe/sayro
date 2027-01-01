@@ -1821,7 +1821,7 @@ let wpLastShownReactionId = '';
       document.getElementById('public-profile-body').innerHTML = `
         <div class="space-y-4">
           <div class="surface-panel rounded-2xl overflow-hidden shadow-2xl">
-            <div class="h-32 sm:h-40 relative ${sanitizeURL(target.bannerUrl) ? 'cursor-zoom-in' : ''}" style="${getBannerStyleCSS(target)}" ${sanitizeURL(target.bannerUrl) ? `data-banner-src="${safeAttrURL(target.bannerUrl)}" onclick="if(!event.target.closest('button,a') && typeof openV100Lightbox==='function')openV100Lightbox(this.dataset.bannerSrc)"` : ''}>
+            <div class="h-32 sm:h-40 relative ${sanitizeURL(target.bannerUrl) ? 'cursor-zoom-in' : ''}" style="${getBannerStyleCSS(target)}" ${sanitizeURL(target.bannerUrl) ? `data-banner-src="${safeAttrURL(target.bannerUrl)}" onclick="if(!event.target.closest('button,a') && typeof openV100Lightbox==='function')openV100Lightbox(this.dataset.bannerSrc, {kind:'banner', editable:false})"` : ''}>
               <div class="absolute inset-0 bg-gradient-to-t from-[#12141c] via-[#12141c]/35 to-transparent pointer-events-none"></div>
               ${target.isPrivate ? `<span class="absolute top-3 end-3 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-[11px] font-bold text-zinc-200">🔒 ${isAr ? 'حساب خاص' : 'Private Account'}</span>` : ''}
             </div>
@@ -1829,7 +1829,7 @@ let wpLastShownReactionId = '';
               <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                 <div class="flex items-end gap-4">
                   <div class="w-22 h-22 rounded-2xl overflow-hidden flex items-center justify-center text-3xl font-extrabold text-white border-4 border-[#12141c] shadow-2xl ${isVerifiedFounderUid(target.uid) ? 'owner-avatar-ring' : ''}" style="width:86px;height:86px;background:${escapeHTML(target.avatarBg || '#e11d48')}">
-                    ${sanitizeURL(target.avatarUrl) ? `<img src="${safeAttrURL(target.avatarUrl)}" alt="" onclick="if(typeof openV100Lightbox==='function')openV100Lightbox(this.src)" class="w-full h-full object-cover cursor-zoom-in" />` : escapeHTML(target.avatarEmoji || (target.name || 'U').charAt(0).toUpperCase())}
+                    ${sanitizeURL(target.avatarUrl) ? `<img src="${safeAttrURL(target.avatarUrl)}" alt="" onclick="if(typeof openV100Lightbox==='function')openV100Lightbox(this.src, {kind:'avatar', editable:false})" class="w-full h-full object-cover cursor-zoom-in" />` : escapeHTML(target.avatarEmoji || (target.name || 'U').charAt(0).toUpperCase())}
                   </div>
                   <div class="pb-1">
                     <div class="flex flex-wrap items-center gap-2">
@@ -3806,7 +3806,7 @@ let wpLastShownReactionId = '';
           <button type="button" onclick="openAboutSayroModal()" class="surface-panel hover:border-white/25 rounded-2xl p-3.5 flex items-center gap-2.5 text-start active:scale-[0.98] transition">
             <span class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 flex items-center justify-center text-base shrink-0">✨</span>
             <div class="min-w-0">
-              <p class="text-xs font-extrabold text-white truncate">${isAr ? 'ما الجديد (v106)' : 'What’s New (v106)'}</p>
+              <p class="text-xs font-extrabold text-white truncate">${isAr ? 'ما الجديد (v108)' : 'What’s New (v108)'}</p>
               <p class="text-[10px] text-zinc-400 truncate">${isAr ? 'حول التطبيق والكاش' : 'About & Cache'}</p>
             </div>
           </button>
@@ -6246,7 +6246,7 @@ let wpLastShownReactionId = '';
       modal.classList.remove('hidden');
       lockBodyScroll();
       const isAr = state.lang === 'ar';
-      document.getElementById('about-modal-title').textContent = isAr ? '✨ حول سايرو — الإصدار v107' : '✨ About SAYRØ — v107';
+      document.getElementById('about-modal-title').textContent = isAr ? '✨ حول سايرو — الإصدار v108' : '✨ About SAYRØ — v108';
       document.getElementById('about-modal-sub').textContent = isAr ? 'آخر التحديثات وإدارة الذاكرة السريعة' : 'Latest highlights & quick cache manager';
 
       const offCnt = Object.keys(state.offlineChapters || {}).length;
@@ -6264,14 +6264,14 @@ let wpLastShownReactionId = '';
       body.innerHTML = `
         <div class="p-4 rounded-2xl bg-gradient-to-br from-rose-500/15 via-[#10131e] to-violet-500/10 border border-white/12 space-y-2">
           <div class="flex items-center justify-between">
-            <span class="font-latin font-black text-base tracking-[0.14em] text-white">SAYR<span class="accent-text">Ø</span> <span class="text-xs font-bold text-zinc-400">v106</span></span>
+            <span class="font-latin font-black text-base tracking-[0.14em] text-white">SAYR<span class="accent-text">Ø</span> <span class="text-xs font-bold text-zinc-400">v108</span></span>
             <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 text-[10px] font-extrabold">${isAr ? 'محدّث ✓' : 'Latest ✓'}</span>
           </div>
           <p class="text-xs text-zinc-300 leading-relaxed">${t('footerDesc')}</p>
         </div>
 
         <div class="space-y-1.5 text-xs">
-          <p class="font-extrabold text-zinc-300">🆕 ${isAr ? 'أبرز مزايا v106:' : 'Highlights in v106:'}</p>
+          <p class="font-extrabold text-zinc-300">🆕 ${isAr ? 'أبرز مزايا v108:' : 'Highlights in v108:'}</p>
           <ul class="space-y-1.5 text-[11.5px] text-zinc-300 list-disc ps-5 leading-relaxed">
             <li>${isAr ? 'محرك بحث فائق الدقة (عربي/إنجليزي/نطقي) مع سجل بحث أخير وترتيب ذكي للسلاسل' : 'Ultra-precise Arabic/English/phonetic search with recent searches & ordered franchises'}</li>
             <li>${isAr ? 'استوديو لقطات البانل + حلبة 1v1 بصور عالية الدقة متوافقة مع جميع الأجهزة' : 'Panel Snap Studio & 1v1 Arena with full CORS-safe poster rendering'}</li>
