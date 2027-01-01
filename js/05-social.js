@@ -962,6 +962,42 @@ let wpLastShownReactionId = '';
       }
     }
 
+    let _openGroupsFetchedAt = 0;
+    let _openGroupsFetchPromise = null;
+    async function fetchOpenGroupsCatalog(force = false) {
+      const user = fb.user;
+      if (!fb.ready || !fb.db || !fb.fsMod || !user || user.isAnonymous) return;
+      if (!force && _openGroupsFetchedAt && (Date.now() - _openGroupsFetchedAt) < 45000) return;
+      if (_openGroupsFetchPromise) return _openGroupsFetchPromise;
+      _openGroupsFetchPromise = (async () => {
+        try {
+          const baseCol = fb.fsMod.collection(fb.db, 'groups');
+          const qOpen = (typeof fb.fsMod.limit === 'function')
+            ? fb.fsMod.query(baseCol, fb.fsMod.where('privacy', '==', 'open'), fb.fsMod.limit(35))
+            : fb.fsMod.query(baseCol, fb.fsMod.where('privacy', '==', 'open'));
+          const snap = await fb.fsMod.getDocs(qOpen);
+          snap.forEach(d => {
+            const { messages: _dropLegacy, ...cleanMeta } = Object.assign({}, d.data(), { id: d.id });
+            if (cleanMeta && cleanMeta.id) {
+              const prevM = state.groups[d.id]?.messages;
+              const liveMsgs = (Array.isArray(prevM) && prevM.length) ? prevM : getCachedGroupMsgs(d.id);
+              state.groups[d.id] = Object.assign({}, cleanMeta, { messages: liveMsgs });
+            }
+          });
+          _openGroupsFetchedAt = Date.now();
+          scheduleSaveState(300);
+          if (isSocialHubOpen() && !activeChatId && socialHubTab === 'groups') {
+            renderSocialHubBody();
+          }
+        } catch (err) {
+          logSiteError('Open Groups Fetch', err?.message || 'Open groups fetch error');
+        } finally {
+          _openGroupsFetchPromise = null;
+        }
+      })();
+      return _openGroupsFetchPromise;
+    }
+
     async function refreshSocialInboxFromCloud() {
       const user = fb.user;
       if (!fb.ready || !fb.db || !fb.fsMod || !user || user.isAnonymous) return;
@@ -972,6 +1008,7 @@ let wpLastShownReactionId = '';
         const qMyGroups = fb.fsMod.query(fb.fsMod.collection(fb.db, 'groups'), fb.fsMod.where('members', 'array-contains', user.uid));
         const grpSnap = await fb.fsMod.getDocs(qMyGroups);
         grpSnap.forEach(d => applyIncomingGroupDoc(Object.assign({}, d.data(), { id: d.id }), user, grpCloudInitialized));
+        if (isSocialHubOpen() && socialHubTab === 'groups') fetchOpenGroupsCatalog(false);
         saveState();
         renderNavMenus();
         if (isSocialHubOpen()) {
@@ -1033,38 +1070,8 @@ let wpLastShownReactionId = '';
           logSiteError('Group Sync', err?.message || 'Group snapshot error');
         }));
       } catch {}
-      try {
-        const qOpen = fb.fsMod.query(fb.fsMod.collection(fb.db, 'groups'), fb.fsMod.where('privacy', '==', 'open'));
-        authCloudUnsubs.push(fb.fsMod.onSnapshot(qOpen, (snap) => {
-          const meNow = getActiveUser();
-          snap.docChanges().forEach(chg => {
-            if (chg.type === 'removed') {
-              const cur = state.groups[chg.doc.id];
-              const stillMyPrivate = cur && cur.privacy === 'private' && meNow && Array.isArray(cur.members) && cur.members.includes(meNow.uid);
-              if (!stillMyPrivate) {
-                delete state.groups[chg.doc.id];
-                if (activeChatType === 'group' && activeChatId === chg.doc.id) exitSocialChatRoom();
-              }
-            }
-          });
-          snap.forEach(d => {
-            const { messages: _dropLegacy, ...cleanMeta } = Object.assign({}, d.data(), { id: d.id });
-            if (cleanMeta && cleanMeta.id) {
-              const prevM = state.groups[d.id]?.messages;
-              const liveMsgs = (Array.isArray(prevM) && prevM.length) ? prevM : getCachedGroupMsgs(d.id);
-              state.groups[d.id] = Object.assign({}, cleanMeta, { messages: liveMsgs });
-            }
-          });
-          saveState();
-          renderNavMenus();
-          if (isSocialHubOpen()) {
-            updateSocialHubHeader();
-            renderSocialHubBody();
-          }
-        }, (err) => {
-          logSiteError('Open Groups Sync', err?.message || 'Open groups snapshot error');
-        }));
-      } catch {}
+      // [v1083 Scaling Fix] Replaced global open-groups onSnapshot with on-demand fetchOpenGroupsCatalog()
+      // to prevent N*M Firestore read amplification during traffic spikes.
       try {
         myFollowersCloudInitialized = false;
         const myFollowersCol = fb.fsMod.collection(fb.db, 'publicUsers', user.uid, 'followers');
@@ -2081,6 +2088,7 @@ let wpLastShownReactionId = '';
       updateSocialHubHeader();
       renderSocialHubBody();
       renderNavMenus();
+      if (tab === 'groups') fetchOpenGroupsCatalog(false);
       setAppHash(tab === 'groups' ? '#chat/groups' : '#chat');
       setDocTitle(state.lang === 'ar' ? 'الشات والمجموعات' : 'Chat & Groups');
     }
@@ -2120,6 +2128,7 @@ let wpLastShownReactionId = '';
       if (activeChatUnsub) { try { activeChatUnsub(); } catch {} activeChatUnsub = null; }
       updateSocialHubHeader();
       renderSocialHubBody();
+      if (tab === 'groups') fetchOpenGroupsCatalog(false);
     }
 
     function exitSocialChatRoom() {
@@ -2389,6 +2398,7 @@ let wpLastShownReactionId = '';
           try {
             await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'groups', groupId), {
               members: fb.fsMod.arrayUnion(fb.user.uid),
+              joinCode: code,
               updatedAt: Date.now()
             });
           } catch (joinErr) {
@@ -5905,7 +5915,7 @@ let wpLastShownReactionId = '';
             <div class="w-24 h-24 mx-auto rounded-3xl accent-soft-bg border accent-border/50 flex items-center justify-center text-5xl shadow-2xl">${d.persona.icon}</div>
             <h3 class="font-display text-3xl text-white">${escapeHTML(isAr ? d.persona.ar : d.persona.en)}</h3>
             <p class="text-xs sm:text-sm text-zinc-300 leading-relaxed max-w-xs mx-auto">${escapeHTML(isAr ? d.persona.subAr : d.persona.subEn)}</p>
-            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/10 text-xs font-bold text-zinc-200">${d.stats.rank.icon} ${d.stats.rank[state.lang]} • ${d.theoriesCnt} ${isAr ? 'نظريات' : 'Theories'} • ${d.guessWins} ${isAr ? 'انتصارات يومية' : 'Daily Wins'}</div>
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.06] border border-white/10 text-xs font-bold text-zinc-200">${escapeHTML(d.stats.rank.icon)} ${escapeHTML(d.stats.rank[state.lang])} • ${d.theoriesCnt} ${isAr ? 'نظريات' : 'Theories'} • ${d.guessWins} ${isAr ? 'انتصارات يومية' : 'Daily Wins'}</div>
           </div>`;
       } else if (s === 3) {
         content = `
@@ -7186,11 +7196,17 @@ let wpLastShownReactionId = '';
       if (sEl) sEl.textContent = isAr ? 'ابحث باسم الأنمي واختر الحلقة للمشاهدة لحظياً مع المجموعة' : 'Search any anime and pick an episode to watch together live';
       modal.classList.remove('hidden');
       renderWatchPartyPickerBody();
-      // Background refresh only (zero UI blocking!)
-      Promise.all([ensureAllAnimeEpisodesLoaded(), ensureAniSrcIndexLoaded()]).then(() => {
+      // [v1083 Scaling Fix] Load AniSrc index + selected anime episodes on-demand only (no full animeEpisodes collection scan)
+      ensureAniSrcIndexLoaded().then(() => {
         if (!modal.classList.contains('hidden')) {
           renderWatchPartyPickerListOnly();
-          renderWatchPartyEpisodeBox();
+          if (wpPickerAnimeId && !loadedCloudEpisodeIds.has(wpPickerAnimeId)) {
+            loadAnimeEpisodesFromCloud(wpPickerAnimeId).then(() => {
+              if (!modal.classList.contains('hidden')) renderWatchPartyEpisodeBox();
+            });
+          } else {
+            renderWatchPartyEpisodeBox();
+          }
         }
       });
     }
@@ -7237,6 +7253,12 @@ let wpLastShownReactionId = '';
       if (!wpPickerAnimeId || !allAnime.some(a => a.id === wpPickerAnimeId)) {
         wpPickerAnimeId = shown[0].id;
         renderWatchPartyEpisodeBox();
+        if (wpPickerAnimeId && !loadedCloudEpisodeIds.has(wpPickerAnimeId)) {
+          const autoId = wpPickerAnimeId;
+          loadAnimeEpisodesFromCloud(autoId).then(() => {
+            if (wpPickerAnimeId === autoId) renderWatchPartyEpisodeBox();
+          });
+        }
       }
       listBox.innerHTML = shown.map(a => {
         const active = a.id === wpPickerAnimeId;
@@ -7365,7 +7387,7 @@ let wpLastShownReactionId = '';
         countdownUntil: 0,
         hostUid: me.uid,
         hostName: me.name,
-        hostOnly: false,
+        hostOnly: true,
         updatedAt: Date.now()
       };
       state.watchPartiesHosted = Number(state.watchPartiesHosted || 0) + 1;

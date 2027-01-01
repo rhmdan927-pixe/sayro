@@ -1022,7 +1022,24 @@
           strippedGroups[gid] = Object.assign({}, metaOnly, { messages: [] });
         }
       });
-      return JSON.stringify(Object.assign({}, state, { groups: strippedGroups }));
+      // [v1083 Safari Quota Fix] Keep lightweight publicUsers metadata in localStorage,
+      // strip heavy Base64 data:image blobs of other users so Safari 5MB quota never overflows.
+      const myUidNow = (typeof getCurrentUid === 'function') ? getCurrentUid() : '';
+      const strippedPublicUsers = {};
+      const pubEntries = Object.entries(state.publicUsers || {});
+      const keepEntries = pubEntries.length > 60
+        ? pubEntries.sort((a, b) => Number(b[1]?.updatedAt || 0) - Number(a[1]?.updatedAt || 0)).slice(0, 60)
+        : pubEntries;
+      keepEntries.forEach(([uid, rec]) => {
+        if (!rec || typeof rec !== 'object') return;
+        const copy = Object.assign({}, rec);
+        if (uid !== myUidNow) {
+          if (typeof copy.avatarUrl === 'string' && copy.avatarUrl.startsWith('data:') && copy.avatarUrl.length > 2048) copy.avatarUrl = '';
+          if (typeof copy.bannerUrl === 'string' && copy.bannerUrl.startsWith('data:') && copy.bannerUrl.length > 2048) copy.bannerUrl = '';
+        }
+        strippedPublicUsers[uid] = copy;
+      });
+      return JSON.stringify(Object.assign({}, state, { groups: strippedGroups, publicUsers: strippedPublicUsers }));
     }
 
     const lastSaveFailureToastAt = {};
@@ -4057,7 +4074,7 @@
                     <div class="flex flex-wrap items-center gap-2">
                       <h2 class="text-sm sm:text-base font-extrabold text-white truncate">${u ? `${t('welcomeBack')}، ${escapeHTML(u.name)}` : (state.lang === 'ar' ? 'أهلاً بك في سايرو' : 'Welcome to SAYRØ')}</h2>
                       ${isOwnerUser() ? ownerBadgeHTML() : ''}
-                      ${isVerifiedMember() ? `<span class="px-2 py-0.5 rounded-md accent-soft-bg accent-text text-[10px] font-bold">${stats.rank.icon} ${stats.rank[state.lang]}</span>` : ''}
+                      ${isVerifiedMember() ? `<span class="px-2 py-0.5 rounded-md accent-soft-bg accent-text text-[10px] font-bold">${escapeHTML(stats.rank.icon)} ${escapeHTML(stats.rank[state.lang])}</span>` : ''}
                     </div>
                     <p class="text-[11px] text-zinc-400 truncate mt-0.5">
                       ${isVerifiedMember()

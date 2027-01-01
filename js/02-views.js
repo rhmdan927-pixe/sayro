@@ -2394,7 +2394,7 @@
                     <h1 class="text-xl sm:text-2xl font-extrabold text-white truncate">${escapeHTML(u ? u.name : (state.lang === 'ar' ? 'زائر سايرو' : 'SAYRØ Guest'))}</h1>
                     ${isOwnerUser() ? ownerBadgeHTML() : ''}
                     ${isPlusSubscriber() && !isOwnerUser() ? plusBadgeHTML() : ''}
-                    <span class="px-2.5 py-0.5 rounded-lg accent-soft-bg accent-text text-xs font-extrabold">${stats.rank.icon} ${stats.rank[state.lang]}</span>
+                    <span class="px-2.5 py-0.5 rounded-lg accent-soft-bg accent-text text-xs font-extrabold">${escapeHTML(stats.rank.icon)} ${escapeHTML(stats.rank[state.lang])}</span>
                   </div>
                   <div class="flex flex-wrap items-center gap-2 mt-1.5 text-xs">
                     ${prof.username ? `<span class="font-latin font-bold accent-text">@${escapeHTML(prof.username)}</span>` : ''}

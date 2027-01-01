@@ -1416,7 +1416,7 @@ ${squares}`;
                   <h4 class="text-xs sm:text-sm font-extrabold text-white truncate">${escapeHTML(u.name || 'SAYRØ Reader')}</h4>
                   ${isVerifiedFounderUid(u.uid) ? ownerBadgeHTML() : ''}
                 </div>
-                <p class="text-[10px] text-zinc-400 truncate">${u.rank ? `${u.rank.icon || '⚡'} ${escapeHTML(u.rank[state.lang] || '')}` : ''}${u.username ? ` • @${escapeHTML(u.username)}` : ''}</p>
+                <p class="text-[10px] text-zinc-400 truncate">${(() => { const _rk = (typeof getV100RankByXp === 'function') ? getV100RankByXp(Number(u.xp || 0)) : u.rank; return _rk ? `${escapeHTML(String(_rk.icon || '⚡').slice(0, 8))} ${escapeHTML(_rk[state.lang] || '')}` : ''; })()}${u.username ? ` • @${escapeHTML(u.username)}` : ''}</p>
               </div>
             </div>
             <span class="px-2.5 py-1 rounded-xl accent-soft-bg accent-text text-xs font-black font-latin shrink-0">${Number(u.xp || 0)} XP</span>

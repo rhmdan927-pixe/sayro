@@ -869,11 +869,15 @@
     function isAllowedIframeHost(hostname) {
       const h = String(hostname || '').toLowerCase().replace(/^\.+|\.+$/g, '');
       if (!h) return false;
+      try {
+        const selfHost = String(window.location && window.location.hostname || '').toLowerCase();
+        if (selfHost && (h === selfHost || h.endsWith('.' + selfHost))) return false;
+      } catch {}
       if (ALLOWED_IFRAME_HOSTS.has(h)) return true;
       if (isAniSrcHostname(h)) return true;
       if (h.endsWith('.cloudflarestream.com') && h.length > '.cloudflarestream.com'.length) return true;
       if (isStrictSandboxedHost(h)) return true;
-      return true;
+      return false;
     }
 
     // -----------------------------------------------------------------------
@@ -2512,19 +2516,29 @@
   }
 
   function isAllowedIframeHost(host) {
-    const h = String(host || '').toLowerCase();
+    const h = String(host || '').toLowerCase().replace(/^\.+|\.+$/g, '');
     if (!h) return false;
+    try {
+      const selfHost = String(window.location && window.location.hostname || '').toLowerCase();
+      if (selfHost && (h === selfHost || h.endsWith('.' + selfHost))) return false;
+    } catch {}
     const extras = getExtraHosts();
     if (extras.some(d => h === d || h.endsWith('.' + d))) return true;
-    return origAllowedHost(host);
+    return origAllowedHost(h);
   }
   window.isAllowedIframeHost = isAllowedIframeHost;
 
   function isUnsandboxedSmartEmbed(url) {
-    const u = String(url || '').toLowerCase();
-    if (!u) return false;
-    const extras = getExtraHosts();
-    return extras.some(d => u.includes(d));
+    try {
+      const parsed = new URL(String(url || '').trim());
+      if (parsed.protocol !== 'https:') return false;
+      const h = parsed.hostname.toLowerCase().replace(/^\.+|\.+$/g, '');
+      if (!h) return false;
+      const selfHost = String(window.location && window.location.hostname || '').toLowerCase();
+      if (selfHost && (h === selfHost || h.endsWith('.' + selfHost))) return false;
+      const extras = getExtraHosts();
+      return extras.some(d => h === d || h.endsWith('.' + d));
+    } catch { return false; }
   }
   window.isUnsandboxedSmartEmbed = isUnsandboxedSmartEmbed;
   window.isSmartAnimeEmbedUrl = function(url) { return isUnsandboxedSmartEmbed(url); };
