@@ -4564,9 +4564,21 @@ ${squares}`;
     document.body.appendChild(m);
   }
 
+  function v106GetUnifiedServerOrder() {
+    const builtKeys = V106_HUB_SERVERS.map(x => x.key);
+    const customIds = (Array.isArray(state.customAnimeServers) ? state.customAnimeServers : []).map(c => c && c.id).filter(Boolean);
+    const valid = new Set(builtKeys.concat(customIds));
+    const cur = [];
+    (Array.isArray(state.autoServerOrder) ? state.autoServerOrder : builtKeys).forEach(k => {
+      if (valid.has(k) && !cur.includes(k)) cur.push(k);
+    });
+    builtKeys.forEach(k => { if (!cur.includes(k)) cur.push(k); });
+    customIds.forEach(id => { if (!cur.includes(id)) cur.push(id); });
+    return cur;
+  }
+
   function v106MoveSrv(key, dir) {
-    const cur = Array.isArray(state.autoServerOrder) ? state.autoServerOrder.slice() : V106_HUB_SERVERS.map(x => x.key);
-    V106_HUB_SERVERS.forEach(s => { if (!cur.includes(s.key)) cur.push(s.key); });
+    const cur = v106GetUnifiedServerOrder();
     const i = cur.indexOf(key), j = i + dir;
     if (i < 0 || j < 0 || j >= cur.length) return;
     const t = cur[i]; cur[i] = cur[j]; cur[j] = t;
@@ -4582,27 +4594,62 @@ ${squares}`;
     renderV100OwnerHub();
   }
 
+  function v106ToggleIosHide(key) {
+    if (!state.serverIosHidden || typeof state.serverIosHidden !== 'object') state.serverIosHidden = {};
+    if (state.serverIosHidden[key]) delete state.serverIosHidden[key];
+    else state.serverIosHidden[key] = true;
+    renderV100OwnerHub();
+  }
+
+  function v106ToggleCustomEnabled(id, checked) {
+    const cs = (state.customAnimeServers || []).find(x => x && x.id === id);
+    if (cs) cs.enabled = Boolean(checked);
+  }
+
   function v106AddCustomSrv() {
     const name = (document.getElementById('v106-cs-name')?.value || '').trim();
     const tpl = (document.getElementById('v106-cs-tpl')?.value || '').trim();
     const sb = Boolean(document.getElementById('v106-cs-sb')?.checked);
+    const hideIos = Boolean(document.getElementById('v106-cs-ios')?.checked);
     if (!name || !tpl) { if (typeof showToast === 'function') showToast('أدخل الاسم والقالب', 'danger'); return; }
     if (!Array.isArray(state.customAnimeServers)) state.customAnimeServers = [];
-    state.customAnimeServers.push({ id: 'cs_' + Date.now(), name, template: tpl, enabled: true, sandbox: sb });
+    const newId = 'cs_' + Date.now();
+    state.customAnimeServers.push({ id: newId, name, template: tpl, enabled: true, sandbox: sb });
+    const order = v106GetUnifiedServerOrder();
+    if (!order.includes(newId)) order.push(newId);
+    state.autoServerOrder = order;
+    if (hideIos) {
+      if (!state.serverIosHidden || typeof state.serverIosHidden !== 'object') state.serverIosHidden = {};
+      state.serverIosHidden[newId] = true;
+    }
     renderV100OwnerHub();
   }
 
   function v106DelCustomSrv(id) {
     state.customAnimeServers = (state.customAnimeServers || []).filter(x => x && x.id !== id);
+    if (Array.isArray(state.autoServerOrder)) state.autoServerOrder = state.autoServerOrder.filter(k => k !== id);
+    if (state.serverSandboxOverrides) delete state.serverSandboxOverrides[id];
+    if (state.serverIosHidden) delete state.serverIosHidden[id];
     renderV100OwnerHub();
   }
 
   async function v106SaveServers(btn) {
+    const customList = (Array.isArray(state.customAnimeServers) ? state.customAnimeServers : []).map(cs => {
+      if (!cs || !cs.id) return cs;
+      const cb = document.getElementById('v106-se-' + cs.id);
+      const tplInp = document.getElementById('v106-st-' + cs.id);
+      return Object.assign({}, cs, {
+        enabled: cb ? Boolean(cb.checked) : cs.enabled !== false,
+        template: tplInp && tplInp.value.trim() ? tplInp.value.trim() : cs.template
+      });
+    });
+    state.customAnimeServers = customList;
     const patch = {
-      autoServerOrder: Array.isArray(state.autoServerOrder) ? state.autoServerOrder : V106_HUB_SERVERS.map(x => x.key),
+      autoServerOrder: v106GetUnifiedServerOrder(),
       serverDomainOverrides: Object.assign({}, state.serverDomainOverrides || {}),
       serverSandboxOverrides: Object.assign({}, state.serverSandboxOverrides || {}),
-      customAnimeServers: Array.isArray(state.customAnimeServers) ? state.customAnimeServers : []
+      serverIosHidden: Object.assign({}, state.serverIosHidden || {}),
+      customAnimeServers: customList
     };
     V106_HUB_SERVERS.forEach(s => {
       const cb = document.getElementById('v106-se-' + s.key);
@@ -4759,30 +4806,59 @@ ${squares}`;
     let body = '';
 
     if (v106HubTab === 'servers') {
-      const order = Array.isArray(state.autoServerOrder) ? state.autoServerOrder.slice() : V106_HUB_SERVERS.map(x => x.key);
-      V106_HUB_SERVERS.forEach(s => { if (!order.includes(s.key)) order.push(s.key); });
-      body = '<div class="space-y-2">' + order.map(k => {
+      const order = v106GetUnifiedServerOrder();
+      const customMap = new Map((Array.isArray(state.customAnimeServers) ? state.customAnimeServers : []).filter(c => c && c.id).map(c => [c.id, c]));
+      body = '<div class="space-y-2">' + order.map((k, posIdx) => {
         const s = V106_HUB_SERVERS.find(x => x.key === k);
-        if (!s) return '';
-        const en = state[s.flag] !== false;
-        const dom = (state.serverDomainOverrides && state.serverDomainOverrides[k]) || '';
+        const cs = !s ? customMap.get(k) : null;
+        if (!s && !cs) return '';
+        const iosOff = Boolean(state.serverIosHidden && state.serverIosHidden[k]);
         const sbRaw = state.serverSandboxOverrides ? state.serverSandboxOverrides[k] : undefined;
         const sbLbl = sbRaw === true ? 'ON' : (sbRaw === false ? 'OFF' : 'AUTO');
-        return '<div class="p-3 rounded-2xl bg-[#0b0d14] border border-white/10 space-y-2">'
+        const iosBtn = '<button type="button" onclick="window.v106ToggleIosHide(\'' + escapeHTML(k) + '\')" title="إخفاء أو إظهار هذا السيرفر على أجهزة iPhone/iPad" class="px-2 py-1 rounded-lg text-[10px] font-bold ' + (iosOff ? 'bg-rose-500/25 border border-rose-400/45 text-rose-200' : 'bg-white/10 text-zinc-300') + '">' + (iosOff ? '🚫 مخفي iOS' : '🍎 iOS') + '</button>';
+
+        if (s) {
+          const en = state[s.flag] !== false;
+          const dom = (state.serverDomainOverrides && state.serverDomainOverrides[k]) || '';
+          return '<div class="p-3 rounded-2xl bg-[#0b0d14] border border-white/10 space-y-2">'
+            + '<div class="flex flex-wrap items-center justify-between gap-2">'
+            + '<label class="flex items-center gap-2 text-xs font-extrabold text-white"><span class="text-[10px] text-zinc-500 font-latin">#' + (posIdx + 1) + '</span><input id="v106-se-' + k + '" type="checkbox" ' + (en ? 'checked' : '') + ' class="accent-rose-600" /><span>' + s.label + '</span></label>'
+            + '<div class="flex flex-wrap items-center gap-1">'
+            + '<button type="button" onclick="window.v106MoveSrv(\'' + k + '\',-1)" class="px-2 py-1 rounded-lg bg-white/10 text-white text-[10px]">↑</button>'
+            + '<button type="button" onclick="window.v106MoveSrv(\'' + k + '\',1)" class="px-2 py-1 rounded-lg bg-white/10 text-white text-[10px]">↓</button>'
+            + '<button type="button" onclick="window.v106CycleSb(\'' + k + '\')" class="px-2 py-1 rounded-lg bg-violet-500/20 text-violet-200 text-[10px] font-bold">SB:' + sbLbl + '</button>'
+            + iosBtn
+            + '<button type="button" onclick="window.v106TestServer(\'' + escapeHTML(s.sample(dom || s.defDomain)) + '\',\'' + escapeHTML(s.label) + '\',' + (sbRaw === true) + ')" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-200 text-[10px] font-extrabold">▶ تجربة</button>'
+            + '</div></div>'
+            + '<input id="v106-sd-' + k + '" value="' + escapeHTML(dom) + '" placeholder="الدومين البديل (الافتراضي: ' + s.defDomain + ')" dir="ltr" class="w-full bg-[#12141c] border border-white/10 rounded-xl px-3 py-1.5 text-[11px] text-white font-latin" />'
+            + '</div>';
+        }
+
+        const sampleCustomUrl = String(cs.template || '')
+          .replace(/\{anilistId\}/g, '16498')
+          .replace(/\{malId\}/g, '16498')
+          .replace(/\{ep\}/g, '1')
+          .replace(/\{mode\}/g, 'sub')
+          .replace(/\{dubBool\}/g, 'false')
+          .replace(/\{accent\}/g, 'E11D48')
+          .replace(/\{subUrl\}/g, '');
+        const useCustomSb = sbRaw === true || (sbRaw === undefined && cs.sandbox === true);
+        return '<div class="p-3 rounded-2xl bg-[#0b0d14] border border-amber-400/30 space-y-2">'
           + '<div class="flex flex-wrap items-center justify-between gap-2">'
-          + '<label class="flex items-center gap-2 text-xs font-extrabold text-white"><input id="v106-se-' + k + '" type="checkbox" ' + (en ? 'checked' : '') + ' class="accent-rose-600" /><span>' + s.label + '</span></label>'
-          + '<div class="flex items-center gap-1">'
-          + '<button type="button" onclick="window.v106MoveSrv(\'' + k + '\',-1)" class="px-2 py-1 rounded-lg bg-white/10 text-white text-[10px]">↑</button>'
-          + '<button type="button" onclick="window.v106MoveSrv(\'' + k + '\',1)" class="px-2 py-1 rounded-lg bg-white/10 text-white text-[10px]">↓</button>'
-          + '<button type="button" onclick="window.v106CycleSb(\'' + k + '\')" class="px-2 py-1 rounded-lg bg-violet-500/20 text-violet-200 text-[10px] font-bold">SB:' + sbLbl + '</button>'
-          + '<button type="button" onclick="window.v106TestServer(\'' + escapeHTML(s.sample(dom || s.defDomain)) + '\',\'' + escapeHTML(s.label) + '\',' + (sbRaw === true) + ')" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-200 text-[10px] font-extrabold">▶ تجربة</button>'
+          + '<label class="flex items-center gap-2 text-xs font-extrabold text-amber-200"><span class="text-[10px] text-zinc-500 font-latin">#' + (posIdx + 1) + '</span><input id="v106-se-' + escapeHTML(cs.id) + '" type="checkbox" ' + (cs.enabled !== false ? 'checked' : '') + ' onchange="window.v106ToggleCustomEnabled(\'' + escapeHTML(cs.id) + '\',this.checked)" class="accent-rose-600" /><span>⚡ ' + escapeHTML(cs.name) + '</span><span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px]">مخصص</span></label>'
+          + '<div class="flex flex-wrap items-center gap-1">'
+          + '<button type="button" onclick="window.v106MoveSrv(\'' + escapeHTML(cs.id) + '\',-1)" class="px-2 py-1 rounded-lg bg-white/10 text-white text-[10px]">↑</button>'
+          + '<button type="button" onclick="window.v106MoveSrv(\'' + escapeHTML(cs.id) + '\',1)" class="px-2 py-1 rounded-lg bg-white/10 text-white text-[10px]">↓</button>'
+          + '<button type="button" onclick="window.v106CycleSb(\'' + escapeHTML(cs.id) + '\')" class="px-2 py-1 rounded-lg bg-violet-500/20 text-violet-200 text-[10px] font-bold">SB:' + sbLbl + '</button>'
+          + iosBtn
+          + '<button type="button" onclick="window.v106TestServer(\'' + escapeHTML(sampleCustomUrl) + '\',\'' + escapeHTML(cs.name) + '\',' + useCustomSb + ')" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-200 text-[10px] font-extrabold">▶ تجربة</button>'
+          + '<button type="button" onclick="window.v106DelCustomSrv(\'' + escapeHTML(cs.id) + '\')" class="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-[10px]">🗑️</button>'
           + '</div></div>'
-          + '<input id="v106-sd-' + k + '" value="' + escapeHTML(dom) + '" placeholder="الدومين البديل (الافتراضي: ' + s.defDomain + ')" dir="ltr" class="w-full bg-[#12141c] border border-white/10 rounded-xl px-3 py-1.5 text-[11px] text-white font-latin" />'
+          + '<input id="v106-st-' + escapeHTML(cs.id) + '" value="' + escapeHTML(cs.template || '') + '" dir="ltr" class="w-full bg-[#12141c] border border-white/10 rounded-xl px-3 py-1.5 text-[11px] text-white font-latin" />'
           + '</div>';
       }).join('')
-      + '<div class="p-3 rounded-2xl bg-[#0b0d14] border border-white/10 space-y-2 mt-3"><strong class="text-xs text-amber-300 block">+ سيرفر مخصص</strong><input id="v106-cs-name" placeholder="اسم السيرفر" class="w-full bg-[#12141c] border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white" /><input id="v106-cs-tpl" placeholder="https://domain.com/embed/{anilistId}/{ep}/{mode}" dir="ltr" class="w-full bg-[#12141c] border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white font-latin" /><label class="flex items-center gap-2 text-[11px] text-zinc-300"><input id="v106-cs-sb" type="checkbox" class="accent-rose-600" /><span>تفعيل Sandbox</span></label><button type="button" onclick="window.v106AddCustomSrv()" class="w-full py-2 rounded-xl bg-white/10 text-white text-xs font-extrabold">+ إضافة</button>'
-      + (state.customAnimeServers || []).map(cs => '<div class="p-2 rounded-xl bg-[#12141c] flex items-center justify-between gap-2 text-xs"><span class="truncate text-white font-bold">' + escapeHTML(cs.name) + '</span><button type="button" onclick="window.v106DelCustomSrv(\'' + escapeHTML(cs.id) + '\')" class="px-2 py-1 rounded bg-rose-500/20 text-rose-300 text-[10px]">🗑️</button></div>').join('')
-      + '</div><button type="button" onclick="window.v106SaveServers(this)" class="w-full mt-2 py-3 rounded-2xl accent-bg text-white text-xs sm:text-sm font-black">💾 حفظ ومزامنة فورية</button></div>';
+      + '<div class="p-3 rounded-2xl bg-[#0b0d14] border border-white/10 space-y-2 mt-3"><strong class="text-xs text-amber-300 block">+ إضافة سيرفر مخصص جديد (يدخل مباشرة في قائمة الترتيب أعلاه)</strong><input id="v106-cs-name" placeholder="اسم السيرفر (مثال: VidSrc.cc)" class="w-full bg-[#12141c] border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white" /><input id="v106-cs-tpl" placeholder="https://domain.com/embed/{anilistId}/{ep}/{mode}" dir="ltr" class="w-full bg-[#12141c] border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white font-latin" /><div class="flex flex-wrap items-center gap-4 text-[11px] text-zinc-300"><label class="flex items-center gap-2"><input id="v106-cs-sb" type="checkbox" class="accent-rose-600" /><span>تفعيل Sandbox</span></label><label class="flex items-center gap-2"><input id="v106-cs-ios" type="checkbox" class="accent-rose-600" /><span>🚫 إخفاء عن iOS</span></label></div><button type="button" onclick="window.v106AddCustomSrv()" class="w-full py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-extrabold">+ إضافة للقائمة الموحّدة</button>'
+      + '</div><button type="button" onclick="window.v106SaveServers(this)" class="w-full mt-2 py-3 rounded-2xl accent-bg text-white text-xs sm:text-sm font-black">💾 حفظ ومزامنة فورية للجميع</button></div>';
     } else if (v106HubTab === 'plans') {
       const plans = Array.isArray(state.subPlansConfig) && state.subPlansConfig.length ? state.subPlansConfig : [
         { id: 'monthly', titleAr: 'شهري', titleEn: 'Monthly', badge: '', days: 30, priceSar: 19, originalPriceSar: 29, popular: false },
@@ -4878,9 +4954,16 @@ ${squares}`;
     document.getElementById('v106-lb')?.remove();
     const lb = document.createElement('div');
     lb.id = 'v106-lb';
-    lb.style.cssText = 'position:fixed;inset:0;z-index:99975;background:rgba(4,5,10,0.9);display:flex;align-items:center;justify-content:center;padding:16px;';
-    lb.onclick = () => lb.remove();
-    lb.innerHTML = '<img src="' + escapeHTML(src) + '" alt="" style="max-width:94vw;max-height:88vh;border-radius:16px;" />';
+    lb.style.cssText = 'position:fixed;inset:0;z-index:99985;background:rgba(4,5,10,0.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:18px;';
+    const closeLb = () => {
+      document.removeEventListener('keydown', onKey);
+      lb.remove();
+    };
+    const onKey = (ev) => { if (ev.key === 'Escape') closeLb(); };
+    document.addEventListener('keydown', onKey);
+    lb.addEventListener('click', (ev) => { if (ev.target === lb) closeLb(); });
+    lb.innerHTML = '<button type="button" aria-label="إغلاق" style="position:fixed;top:max(16px,env(safe-area-inset-top));inset-inline-end:16px;width:40px;height:40px;border-radius:999px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.22);color:#fff;font-size:16px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:2;">✕</button><img class="v106-pop" src="' + escapeHTML(src) + '" alt="" style="max-width:94vw;max-height:86vh;object-fit:contain;border-radius:18px;box-shadow:0 28px 80px rgba(0,0,0,0.85);border:1px solid rgba(255,255,255,0.14);" />';
+    lb.querySelector('button').onclick = closeLb;
     document.body.appendChild(lb);
   }
 
@@ -5030,7 +5113,7 @@ ${squares}`;
     const ok = g.currentQ && (g.currentQ.correctIdx === -1 || Number(optIdx) === Number(g.currentQ.correctIdx));
     const rem = Math.max(0, Number(g.roundEndsAt || 0) - now);
     const earned = ok ? (100 + Math.round((rem / 15000) * 50)) : 0;
-    playArcadeSfx(ok ? 'correct' : 'wrong');
+    playArcadeSfx('tick');
     const answers = Object.assign({}, g.answers || {}, { [uid]: { opt: Number(optIdx), ts: now, earned } });
     const scores = Object.assign({}, g.scores || {}, { [uid]: Number((g.scores && g.scores[uid]) || 0) + earned });
     const names = Object.assign({}, g.names || {}, { [uid]: u ? u.name : 'Player' });
@@ -5139,7 +5222,7 @@ ${squares}`;
   Object.assign(window, {
     V100_RANKS, getV100RankByXp, v100AddBonusXp, v100ClaimDailyLogin, getDynamicFreeEpisodesLimit,
     sayroV100ApplyLiveConfig, v106RetryMaintenanceCheck, openV100OwnerHub, closeV100OwnerHub,
-    v106TestServer, v106MoveSrv, v106CycleSb, v106AddCustomSrv, v106DelCustomSrv, v106SaveServers,
+    v106TestServer, v106MoveSrv, v106CycleSb, v106ToggleIosHide, v106ToggleCustomEnabled, v106AddCustomSrv, v106DelCustomSrv, v106SaveServers,
     v106SavePlans, v106ArchiveRep, v106DeleteRepComment, v106BanUser, v106Unban, v106SaveLive,
     v106SaveAppearance, openCommentReportModal, submitV100CommentReport, deleteV100ChatMessage,
     openV100Lightbox, playArcadeSfx, openV100GroupArcade, startV100GroupGame, answerV100GroupGame,
@@ -5211,6 +5294,7 @@ ${squares}`;
       if (this.mode === 'mute') return;
       const st = Math.min(8, Math.max(0, Number(streak) || 0));
       if (kind === 'click') this.tone(620, 0, 0.045, 'triangle', 0.045);
+      else if (kind === 'lock') { this.tone(520, 0, 0.065, 'sine', 0.065); this.tone(660, 0.055, 0.085, 'sine', 0.055); }
       else if (kind === 'join') { this.tone(523, 0, 0.08, 'sine', 0.07); this.tone(784, 0.07, 0.12, 'sine', 0.07); }
       else if (kind === 'tick') this.tone(980, 0, 0.055, 'square', 0.035);
       else if (kind === 'go') { this.tone(880, 0, 0.09, 'triangle', 0.09); this.tone(1320, 0.08, 0.16, 'triangle', 0.09); }
@@ -5429,8 +5513,14 @@ ${squares}`;
     return (Array.isArray(raw) ? raw : []).filter(w => w && w.id && w.title);
   }
 
+  function getTop100CatalogPool() {
+    const all = getCatalogPool();
+    const scorePop = (w) => (Number(w.globalPop) > 0 ? Number(w.globalPop) : (Number(w.pop) || 0) * 1000) + (Number(w.malScore) || 0) * 10;
+    return all.slice().sort((a, b) => scorePop(b) - scorePop(a)).slice(0, 100);
+  }
+
   function buildDynamicCatalogQuestion(usedSet) {
-    const pool = getCatalogPool().filter(w => w.author || w.year);
+    const pool = getTop100CatalogPool().filter(w => w.author || w.year);
     if (pool.length < 6) return null;
     const candidates = pool.filter(w => !usedSet.has('dyn_' + w.id));
     const src = candidates.length ? candidates : pool;
@@ -5488,7 +5578,7 @@ ${squares}`;
     }
 
     if (effective === 'cover') {
-      const pool = getCatalogPool().filter(w => w.coverUrl);
+      const pool = getTop100CatalogPool().filter(w => w.coverUrl);
       if (pool.length >= 4) {
         const fresh = pool.filter(w => !used.has('cov_' + w.id));
         const src = fresh.length ? fresh : pool;
@@ -5503,7 +5593,7 @@ ${squares}`;
     }
 
     if (effective === 'higher') {
-      const scored = getCatalogPool().filter(w => w.coverUrl && Number(w.malScore) > 0).sort(() => Math.random() - 0.5);
+      const scored = getTop100CatalogPool().filter(w => w.coverUrl && Number(w.malScore) > 0).sort(() => Math.random() - 0.5);
       if (scored.length >= 2) {
         const a = scored[0];
         const b = scored.find(x => x.id !== a.id && Number(x.malScore) !== Number(a.malScore)) || scored[1];
@@ -5548,7 +5638,7 @@ ${squares}`;
   function buildImpostorRound(playersMap) {
     const uids = Object.keys(playersMap || {});
     const impostorUid = uids.length ? uids[Math.floor(Math.random() * uids.length)] : '';
-    const pool = getCatalogPool().filter(w => w.coverUrl);
+    const pool = getTop100CatalogPool().filter(w => w.coverUrl);
     const src = pool.length ? pool : [{ id: 'one-piece', title: { ar: 'ون بيس', en: 'One Piece' }, coverUrl: '', genres: ['action'] }];
     const secret = src[Math.floor(Math.random() * src.length)];
     const secretTitle = safeLoc(secret.title);
@@ -5621,7 +5711,20 @@ ${squares}`;
   let localDoubleRound = '';
   let localImpRevealed = false;
   let lastReactionId = '';
+  let lastRevealSfxKey = '';
   let advLockKey = '';
+
+  function ensureV108ArcadeNeutralStyles() {
+    if (document.getElementById('sayro-v108-arcade-styles')) return;
+    const st = document.createElement('style');
+    st.id = 'sayro-v108-arcade-styles';
+    st.textContent = [
+      '.v107-opt-btn.is-selected { background: linear-gradient(135deg, rgba(59,130,246,0.28), rgba(139,92,246,0.3)) !important; border-color: #818cf8 !important; color: #eef2ff !important; box-shadow: 0 0 0 1px rgba(129,140,248,0.45), 0 8px 20px rgba(99,102,241,0.22) !important; }',
+      '.v107-opt-btn.is-correct { background: rgba(16,185,129,0.26) !important; border-color: #34d399 !important; color: #d1fae5 !important; }',
+      '.v107-opt-btn.is-wrong { background: rgba(244,63,94,0.24) !important; border-color: #fb7185 !important; color: #ffe4e6 !important; }'
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(st);
+  }
   let confettiActive = false;
 
   function myUid() { return typeof getCurrentUid === 'function' ? getCurrentUid() : ''; }
@@ -5910,9 +6013,7 @@ ${squares}`;
     if (!gLocal || gLocal.phase !== 'question' || (gLocal.answers && gLocal.answers[uid])) return;
     const rk = gLocal.id + '_' + gLocal.roundIdx;
     const isDouble = localDoubleRound === rk;
-    const ok = gLocal.currentQ && (gLocal.currentQ.correctIdx === -1 || Number(optIdx) === Number(gLocal.currentQ.correctIdx));
-    const prevStreak = Number((gLocal.players && gLocal.players[uid] && gLocal.players[uid].streak) || 0);
-    SayroArcadeAudio.playSfx(ok ? 'correct' : 'wrong', ok ? prevStreak + 1 : 0);
+    SayroArcadeAudio.playSfx('lock');
 
     await mutateActiveGameTx(gid, (g) => {
       if (!g || g.phase !== 'question' || (g.answers && g.answers[uid])) return undefined;
@@ -6246,6 +6347,7 @@ ${squares}`;
   }
 
   function renderV107Arena() {
+    ensureV108ArcadeNeutralStyles();
     const root = document.getElementById('sayro-arcade-arena-root');
     if (!root || root.classList.contains('hidden') || !arenaGroupId) return;
     const room = getGroupObj(arenaGroupId);
@@ -6432,6 +6534,12 @@ ${squares}`;
       const isPlayer = Boolean(g.players && g.players[uid]);
       const rk = g.id + '_' + g.roundIdx;
       const elim = localElimOpts[rk] || [];
+      if (g.phase === 'reveal' && myAns && q.correctIdx !== -1 && lastRevealSfxKey !== rk) {
+        lastRevealSfxKey = rk;
+        const wasRight = Number(myAns.opt) === Number(q.correctIdx);
+        const myStreak = Number((g.players && g.players[uid] && g.players[uid].streak) || 0);
+        SayroArcadeAudio.playSfx(wasRight ? 'correct' : 'wrong', myStreak);
+      }
 
       stageHtml = '<div class="max-w-xl mx-auto space-y-3">'
         + '<div class="flex items-center justify-between text-xs font-black"><span class="text-rose-300">' + meta.icon + ' الجولة ' + (Number(g.roundIdx || 0) + 1) + ' / ' + Number(g.totalRounds || 5) + '</span><span id="v107-sec" class="px-2.5 py-0.5 rounded-full bg-white/10 text-white font-latin">' + (g.phase === 'reveal' ? '✨ النتيجة' : (Math.ceil(remMs / 1000) + 's')) + '</span></div>'

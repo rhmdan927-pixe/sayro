@@ -731,12 +731,15 @@
             <div class="text-[9.5px] font-bold text-zinc-400 mt-1">${rObj.count} ${t('voters')}</div>
           </div>
           <div>
-            <h3 class="text-xs sm:text-sm font-extrabold text-white flex items-center gap-1.5"><span>★</span><span>${t('sayroRating')}</span></h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="text-xs sm:text-sm font-extrabold text-white flex items-center gap-1.5"><span>★</span><span>${t('sayroRating')}</span></h3>
+              ${rObj.userScore ? `<button type="button" data-work-id="${escapeHTML(mangaId)}" onclick="sayroHaptic(6);rateWorkSayro(this.dataset.workId, 0)" class="px-2 py-0.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-[10px] font-extrabold text-rose-300 active:scale-95 transition">✕ ${state.lang === 'ar' ? 'إزالة التقييم' : 'Remove'}</button>` : ''}
+            </div>
             <p class="text-[11px] font-semibold mt-0.5 ${rObj.userScore ? 'text-amber-300' : 'text-zinc-400'}">${rObj.userScore ? `${t('yourScore')} ${rObj.userScore}/10 • ${verdict}` : t('rateWork')}</p>
           </div>
         </div>
         <div class="flex flex-wrap gap-1.5">
-          ${[1,2,3,4,5,6,7,8,9,10].map(n => `<button type="button" data-work-id="${escapeHTML(mangaId)}" data-score="${n}" onclick="sayroHaptic(8);rateWorkSayro(this.dataset.workId, Number(this.dataset.score))" class="score-chip w-8 h-8 rounded-xl text-xs font-extrabold font-latin border ${rObj.userScore === n ? 'accent-bg border-transparent text-white shadow-lg scale-105' : 'bg-[#12141c] border-white/10 text-zinc-300'}">${n}</button>`).join('')}
+          ${[1,2,3,4,5,6,7,8,9,10].map(n => `<button type="button" data-work-id="${escapeHTML(mangaId)}" data-score="${n}" title="${rObj.userScore === n ? (state.lang === 'ar' ? 'اضغط مجدداً لإزالة تقييمك' : 'Tap again to remove rating') : ''}" onclick="sayroHaptic(8);rateWorkSayro(this.dataset.workId, Number(this.dataset.score))" class="score-chip w-8 h-8 rounded-xl text-xs font-extrabold font-latin border ${rObj.userScore === n ? 'accent-bg border-transparent text-white shadow-lg scale-105' : 'bg-[#12141c] border-white/10 text-zinc-300'}">${n}</button>`).join('')}
         </div>`;
     }
 
@@ -1568,21 +1571,191 @@
       });
     }
 
+    function openSayroImageCropper(file, kind) {
+      return new Promise((resolve, reject) => {
+        if (!file || !file.type || !file.type.startsWith('image/')) { reject(new Error('NOT_IMAGE')); return; }
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('READ_ERR'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('LOAD_ERR'));
+          img.onload = () => {
+            const isAvatar = kind === 'avatar';
+            const isAr = state.lang === 'ar';
+            const outW = isAvatar ? 280 : 960;
+            const outH = isAvatar ? 280 : 360;
+            const aspect = outW / outH;
+
+            document.getElementById('sayro-cropper-modal')?.remove();
+            const modal = document.createElement('div');
+            modal.id = 'sayro-cropper-modal';
+            modal.style.cssText = 'position:fixed;inset:0;z-index:99985;background:rgba(4,5,10,0.92);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:16px;';
+
+            const frameW = Math.min(isAvatar ? 280 : 340, Math.max(220, window.innerWidth - 56));
+            const frameH = Math.round(frameW / aspect);
+
+            modal.innerHTML = `
+              <div class="v106-pop" style="max-width:410px;width:100%;background:#12141c;border:1px solid rgba(255,255,255,0.16);border-radius:24px;padding:18px;box-shadow:0 28px 70px rgba(0,0,0,0.85);">
+                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+                  <strong style="color:#fff;font-size:14px;font-weight:900;">✂️ ${isAvatar ? (isAr ? 'قص وضبط الصورة الشخصية' : 'Crop Profile Photo') : (isAr ? 'قص وضبط خلفية الحساب' : 'Crop Profile Cover')}</strong>
+                  <button type="button" id="scrop-close" style="background:#27272a;color:#fff;border:none;border-radius:8px;width:28px;height:28px;cursor:pointer;font-weight:800;">✕</button>
+                </div>
+                <p style="margin:0 0 10px;font-size:11px;color:#a1a1aa;text-align:center;">${isAr ? 'اسحب الصورة للتحريك واستخدم شريط التكبير أو إصبعين للضبط الدقيق' : 'Drag to pan and use zoom slider or pinch to fit'}</p>
+                <div id="scrop-stage" style="width:${frameW}px;height:${frameH}px;margin:0 auto;position:relative;overflow:hidden;border-radius:${isAvatar ? '22px' : '16px'};border:2px solid rgba(255,255,255,0.28);background:#07080c;touch-action:none;cursor:grab;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.5);">
+                  <canvas id="scrop-canvas" width="${frameW}" height="${frameH}" style="width:100%;height:100%;display:block;"></canvas>
+                </div>
+                <div style="margin:14px 0;display:flex;align-items:center;gap:10px;">
+                  <span style="font-size:11px;color:#a1a1aa;font-weight:800;">🔍</span>
+                  <input id="scrop-zoom" type="range" min="1" max="3" step="0.02" value="1" style="flex:1;accent-color:var(--accent);" />
+                  <span id="scrop-zoom-val" class="font-latin" style="font-size:11px;color:#e4e4e7;font-weight:800;min-width:38px;text-align:center;">1.0x</span>
+                  <button type="button" id="scrop-reset" style="padding:4px 9px;border-radius:8px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12);color:#e4e4e7;font-size:10.5px;font-weight:800;cursor:pointer;">↺</button>
+                </div>
+                <div style="display:flex;gap:8px;">
+                  <button type="button" id="scrop-cancel" style="flex:1;padding:10px;border-radius:12px;background:#1f2332;border:1px solid rgba(255,255,255,0.12);color:#e4e4e7;font-size:12.5px;font-weight:800;cursor:pointer;">${isAr ? 'إلغاء' : 'Cancel'}</button>
+                  <button type="button" id="scrop-save" class="accent-bg" style="flex:1.3;padding:10px;border-radius:12px;border:none;color:#fff;font-size:12.5px;font-weight:900;cursor:pointer;">✓ ${isAr ? 'حفظ الصورة' : 'Save Photo'}</button>
+                </div>
+              </div>`;
+            document.body.appendChild(modal);
+
+            const stage = modal.querySelector('#scrop-stage');
+            const canvas = modal.querySelector('#scrop-canvas');
+            const ctx = canvas.getContext('2d');
+            const zoomInp = modal.querySelector('#scrop-zoom');
+            const zoomLbl = modal.querySelector('#scrop-zoom-val');
+
+            const baseScale = Math.max(frameW / img.width, frameH / img.height);
+            let zoom = 1;
+            let panX = 0;
+            let panY = 0;
+
+            const clampPan = () => {
+              const drawW = img.width * baseScale * zoom;
+              const drawH = img.height * baseScale * zoom;
+              const maxX = Math.max(0, (drawW - frameW) / 2);
+              const maxY = Math.max(0, (drawH - frameH) / 2);
+              panX = Math.max(-maxX, Math.min(maxX, panX));
+              panY = Math.max(-maxY, Math.min(maxY, panY));
+            };
+
+            const draw = () => {
+              clampPan();
+              ctx.clearRect(0, 0, frameW, frameH);
+              ctx.fillStyle = '#07080c';
+              ctx.fillRect(0, 0, frameW, frameH);
+              const drawW = img.width * baseScale * zoom;
+              const drawH = img.height * baseScale * zoom;
+              const dx = (frameW - drawW) / 2 + panX;
+              const dy = (frameH - drawH) / 2 + panY;
+              ctx.drawImage(img, dx, dy, drawW, drawH);
+              // Subtle rule-of-thirds guide
+              ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.moveTo(frameW / 3, 0); ctx.lineTo(frameW / 3, frameH);
+              ctx.moveTo((frameW * 2) / 3, 0); ctx.lineTo((frameW * 2) / 3, frameH);
+              ctx.moveTo(0, frameH / 3); ctx.lineTo(frameW, frameH / 3);
+              ctx.moveTo(0, (frameH * 2) / 3); ctx.lineTo(frameW, (frameH * 2) / 3);
+              ctx.stroke();
+              if (zoomLbl) zoomLbl.textContent = zoom.toFixed(1) + 'x';
+            };
+            draw();
+
+            let dragging = false, lastX = 0, lastY = 0, pinchDist = 0, pinchZoom = 1;
+            const onMove = (x, y) => {
+              if (!dragging) return;
+              panX += (x - lastX);
+              panY += (y - lastY);
+              lastX = x; lastY = y;
+              draw();
+            };
+
+            stage.addEventListener('mousedown', (ev) => { dragging = true; lastX = ev.clientX; lastY = ev.clientY; stage.style.cursor = 'grabbing'; });
+            const onWinMouseMove = (ev) => onMove(ev.clientX, ev.clientY);
+            const onWinMouseUp = () => { dragging = false; stage.style.cursor = 'grab'; };
+            window.addEventListener('mousemove', onWinMouseMove);
+            window.addEventListener('mouseup', onWinMouseUp);
+
+            stage.addEventListener('touchstart', (ev) => {
+              if (ev.touches.length === 2) {
+                dragging = false;
+                pinchDist = Math.hypot(ev.touches[0].clientX - ev.touches[1].clientX, ev.touches[0].clientY - ev.touches[1].clientY);
+                pinchZoom = zoom;
+              } else if (ev.touches.length === 1) {
+                dragging = true;
+                lastX = ev.touches[0].clientX;
+                lastY = ev.touches[0].clientY;
+              }
+            }, { passive: true });
+            stage.addEventListener('touchmove', (ev) => {
+              if (ev.touches.length === 2 && pinchDist > 0) {
+                ev.preventDefault();
+                const d = Math.hypot(ev.touches[0].clientX - ev.touches[1].clientX, ev.touches[0].clientY - ev.touches[1].clientY);
+                zoom = Math.max(1, Math.min(3, pinchZoom * (d / pinchDist)));
+                zoomInp.value = String(zoom);
+                draw();
+              } else if (ev.touches.length === 1 && dragging) {
+                ev.preventDefault();
+                onMove(ev.touches[0].clientX, ev.touches[0].clientY);
+              }
+            }, { passive: false });
+            stage.addEventListener('touchend', () => { dragging = false; pinchDist = 0; });
+
+            zoomInp.addEventListener('input', () => { zoom = Math.max(1, Math.min(3, Number(zoomInp.value) || 1)); draw(); });
+            modal.querySelector('#scrop-reset').onclick = () => { zoom = 1; panX = 0; panY = 0; zoomInp.value = '1'; draw(); };
+
+            const cleanup = () => {
+              window.removeEventListener('mousemove', onWinMouseMove);
+              window.removeEventListener('mouseup', onWinMouseUp);
+              modal.remove();
+            };
+
+            const cancelFn = () => { cleanup(); resolve(null); };
+            modal.querySelector('#scrop-close').onclick = cancelFn;
+            modal.querySelector('#scrop-cancel').onclick = cancelFn;
+
+            modal.querySelector('#scrop-save').onclick = () => {
+              clampPan();
+              const outC = document.createElement('canvas');
+              outC.width = outW;
+              outC.height = outH;
+              const octx = outC.getContext('2d');
+              const ratio = outW / frameW;
+              const drawW = img.width * baseScale * zoom * ratio;
+              const drawH = img.height * baseScale * zoom * ratio;
+              const dx = (outW - drawW) / 2 + panX * ratio;
+              const dy = (outH - drawH) / 2 + panY * ratio;
+              octx.fillStyle = '#0a0b0f';
+              octx.fillRect(0, 0, outW, outH);
+              octx.drawImage(img, dx, dy, drawW, drawH);
+              const dataUrl = outC.toDataURL('image/jpeg', isAvatar ? 0.85 : 0.82);
+              cleanup();
+              resolve(dataUrl);
+            };
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    window.openSayroImageCropper = openSayroImageCropper;
+
     async function handleProfilePhotoUpload(e, kind) {
-      const file = e.target.files && e.target.files[0];
+      const inputEl = e && e.target;
+      const file = inputEl && inputEl.files && inputEl.files[0];
       if (!file) return;
       try {
+        const croppedUrl = await openSayroImageCropper(file, kind);
+        if (inputEl) inputEl.value = '';
+        if (!croppedUrl) return;
         if (!state.userProfile) state.userProfile = structuredClone(defaultState.userProfile);
-        if (kind === 'avatar') {
-          state.userProfile.avatarUrl = await compressImageFile(file, 220, 220, true, 0.82);
-        } else {
-          state.userProfile.bannerUrl = await compressImageFile(file, 900, 340, false, 0.78);
-        }
+        if (kind === 'avatar') state.userProfile.avatarUrl = croppedUrl;
+        else state.userProfile.bannerUrl = croppedUrl;
         saveState(); syncUserCloudProfile(); syncPublicUserRecord();
         renderNavMenus();
         renderProfileView();
-        showToast(state.lang === 'ar' ? 'تم تحديث الصورة من ألبومك بنجاح ✨' : 'Photo updated from album ✨');
+        showToast(state.lang === 'ar' ? 'تم قص وتحديث الصورة بنجاح ✨' : 'Photo cropped & updated ✨');
       } catch {
+        if (inputEl) inputEl.value = '';
         showToast(state.lang === 'ar' ? 'تعذر قراءة الصورة — اختر صورة صالحة' : 'Failed to load image', 'danger');
       }
     }
@@ -2096,8 +2269,8 @@
       document.getElementById('app-content').innerHTML = `
         <div class="space-y-6">
           <section class="surface-panel rounded-2xl overflow-hidden shadow-2xl">
-            <div class="h-32 sm:h-40 relative" style="${getBannerStyleCSS(prof)}">
-              <div class="absolute inset-0 bg-gradient-to-t from-[#12141c] via-[#12141c]/35 to-transparent"></div>
+            <div class="h-32 sm:h-40 relative ${sanitizeURL(prof.bannerUrl) ? 'cursor-zoom-in' : ''}" style="${getBannerStyleCSS(prof)}" ${sanitizeURL(prof.bannerUrl) ? `data-banner-src="${safeAttrURL(prof.bannerUrl)}" onclick="if(!event.target.closest('button,label,input,a') && typeof openV100Lightbox==='function')openV100Lightbox(this.dataset.bannerSrc)"` : ''}>
+              <div class="absolute inset-0 bg-gradient-to-t from-[#12141c] via-[#12141c]/35 to-transparent pointer-events-none"></div>
               <div class="absolute top-2.5 inset-x-2.5 flex flex-wrap items-center justify-end gap-1.5 z-10">
                 ${isSubscriptionPaywallActive() ? `<button type="button" onclick="openSayroPlusModal()" class="px-3 py-1.5 rounded-full bg-gradient-to-r from-amber-500 to-rose-500 hover:brightness-110 border border-amber-200/40 text-[11px] font-black text-zinc-950 flex items-center gap-1 shadow-lg active:scale-95"><span>💎</span><span>${isPlusSubscriber() ? 'SAYRØ+' : (state.lang === 'ar' ? 'اشتراك' : 'Plus')}</span></button>` : ''}
                 <button type="button" onclick="openWrappedModal()" class="px-3 py-1.5 rounded-full bg-gradient-to-r from-violet-600 to-rose-600 hover:brightness-110 border border-white/25 text-[11px] font-extrabold text-white flex items-center gap-1.5 shadow-lg active:scale-95" title="${state.lang === 'ar' ? 'ملخصك التفاعلي في سايرو' : 'Your Interactive SAYRØ Wrapped'}"><span>🎁</span><span>Wrapped</span></button>
@@ -2148,7 +2321,7 @@
                   <span class="accent-text font-latin">${stats.xp} / ${stats.rank.nextXp} XP</span>
                 </div>
                 <div class="h-2 rounded-full bg-[#0a0b0f] overflow-hidden border border-white/10">
-                  <div class="h-full v105-xp-fill rounded-full transition-all duration-500" style="width:${xpPct}%"></div>
+                  <div class="h-full v106-xp-fill rounded-full transition-all duration-500" style="width:${xpPct}%;min-width:6px;background:linear-gradient(90deg,var(--accent),var(--accent-hover));"></div>
                 </div>
               </div>
             </div>

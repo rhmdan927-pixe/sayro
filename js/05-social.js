@@ -1821,8 +1821,8 @@ let wpLastShownReactionId = '';
       document.getElementById('public-profile-body').innerHTML = `
         <div class="space-y-4">
           <div class="surface-panel rounded-2xl overflow-hidden shadow-2xl">
-            <div class="h-32 sm:h-40 relative" style="${getBannerStyleCSS(target)}">
-              <div class="absolute inset-0 bg-gradient-to-t from-[#12141c] via-[#12141c]/35 to-transparent"></div>
+            <div class="h-32 sm:h-40 relative ${sanitizeURL(target.bannerUrl) ? 'cursor-zoom-in' : ''}" style="${getBannerStyleCSS(target)}" ${sanitizeURL(target.bannerUrl) ? `data-banner-src="${safeAttrURL(target.bannerUrl)}" onclick="if(!event.target.closest('button,a') && typeof openV100Lightbox==='function')openV100Lightbox(this.dataset.bannerSrc)"` : ''}>
+              <div class="absolute inset-0 bg-gradient-to-t from-[#12141c] via-[#12141c]/35 to-transparent pointer-events-none"></div>
               ${target.isPrivate ? `<span class="absolute top-3 end-3 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-[11px] font-bold text-zinc-200">🔒 ${isAr ? 'حساب خاص' : 'Private Account'}</span>` : ''}
             </div>
             <div class="px-5 sm:px-7 pb-6 -mt-14 relative z-10 space-y-4">
@@ -2088,7 +2088,7 @@ let wpLastShownReactionId = '';
     function closeSocialHub() {
       destroyWatchPartyMedia();
       if (typeof window.closeV107ArcadeArena === 'function') window.closeV107ArcadeArena(true);
-      if (activeChatType === 'dm' && activeChatId) clearMyTypingStatus(activeChatId);
+      if ((activeChatType === 'dm' || activeChatType === 'group') && activeChatId) clearMyTypingStatus(activeChatId, activeChatType);
       chatReplyTarget = null;
       activeReactionPickerMsgId = null;
       shRoomSearchOpen = false; shRoomSearchQuery = ''; shComposerSpoiler = false; shEmojiTrayOpen = false;
@@ -2110,6 +2110,7 @@ let wpLastShownReactionId = '';
     }
 
     function setSocialHubTab(tab) {
+      if ((activeChatType === 'dm' || activeChatType === 'group') && activeChatId) clearMyTypingStatus(activeChatId, activeChatType);
       socialHubTab = tab;
       if (activeChatType === 'group' && activeChatId && state.groups[activeChatId] && Array.isArray(state.groups[activeChatId].messages) && state.groups[activeChatId].messages.length) {
         setCachedGroupMsgs(activeChatId, state.groups[activeChatId].messages);
@@ -2124,7 +2125,7 @@ let wpLastShownReactionId = '';
     function exitSocialChatRoom() {
       destroyWatchPartyMedia();
       if (typeof window.closeV107ArcadeArena === 'function') window.closeV107ArcadeArena(true);
-      if (activeChatType === 'dm' && activeChatId) clearMyTypingStatus(activeChatId);
+      if ((activeChatType === 'dm' || activeChatType === 'group') && activeChatId) clearMyTypingStatus(activeChatId, activeChatType);
       chatReplyTarget = null;
       activeReactionPickerMsgId = null;
       shRoomSearchOpen = false; shRoomSearchQuery = ''; shComposerSpoiler = false; shEmojiTrayOpen = false;
@@ -2542,7 +2543,7 @@ let wpLastShownReactionId = '';
         };
         chatReplyTarget = null;
       }
-      if (targetRoomType === 'dm') clearMyTypingStatus(targetRoomId);
+      if (targetRoomType === 'dm' || targetRoomType === 'group') clearMyTypingStatus(targetRoomId, targetRoomType);
 
       const workLabel = sharedWork
         ? `${sharedWork.format === 'anime' ? '🎬' : '📖'} ${state.lang === 'ar' ? (sharedWork.titleAr || sharedWork.titleEn) : (sharedWork.titleEn || sharedWork.titleAr)}`
@@ -3015,9 +3016,34 @@ let wpLastShownReactionId = '';
         const wasNearBottom = !prevScrollEl || (prevScrollEl.scrollHeight - prevScrollEl.scrollTop - prevScrollEl.clientHeight) < 120;
         const savedScrollTop = prevScrollEl ? prevScrollEl.scrollTop : 0;
 
-        // Peer typing status in DMs (active if updated within last 6.5s)
-        const peerTypingTs = (activeChatType === 'dm' && peerUid && room.typing) ? Number(room.typing[peerUid] || 0) : 0;
-        const isPeerTyping = Boolean(peerTypingTs && (Date.now() - peerTypingTs) < 6500);
+        // Peer typing status in DMs & Group Typing Indicator (active if updated within last 6.5s)
+        const nowTypingCheck = Date.now();
+        const rawPeerTyping = (activeChatType === 'dm' && peerUid && room.typing) ? room.typing[peerUid] : 0;
+        const peerTypingTs = (rawPeerTyping && typeof rawPeerTyping === 'object') ? Number(rawPeerTyping.ts || 0) : Number(rawPeerTyping || 0);
+        const isPeerTyping = Boolean(peerTypingTs && (nowTypingCheck - peerTypingTs) < 6500);
+
+        const groupTypers = (activeChatType === 'group' && room.typing && typeof room.typing === 'object')
+          ? Object.entries(room.typing)
+              .filter(([tUid, val]) => {
+                if (!tUid || (me && tUid === me.uid) || isUserBlocked(tUid)) return false;
+                const ts = (val && typeof val === 'object') ? Number(val.ts || 0) : Number(val || 0);
+                return Boolean(ts && (nowTypingCheck - ts) < 6500);
+              })
+              .map(([tUid, val]) => {
+                const pub = (state.publicUsers || {})[tUid];
+                return (val && typeof val === 'object' && val.name) || (pub && pub.name) || (isAr ? 'عضو' : 'Member');
+              })
+          : [];
+        const groupTypingText = groupTypers.length === 1
+          ? (isAr ? `${groupTypers[0]} يكتب الآن...` : `${groupTypers[0]} is typing...`)
+          : (groupTypers.length === 2
+              ? (isAr ? `${groupTypers[0]} و ${groupTypers[1]} يكتبان الآن...` : `${groupTypers[0]} & ${groupTypers[1]} are typing...`)
+              : (groupTypers.length > 2
+                  ? (isAr ? `${groupTypers[0]} و ${groupTypers.length - 1} آخرون يكتبون الآن...` : `${groupTypers[0]} & ${groupTypers.length - 1} others are typing...`)
+                  : ''));
+        if (typeof scheduleTypingIndicatorExpiry === 'function' && (isPeerTyping || groupTypers.length > 0)) {
+          scheduleTypingIndicatorExpiry(activeChatId);
+        }
         const hasActiveWp = Boolean(activeChatType === 'group' && room.watchParty && room.watchParty.active);
         const hasActiveRa = Boolean(activeChatType === 'group' && !hasActiveWp && room.readAlong && room.readAlong.active);
         const hasActivePoll = Boolean(activeChatType === 'group' && room.activePoll && room.activePoll.active);
@@ -3131,6 +3157,12 @@ let wpLastShownReactionId = '';
             <div class="px-3.5 py-2.5 sh-bubble-other inline-flex items-center gap-1.5">
               <span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>
             </div>
+          </div>` : '') + (groupTypingText ? `
+          <div class="flex items-end gap-2 justify-start animate-modal-in">
+            <div class="px-3.5 py-2 sh-bubble-other inline-flex items-center gap-2">
+              <span class="inline-flex items-center gap-1"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span></span>
+              <span class="text-[11px] font-bold text-emerald-300">${escapeHTML(groupTypingText)}</span>
+            </div>
           </div>` : '') : (activeChatType === 'group' && !activeChatCloudSynced ? `
           <div class="h-full flex flex-col items-center justify-center text-center py-12 space-y-3 opacity-85">
             <div class="w-8 h-8 rounded-full border-2 border-white/20 border-t-white animate-spin"></div>
@@ -3156,6 +3188,11 @@ let wpLastShownReactionId = '';
           if (pollSlot) pollSlot.innerHTML = hasActivePoll ? renderGroupPollCardHTML(activeChatId, room.activePoll, isAr) : '';
           const arcSlot = document.getElementById('v100-arcade-slot');
           if (arcSlot && activeChatType === 'group' && typeof renderV100GroupArcadeCardHTML === 'function') arcSlot.innerHTML = renderV100GroupArcadeCardHTML(activeChatId, room);
+          const grpSub = document.getElementById('sh-group-sub-status');
+          if (grpSub && activeChatType === 'group') {
+            grpSub.className = `text-[11px] truncate ${groupTypingText ? 'text-emerald-400 font-bold' : 'text-zinc-400'}`;
+            grpSub.textContent = groupTypingText || `${(room.members || []).length} ${isAr ? 'عضو' : 'members'}${hasActiveWp ? (isAr ? ' • 🔴 مشاهدة جماعية نشطة' : ' • 🔴 Watch Party Live') : (room.desc ? ' • ' + room.desc : '')}`;
+          }
           if (keepWpAlive) syncWatchPartyRemoteState(room.watchParty);
           if (keepRaAlive) syncReadAlongRemoteState(activeChatId, room.readAlong);
           requestAnimationFrame(() => {
@@ -3196,7 +3233,7 @@ let wpLastShownReactionId = '';
                     <div class="w-10 h-10 rounded-2xl accent-soft-bg border border-white/10 flex items-center justify-center text-base shrink-0">${room.privacy === 'private' ? '🔒' : '🌐'}</div>
                     <div class="min-w-0 flex-1">
                       <h3 class="text-sm font-extrabold text-white truncate">${escapeHTML(roomTitle)}</h3>
-                      <p class="text-[11px] text-zinc-400 truncate">${(room.members || []).length} ${isAr ? 'عضو' : 'members'}${hasActiveWp ? (isAr ? ' • 🔴 مشاهدة جماعية نشطة' : ' • 🔴 Watch Party Live') : (room.desc ? ' • ' + escapeHTML(room.desc) : '')}</p>
+                      <p id="sh-group-sub-status" class="text-[11px] truncate ${groupTypingText ? 'text-emerald-400 font-bold' : 'text-zinc-400'}">${groupTypingText ? escapeHTML(groupTypingText) : `${(room.members || []).length} ${isAr ? 'عضو' : 'members'}${hasActiveWp ? (isAr ? ' • 🔴 مشاهدة جماعية نشطة' : ' • 🔴 Watch Party Live') : (room.desc ? ' • ' + escapeHTML(room.desc) : '')}`}</p>
                     </div>
                   </div>`}
               </div>
@@ -6752,27 +6789,48 @@ let wpLastShownReactionId = '';
       }
     }
 
+    let _chatTypingExpiryTimer = null;
+    function scheduleTypingIndicatorExpiry(roomId) {
+      clearTimeout(_chatTypingExpiryTimer);
+      _chatTypingExpiryTimer = setTimeout(() => {
+        if (isSocialHubOpen() && activeChatId === roomId) {
+          renderSocialHubBody();
+        }
+      }, 6700);
+    }
+
     function handleChatTypingInput() {
-      if (activeChatType !== 'dm' || !activeChatId) return;
+      if ((activeChatType !== 'dm' && activeChatType !== 'group') || !activeChatId) return;
       const me = getActiveUser();
       if (!me || !fb.ready || !fb.db || !fb.fsMod || !fb.user || fb.user.isAnonymous) return;
       const roomId = activeChatId;
+      const roomType = activeChatType;
+      if (roomType === 'group') {
+        const g = state.groups && state.groups[roomId];
+        if (!g || !Array.isArray(g.members) || !g.members.includes(me.uid)) return;
+      }
       const now = Date.now();
       clearTimeout(_chatTypingIdleTimer);
-      _chatTypingIdleTimer = setTimeout(() => clearMyTypingStatus(roomId), 4200);
+      _chatTypingIdleTimer = setTimeout(() => clearMyTypingStatus(roomId, roomType), 4200);
       if (now - _chatTypingLastSent < 2400) return;
       _chatTypingLastSent = now;
+      const colName = roomType === 'group' ? 'groups' : 'chats';
+      const val = roomType === 'group'
+        ? { ts: now, name: String(me.name || 'Member').slice(0, 32) }
+        : now;
       try {
-        fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'chats', roomId), { [`typing.${me.uid}`]: now }).catch(() => {});
+        fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, colName, roomId), { [`typing.${me.uid}`]: val }).catch(() => {});
       } catch {}
     }
 
-    function clearMyTypingStatus(roomId) {
+    function clearMyTypingStatus(roomId, roomType) {
       clearTimeout(_chatTypingIdleTimer);
       const me = getActiveUser();
+      const rType = roomType || activeChatType || 'dm';
       if (!me || !roomId || !fb.ready || !fb.db || !fb.fsMod || !fb.user || fb.user.isAnonymous) return;
+      const colName = rType === 'group' ? 'groups' : 'chats';
       try {
-        fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'chats', roomId), { [`typing.${me.uid}`]: 0 }).catch(() => {});
+        fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, colName, roomId), { [`typing.${me.uid}`]: 0 }).catch(() => {});
       } catch {}
     }
 

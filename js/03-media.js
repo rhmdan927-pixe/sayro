@@ -2529,12 +2529,29 @@
   window.isUnsandboxedSmartEmbed = isUnsandboxedSmartEmbed;
   window.isSmartAnimeEmbedUrl = function(url) { return isUnsandboxedSmartEmbed(url); };
 
+  function isIosDeviceNow() {
+    try {
+      const ua = navigator.userAgent || '';
+      return /iPhone|iPod|iPad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    } catch { return false; }
+  }
+
+  function isServerHiddenOnIos(key, csObj) {
+    if (!isIosDeviceNow()) return false;
+    const st = getSt();
+    if (csObj && csObj.hideOnIos === true) return true;
+    return Boolean(st && st.serverIosHidden && st.serverIosHidden[key] === true);
+  }
+
   function hasAnyAutoAnimeServerEnabled() {
     const st = getSt();
-    return st.embed1337Enabled !== false || st.playapiEnabled !== false || st.vidnestEnabled !== false
-      || st.vidoraEnabled !== false || st.anisrcEnabled !== false || st.megaplayEnabled !== false
-      || st.videasyEnabled !== false || st.vidlinkEnabled !== false || st.vidplusEnabled !== false
-      || (Array.isArray(st.customAnimeServers) && st.customAnimeServers.some(cs => cs && cs.enabled !== false && cs.template));
+    const builtInFlags = [
+      ['1337embed', 'embed1337Enabled'], ['playapi', 'playapiEnabled'], ['vidnest', 'vidnestEnabled'],
+      ['vidora', 'vidoraEnabled'], ['anisrc', 'anisrcEnabled'], ['megaplay', 'megaplayEnabled'],
+      ['videasy', 'videasyEnabled'], ['vidlink', 'vidlinkEnabled'], ['vidplus', 'vidplusEnabled']
+    ];
+    if (builtInFlags.some(([k, fl]) => st[fl] !== false && !isServerHiddenOnIos(k))) return true;
+    return Boolean(Array.isArray(st.customAnimeServers) && st.customAnimeServers.some(cs => cs && cs.enabled !== false && cs.template && !isServerHiddenOnIos(cs.id, cs)));
   }
   window.hasAnyAutoAnimeServerEnabled = hasAnyAutoAnimeServerEnabled;
 
@@ -2620,7 +2637,7 @@
         const subSuffix = cleanSub ? ('&sub_url=' + encodeURIComponent(cleanSub) + '&sub_label=' + encodeURIComponent('العربية') + '&sub_lang=ar') : '';
         const ac = typeof anisrcCache !== 'undefined' ? anisrcCache : (window.anisrcCache || null);
         const indexLoaded = Boolean(ac && ac.dubEps && typeof ac.dubEps.has === 'function' && ac.dubEps.size > 0);
-        const hasDub = !indexLoaded || ac.dubEps.has(aid + ':' + epNum);
+        const hasDub = !indexLoaded || ac.dubEps.has(aid + '_' + epNum) || ac.dubEps.has(aid + ':' + epNum);
         const qs = [
           makeQ('SUB (1080p)', 'https://' + dom + '/embed/anime/' + idPart + '/' + epNum + '?theme=' + theme + '&autonext=0' + subSuffix)
         ];
@@ -2672,58 +2689,70 @@
       }
     };
 
-    const rawOrder = typeof window.normalizeAutoServerOrder === 'function'
-      ? window.normalizeAutoServerOrder(st.autoServerOrder)
-      : (Array.isArray(st.autoServerOrder) ? st.autoServerOrder.slice() : V1062_ALL_KEYS.slice());
-    const order = [];
-    rawOrder.forEach(k => { if (V1062_ALL_KEYS.includes(k) && !order.includes(k)) order.push(k); });
-    V1062_ALL_KEYS.forEach(k => { if (!order.includes(k)) order.push(k); });
-
-    const autoList = [];
-    order.forEach(k => {
-      if (builders[k]) {
-        const built = builders[k]();
-        if (built) autoList.push(built);
-      }
-    });
-
+    // Build custom server map so custom servers participate in unified autoServerOrder
+    const customBuilders = {};
+    const customIds = [];
     if (Array.isArray(st.customAnimeServers)) {
       st.customAnimeServers.forEach(cs => {
-        if (!cs || cs.enabled === false || !cs.template) return;
-        const tpl = String(cs.template).trim();
-        if (tpl.includes('{anilistId}') && !(aid > 0)) return;
-        if (tpl.includes('{malId}') && !(malId > 0)) return;
-        const resolveTpl = (isDub) => tpl
-          .replace(/\{anilistId\}/g, String(aid || ''))
-          .replace(/\{malId\}/g, String(malId || ''))
-          .replace(/\{ep\}/g, String(epNum))
-          .replace(/\{mode\}/g, isDub ? 'dub' : 'sub')
-          .replace(/\{dubBool\}/g, isDub ? 'true' : 'false')
-          .replace(/\{accent\}/g, accent)
-          .replace(/\{subUrl\}/g, encodeURIComponent(cleanSub || ''));
-        const qs = [];
-        if (/\{mode\}|\{dubBool\}/.test(tpl)) {
-          const uSub = resolveTpl(false);
-          const uDub = resolveTpl(true);
-          if (/^https:\/\//i.test(uSub)) qs.push({ label: 'SUB (1080p)', url: uSub });
-          if (/^https:\/\//i.test(uDub)) qs.push({ label: 'DUB (1080p)', url: uDub });
-        } else {
-          const uSingle = resolveTpl(false);
-          if (/^https:\/\//i.test(uSingle)) qs.push({ label: 'SUB (1080p)', url: uSingle });
-        }
-        if (qs.length > 0) {
-          autoList.push({
+        if (!cs || !cs.id || cs.enabled === false || !cs.template) return;
+        if (isServerHiddenOnIos(cs.id, cs)) return;
+        customIds.push(cs.id);
+        customBuilders[cs.id] = () => {
+          const tpl = String(cs.template).trim();
+          if (tpl.includes('{anilistId}') && !(aid > 0)) return null;
+          if (tpl.includes('{malId}') && !(malId > 0)) return null;
+          const resolveTpl = (isDub) => tpl
+            .replace(/\{anilistId\}/g, String(aid || ''))
+            .replace(/\{malId\}/g, String(malId || ''))
+            .replace(/\{ep\}/g, String(epNum))
+            .replace(/\{mode\}/g, isDub ? 'dub' : 'sub')
+            .replace(/\{dubBool\}/g, isDub ? 'true' : 'false')
+            .replace(/\{accent\}/g, accent)
+            .replace(/\{subUrl\}/g, encodeURIComponent(cleanSub || ''));
+          const qs = [];
+          if (/\{mode\}|\{dubBool\}/.test(tpl)) {
+            const uSub = resolveTpl(false);
+            const uDub = resolveTpl(true);
+            if (/^https:\/\//i.test(uSub)) qs.push({ label: 'SUB (1080p)', url: uSub });
+            if (/^https:\/\//i.test(uDub)) qs.push({ label: 'DUB (1080p)', url: uDub });
+          } else {
+            const uSingle = resolveTpl(false);
+            if (/^https:\/\//i.test(uSingle)) qs.push({ label: 'SUB (1080p)', url: uSingle });
+          }
+          if (!qs.length) return null;
+          return {
             name: cs.name || 'Custom Server',
-            serverKey: cs.id || 'custom',
-            customId: cs.id || 'custom',
+            serverKey: cs.id,
+            customId: cs.id,
             isCustom: true,
             customSandbox: cs.sandbox,
             isAutoV106: true,
             qualities: qs
-          });
-        }
+          };
+        };
       });
     }
+
+    const rawOrder = typeof window.normalizeAutoServerOrder === 'function'
+      ? window.normalizeAutoServerOrder(st.autoServerOrder)
+      : (Array.isArray(st.autoServerOrder) ? st.autoServerOrder.slice() : V1062_ALL_KEYS.slice());
+    const validAll = new Set(V1062_ALL_KEYS.concat(customIds));
+    const order = [];
+    rawOrder.forEach(k => { if (validAll.has(k) && !order.includes(k)) order.push(k); });
+    V1062_ALL_KEYS.forEach(k => { if (!order.includes(k)) order.push(k); });
+    customIds.forEach(id => { if (!order.includes(id)) order.push(id); });
+
+    const autoList = [];
+    order.forEach(k => {
+      if (builders[k]) {
+        if (isServerHiddenOnIos(k)) return;
+        const built = builders[k]();
+        if (built) autoList.push(built);
+      } else if (customBuilders[k]) {
+        const built = customBuilders[k]();
+        if (built) autoList.push(built);
+      }
+    });
 
     ep.servers = manualOnly.concat(autoList);
     return ep;

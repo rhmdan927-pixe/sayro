@@ -785,7 +785,8 @@
       embed1337Enabled: true,
       videasyEnabled: true,
       megaplayEnabled: true,
-      autoServerOrder: ['1337embed', 'vidora', 'anisrc', 'megaplay', 'videasy'],
+      autoServerOrder: ['1337embed', 'playapi', 'vidnest', 'vidora', 'anisrc', 'megaplay', 'videasy', 'vidlink', 'vidplus'],
+      serverIosHidden: {},
       allAnimeArabicSubDefault: false,
       subscriptionsEnabled: true,
       subscriptionWhatsappUrl: '',
@@ -886,14 +887,22 @@
 
     function normalizeAutoServerOrder(raw) {
       const valid = new Set(DEFAULT_AUTO_SERVER_ORDER);
+      const customIds = (typeof state !== 'undefined' && state && Array.isArray(state.customAnimeServers))
+        ? state.customAnimeServers.map(cs => cs && String(cs.id || '').trim()).filter(Boolean)
+        : [];
+      customIds.forEach(id => valid.add(id));
       const out = [];
       if (Array.isArray(raw)) {
         raw.forEach(k => {
-          const s = String(k || '').trim().toLowerCase();
-          if (valid.has(s) && !out.includes(s)) out.push(s);
+          const rawStr = String(k || '').trim();
+          if (!rawStr) return;
+          const low = rawStr.toLowerCase();
+          if (valid.has(low) && !out.includes(low)) out.push(low);
+          else if ((valid.has(rawStr) || /^cs_[a-zA-Z0-9_-]+$/.test(rawStr)) && !out.includes(rawStr)) out.push(rawStr);
         });
       }
       DEFAULT_AUTO_SERVER_ORDER.forEach(k => { if (!out.includes(k)) out.push(k); });
+      customIds.forEach(id => { if (!out.includes(id)) out.push(id); });
       return out;
     }
 
@@ -977,6 +986,7 @@
         if (!merged.homeWidgetsConfig || typeof merged.homeWidgetsConfig !== 'object') merged.homeWidgetsConfig = { showDailyGuess: true, showCommunityStrip: true };
         merged.v100BonusXp = Number(merged.v100BonusXp || 0);
         merged.autoServerOrder = normalizeAutoServerOrder(merged.autoServerOrder);
+        if (!merged.serverIosHidden || typeof merged.serverIosHidden !== 'object') merged.serverIosHidden = {};
         merged.allAnimeArabicSubDefault = Boolean(merged.allAnimeArabicSubDefault);
         if (typeof merged.subscriptionsEnabled !== 'boolean') merged.subscriptionsEnabled = true;
         if (typeof merged.subscriptionWhatsappUrl !== 'string') merged.subscriptionWhatsappUrl = '';
@@ -2362,6 +2372,7 @@
         if (typeof data.customFooterDesc === 'string') state.customFooterDesc = data.customFooterDesc;
         if (data.serverDomainOverrides && typeof data.serverDomainOverrides === 'object') state.serverDomainOverrides = Object.assign({}, data.serverDomainOverrides);
         if (data.serverSandboxOverrides && typeof data.serverSandboxOverrides === 'object') state.serverSandboxOverrides = Object.assign({}, data.serverSandboxOverrides);
+        if (data.serverIosHidden && typeof data.serverIosHidden === 'object') state.serverIosHidden = Object.assign({}, data.serverIosHidden);
         if (Array.isArray(data.customAnimeServers)) state.customAnimeServers = data.customAnimeServers.slice();
         if (typeof data.freeEpisodesLimit === 'number') state.freeEpisodesLimit = Math.max(0, Math.min(999, Math.floor(data.freeEpisodesLimit)));
         if (Array.isArray(data.subPlansConfig) && data.subPlansConfig.length) state.subPlansConfig = data.subPlansConfig.slice();
@@ -2645,16 +2656,14 @@
         customFooterDesc: state.customFooterDesc || '',
         serverDomainOverrides: state.serverDomainOverrides || {},
         serverSandboxOverrides: state.serverSandboxOverrides || {},
+        serverIosHidden: state.serverIosHidden || {},
         customAnimeServers: Array.isArray(state.customAnimeServers) ? state.customAnimeServers : [],
         freeEpisodesLimit: Math.max(0, Math.min(999, Number(state.freeEpisodesLimit != null ? state.freeEpisodesLimit : 10))),
         subPlansConfig: Array.isArray(state.subPlansConfig) && state.subPlansConfig.length ? state.subPlansConfig : null,
         globalBanner: state.globalBanner || null,
         maintenanceMode: state.maintenanceMode || null,
         featureToggles: state.featureToggles || null,
-        vidnestEnabled: state.vidnestEnabled !== false,
         popupBanner: state.popupBanner || null,
-        homeWidgetsConfig: state.homeWidgetsConfig || { showDailyGuess: true, showCommunityStrip: true },
-        customFooterDesc: state.customFooterDesc || '',
         defaultSiteTheme: state.defaultSiteTheme || 'crimson',
         autoServerOrder: normalizeAutoServerOrder(state.autoServerOrder),
         allAnimeArabicSubDefault: Boolean(state.allAnimeArabicSubDefault),
@@ -5194,17 +5203,25 @@
     }
 
     async function rateWorkSayro(mangaId, score) {
-      const cleanScore = Math.max(1, Math.min(10, Math.round(Number(score) || 0)));
-      if (!cleanScore) return;
       if (!requireVerifiedAccount('سجّل الدخول بحساب موثّق لتقييم الأعمال وحفظ تقييمك للمجتمع.', 'Sign in with a verified account to rate works.')) return;
       const uid = getCurrentUid();
       if (!uid) return;
-      const prev = state.sayroRatings[mangaId] ? Object.assign({}, state.sayroRatings[mangaId]) : { sum: 0, count: 0, userScore: null, votes: {} };
-      const nextVotes = Object.assign({}, prev.votes || {}, { [uid]: cleanScore });
+      const prev = state.sayroRatings[mangaId] ? Object.assign({}, state.sayroRatings[mangaId], { votes: Object.assign({}, (state.sayroRatings[mangaId].votes || {})) }) : { sum: 0, count: 0, userScore: null, votes: {} };
+      const rawNum = Math.round(Number(score) || 0);
+      const isRemove = rawNum <= 0 || (prev.userScore !== null && Number(prev.userScore) === rawNum);
+      const cleanScore = isRemove ? 0 : Math.max(1, Math.min(10, rawNum));
+      if (isRemove && prev.userScore === null && !(prev.votes && prev.votes[uid])) return;
+
+      const nextVotes = Object.assign({}, prev.votes || {});
+      if (isRemove) delete nextVotes[uid];
+      else nextVotes[uid] = cleanScore;
+
       recomputeRatingFromVotes(mangaId, nextVotes);
       saveState();
       updateDetailRatingBox(mangaId);
-      showToast(`${t('sayroRating')}: ${cleanScore}/10`);
+      showToast(isRemove
+        ? (state.lang === 'ar' ? 'تمت إزالة تقييمك بنجاح' : 'Your rating was removed')
+        : `${t('sayroRating')}: ${cleanScore}/10`);
 
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous) {
         try {
@@ -5216,14 +5233,24 @@
               const now = Date.now();
               if (snap.exists()) {
                 const curVotes = Object.assign({}, (snap.data() && snap.data().votes) || {});
-                curVotes[uid] = cleanScore;
-                remoteVotes = curVotes;
-                tx.update(ref, { [`votes.${uid}`]: cleanScore, updatedAt: now });
-              } else {
+                if (isRemove) {
+                  delete curVotes[uid];
+                  remoteVotes = curVotes;
+                  tx.update(ref, { [`votes.${uid}`]: fb.fsMod.deleteField(), updatedAt: now });
+                } else {
+                  curVotes[uid] = cleanScore;
+                  remoteVotes = curVotes;
+                  tx.update(ref, { [`votes.${uid}`]: cleanScore, updatedAt: now });
+                }
+              } else if (!isRemove) {
                 remoteVotes = { [uid]: cleanScore };
                 tx.set(ref, { votes: remoteVotes, updatedAt: now });
+              } else {
+                remoteVotes = {};
               }
             });
+          } else if (isRemove) {
+            await fb.fsMod.updateDoc(ref, { [`votes.${uid}`]: fb.fsMod.deleteField(), updatedAt: Date.now() });
           } else {
             await fb.fsMod.setDoc(ref, { votes: { [uid]: cleanScore }, updatedAt: Date.now() }, { merge: true });
           }
@@ -5238,7 +5265,9 @@
           saveState();
           updateDetailRatingBox(mangaId);
           logSiteError('Rating Sync', (err && (err.code || err.message)) || 'Failed to save rating');
-          showToast(state.lang === 'ar' ? 'تعذر حفظ التقييم في السحابة (تحقق من قواعد Firestore)' : 'Failed to save rating to cloud', 'danger');
+          showToast(state.lang === 'ar'
+            ? (isRemove ? 'تعذر إزالة التقييم من السحابة' : 'تعذر حفظ التقييم في السحابة (تحقق من قواعد Firestore)')
+            : (isRemove ? 'Failed to remove rating from cloud' : 'Failed to save rating to cloud'), 'danger');
         }
       }
     }
@@ -5451,7 +5480,7 @@
       'embed1337Enabled', 'vidoraEnabled', 'anisrcEnabled', 'anisrcBase',
       'megaplayEnabled', 'videasyEnabled', 'vidlinkEnabled', 'vidplusEnabled',
       'playapiEnabled', 'vidnestEnabled', 'serverDomainOverrides',
-      'serverSandboxOverrides', 'customAnimeServers', 'homeWidgetsConfig',
+      'serverSandboxOverrides', 'serverIosHidden', 'customAnimeServers', 'homeWidgetsConfig',
       'customFooterDesc', 'defaultSiteTheme', 'subscriptionsEnabled'
     ];
     keys.forEach(k => { if (data[k] !== undefined) state[k] = data[k]; });
@@ -5499,6 +5528,7 @@
       vidnestEnabled: st.vidnestEnabled !== false,
       serverDomainOverrides: st.serverDomainOverrides || {},
       serverSandboxOverrides: st.serverSandboxOverrides || {},
+      serverIosHidden: st.serverIosHidden || {},
       customAnimeServers: Array.isArray(st.customAnimeServers) ? st.customAnimeServers : [],
       homeWidgetsConfig: st.homeWidgetsConfig || { showDailyGuess: true, showCommunityStrip: true },
       customFooterDesc: st.customFooterDesc || '',
