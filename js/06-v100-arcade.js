@@ -4949,6 +4949,46 @@ ${squares}`;
     } catch { if (typeof showToast === 'function') showToast('تعذر حذف الرسالة', 'danger'); }
   }
 
+  function openOwnerBanModal(uid, name) {
+    if (!uid) return;
+    if (typeof isCloudOwner === 'function' && !isCloudOwner()) {
+      if (typeof showToast === 'function') showToast('🔒 صلاحية المالك مطلوبة', 'danger');
+      return;
+    }
+    document.getElementById('v108-ban-modal')?.remove();
+    const isAr = (typeof state === 'undefined') || state.lang !== 'en';
+    const m = document.createElement('div');
+    m.id = 'v108-ban-modal';
+    m.style.cssText = 'position:fixed;inset:0;z-index:99988;background:rgba(4,5,10,0.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:16px;';
+    m.onclick = (ev) => { if (ev.target === m) m.remove(); };
+    m.innerHTML = '<div class="v106-pop" style="max-width:400px;width:100%;background:#12141c;border:1px solid rgba(244,63,94,0.35);border-radius:22px;padding:18px;color:#fff;">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">'
+      + '<strong style="font-size:14px;font-weight:900;color:#fda4af;">🚫 ' + (isAr ? 'حظر حساب: ' : 'Ban Account: ') + escapeHTML(name || uid) + '</strong>'
+      + '<button type="button" id="v108-ban-x" style="background:#27272a;color:#fff;border:none;border-radius:8px;width:28px;height:28px;cursor:pointer;font-weight:800;">✕</button></div>'
+      + '<div style="display:flex;flex-direction:column;gap:10px;font-size:12px;">'
+      + '<select id="v108-ban-hrs" style="padding:10px;border-radius:12px;background:#0a0b0f;border:1px solid rgba(255,255,255,0.16);color:#fff;font-weight:700;">'
+      + '<option value="24">' + (isAr ? '24 ساعة (يوم واحد)' : '24 Hours') + '</option>'
+      + '<option value="72">' + (isAr ? '3 أيام' : '3 Days') + '</option>'
+      + '<option value="168">' + (isAr ? '7 أيام (أسبوع)' : '7 Days') + '</option>'
+      + '<option value="720">' + (isAr ? '30 يوماً' : '30 Days') + '</option>'
+      + '<option value="0">' + (isAr ? 'حظر دائم ⛔' : 'Permanent Ban ⛔') + '</option>'
+      + '</select>'
+      + '<input id="v108-ban-reason" type="text" maxlength="180" placeholder="' + (isAr ? 'سبب الحظر (اختياري)...' : 'Ban reason (optional)...') + '" style="padding:10px;border-radius:12px;background:#0a0b0f;border:1px solid rgba(255,255,255,0.16);color:#fff;" />'
+      + '<div style="display:flex;gap:8px;">'
+      + '<button type="button" id="v108-ban-cancel" style="flex:1;padding:10px;border-radius:12px;background:#1f2332;border:1px solid rgba(255,255,255,0.14);color:#e4e4e7;font-weight:800;cursor:pointer;">' + (isAr ? 'إلغاء' : 'Cancel') + '</button>'
+      + '<button type="button" id="v108-ban-confirm" style="flex:1.2;padding:10px;border-radius:12px;background:linear-gradient(135deg,#e11d48,#be123c);border:none;color:#fff;font-weight:900;cursor:pointer;">🚫 ' + (isAr ? 'تأكيد الحظر' : 'Confirm Ban') + '</button>'
+      + '</div></div></div>';
+    document.body.appendChild(m);
+    m.querySelector('#v108-ban-x').onclick = () => m.remove();
+    m.querySelector('#v108-ban-cancel').onclick = () => m.remove();
+    m.querySelector('#v108-ban-confirm').onclick = async () => {
+      const hrs = Number(m.querySelector('#v108-ban-hrs')?.value || 24);
+      const reason = (m.querySelector('#v108-ban-reason')?.value || '').trim();
+      m.remove();
+      await v106BanUser(uid, hrs, reason || 'مخالفة قوانين سايرو');
+    };
+  }
+
   function openV100Lightbox(src, opts) {
     if (!src) return;
     const cfg = (opts && typeof opts === 'object') ? opts : {};
@@ -4959,7 +4999,7 @@ ${squares}`;
     document.getElementById('v106-lb')?.remove();
     const lb = document.createElement('div');
     lb.id = 'v106-lb';
-    lb.style.cssText = 'position:fixed;inset:0;z-index:99985;background:rgba(4,5,10,0.94);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:max(56px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));overflow:hidden;';
+    lb.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:99985;background:rgba(4,5,10,0.96);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:max(56px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));overflow:hidden;';
 
     let zoomed = false;
     const closeLb = () => {
@@ -4970,33 +5010,73 @@ ${squares}`;
     document.addEventListener('keydown', onKey);
     lb.addEventListener('click', (ev) => { if (ev.target === lb) closeLb(); });
 
-    const imgStyle = kind === 'avatar'
-      ? 'width:min(88vw,430px);height:min(88vw,430px);max-height:70vh;object-fit:cover;border-radius:26px;box-shadow:0 28px 80px rgba(0,0,0,0.88);border:2px solid rgba(255,255,255,0.18);transition:transform 0.25s cubic-bezier(0.22,1,0.36,1);cursor:zoom-in;'
-      : 'width:min(94vw,860px);max-height:74vh;object-fit:contain;border-radius:18px;box-shadow:0 28px 80px rgba(0,0,0,0.88);border:1.5px solid rgba(255,255,255,0.16);transition:transform 0.25s cubic-bezier(0.22,1,0.36,1);cursor:zoom-in;';
+    const baseWidthCss = kind === 'avatar' ? 'min(88vw,440px)' : 'min(94vw,900px)';
+    const baseHeightCss = kind === 'avatar' ? 'min(88vw,440px)' : 'auto';
+    const baseMaxH = kind === 'avatar' ? '70vh' : '74vh';
+    const baseRadius = kind === 'avatar' ? '26px' : '18px';
+    const baseFit = kind === 'avatar' ? 'cover' : 'contain';
 
     const actionsHtml = editable
       ? '<div id="v106-lb-bar" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;z-index:3;">'
-          + '<button type="button" id="v106-lb-zoom" style="padding:10px 15px;border-radius:14px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.18);color:#fff;font-size:12px;font-weight:800;cursor:pointer;">🔍 ' + (isAr ? 'تكبير' : 'Zoom') + '</button>'
-          + '<button type="button" id="v106-lb-crop" style="padding:10px 16px;border-radius:14px;background:linear-gradient(135deg,#e11d48,#be123c);border:none;color:#fff;font-size:12px;font-weight:900;cursor:pointer;box-shadow:0 8px 24px rgba(225,29,72,0.35);">✂️ ' + (isAr ? 'قص وتعديل' : 'Crop & Edit') + '</button>'
-          + '<button type="button" id="v106-lb-change" style="padding:10px 15px;border-radius:14px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);color:#fff;font-size:12px;font-weight:800;cursor:pointer;">📷 ' + (isAr ? 'تغيير الصورة' : 'Change Photo') + '</button>'
+          + '<button type="button" id="v106-lb-zoom" style="padding:10px 15px;border-radius:14px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.22);color:#fff;font-size:12px;font-weight:800;cursor:pointer;touch-action:manipulation;">🔍 ' + (isAr ? 'تكبير' : 'Zoom In') + '</button>'
+          + '<button type="button" id="v106-lb-crop" style="padding:10px 16px;border-radius:14px;background:linear-gradient(135deg,#e11d48,#be123c);border:none;color:#fff;font-size:12px;font-weight:900;cursor:pointer;box-shadow:0 8px 24px rgba(225,29,72,0.35);touch-action:manipulation;">✂️ ' + (isAr ? 'قص وتعديل' : 'Crop & Edit') + '</button>'
+          + '<button type="button" id="v106-lb-change" style="padding:10px 15px;border-radius:14px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);color:#fff;font-size:12px;font-weight:800;cursor:pointer;touch-action:manipulation;">📷 ' + (isAr ? 'تغيير الصورة' : 'Change Photo') + '</button>'
           + '</div>'
       : '<div id="v106-lb-bar" style="display:flex;align-items:center;justify-content:center;gap:8px;z-index:3;">'
-          + '<button type="button" id="v106-lb-zoom" style="padding:9px 16px;border-radius:14px;background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.18);color:#fff;font-size:12px;font-weight:800;cursor:pointer;">🔍 ' + (isAr ? 'تكبير / تصغير' : 'Toggle Zoom') + '</button>'
+          + '<button type="button" id="v106-lb-zoom" style="padding:9px 16px;border-radius:14px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.22);color:#fff;font-size:12px;font-weight:800;cursor:pointer;touch-action:manipulation;">🔍 ' + (isAr ? 'تكبير' : 'Zoom In') + '</button>'
           + '</div>';
 
-    lb.innerHTML = '<button type="button" id="v106-lb-close" aria-label="إغلاق" style="position:fixed;top:max(16px,env(safe-area-inset-top));inset-inline-end:16px;width:42px;height:42px;border-radius:999px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.24);color:#fff;font-size:16px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:4;">✕</button>'
-      + '<div id="v106-lb-stage" style="display:flex;align-items:center;justify-content:center;max-width:100%;max-height:76vh;overflow:auto;border-radius:26px;">'
-      + '<img id="v106-lb-img" class="v106-pop" src="' + escapeHTML(src) + '" alt="" style="' + imgStyle + '" />'
+    lb.innerHTML = '<button type="button" id="v106-lb-close" aria-label="إغلاق" style="position:fixed;top:max(16px,env(safe-area-inset-top));inset-inline-end:16px;width:42px;height:42px;border-radius:999px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.24);color:#fff;font-size:16px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:4;touch-action:manipulation;">✕</button>'
+      + '<div id="v106-lb-stage" class="v106-pop" style="display:flex;align-items:center;justify-content:center;width:100%;max-width:96vw;max-height:74vh;overflow:auto;-webkit-overflow-scrolling:touch;border-radius:' + baseRadius + ';touch-action:pan-x pan-y;">'
+      + '<img id="v106-lb-img" src="' + escapeHTML(src) + '" alt="" style="display:block;width:' + baseWidthCss + ';height:' + baseHeightCss + ';max-height:' + baseMaxH + ';object-fit:' + baseFit + ';border-radius:' + baseRadius + ';box-shadow:0 28px 80px rgba(0,0,0,0.88);border:1.5px solid rgba(255,255,255,0.18);transition:width 0.22s ease,height 0.22s ease,max-height 0.22s ease;cursor:zoom-in;flex-shrink:0;" />'
       + '</div>'
       + actionsHtml;
 
+    const stageEl = lb.querySelector('#v106-lb-stage');
     const imgEl = lb.querySelector('#v106-lb-img');
     const zoomBtn = lb.querySelector('#v106-lb-zoom');
-    const toggleZoom = () => {
+
+    const applyZoomState = () => {
+      if (zoomed) {
+        const curW = imgEl.getBoundingClientRect().width || Math.min(window.innerWidth * 0.88, 440);
+        const curH = imgEl.getBoundingClientRect().height || curW;
+        const targetW = Math.round(curW * 1.9);
+        const targetH = kind === 'avatar' ? targetW : Math.round(curH * 1.9);
+        stageEl.style.display = 'block';
+        stageEl.style.textAlign = 'center';
+        imgEl.style.width = targetW + 'px';
+        imgEl.style.height = targetH + 'px';
+        imgEl.style.maxWidth = 'none';
+        imgEl.style.maxHeight = 'none';
+        imgEl.style.margin = '0 auto';
+        imgEl.style.cursor = 'zoom-out';
+        requestAnimationFrame(() => {
+          stageEl.scrollLeft = Math.max(0, (stageEl.scrollWidth - stageEl.clientWidth) / 2);
+          stageEl.scrollTop = Math.max(0, (stageEl.scrollHeight - stageEl.clientHeight) / 2);
+        });
+      } else {
+        stageEl.style.display = 'flex';
+        stageEl.style.alignItems = 'center';
+        stageEl.style.justifyContent = 'center';
+        imgEl.style.width = baseWidthCss;
+        imgEl.style.height = baseHeightCss;
+        imgEl.style.maxWidth = '100%';
+        imgEl.style.maxHeight = baseMaxH;
+        imgEl.style.margin = '0';
+        imgEl.style.cursor = 'zoom-in';
+        stageEl.scrollLeft = 0;
+        stageEl.scrollTop = 0;
+      }
+      if (zoomBtn) {
+        zoomBtn.textContent = zoomed ? (isAr ? '🔎 تصغير' : '🔎 Zoom Out') : (isAr ? '🔍 تكبير' : '🔍 Zoom In');
+        zoomBtn.style.background = zoomed ? 'rgba(225,29,72,0.35)' : 'rgba(255,255,255,0.12)';
+      }
+    };
+
+    const toggleZoom = (ev) => {
+      if (ev) ev.stopPropagation();
       zoomed = !zoomed;
-      imgEl.style.transform = zoomed ? 'scale(1.55)' : 'scale(1)';
-      imgEl.style.cursor = zoomed ? 'zoom-out' : 'zoom-in';
-      if (zoomBtn) zoomBtn.textContent = zoomed ? (isAr ? '🔎 تصغير' : '🔎 Fit') : (isAr ? '🔍 تكبير' : '🔍 Zoom');
+      applyZoomState();
     };
     imgEl.onclick = toggleZoom;
     if (zoomBtn) zoomBtn.onclick = toggleZoom;
@@ -5004,14 +5084,16 @@ ${squares}`;
 
     const cropBtn = lb.querySelector('#v106-lb-crop');
     if (cropBtn) {
-      cropBtn.onclick = () => {
+      cropBtn.onclick = (ev) => {
+        ev.stopPropagation();
         closeLb();
         if (typeof window.editExistingProfilePhoto === 'function') window.editExistingProfilePhoto(kind);
       };
     }
     const changeBtn = lb.querySelector('#v106-lb-change');
     if (changeBtn) {
-      changeBtn.onclick = () => {
+      changeBtn.onclick = (ev) => {
+        ev.stopPropagation();
         closeLb();
         if (typeof window.triggerProfilePhotoPicker === 'function') window.triggerProfilePhotoPicker(kind);
       };
@@ -5019,266 +5101,22 @@ ${squares}`;
     document.body.appendChild(lb);
   }
 
-  /* --- 5. Group Arcade Pro (Web Audio SFX, 45+ Qs, Fisher-Yates Cover Race, 5/10 Rounds, Teams) --- */
-  let v106Audio = null;
-  let v106Muted = localStorage.getItem('sayro_v106_muted') === '1';
-  let v106AdvKey = '';
-
+  /* --- 5. Legacy SFX Shim (Arcade Engine consolidated in v107/v1082 below) --- */
   function playArcadeSfx(kind) {
-    if (v106Muted) return;
     try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!v106Audio) v106Audio = new AC();
-      if (v106Audio.state === 'suspended') v106Audio.resume();
-      const t = v106Audio.currentTime;
-      const beep = (f, s, d, tp, v) => {
-        const o = v106Audio.createOscillator(), g = v106Audio.createGain();
-        o.type = tp || 'sine'; o.frequency.setValueAtTime(f, s);
-        g.gain.setValueAtTime(v || 0.08, s); g.gain.exponentialRampToValueAtTime(0.001, s + d);
-        o.connect(g); g.connect(v106Audio.destination); o.start(s); o.stop(s + d);
-      };
-      if (kind === 'tick') beep(880, t, 0.05, 'triangle', 0.04);
-      else if (kind === 'start') { beep(523, t, 0.09, 'triangle', 0.08); beep(659, t + 0.09, 0.12, 'triangle', 0.08); }
-      else if (kind === 'correct') { beep(587, t, 0.09, 'sine', 0.09); beep(880, t + 0.09, 0.16, 'sine', 0.09); }
-      else if (kind === 'wrong') { beep(230, t, 0.15, 'sawtooth', 0.06); beep(170, t + 0.13, 0.16, 'sawtooth', 0.05); }
-      else if (kind === 'victory') [523, 659, 784, 1046].forEach((f, i) => beep(f, t + i * 0.1, 0.22, 'triangle', 0.09));
-    } catch {}
-  }
-
-  const V106_QS = [
-    { cat: 'trivia', q: 'من مؤلف مانجا ون بيس؟', opts: ['إييتشيرو أودا', 'ماساشي كيشيموتو', 'تيتي كوبو', 'أكيرا تورياما'], ans: 0 },
-    { cat: 'trivia', q: 'ما الاستوديو الذي أنتج الموسم الأول من هجوم العمالقة؟', opts: ['WIT Studio', 'MAPPA', 'Madhouse', 'Bones'], ans: 0 },
-    { cat: 'trivia', q: 'ما اسم سيف زورو الأسطوري في وانو؟', opts: ['إنما', 'وادو إيتشيمونجي', 'شوسوي', 'يوباشيري'], ans: 0 },
-    { cat: 'trivia', q: 'من مؤسس منظمة الأكاتسكي الأصلي؟', opts: ['ياهيكو', 'أوبيتو', 'مادارا', 'إيتاتشي'], ans: 0 },
-    { cat: 'trivia', q: 'ما رقم اختبار الصيادين الخاص بغون؟', opts: ['405', '99', '403', '44'], ans: 0 },
-    { cat: 'trivia', q: 'ما اسم الشينيغامي صاحب مذكرة الموت الخاصة بلايت؟', opts: ['ريوك', 'ريم', 'شيدو', 'جيلوس'], ans: 0 },
-    { cat: 'trivia', q: 'ما اسم تقنية غوجو ساتورو؟', opts: ['اللانهاية', 'الضريح الخبيث', 'الظلال العشرة', 'اللهب الأسود'], ans: 0 },
-    { cat: 'trivia', q: 'ما اسم قرية ناروتو؟', opts: ['كونوها', 'سونا', 'كيري', 'كومو'], ans: 0 },
-    { cat: 'trivia', q: 'ما اسم أخت تانجيرو في قاتل الشياطين؟', opts: ['نيزوكو', 'كاناو', 'شينوبو', 'ميتسوري'], ans: 0 },
-    { cat: 'trivia', q: 'من مؤلف مانجا بيرسيرك؟', opts: ['كينتارو ميورا', 'تاكيهيكو إينوي', 'ناوكي أوراساوا', 'ماكوتو يوكيمورا'], ans: 0 },
-    { cat: 'trivia', q: 'ما اسم بطل مانهوا Solo Leveling؟', opts: ['سونغ جين وو', 'بام', 'كيم دوكجا', 'آرثر ليوين'], ans: 0 },
-    { cat: 'trivia', q: 'ما اسم زانباكتو إيتشيغو؟', opts: ['زانغيتسو', 'سينبونزاكورا', 'هيورينمارو', 'كيوكا سويغيتسو'], ans: 0 },
-    { cat: 'trivia', q: 'ما اسم القوة في Code Geass؟', opts: ['الغياس', 'النين', 'الهاكي', 'الشاكرا'], ans: 0 },
-    { cat: 'trivia', q: 'من بطل Chainsaw Man؟', opts: ['دينجي', 'أكي', 'باور', 'ماكيما'], ans: 0 },
-    { cat: 'trivia', q: 'ما اسم أخ إدوارد في Fullmetal Alchemist؟', opts: ['ألفونس', 'روي', 'سكار', 'لينغ'], ans: 0 },
-    { cat: 'trivia', q: 'ما اسم كوكب السايانز الأصلي؟', opts: ['فيجيتا', 'ناميك', 'الأرض', 'ياردرات'], ans: 0 },
-    { cat: 'trivia', q: 'من بطل Vinland Saga؟', opts: ['ثورفين', 'أسكيلاد', 'كانوت', 'ثوركيل'], ans: 0 },
-    { cat: 'trivia', q: 'من بطل Steins;Gate؟', opts: ['أوكابي رينتارو', 'دارو', 'كوريستينا', 'مويكا'], ans: 0 },
-    { cat: 'trivia', q: 'من بطل Tokyo Ghoul؟', opts: ['كين كانيكي', 'توكا', 'جوزو', 'أريما'], ans: 0 },
-    { cat: 'trivia', q: 'ما نوع النين الخاص بكيلوا؟', opts: ['التحويل', 'التعزيز', 'التجسيد', 'التلاعب'], ans: 0 },
-    { cat: 'trivia', q: 'ما اسم سفينة لوفي الثانية؟', opts: ['ثاوزند ساني', 'غوينغ ميري', 'موبي ديك', 'أورو جاكسون'], ans: 0 },
-    { cat: 'trivia', q: 'من مؤلف مانجا Monster؟', opts: ['ناوكي أوراساوا', 'إييتشيرو أودا', 'توغاشي', 'تسوجومي أوبا'], ans: 0 },
-    { cat: 'trivia', q: 'ما أكبر كوكب في المجموعة الشمسية؟', opts: ['المشتري', 'زحل', 'نبتون', 'المريخ'], ans: 0 },
-    { cat: 'trivia', q: 'ما عاصمة اليابان؟', opts: ['طوكيو', 'كيوتو', 'أوساكا', 'سابورو'], ans: 0 },
-    { cat: 'trivia', q: 'كم عدد القارات في العالم؟', opts: ['7 قارات', '5 قارات', '6 قارات', '8 قارات'], ans: 0 },
-    { cat: 'trivia', q: 'ما أسرع حيوان بري في العالم؟', opts: ['الفهد', 'الأسد', 'الغزال', 'الحصان'], ans: 0 },
-    { cat: 'trivia', q: 'ما العنصر الكيميائي الذي رمزه Au؟', opts: ['الذهب', 'الفضة', 'النحاس', 'الحديد'], ans: 0 },
-    { cat: 'trivia', q: 'ما أطول نهر في العالم؟', opts: ['النيل', 'الأمازون', 'اليانغتسي', 'المسيسيبي'], ans: 0 },
-    { cat: 'trivia', q: 'ما أعلى جبل في العالم؟', opts: ['إيفرست', 'كليمنجارو', 'فوجي', 'مون بلان'], ans: 0 },
-    { cat: 'trivia', q: 'لغز: شيء كلما أخذت منه كبر؟', opts: ['الحفرة', 'العمر', 'الظل', 'البحر'], ans: 0 },
-    { cat: 'trivia', q: 'لغز: يكتب ولا يقرأ؟', opts: ['القلم', 'الكتاب', 'الورقة', 'السبورة'], ans: 0 },
-    { cat: 'trivia', q: 'لغز: له أسنان ولا يعض؟', opts: ['المشط', 'المنشار', 'المفتاح', 'الساعة'], ans: 0 },
-    { cat: 'trivia', q: 'لغز: يمشي بلا رجلين ويبكي بلا عينين؟', opts: ['السحاب', 'النهر', 'الريح', 'الوقت'], ans: 0 },
-    { cat: 'trivia', q: 'لغز: بيت بلا أبواب ولا نوافذ؟', opts: ['بيت الشعر', 'البيضة', 'الكهف', 'القوقعة'], ans: 0 },
-    { cat: 'trivia', q: 'لغز: تذبحه وتبكي عليه؟', opts: ['البصل', 'الثوم', 'الفلفل', 'الليمون'], ans: 0 },
-    { cat: 'social', q: '🎭 تصويت: أفضل أنمي شونين في التاريخ؟', opts: ['ون بيس 🏴‍☠️', 'هجوم العمالقة ⚔️', 'هنتر x هنتر 🎯', 'ناروتو 🍥'], ans: -1 },
-    { cat: 'social', q: '🎭 تصويت: المانجا أم الأنمي؟', opts: ['الأنمي دائماً 🎬', 'المانجا أسرع 📖', 'الاثنين معاً ⚡', 'المانهوا 🎨'], ans: -1 },
-    { cat: 'social', q: '🎭 تصويت: من أذكى شخصية أنمي؟', opts: ['لولوش ♟️', 'إل (L) 🍰', 'لايت 📓', 'أيانوكوجي 🧠'], ans: -1 },
-    { cat: 'social', q: '🎭 لو عشت في عالم أنمي، أي عالم تختار؟', opts: ['ون بيس 🌊', 'هنتر 🎯', 'بوكيمون ⚡', 'سلايم 🐉'], ans: -1 },
-    { cat: 'social', q: '🎭 أفضل وقت للمتابعة؟', opts: ['بعد منتصف الليل 🌙', 'المساء 🌆', 'الإجازة 🍿', 'أي وقت ⚡'], ans: -1 },
-    { cat: 'social', q: '🎭 رأيك في الحرق (Spoilers)؟', opts: ['ممنوع تماماً 🚫', 'عادي أحياناً 😅', 'أبحث عنه 👀', 'يحمسني 🔥'], ans: -1 },
-    { cat: 'social', q: '🎭 أفضل استوديو أنمي حالياً؟', opts: ['MAPPA 🔥', 'ufotable ✨', 'Madhouse 👑', 'WIT 🎬'], ans: -1 },
-    { cat: 'social', q: '🎭 لو خيروك: قوة خارقة واحدة؟', opts: ['الانتقال الآني ⚡', 'إيقاف الزمن ⏳', 'قراءة الأفكار 🧠', 'الطيران 🦅'], ans: -1 },
-    { cat: 'social', q: '🎭 أفضل شارة بداية (Opening) لا تتخطاها؟', opts: ['Unravel', 'Gurenge', 'Blue Bird', 'We Are!'], ans: -1 },
-    { cat: 'social', q: '🎭 أي دور تفضل لو دخلت أنمي؟', opts: ['البطل ⚔️', 'الشرير العبقري ♟️', 'المعلم الغامض 🕶️', 'الكوميدي 😂'], ans: -1 }
-  ];
-
-  function shuffleFY(opts, ansIdx) {
-    const arr = opts.map((t, i) => ({ t, ok: i === ansIdx }));
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
-    }
-    return { opts: arr.map(x => x.t), correctIdx: ansIdx < 0 ? -1 : arr.findIndex(x => x.ok) };
-  }
-
-  function genRound(gameType, usedIds) {
-    const used = new Set(Array.isArray(usedIds) ? usedIds : []);
-    const catalog = (typeof getAllManga === 'function' ? getAllManga() : []).filter(w => w && w.coverUrl && w.title);
-    if (gameType === 'cover' && catalog.length >= 4) {
-      const pool = catalog.filter(w => !used.has('cov_' + w.id));
-      const src = pool.length ? pool : catalog;
-      const tgt = src[Math.floor(Math.random() * src.length)];
-      const dist = catalog.filter(w => w.id !== tgt.id).sort(() => Math.random() - 0.5).slice(0, 3);
-      const names = [tgt].concat(dist).map(w => typeof loc === 'function' ? loc(w.title) : (w.title.ar || w.title.en));
-      const sh = shuffleFY(names, 0);
-      return { key: 'cov_' + tgt.id, q: '🖼️ سباق الغلاف: ما اسم هذا العمل؟', coverUrl: tgt.coverUrl, opts: sh.opts, correctIdx: sh.correctIdx };
-    }
-    if (gameType === 'higher' && catalog.length >= 2) {
-      const scored = catalog.filter(w => Number(w.malScore) > 0).sort(() => Math.random() - 0.5);
-      const a = scored[0], b = scored.find(x => x.id !== a.id && Number(x.malScore) !== Number(a.malScore)) || scored[1];
-      const na = typeof loc === 'function' ? loc(a.title) : a.title.en;
-      const nb = typeof loc === 'function' ? loc(b.title) : b.title.en;
-      return { key: 'hi_' + a.id + '_' + b.id, q: '⚖️ أيهما أعلى تقييماً في MAL؟', opts: [na, nb], covers: [a.coverUrl, b.coverUrl], correctIdx: Number(a.malScore) >= Number(b.malScore) ? 0 : 1, note: na + ': ★' + a.malScore + ' | ' + nb + ': ★' + b.malScore };
-    }
-    const cat = gameType === 'social' ? 'social' : 'trivia';
-    const pool = V106_QS.filter((q, i) => q.cat === cat && !used.has('q_' + i));
-    const fbPool = V106_QS.filter(q => q.cat === cat);
-    const chosen = (pool.length ? pool : fbPool)[Math.floor(Math.random() * (pool.length || fbPool.length))];
-    const idx = V106_QS.indexOf(chosen);
-    const sh = shuffleFY(chosen.opts, chosen.ans);
-    return { key: 'q_' + idx, q: chosen.q, opts: sh.opts, correctIdx: sh.correctIdx };
-  }
-
-  function openV100GroupArcade(groupId) {
-    if (!groupId) return;
-    document.getElementById('v106-arc-setup')?.remove();
-    const m = document.createElement('div');
-    m.id = 'v106-arc-setup';
-    m.style.cssText = 'position:fixed;inset:0;z-index:99975;background:rgba(4,5,10,0.84);display:flex;align-items:center;justify-content:center;padding:16px;';
-    m.innerHTML = '<div class="v106-pop" style="max-width:420px;width:100%;background:#12141c;border:1px solid rgba(255,255,255,0.16);border-radius:24px;padding:20px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;"><h3 style="margin:0;color:#fff;font-size:16px;font-weight:900;">🎮 ساحة ألعاب المجموعة Pro</h3><button type="button" onclick="document.getElementById(\'v106-arc-setup\').remove()" style="background:#27272a;color:#fff;border:none;border-radius:8px;width:28px;height:28px;cursor:pointer;">✕</button></div><div style="display:flex;flex-direction:column;gap:10px;font-size:12px;"><select id="v106-at" style="padding:10px;border-radius:12px;background:#0a0b0f;border:1px solid rgba(255,255,255,0.14);color:#fff;font-weight:700;"><option value="trivia">⚡ أسرع إجابة (45+ سؤال)</option><option value="cover">🖼️ سباق الغلاف المموّه</option><option value="higher">⚖️ أعلى أم أقل (MAL)</option><option value="social">🎭 سوالف وتصويت</option></select><select id="v106-am" style="padding:10px;border-radius:12px;background:#0a0b0f;border:1px solid rgba(255,255,255,0.14);color:#fff;font-weight:700;"><option value="ffa">🔥 الكل ضد الكل (FFA)</option><option value="teams">🔴 فريق أحمر ضد 🔵 فريق أزرق</option><option value="1v1">⚔️ تحدي 1 ضد 1</option></select><select id="v106-ar" style="padding:10px;border-radius:12px;background:#0a0b0f;border:1px solid rgba(255,255,255,0.14);color:#fff;font-weight:700;"><option value="5" selected>5 جولات (15ث/جولة)</option><option value="10">10 جولات (15ث/جولة)</option></select><button type="button" onclick="window.startV100GroupGame(\'' + escapeHTML(groupId) + '\')" style="padding:12px;border-radius:14px;background:linear-gradient(135deg,#e11d48,#be123c);color:#fff;border:none;font-size:13.5px;font-weight:900;cursor:pointer;">🚀 ابدأ المباراة!</button></div></div>';
-    document.body.appendChild(m);
-  }
-
-  async function startV100GroupGame(groupId) {
-    if (!groupId || typeof fb === 'undefined' || !fb.db || !fb.fsMod) return;
-    const gameType = document.getElementById('v106-at')?.value || 'trivia';
-    const mode = document.getElementById('v106-am')?.value || 'ffa';
-    const totalRounds = Number(document.getElementById('v106-ar')?.value || 5);
-    document.getElementById('v106-arc-setup')?.remove();
-    const uid = typeof getCurrentUid === 'function' ? getCurrentUid() : '';
-    const u = typeof getActiveUser === 'function' ? getActiveUser() : { name: 'Player' };
-    const q = genRound(gameType, []);
-    const now = Date.now();
-    const gameObj = { id: 'arc_' + now, active: true, phase: 'question', gameType, mode, totalRounds, roundIdx: 0, hostUid: uid, roundEndsAt: now + 15000, usedIds: [q.key], currentQ: q, answers: {}, scores: {}, teams: {}, names: {} };
-    if (uid) { gameObj.scores[uid] = 0; gameObj.names[uid] = u ? u.name : 'Player'; if (mode === 'teams') gameObj.teams[uid] = 'red'; }
-    try { await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'groups', String(groupId)), { activeGame: gameObj, updatedAt: now }); playArcadeSfx('start'); } catch {}
-  }
-
-  async function answerV100GroupGame(groupId, optIdx) {
-    const g = state.groups && state.groups[groupId] && state.groups[groupId].activeGame;
-    const uid = typeof getCurrentUid === 'function' ? getCurrentUid() : '';
-    const u = typeof getActiveUser === 'function' ? getActiveUser() : { name: 'Player' };
-    if (!g || !g.active || g.phase !== 'question' || !uid || (g.answers && g.answers[uid])) return;
-    const now = Date.now();
-    const ok = g.currentQ && (g.currentQ.correctIdx === -1 || Number(optIdx) === Number(g.currentQ.correctIdx));
-    const rem = Math.max(0, Number(g.roundEndsAt || 0) - now);
-    const earned = ok ? (100 + Math.round((rem / 15000) * 50)) : 0;
-    playArcadeSfx('tick');
-    const answers = Object.assign({}, g.answers || {}, { [uid]: { opt: Number(optIdx), ts: now, earned } });
-    const scores = Object.assign({}, g.scores || {}, { [uid]: Number((g.scores && g.scores[uid]) || 0) + earned });
-    const names = Object.assign({}, g.names || {}, { [uid]: u ? u.name : 'Player' });
-    const teams = Object.assign({}, g.teams || {});
-    if (g.mode === 'teams' && !teams[uid]) {
-      const r = Object.values(teams).filter(x => x === 'red').length, b = Object.values(teams).filter(x => x === 'blue').length;
-      teams[uid] = r <= b ? 'red' : 'blue';
-    }
-    try { await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'groups', String(groupId)), { 'activeGame.answers': answers, 'activeGame.scores': scores, 'activeGame.names': names, 'activeGame.teams': teams, updatedAt: now }); } catch {}
-  }
-
-  async function v106NextArcStep(groupId, g) {
-    if (!groupId || !g || !fb.db || !fb.fsMod) return;
-    const key = g.id + '_' + g.roundIdx + '_' + g.phase;
-    if (v106AdvKey === key) return;
-    v106AdvKey = key;
-    const now = Date.now();
-    try {
-      if (g.phase === 'question') {
-        await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'groups', String(groupId)), { 'activeGame.phase': 'reveal', 'activeGame.revealEndsAt': now + 3000, updatedAt: now });
-      } else if (g.phase === 'reveal') {
-        const nextIdx = Number(g.roundIdx || 0) + 1;
-        if (nextIdx >= Number(g.totalRounds || 5)) {
-          await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'groups', String(groupId)), { 'activeGame.phase': 'finished', updatedAt: now });
-          playArcadeSfx('victory');
-        } else {
-          const nq = genRound(g.gameType || 'trivia', g.usedIds || []);
-          await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'groups', String(groupId)), {
-            'activeGame.phase': 'question', 'activeGame.roundIdx': nextIdx, 'activeGame.roundEndsAt': now + 15000,
-            'activeGame.usedIds': (g.usedIds || []).concat([nq.key]), 'activeGame.currentQ': nq, 'activeGame.answers': {}, updatedAt: now
-          });
-        }
+      if (window.SayroArcadeAudio && typeof window.SayroArcadeAudio.playSfx === 'function') {
+        window.SayroArcadeAudio.playSfx(kind);
       }
     } catch {}
-  }
-
-  async function closeV100GroupGame(groupId) {
-    if (!groupId || !fb.db || !fb.fsMod) return;
-    try { await fb.fsMod.updateDoc(fb.fsMod.doc(fb.db, 'groups', String(groupId)), { activeGame: null, updatedAt: Date.now() }); } catch {}
-  }
-
-  function renderV100ActiveGameCardHTML(room) {
-    if (!room || !room.activeGame || !room.activeGame.active) return '';
-    const g = room.activeGame;
-    const uid = typeof getCurrentUid === 'function' ? getCurrentUid() : '';
-    const myAns = g.answers && g.answers[uid];
-    const red = Object.entries(g.scores || {}).reduce((s, [id, p]) => s + ((g.teams && g.teams[id] === 'red') ? Number(p || 0) : 0), 0);
-    const blue = Object.entries(g.scores || {}).reduce((s, [id, p]) => s + ((g.teams && g.teams[id] === 'blue') ? Number(p || 0) : 0), 0);
-
-    if (g.phase === 'finished') {
-      const sorted = Object.entries(g.scores || {}).map(([id, pts]) => ({ uid: id, name: (g.names && g.names[id]) || 'Player', pts: Number(pts || 0) })).sort((a, b) => b.pts - a.pts);
-      const ck = 'sayro_v106_axp_' + g.id;
-      if (uid && !localStorage.getItem(ck) && sorted.some(x => x.uid === uid)) {
-        localStorage.setItem(ck, '1');
-        v100AddBonusXp(sorted[0] && sorted[0].uid === uid ? 30 : 10, 'مكافأة ساحة الألعاب', 'Group Arcade Reward');
-      }
-      return '<div class="p-4 rounded-2xl bg-[#10131d] border border-amber-400/35 space-y-2.5 v106-pop"><strong class="text-sm font-black text-amber-300 block">🏆 منصة التتويج النهائية</strong>'
-        + (g.mode === 'teams' ? '<div class="p-2 rounded-xl bg-white/5 text-center text-xs font-black text-white">' + (red >= blue ? '🏆 الفريق الأحمر 🔴 (' + red + ' - ' + blue + ')' : '🏆 الفريق الأزرق 🔵 (' + blue + ' - ' + red + ')') + '</div>' : '')
-        + sorted.slice(0, 3).map((p, i) => '<div class="p-2 rounded-xl bg-white/5 flex justify-between text-xs font-bold text-white"><span>' + ['🥇','🥈','🥉'][i] + ' ' + escapeHTML(p.name) + '</span><span class="text-amber-300 font-latin">' + p.pts + '</span></div>').join('')
-        + '<div class="flex gap-2"><button type="button" onclick="window.openV100GroupArcade(\'' + escapeHTML(room.id) + '\')" class="flex-1 py-2 rounded-xl accent-bg text-white text-xs font-extrabold">🔄 مباراة جديدة</button><button type="button" onclick="window.closeV100GroupGame(\'' + escapeHTML(room.id) + '\')" class="px-3 py-2 rounded-xl bg-white/10 text-zinc-200 text-xs font-bold">✕</button></div></div>';
-    }
-
-    const q = g.currentQ || { q: '', opts: [], correctIdx: 0 };
-    const remMs = Math.max(0, Number(g.roundEndsAt || 0) - Date.now());
-    const pct = Math.max(0, Math.min(100, Math.round((remMs / 15000) * 100)));
-    const blur = g.phase === 'reveal' ? 0 : Math.max(2, Math.round(2 + (pct / 100) * 14));
-    return '<div id="v106-arc-card" data-gid="' + escapeHTML(room.id) + '" class="p-3.5 rounded-2xl bg-[#10131d] border border-white/15 space-y-2.5 v106-pop">'
-      + '<div class="flex items-center justify-between text-[11px]"><span class="font-black text-rose-300">🎮 الجولة ' + (Number(g.roundIdx || 0) + 1) + '/' + Number(g.totalRounds || 5) + '</span><div class="flex items-center gap-1.5"><span id="v106-arc-sec" class="px-2 py-0.5 rounded-full bg-white/10 text-white font-latin font-black">' + (g.phase === 'reveal' ? '✨' : (Math.ceil(remMs / 1000) + 's')) + '</span><button type="button" onclick="window.v106ToggleMute()" class="px-1.5 py-0.5 rounded bg-white/10">' + (v106Muted ? '🔇' : '🔊') + '</button><button type="button" onclick="window.v106NextArcStep(\'' + escapeHTML(room.id) + '\',state.groups[\'' + escapeHTML(room.id) + '\'].activeGame)" class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">التالي ⏭️</button><button type="button" onclick="window.closeV100GroupGame(\'' + escapeHTML(room.id) + '\')" class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px]">✕</button></div></div>'
-      + '<div class="v106-arcade-timer-bar"><div id="v106-arc-bar" class="v106-arcade-timer-fill" style="width:' + (g.phase === 'reveal' ? 0 : pct) + '%"></div></div>'
-      + '<p class="text-xs sm:text-sm font-extrabold text-white">' + escapeHTML(q.q) + '</p>'
-      + (q.coverUrl ? '<div class="w-28 h-40 mx-auto rounded-xl overflow-hidden border border-white/15"><img id="v106-arc-cov" src="' + escapeHTML(sanitizeURL(q.coverUrl)) + '" alt="" style="width:100%;height:100%;object-fit:cover;filter:blur(' + blur + 'px);" /></div>' : '')
-      + '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">' + (q.opts || []).map((o, i) => {
-          let cls = 'bg-[#0a0b0f] border-white/12 text-zinc-100';
-          if (g.phase === 'reveal') {
-            if (q.correctIdx === i) cls = 'bg-emerald-500/25 border-emerald-400 text-emerald-200';
-            else if (myAns && myAns.opt === i) cls = 'bg-rose-500/25 border-rose-400 text-rose-200';
-          } else if (myAns && myAns.opt === i) cls = 'accent-soft-bg accent-border text-white';
-          return '<button type="button" ' + (myAns || g.phase === 'reveal' ? 'disabled' : '') + ' onclick="window.answerV100GroupGame(\'' + escapeHTML(room.id) + '\',' + i + ')" class="w-full p-2.5 rounded-xl border text-xs font-bold text-start ' + cls + '">' + escapeHTML(o) + '</button>';
-        }).join('') + '</div></div>';
-  }
-
-  setInterval(() => {
-    const card = document.getElementById('v106-arc-card');
-    if (!card) return;
-    const gid = card.getAttribute('data-gid');
-    const g = state.groups && state.groups[gid] && state.groups[gid].activeGame;
-    if (!g || !g.active || g.phase === 'finished') return;
-    const now = Date.now(), uid = typeof getCurrentUid === 'function' ? getCurrentUid() : '', isHost = uid && g.hostUid === uid;
-    if (g.phase === 'question') {
-      const rem = Math.max(0, Number(g.roundEndsAt || 0) - now);
-      const pct = Math.max(0, Math.min(100, Math.round((rem / 15000) * 100)));
-      const b = document.getElementById('v106-arc-bar'); if (b) b.style.width = pct + '%';
-      const l = document.getElementById('v106-arc-sec'); if (l) l.textContent = Math.ceil(rem / 1000) + 's';
-      if (rem <= 0 && isHost) v106NextArcStep(gid, g);
-    } else if (g.phase === 'reveal' && now >= Number(g.revealEndsAt || 0) && isHost) {
-      v106NextArcStep(gid, g);
-    }
-  }, 300);
-
-  function v106ToggleMute() {
-    v106Muted = !v106Muted;
-    localStorage.setItem('sayro_v106_muted', v106Muted ? '1' : '0');
-    if (typeof renderSocialHubBody === 'function') renderSocialHubBody();
   }
 
   Object.assign(window, {
     V100_RANKS, getV100RankByXp, v100AddBonusXp, v100ClaimDailyLogin, getDynamicFreeEpisodesLimit,
     sayroV100ApplyLiveConfig, v106RetryMaintenanceCheck, openV100OwnerHub, closeV100OwnerHub,
     v106TestServer, v106MoveSrv, v106CycleSb, v106ToggleIosHide, v106ToggleCustomEnabled, v106AddCustomSrv, v106DelCustomSrv, v106SaveServers,
-    v106SavePlans, v106ArchiveRep, v106DeleteRepComment, v106BanUser, v106Unban, v106SaveLive,
+    v106SavePlans, v106ArchiveRep, v106DeleteRepComment, v106BanUser, v106Unban, openOwnerBanModal, v106SaveLive,
     v106SaveAppearance, openCommentReportModal, submitV100CommentReport, deleteV100ChatMessage,
-    openV100Lightbox, playArcadeSfx, openV100GroupArcade, startV100GroupGame, answerV100GroupGame,
-    v106NextArcStep, closeV100GroupGame, renderV100ActiveGameCardHTML, v106ToggleMute
+    openV100Lightbox, playArcadeSfx
   });
 
   setTimeout(() => { try { sayroV100ApplyLiveConfig(); } catch {} }, 600);
@@ -5773,6 +5611,8 @@ ${squares}`;
       root.id = 'sayro-arcade-arena-root';
       root.className = 'hidden';
       document.body.appendChild(root);
+    } else if (root.parentNode !== document.body) {
+      document.body.appendChild(root);
     }
     return root;
   }
@@ -5782,7 +5622,7 @@ ${squares}`;
     const st = document.createElement('style');
     st.id = 'sayro-v108-arcade-styles';
     st.textContent = [
-      '#sayro-arcade-arena-root { position: fixed; inset: 0; z-index: 99960; background: radial-gradient(circle at 50% 0%, rgba(225,29,72,0.16), #08090f 52%); display: flex; flex-direction: column; height: 100dvh; max-height: 100dvh; overflow: hidden; color: #f4f4f5; }',
+      '#sayro-arcade-arena-root { position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; width: 100%; height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh; z-index: 99960; background-color: #08090f !important; background-image: radial-gradient(circle at 50% 0%, rgba(225,29,72,0.22), rgba(8,9,15,0) 56%) !important; isolation: isolate; display: flex; flex-direction: column; overflow: hidden; color: #f4f4f5; overscroll-behavior: contain; }',
       '#sayro-arcade-arena-root.hidden { display: none !important; }',
       '.v107-arena-header { padding: max(12px, env(safe-area-inset-top)) 14px 12px; background: rgba(14,16,24,0.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }',
       '.v107-arena-stage { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px 14px 20px; }',
@@ -5838,20 +5678,39 @@ ${squares}`;
     return (typeof state !== 'undefined' && state.groups && state.groups[gid]) || null;
   }
 
-  async function mutateActiveGameTx(gid, mutatorFn) {
-    if (!gid || typeof fb === 'undefined' || !fb.db || !fb.fsMod) return false;
+  async function mutateActiveGameTx(gid, mutatorFn, silent) {
+    if (!gid || typeof fb === 'undefined' || !fb.db || !fb.fsMod) {
+      if (!silent && typeof showToast === 'function') showToast('⚠️ الاتصال بالسحابة غير جاهز حالياً', 'danger');
+      return false;
+    }
     const ref = fb.fsMod.doc(fb.db, 'groups', String(gid));
     try {
+      let written = false;
+      let nextVal = undefined;
       await fb.fsMod.runTransaction(fb.db, async (tx) => {
         const snap = await tx.get(ref);
         if (!snap.exists()) return;
         const cur = snap.data().activeGame || null;
         const next = mutatorFn(cur ? JSON.parse(JSON.stringify(cur)) : null);
         if (next === undefined) return;
+        nextVal = next;
         tx.update(ref, { activeGame: next, updatedAt: Date.now() });
+        written = true;
       });
+      if (written && typeof state !== 'undefined' && state.groups && state.groups[gid]) {
+        state.groups[gid].activeGame = nextVal;
+      }
       return true;
-    } catch { return false; }
+    } catch (err) {
+      try {
+        if (typeof logSiteError === 'function') logSiteError('Arcade Sync', (err && (err.code || err.message)) || 'tx_failed');
+      } catch {}
+      if (!silent && typeof showToast === 'function') {
+        const code = err && err.code ? String(err.code) : '';
+        showToast(code.includes('permission') ? '⚠️ لا تملك صلاحية تعديل حالة اللعبة في هذه المجموعة — تأكد من تسجيل الدخول والانضمام للمجموعة' : '⚠️ تعذّر مزامنة الحركة مع السحابة — حاول مجدداً', 'danger');
+      }
+      return false;
+    }
   }
 
   function spawnV107FloatReaction(emoji, senderName) {
@@ -6326,7 +6185,7 @@ ${squares}`;
         cur.phaseEndsAt = now + delay + 3500;
       }
       return cur;
-    });
+    }, true);
   }
 
   async function v107KingOfTheHillChallenge(gid) {
@@ -6375,7 +6234,7 @@ ${squares}`;
     const g = room.activeGame;
     const uid = myUid();
     const meta = GAME_META[g.gameType] || GAME_META.blitz;
-    const pCnt = Object.keys(g.players || {}).length;
+    const pCnt = Object.keys((g && g.players && typeof g.players === 'object') ? g.players : {}).length;
     const isInvited = Boolean(g.duel && g.duel.invitedUid === uid && !g.duel.p2);
     const phaseTxt = g.phase === 'lobby' ? 'بانتظار اللاعبين (' + pCnt + ')'
       : (g.phase === 'finished' ? '🏆 انتهت المباراة!' : '🔴 جارية الآن • ' + pCnt + ' لاعبين');
@@ -6383,46 +6242,73 @@ ${squares}`;
       + '<div class="flex items-center gap-2.5 min-w-0">'
       + '<span class="w-10 h-10 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center text-lg shrink-0">' + meta.icon + '</span>'
       + '<div class="min-w-0"><p class="text-xs font-black text-white truncate">' + meta.title + '</p><p class="text-[10.5px] text-zinc-300 truncate">' + phaseTxt + '</p></div></div>'
-      + '<button type="button" onclick="window.openV100GroupArcade(\'' + escapeHTML(groupId) + '\')" class="px-3.5 py-2 rounded-xl accent-bg text-white text-xs font-black shadow-lg active:scale-95 shrink-0">'
+      + '<button type="button" data-gid="' + escapeHTML(groupId) + '" onclick="event.stopPropagation();if(window.openV100GroupArcade)window.openV100GroupArcade(this.dataset.gid)" style="cursor:pointer;touch-action:manipulation;" class="px-3.5 py-2 rounded-xl accent-bg text-white text-xs font-black shadow-lg active:scale-95 shrink-0">'
       + (isInvited ? '⚔️ لديك دعوة نزال!' : '🎮 دخول الساحة') + '</button></div>';
   }
 
   function openV100GroupArcade(groupId) {
-    if (!groupId) return;
-    if (typeof state !== 'undefined' && state.featureToggles && state.featureToggles.arcade === false) {
-      if (typeof showToast === 'function') showToast('🎮 ألعاب المجموعات متوقفة مؤقتاً', 'danger');
-      return;
-    }
-    ensureV108ArcadeNeutralStyles();
-    arenaGroupId = groupId;
-    const root = ensureV107ArenaRoot();
-    root.classList.remove('hidden');
-    SayroArcadeAudio.playSfx('click');
+    try {
+      const gid = String(groupId || (typeof activeChatId !== 'undefined' ? activeChatId : '') || '').trim();
+      if (!gid) {
+        if (typeof showToast === 'function') showToast('⚠️ تعذّر تحديد المجموعة — أعد فتح الشات', 'danger');
+        return;
+      }
+      if (typeof state !== 'undefined' && state.featureToggles && state.featureToggles.arcade === false) {
+        if (typeof showToast === 'function') showToast('🎮 ألعاب المجموعات متوقفة مؤقتاً', 'danger');
+        return;
+      }
+      ensureV108ArcadeNeutralStyles();
+      arenaGroupId = gid;
+      const root = ensureV107ArenaRoot();
+      root.classList.remove('hidden');
+      root.style.display = 'flex';
+      try { SayroArcadeAudio.playSfx('click'); } catch {}
 
-    if (arenaUnsub) { try { arenaUnsub(); } catch {} arenaUnsub = null; }
-    if (typeof fb !== 'undefined' && fb.ready && fb.db && fb.fsMod) {
-      arenaUnsub = fb.fsMod.onSnapshot(fb.fsMod.doc(fb.db, 'groups', String(groupId)), (snap) => {
-        if (!snap.exists()) return;
-        const d = snap.data();
-        if (state.groups && state.groups[groupId]) {
-          state.groups[groupId].activeGame = d.activeGame || null;
+      if (arenaUnsub) { try { arenaUnsub(); } catch {} arenaUnsub = null; }
+      if (typeof fb !== 'undefined' && fb.ready && fb.db && fb.fsMod) {
+        const docRef = fb.fsMod.doc(fb.db, 'groups', gid);
+        const applyGroupSnap = (d) => {
+          if (!d) return;
+          if (typeof state !== 'undefined') {
+            if (!state.groups) state.groups = {};
+            if (!state.groups[gid]) state.groups[gid] = Object.assign({ id: gid, messages: [] }, d);
+            else state.groups[gid].activeGame = d.activeGame || null;
+          }
+          const g = d.activeGame;
+          if (g && g.lastReaction && g.lastReaction.id && g.lastReaction.id !== lastReactionId && (Date.now() - Number(g.lastReaction.ts || 0)) < 6000) {
+            lastReactionId = g.lastReaction.id;
+            spawnV107FloatReaction(g.lastReaction.emoji, g.lastReaction.sender);
+          }
+          renderV107Arena();
+        };
+        try {
+          arenaUnsub = fb.fsMod.onSnapshot(docRef, (snap) => {
+            if (!snap.exists()) return;
+            applyGroupSnap(snap.data());
+          }, (err) => {
+            try { if (typeof logSiteError === 'function') logSiteError('Arcade Snapshot', (err && (err.code || err.message)) || 'snap_err'); } catch {}
+          });
+        } catch {}
+        if (!getGroupObj(gid) && typeof fb.fsMod.getDoc === 'function') {
+          fb.fsMod.getDoc(docRef).then((snap) => { if (snap && snap.exists()) applyGroupSnap(snap.data()); }).catch(() => {});
         }
-        const g = d.activeGame;
-        if (g && g.lastReaction && g.lastReaction.id && g.lastReaction.id !== lastReactionId && (Date.now() - Number(g.lastReaction.ts || 0)) < 6000) {
-          lastReactionId = g.lastReaction.id;
-          spawnV107FloatReaction(g.lastReaction.emoji, g.lastReaction.sender);
-        }
-        renderV107Arena();
-      }, () => {});
+      }
+      renderV107Arena();
+    } catch (err) {
+      try { if (typeof logSiteError === 'function') logSiteError('Open Arcade', (err && err.message) || 'open_err'); } catch {}
+      if (typeof showToast === 'function') showToast('⚠️ حدث خطأ أثناء فتح ساحة الألعاب — أعد المحاولة', 'danger');
     }
-    renderV107Arena();
   }
 
   function closeV107ArcadeArena(stopMusicFlag) {
-    if (stopMusicFlag) SayroArcadeAudio.stopMusic();
+    if (stopMusicFlag) { try { SayroArcadeAudio.stopMusic(); } catch {} }
     if (arenaUnsub) { try { arenaUnsub(); } catch {} arenaUnsub = null; }
     arenaGroupId = '';
-    document.getElementById('sayro-arcade-arena-root')?.classList.add('hidden');
+    const root = document.getElementById('sayro-arcade-arena-root');
+    if (root) {
+      root.classList.add('hidden');
+      root.style.display = '';
+    }
   }
 
   function sayroV107OnGroupDocUpdate(gid) {
@@ -6441,6 +6327,7 @@ ${squares}`;
   }
 
   function renderV107Arena() {
+    try {
     ensureV108ArcadeNeutralStyles();
     const root = document.getElementById('sayro-arcade-arena-root');
     if (!root || root.classList.contains('hidden') || !arenaGroupId) return;
@@ -6456,11 +6343,13 @@ ${squares}`;
     const clueVal = prevClue ? prevClue.value : '';
     const clueFocus = prevClue && document.activeElement === prevClue;
 
-    // Sync background music track
-    if (!g || g.phase === 'lobby') SayroArcadeAudio.startMusic('lofi');
-    else if (g.phase === 'finished') SayroArcadeAudio.stopMusic();
-    else if (g.gameType === 'impostor') SayroArcadeAudio.startMusic('suspense');
-    else SayroArcadeAudio.startMusic('synth');
+    // Sync background music track (non-blocking)
+    try {
+      if (!g || g.phase === 'lobby') SayroArcadeAudio.startMusic('lofi');
+      else if (g.phase === 'finished') SayroArcadeAudio.stopMusic();
+      else if (g.gameType === 'impostor') SayroArcadeAudio.startMusic('suspense');
+      else SayroArcadeAudio.startMusic('synth');
+    } catch {}
 
     const isHostOrAdmin = !g || g.hostUid === uid || (room && room.ownerUid === uid) || (typeof isCloudOwner === 'function' && isCloudOwner());
     const meta = g ? (GAME_META[g.gameType] || GAME_META.blitz) : { icon: '🎮', title: 'ساحة ألعاب سايرو' };
@@ -6499,8 +6388,15 @@ ${squares}`;
       const pArr = Object.values(g.players || {});
       const inLobby = Boolean(g.players && g.players[uid]);
       if (g.gameType === 'duel1v1' && g.duel) {
-        const p1 = g.duel.p1 ? g.players[g.duel.p1] : null;
-        const p2 = g.duel.p2 ? g.players[g.duel.p2] : null;
+        const pMap = (g.players && typeof g.players === 'object') ? g.players : {};
+        const fallbackPlayer = (id) => {
+          if (!id) return null;
+          if (pMap[id]) return pMap[id];
+          const pu = (typeof state !== 'undefined' && state.publicUsers) ? state.publicUsers[id] : null;
+          return { uid: id, name: (pu && pu.name) || 'لاعب' };
+        };
+        const p1 = fallbackPlayer(g.duel.p1);
+        const p2 = fallbackPlayer(g.duel.p2);
         const isInv = g.duel.invitedUid === uid && !p2;
         stageHtml = '<div class="max-w-lg mx-auto space-y-4 text-center">'
           + '<h2 class="text-lg font-black text-white">⚔️ لوبي المواجهة 1 ضد 1</h2>'
@@ -6688,6 +6584,14 @@ ${squares}`;
     if (nextMini && miniVal) { nextMini.value = miniVal; if (miniFocus) nextMini.focus(); }
     const nextClue = document.getElementById('v107-imp-clue-inp');
     if (nextClue && clueVal) { nextClue.value = clueVal; if (clueFocus) nextClue.focus(); }
+    } catch (err) {
+      try { if (typeof logSiteError === 'function') logSiteError('Render Arcade', (err && err.message) || 'render_err'); } catch {}
+      const root = document.getElementById('sayro-arcade-arena-root');
+      if (root) {
+        root.innerHTML = '<div class="v107-arena-header"><strong class="text-sm font-black text-white">🎮 ساحة ألعاب سايرو</strong><button type="button" onclick="window.closeV107ArcadeArena(true)" class="px-3 py-1.5 rounded-xl bg-white/15 text-xs font-extrabold text-white">⬇ العودة للشات</button></div>'
+          + '<div class="v107-arena-stage flex flex-col items-center justify-center text-center gap-3"><p class="text-sm font-bold text-rose-300">حدث خطأ مؤقت أثناء تحميل شاشة اللعبة</p><button type="button" onclick="window.openV100GroupArcade(\'' + escapeHTML(arenaGroupId) + '\')" class="px-4 py-2.5 rounded-xl accent-bg text-white text-xs font-black">🔄 إعادة تحميل الساحة</button></div>';
+      }
+    }
   }
 
   /* -------------------------------------------------------------------------

@@ -1549,6 +1549,8 @@
           img.onload = () => {
             const c = document.createElement('canvas');
             const ctx = c.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
             if (cropSquare) {
               const side = Math.min(img.width, img.height);
               const sx = (img.width - side) / 2;
@@ -1577,8 +1579,8 @@
           try {
             const isAvatar = kind === 'avatar';
             const isAr = state.lang === 'ar';
-            const outW = isAvatar ? 420 : 1080;
-            const outH = isAvatar ? 420 : 405;
+            const outW = isAvatar ? 640 : 1440;
+            const outH = isAvatar ? 640 : 540;
             const aspect = outW / outH;
 
             document.getElementById('sayro-cropper-modal')?.remove();
@@ -1614,7 +1616,13 @@
 
             const stage = modal.querySelector('#scrop-stage');
             const canvas = modal.querySelector('#scrop-canvas');
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.round(frameW * dpr);
+            canvas.height = Math.round(frameH * dpr);
             const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
             const zoomInp = modal.querySelector('#scrop-zoom');
             const zoomLbl = modal.querySelector('#scrop-zoom-val');
 
@@ -1714,6 +1722,8 @@
               outC.width = outW;
               outC.height = outH;
               const octx = outC.getContext('2d');
+              octx.imageSmoothingEnabled = true;
+              octx.imageSmoothingQuality = 'high';
               const ratio = outW / frameW;
               const drawW = img.width * baseScale * zoom * ratio;
               const drawH = img.height * baseScale * zoom * ratio;
@@ -1722,7 +1732,23 @@
               octx.fillStyle = '#0a0b0f';
               octx.fillRect(0, 0, outW, outH);
               octx.drawImage(img, dx, dy, drawW, drawH);
-              const dataUrl = outC.toDataURL('image/jpeg', isAvatar ? 0.88 : 0.84);
+              const maxLen = isAvatar ? 280000 : 380000;
+              const encodeSmart = () => {
+                try {
+                  const wp = outC.toDataURL('image/webp', isAvatar ? 0.93 : 0.91);
+                  if (wp && wp.startsWith('data:image/webp')) {
+                    if (wp.length <= maxLen) return wp;
+                    const wp2 = outC.toDataURL('image/webp', 0.84);
+                    if (wp2.length <= maxLen) return wp2;
+                    return outC.toDataURL('image/webp', 0.76);
+                  }
+                } catch {}
+                let jpg = outC.toDataURL('image/jpeg', isAvatar ? 0.93 : 0.90);
+                if (jpg.length > maxLen) jpg = outC.toDataURL('image/jpeg', 0.82);
+                if (jpg.length > maxLen) jpg = outC.toDataURL('image/jpeg', 0.74);
+                return jpg;
+              };
+              const dataUrl = encodeSmart();
               cleanup();
               resolve(dataUrl);
             };

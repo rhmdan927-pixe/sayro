@@ -8122,7 +8122,7 @@
   if (window.__sayroV101OwnerWrapped) return;
   window.__sayroV101OwnerWrapped = true;
   function injectV101HubBtn() {
-    if (!window.ownerUnlocked) return;
+    if (typeof ownerUnlocked === "undefined" || !ownerUnlocked) return;
     var body = document.getElementById("owner-modal-body");
     if (!body || document.getElementById("v101-owner-hub-btn")) return;
     var btn = document.createElement("button");

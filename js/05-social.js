@@ -3249,7 +3249,7 @@ let wpLastShownReactionId = '';
             ${activeChatType === 'group' ? `
               <!-- Dedicated Obsidian Group Studio Action Strip -->
               <div class="sh-studio-strip no-scrollbar shrink-0">
-                <button type="button" data-arg="${escapeHTML(activeChatId)}" onclick="sayroHaptic(8);openV100GroupArcade(this.dataset.arg)" class="sh-studio-pill !bg-gradient-to-r !from-rose-500/25 !to-violet-500/25 !border-rose-400/45 !text-white shadow"><span>🎮</span><span>${isAr ? 'ألعاب المجموعة' : 'Group Arcade'}</span></button>
+                <button type="button" data-arg="${escapeHTML(activeChatId)}" onclick="event.stopPropagation();if(typeof sayroHaptic==='function')sayroHaptic(8);if(typeof window.openV100GroupArcade==='function')window.openV100GroupArcade(this.dataset.arg)" class="sh-studio-pill !bg-gradient-to-r !from-rose-500/25 !to-violet-500/25 !border-rose-400/45 !text-white shadow"><span>🎮</span><span>${isAr ? 'ألعاب المجموعة' : 'Group Arcade'}</span></button>
                 <button type="button" data-arg="${escapeHTML(activeChatId)}" onclick="sayroHaptic(8);openWatchPartyPicker(this.dataset.arg)" class="sh-studio-pill ${hasActiveWp ? '!bg-rose-600 !border-transparent !text-white shadow' : '!bg-violet-500/15 !border-violet-400/35 !text-violet-200'}">
                   <span>🎬</span><span>${isAr ? 'مشاهدة جماعية' : 'Watch Party'}</span>
                 </button>
@@ -6507,6 +6507,7 @@ let wpLastShownReactionId = '';
         if (isVis('public-profile-overlay')) { closePublicProfile(); return; }
         if (isVis('notifications-overlay')) { closeNotificationsCenter(); return; }
         if (isVis('profile-settings-overlay')) { closeProfileSettingsMenu(); return; }
+        if (isVis('sayro-arcade-arena-root') && typeof window.closeV107ArcadeArena === 'function') { window.closeV107ArcadeArena(true); return; }
         if (isVis('social-hub-overlay')) { if (wpCinemaFull) exitWatchPartyCinemaMode(true); else if (activeChatId) exitSocialChatRoom(); else closeSocialHub(); return; }
         if (isVis('creator-works-overlay')) { closeCreatorWorks(); return; }
         if (isVis('full-comments-overlay')) { closeFullCommentsPage(); return; }
