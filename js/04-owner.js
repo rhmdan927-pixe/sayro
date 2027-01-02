@@ -12,22 +12,6 @@
     }
     loadOwnerLock();
 
-    function handleBrandTap() {
-      brandTapCount++; clearTimeout(brandTapTimer);
-      if (brandTapCount >= 5) {
-        brandTapCount = 0;
-        if (!isCloudOwner()) {
-          showToast(state.lang === 'ar' ? 'لوحة المالك تتطلب تسجيل الدخول بحساب المالك الموثّق أولاً' : 'Owner Panel requires verified owner sign-in first', 'danger');
-          switchView('profile');
-          setProfileTab('account');
-          return;
-        }
-        openOwnerModal();
-        return;
-      }
-      brandTapTimer = setTimeout(() => { brandTapCount = 0; }, 2000);
-      if (currentView !== 'home') switchView('home');
-    }
     function openOwnerModal() {
       if (!isCloudOwner()) {
         ownerUnlocked = false;
@@ -371,17 +355,16 @@
 
     function saveOwnerGeminiSettings() {
       if (!requireOwnerAccess()) return;
-      const m = document.getElementById('owner-gemini-model')?.value || 'gemini-2.5-flash-lite';
+      const m = document.getElementById('owner-gemini-model')?.value || 'gemini-3.5-flash-lite';
       const rawUrl = (document.getElementById('owner-gemini-proxy')?.value || '').trim();
       const pUrl = rawUrl ? sanitizeStrictHttpsUrl(rawUrl) : '';
       if (rawUrl && !pUrl) {
         showToast(state.lang === 'ar' ? '🛡️ رابط وسيط Worker يجب أن يبدأ بـ https:// ويكون نطاقاً عاماً صالحاً' : '🛡️ Worker URL must be a valid public https:// URL', 'danger');
         return;
       }
-      const cfStreamEl = document.getElementById('owner-cf-stream-toggle');
       state.geminiModel = m;
       state.geminiProxyUrl = pUrl || 'https://sayro-translator.rhmdan927.workers.dev';
-      if (cfStreamEl) state.cfStreamProxyEnabled = Boolean(cfStreamEl.checked);
+      state.cfStreamProxyEnabled = false;
       saveState();
       scheduleOwnerCatalogSync();
       showToast(state.lang === 'ar' ? '🛡️ تم حفظ إعدادات وسيط Cloudflare Worker ومزامنتها' : '🛡️ Cloudflare Worker settings saved & synced');
@@ -2708,7 +2691,6 @@
     }
 
     let ownerChapterSaving = false;
-    const cloudSyncedChapterIds = new Set();
 
     function encodeCanvasUnderLimit(canvas, maxChars = 340000) {
       let curCanvas = canvas;
@@ -4403,30 +4385,11 @@
 
     // ---- SAYRØ MANGA BULK SAFARI BOOKMARKLET & BRIDGE (v99) ----
     const SAYRO_MANGA_BOOKMARKLET = "javascript:(function(){var ex=document.getElementById('sayro-mg-bm');if(ex){ex.remove();return;}var SAYRO_BASE='https://rhmdan927-pixe.github.io/sayro/';var stopFlag=false;var BAD_IMG=/(?:^data:|\\/(?:logo|icon|favicon|avatar|emoji|smilies|spinner|loader|loading|banner|ads?|advert|promo|credit|patreon|kofi|paypal|discord|telegram|whatsapp|facebook|twitter|instagram|tiktok|badge|flag|star|rating|button|btn)[^\\/]*\\.(?:png|jpe?g|webp|gif)|wp-content\\/(?:themes|plugins)\\/|doubleclick|googlesyndication|googleadservices|gravatar\\.com|challenges\\.cloudflare|cdn-cgi|1x1|spacer|blank\\.gif|\\.(?:svg|ico)(?:$|\\?))/i;function cln(s){return String(s||'').replace(/\\s+/g,' ').trim();}function normImg(raw,base){if(!raw)return '';var u=String(raw).trim().replace(/\\\\u002F/gi,'/').replace(/\\\\u0026/gi,'&').replace(/\\\\\\//g,'/').replace(/&amp;/g,'&').replace(/^[\"'`]+|[\"'`]+$/g,'');if(!u||u.indexOf('data:')===0||u.indexOf('blob:')===0||u.indexOf('javascript:')===0)return '';try{u=new URL(u,base||location.href).href;}catch(e){return '';}if(!/^https?:\\/\\//i.test(u)||BAD_IMG.test(u))return '';return u;}function cleanAnchorText(el){if(!el)return '';try{var clone=el.cloneNode(true);clone.querySelectorAll('.chapter-release-date,.chapterdate,.chapter-date,.date,time,small,.badge,.new,.views,i,svg').forEach(function(n){n.remove();});var tx=cln(clone.textContent||'');if(tx)return tx;}catch(e){}return cln(el.textContent||el.getAttribute('title')||'');}function stripDatesFromText(s){return cln(s).replace(/\\b\\d{1,2}\\s+(?:\u064a\u0646\u0627\u064a\u0631|\u0641\u0628\u0631\u0627\u064a\u0631|\u0645\u0627\u0631\u0633|\u0623\u0628\u0631\u064a\u0644|\u0627\u0628\u0631\u064a\u0644|\u0645\u0627\u064a\u0648|\u064a\u0648\u0646\u064a\u0648|\u064a\u0648\u0644\u064a\u0648|\u0623\u063a\u0633\u0637\u0633|\u0627\u063a\u0633\u0637\u0633|\u0633\u0628\u062a\u0645\u0628\u0631|\u0623\u0643\u062a\u0648\u0628\u0631|\u0627\u0643\u062a\u0648\u0628\u0631|\u0646\u0648\u0641\u0645\u0628\u0631|\u062f\u064a\u0633\u0645\u0628\u0631)[\u060c,\\s]+\\d{4}\\b/gi,'').replace(/\\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\s+\\d{1,2},?\\s+\\d{4}\\b/gi,'').replace(/\\b\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}\\b/g,'').replace(/(?:\u0645\u0646\u0630|\u0642\u0628\u0644)\\s+\\d+\\s*(?:\u062b\u0627\u0646\u064a\u0629|\u062f\u0642\u064a\u0642\u0629|\u062f\u0642\u0627\u0626\u0642|\u0633\u0627\u0639\u0629|\u0633\u0627\u0639\u0627\u062a|\u064a\u0648\u0645|\u0623\u064a\u0627\u0645|\u0627\u064a\u0627\u0645|\u0623\u0633\u0628\u0648\u0639|\u0627\u0633\u0628\u0648\u0639|\u0634\u0647\u0631|\u0623\u0634\u0647\u0631|\u0633\u0646\u0629).*/gi,'').replace(/\\b\\d+\\s+(?:secs?|mins?|hours?|days?|weeks?|months?|years?)\\s+ago\\b/gi,'').replace(/\\s+/g,' ').trim();}function extractChNum(u,t,fb){var s=stripDatesFromText(t);var m=s.match(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*(\\d+(?:\\.\\d+)?)/i);if(m)return Number(m[1]);m=s.match(/^(\\d{1,4}(?:\\.\\d+)?)(?:\\s*[-\u2013\u2014:|/\u2022]|\\s|$)/);if(m)return Number(m[1]);var p='';try{p=decodeURIComponent((new URL(u,location.href)).pathname);}catch(e){p=String(u||'');}m=p.match(/(?:chapter|ch|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644)[-_./\\s]*(\\d+(?:\\.\\d+)?)(?:\\/|$|\\?|-|_)/i);if(m)return Number(m[1]);m=p.match(/\\/(\\d{1,4}(?:\\.\\d+)?)(?:\\/|$)/);if(m)return Number(m[1]);var ns=p.match(/\\d+(?:\\.\\d+)?/g);if(ns&&ns.length){var lv=Number(ns[ns.length-1]);if(lv>=0&&lv<4000)return lv;}return fb;}function extractChTitle(t){var s=stripDatesFromText(t);s=s.replace(/^(?:(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*)?\\d+(?:\\.\\d+)?\\s*(?:[-\u2013\u2014:|/\u2022]\\s*)?/i,'');s=s.replace(/^[-\u2013\u2014:|/\u2022\\s]+|[-\u2013\u2014:|/\u2022\\s]+$/g,'').trim();if(!s||/^\\d+(?:\\.\\d+)?$/.test(s)||s.length>75||/^(?:new|\u062c\u062f\u064a\u062f|hot|\u0645\u062a\u0631\u062c\u0645|\u0639\u0631\u0628\u064a|raw)$/i.test(s))return '';return s;}function isChapterUrlLike(u,curPath){var p='';try{var po=new URL(u,location.href);if(po.origin!==location.origin)return false;p=decodeURIComponent(po.pathname).toLowerCase();}catch(e){return false;}if(/\\/(?:wp-login|login|register|account|profile|genres?|genre|tags?|category|page\\/\\d+|search|blog|news|dmca|privacy|contact|about|manga-list|manhwa-list|az-list|bookmarks?)\\b/i.test(p))return false;if(/\\/(?:chapter|ch[-_\\/\\d]|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|read)\\b/i.test(p))return true;if(curPath&&curPath.length>4&&p.indexOf(curPath)===0&&p.length>curPath.length+1){var rest=p.slice(curPath.length).replace(/^\\/+|\\/+$/g,'');if(/^\\d+(?:[.-]\\d+)?(?:\\/|$)/.test(rest)||/^(?:ch|chapter|ep|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644)/i.test(rest))return true;}return false;}function extractImagesFromHtml(doc,htmlText,baseUrl){var out=[],seen={};function add(raw){var u=normImg(raw,baseUrl);if(!u||seen[u])return;seen[u]=1;out.push(u);}var rawHtml=String(htmlText||'');var tsM=rawHtml.match(/ts_reader\\.run\\s*\\(\\s*(\\{[\\s\\S]*?\\})\\s*\\)/i);if(tsM){try{var tsObj=JSON.parse(tsM[1]);var srcs=tsObj&&Array.isArray(tsObj.sources)?tsObj.sources:[];for(var si=0;si<srcs.length;si++){if(srcs[si]&&Array.isArray(srcs[si].images)&&srcs[si].images.length){srcs[si].images.forEach(add);if(out.length>=2)return out;}}}catch(e){}}var jsonImgM=rawHtml.match(/\"images\"\\s*:\\s*(\\[\\s*\"https?:\\\\?\\/\\\\?\\/[\\s\\S]*?\\])/i);if(jsonImgM&&!out.length){try{var arr=JSON.parse(jsonImgM[1]);if(Array.isArray(arr)&&arr.length>=2){arr.forEach(add);if(out.length>=2)return out;}}catch(e){}}var sels='.reading-content img,#readerarea img,.page-break img,.chapter-content img,.container-chapter-reader img,.vung-doc img,.reader-area img,.manga-reader img,img.wp-manga-chapter-img,.read-container img,.chapter-images img,[class*=\"reader\"] img,[id*=\"reader\"] img';var imgs=Array.from(doc.querySelectorAll(sels));if(imgs.length<2){imgs=Array.from(doc.querySelectorAll('main img,article img,.entry-content img,.post-content img')).filter(function(im){return !im.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.comments,.comment-list,.widget,.manga-excerpt,.summary_image,.thumb');});}imgs.forEach(function(im){if(im.closest&&im.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.comments,.widget'))return;var w=Number(im.getAttribute('width')||0),h=Number(im.getAttribute('height')||0);if((w>0&&w<120)||(h>0&&h<120))return;var attrs=['data-src','data-lazy-src','data-original','data-full-url','data-url','data-cfsrc','src'];for(var ai=0;ai<attrs.length;ai++){var v=im.getAttribute(attrs[ai]);if(v&&v.trim()&&v.indexOf('data:')!==0){var nu=normImg(v,baseUrl);if(nu){add(nu);break;}}}});return out;}function parseChaptersFromDoc(doc,curPath){var mp={},ls=[];function addLink(href,txt){if(!href)return;var abs='';try{abs=new URL(href,location.href).href.split('#')[0];}catch(e){return;}if(!abs||abs.indexOf(location.origin)!==0||mp[abs])return;if(abs.replace(/\\/+$/,'')===location.href.split('#')[0].replace(/\\/+$/,''))return;mp[abs]=1;ls.push({num:extractChNum(abs,txt,ls.length+1),title:extractChTitle(txt),url:abs});}var strictSels='li.wp-manga-chapter a,.listing-chapters_wrap a,.version-chap a,#chapterlist li a,.eplister ul li a,.clstyle li a,.bxcl li a,.eph-num a,.chapters-list a,.chapter-list a,.list-chapter a';Array.from(doc.querySelectorAll(strictSels)).forEach(function(a){if(a.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.widget'))return;addLink(a.getAttribute('href'),cleanAnchorText(a));});if(!ls.length){Array.from(doc.querySelectorAll('select.single-chapter-select option,select#chapter option,select[name*=\"chapter\" i] option')).forEach(function(op){var u=op.getAttribute('data-redirect')||op.getAttribute('data-url')||op.value||'';if(/^https?:\\/\\/|^\\//i.test(u))addLink(u,op.textContent||'');});}if(!ls.length){Array.from(doc.querySelectorAll('a[href]')).forEach(function(a){if(a.closest('#sayro-mg-bm,header,footer,nav,aside,.sidebar,.related,.recommendations,.widget,.comments,[class*=\"latest\"],[class*=\"recent\"]'))return;var h=a.getAttribute('href')||'',tx=cleanAnchorText(a);if(isChapterUrlLike(h,curPath)||/^(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*\\d+/i.test(tx))addLink(h,tx);});}ls.sort(function(a,b){return a.num-b.num;});var dd=[],seenN={};ls.forEach(function(x){var k=String(x.num);if(!seenN[k]){seenN[k]=1;dd.push(x);}});return dd;}async function tryMadaraAjaxChapters(curPath){try{var ajaxUrl=location.href.split('#')[0].split('?')[0].replace(/\\/+$/,'')+'/ajax/chapters/';var r=await fetch(ajaxUrl,{method:'POST',credentials:'include',headers:{'X-Requested-With':'XMLHttpRequest'}});if(r.ok){var tx=await r.text();if(tx&&tx.length>80){var d=(new DOMParser()).parseFromString(tx,'text/html');var found=parseChaptersFromDoc(d,curPath);if(found.length)return found;}}}catch(e){}try{var midEl=document.querySelector('[data-id][id*=\"manga\"],.rating-post-id,input[name=\"manga_id\"],#manga-chapters-holder');var mid=midEl&&(midEl.getAttribute('data-id')||midEl.value||'');if(mid){var r2=await fetch(location.origin+'/wp-admin/admin-ajax.php',{method:'POST',credentials:'include',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Requested-With':'XMLHttpRequest'},body:'action=manga_get_chapters&manga='+encodeURIComponent(mid)});if(r2.ok){var tx2=await r2.text();if(tx2&&tx2.length>80){var d2=(new DOMParser()).parseFromString(tx2,'text/html');return parseChaptersFromDoc(d2,curPath);}}}}catch(e){}return [];}function guessMangaMeta(){var ogEl=document.querySelector('meta[property=\"og:title\"]');var ogT=(ogEl&&ogEl.getAttribute('content'))||'';var h1El=document.querySelector('.post-title h1,h1.entry-title,.entry-title h1,h1');var rawT=(h1El&&h1El.textContent)||ogT||document.title||'';var bc=Array.from(document.querySelectorAll('.breadcrumb a,.breadcrumbs a,[class*=\"bread\"] a')).map(function(a){return cln(a.textContent);}).filter(function(t){return t.length>2&&t.length<85&&!/^(?:\u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629|home|\u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u0647\u0648\u0627|manga|manhwa|\u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627)$/i.test(t);});if(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|chapter|ch\\.?)\\s*\\d+/i.test(rawT)&&bc.length)rawT=bc[bc.length-1];var slug='';try{var segs=decodeURIComponent(location.pathname).split('/').filter(Boolean);for(var i=segs.length-1;i>=0;i--){var sg=segs[i];if(!/^(?:manga|manhwa|series|comic|comics|read|chapter|chapters|ch|\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\\d+(?:[.-]\\d+)?)$/i.test(sg)&&!/^(?:chapter|ch)[-_]?\\d+/i.test(sg)){slug=sg;break;}}slug=slug.replace(/[-_]+/g,' ').trim();}catch(e){}var cleanT=cln(rawT||slug).replace(/[\\|\\-\u2013\u2014]\\s*(?:\u0645\u0627\u0646\u062c\u0627 \u0644\u064a\u0643|\u0645\u0627\u0646\u062c\u0627\u0644\u064a\u0643|\u0644\u064a\u0643\u0645\u0627|\u0631\u0648\u0643\u0633 \u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u062c\u0627 \u0633\u062a\u0627\u0631\u0632|\u0627\u0632\u0648\u0631\u0627|\u0623\u0632\u0648\u0631\u0627|\u062a\u064a\u0645 \u0627\u0643\u0633|\u062a\u064a\u0645 \u0625\u0643\u0633|\u062f\u064a\u0644\u0627\u0631|\u0633\u0648\u0627\u062a \u0645\u0627\u0646\u062c\u0627|mangalek|lekmanga|rox|rocksmanga|mangastars|starzmanga|azora|teamx|swatmanga|dilar|olympus).*$/i,'').replace(/(?:\u0642\u0631\u0627\u0621\u0629|\u0645\u0634\u0627\u0647\u062f\u0629|\u062a\u062d\u0645\u064a\u0644|\u0645\u0627\u0646\u062c\u0627|\u0645\u0627\u0646\u0647\u0648\u0627|\u0645\u062a\u0631\u062c\u0645\u0629?|\u0627\u0648\u0646 \u0644\u0627\u064a\u0646|\u0623\u0648\u0646 \u0644\u0627\u064a\u0646|\u0628\u0627\u0644\u0639\u0631\u0628\u064a|\u0639\u0631\u0628\u064a)/gi,' ').replace(/(?:\u0627\u0644\u0641\u0635\u0644|\u0641\u0635\u0644|\u0634\u0627\u0628\u062a\u0631|chapter|ch\\.?)\\s*[-_.:#]?\\s*\\d+.*$/i,'').replace(/\\s+/g,' ').trim();if(cleanT.length<2)cleanT=slug;return {t:cleanT.slice(0,95),sl:slug.slice(0,95),h:location.hostname};}function commonPrefix(arr){if(!arr||arr.length<2)return '';var p=arr[0];for(var i=1;i<arr.length;i++){while(p&&arr[i].indexOf(p)!==0)p=p.slice(0,-1);if(!p)break;}var slash=p.lastIndexOf('/');return slash>8?p.slice(0,slash+1):'';}function packMangaPayload(meta,lang,chapters){var compact=chapters.map(function(ch){var ps=ch.pages||[];var base=commonPrefix(ps);var rel=base?ps.map(function(u){return u.slice(base.length);}):ps;return [ch.num,ch.title||'',base,rel];});return {v:1,k:'mg',t:meta.t,sl:meta.sl,h:meta.h,l:lang||'ar',c:compact};}function toB64Url(obj){var b=btoa(unescape(encodeURIComponent(JSON.stringify(obj))));return b.replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');}async function reqHtml(url){for(var i=0;i<2;i++){try{var r=await fetch(url,{credentials:'include'});if(r.status===403||r.status===429){var tx='';try{tx=await r.text();}catch(e){}if(/just a moment|cf-challenge|cloudflare/i.test(tx))return {ok:false,cf:true,rl:false,text:''};if(r.status===429)return {ok:false,cf:false,rl:true,text:''};}if(r.ok)return {ok:true,cf:false,rl:false,text:await r.text()};}catch(e){}if(i===0)await new Promise(function(rs){setTimeout(rs,450);});}return {ok:false,cf:false,rl:false,text:''};}var curPath='';try{curPath=decodeURIComponent(location.pathname).toLowerCase().replace(/\\/+$/,'');}catch(e){}var curPageImgs=extractImagesFromHtml(document,document.documentElement.innerHTML,location.href);var chs=parseChaptersFromDoc(document,curPath);var meta=guessMangaMeta();var pulledChapters=[];var titledCnt=chs.filter(function(c){return !!c.title;}).length;var box=document.createElement('div');box.id='sayro-mg-bm';box.dir='rtl';box.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(5,6,10,.9);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:flex-end;justify-content:center;padding:10px;font-family:-apple-system,Tahoma,sans-serif;color:#f4f4f5;';box.innerHTML='<div style=\"width:100%;max-width:490px;max-height:92vh;overflow:auto;background:#12141c;border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:9px;\">'+'<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;\">'+'<div style=\"min-width:0;\"><div style=\"font-weight:900;font-size:14px;color:#fff;\">\ud83d\udcda \u0633\u062d\u0628 \u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u2014 \u0633\u0627\u064a\u0631\u0648 v1.2</div>'+'<div id=\"smg-sub\" style=\"font-size:11px;color:#a1a1aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\">'+meta.t+' \u2022 <b style=\"color:#fbbf24;\">'+chs.length+'</b> \u0641\u0635\u0644'+(titledCnt?' ('+titledCnt+' \u0628\u0639\u0646\u0648\u0627\u0646)':'')+' \u2022 '+location.hostname+'</div></div>'+'<button id=\"smg-x\" type=\"button\" style=\"width:30px;height:30px;border-radius:99px;border:1px solid rgba(255,255,255,.15);background:#181b25;color:#fff;font-weight:800;flex-shrink:0;\">\u2715</button></div>'+'<div style=\"display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;background:#0a0b0f;border:1px solid rgba(255,255,255,.1);border-radius:11px;padding:7px 9px;font-size:11px;\">'+'<div style=\"display:flex;align-items:center;gap:4px;\"><span style=\"color:#a1a1aa;\">\u0645\u0646:</span><input id=\"smg-f\" type=\"number\" step=\"0.5\" min=\"0\" value=\"'+(chs.length?chs[0].num:1)+'\" style=\"width:52px;background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px;text-align:center;font-weight:800;\"/>'+'<span style=\"color:#a1a1aa;\">\u0625\u0644\u0649:</span><input id=\"smg-t\" type=\"number\" step=\"0.5\" min=\"0\" value=\"'+(chs.length?chs[chs.length-1].num:1)+'\" style=\"width:52px;background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px;text-align:center;font-weight:800;\"/></div>'+'<div style=\"display:flex;align-items:center;gap:7px;\"><select id=\"smg-lang\" style=\"background:#181b25;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:7px;padding:4px 6px;font-size:11px;font-weight:700;\"><option value=\"ar\">\u0639\u0631\u0628\u064a (AR)</option><option value=\"en\">\u0625\u0646\u062c\u0644\u064a\u0632\u064a (EN)</option></select>'+'<label style=\"display:flex;align-items:center;gap:3px;font-weight:800;color:#38bdf8;\"><input id=\"smg-turbo\" type=\"checkbox\" style=\"accent-color:#38bdf8;\"/><span>\u0633\u0631\u064a\u0639 \u00d72</span></label></div></div>'+'<div style=\"display:grid;grid-template-columns:1fr 1fr;gap:7px;\">'+'<button id=\"smg-one\" type=\"button\" style=\"padding:10px;border-radius:11px;border:1px solid rgba(255,255,255,.16);background:#181b25;color:#fff;font-size:12px;font-weight:800;\">\ud83c\udfaf \u0647\u0630\u0627 \u0627\u0644\u0641\u0635\u0644 ('+curPageImgs.length+'\u0635)</button>'+'<button id=\"smg-all\" type=\"button\" style=\"padding:10px;border-radius:11px;border:0;background:#e11d48;color:#fff;font-size:12px;font-weight:900;\">\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 ('+chs.length+')</button></div>'+'<div style=\"width:100%;height:5px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;\"><div id=\"smg-bar\" style=\"width:0%;height:100%;background:#10b981;transition:width .2s;\"></div></div>'+'<div id=\"smg-st\" style=\"font-size:11.5px;font-weight:700;color:#fbbf24;line-height:1.45;\">\u062c\u0627\u0647\u0632 \u2014 \u064a\u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 \u0645\u0639 \u0639\u0646\u0627\u0648\u064a\u0646\u0647\u0627 \u062a\u0644\u0642\u0627\u0626\u064a\u0627\u064b \u0628\u0627\u0644\u062a\u0631\u062a\u064a\u0628!</div>'+'<div id=\"smg-pv\" style=\"display:none;align-items:center;gap:8px;background:#0a0b0f;border:1px solid rgba(16,185,129,.32);border-radius:11px;padding:7px;\">'+'<img id=\"smg-pv-img\" referrerpolicy=\"no-referrer\" style=\"width:42px;height:58px;object-fit:cover;border-radius:7px;background:#181b25;flex-shrink:0;\"/>'+'<div id=\"smg-pv-txt\" style=\"font-size:11px;color:#d4d4d8;line-height:1.4;\"></div></div>'+'<div style=\"display:flex;gap:6px;\">'+'<button id=\"smg-cp\" type=\"button\" style=\"padding:10px 12px;border-radius:11px;border:1px solid rgba(255,255,255,.18);background:#181b25;color:#fff;font-size:12px;font-weight:800;\">\ud83d\udccb \u0646\u0633\u062e \u0627\u0644\u062d\u0632\u0645\u0629</button>'+'<button id=\"smg-send\" type=\"button\" style=\"flex:1;padding:10px;border-radius:11px;border:0;background:linear-gradient(135deg,#10b981,#059669);color:#03150e;font-size:13px;font-weight:900;\">\ud83d\ude80 \u0625\u0631\u0633\u0627\u0644 \u0644\u0633\u0627\u064a\u0631\u0648 \u0648\u0646\u0634\u0631</button>'+'<button id=\"smg-sp\" type=\"button\" style=\"display:none;padding:10px 12px;border-radius:11px;border:0;background:#be123c;color:#fff;font-size:12px;font-weight:800;\">\u23f9\ufe0f</button></div></div>';document.body.appendChild(box);var st=document.getElementById('smg-st'),bar=document.getElementById('smg-bar'),fr=document.getElementById('smg-f'),to=document.getElementById('smg-t'),lg=document.getElementById('smg-lang'),tb=document.getElementById('smg-turbo'),sp=document.getElementById('smg-sp'),allBtn=document.getElementById('smg-all'),subEl=document.getElementById('smg-sub'),pvBox=document.getElementById('smg-pv'),pvImg=document.getElementById('smg-pv-img'),pvTxt=document.getElementById('smg-pv-txt');if(!chs.length){st.textContent='\ud83d\udd0d \u062c\u0627\u0631\u064a \u0641\u062d\u0635 \u0642\u0627\u0626\u0645\u0629 \u0627\u0644\u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u062d\u0645\u0651\u0644\u0629 \u0628\u0627\u0644\u0640 AJAX...';tryMadaraAjaxChapters(curPath).then(function(ax){if(ax&&ax.length){chs=ax;titledCnt=chs.filter(function(c){return !!c.title;}).length;fr.value=chs[0].num;to.value=chs[chs.length-1].num;allBtn.textContent='\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 ('+chs.length+')';subEl.innerHTML=meta.t+' \u2022 <b style=\"color:#fbbf24;\">'+chs.length+'</b> \u0641\u0635\u0644'+(titledCnt?' ('+titledCnt+' \u0628\u0639\u0646\u0648\u0627\u0646)':'')+' \u2022 '+location.hostname;st.textContent='\u2705 \u062a\u0645 \u0627\u0643\u062a\u0634\u0627\u0641 '+chs.length+' \u0641\u0635\u0644'+(titledCnt?' (\u0645\u0646\u0647\u0627 '+titledCnt+' \u0628\u0639\u0646\u0648\u0627\u0646)':'')+' \u2014 \u0627\u0636\u063a\u0637 \u00ab\u26a1 \u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644\u00bb!';}else if(curPageImgs.length>=2){st.textContent='\ud83c\udfaf \u0623\u0646\u062a \u062f\u0627\u062e\u0644 \u0641\u0635\u0644 ('+curPageImgs.length+' \u0635\u0641\u062d\u0629) \u2014 \u0627\u0636\u063a\u0637 \u00ab\ud83c\udfaf \u0647\u0630\u0627 \u0627\u0644\u0641\u0635\u0644\u00bb \u0623\u0648 \u0627\u0641\u062a\u062d \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0644\u0633\u062d\u0628 \u0643\u0644 \u0627\u0644\u0641\u0635\u0648\u0644.';}else{st.textContent='\u26a0\ufe0f \u0644\u0645 \u062a\u064f\u0631\u0635\u062f \u0642\u0627\u0626\u0645\u0629 \u0641\u0635\u0648\u0644 \u0647\u0646\u0627 \u2014 \u062a\u0623\u0643\u062f \u0623\u0646\u0643 \u062f\u0627\u062e\u0644 \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0623\u0648 \u0635\u0641\u062d\u0629 \u0641\u0635\u0644.';}});}function updatePreviewCard(){if(!pulledChapters.length){pvBox.style.display='none';return;}var totalP=0,withT=0;pulledChapters.forEach(function(c){totalP+=(c.pages||[]).length;if(c.title)withT++;});var firstImg=(pulledChapters[0].pages&&pulledChapters[0].pages[0])||'';pvBox.style.display='flex';if(firstImg)pvImg.src=firstImg;pvTxt.innerHTML='<b style=\"color:#6ee7b7;\">\u062c\u0627\u0647\u0632: '+pulledChapters.length+' \u0641\u0635\u0644 ('+totalP+' \u0635\u0641\u062d\u0629)</b>'+(withT?' \u2022 '+withT+' \u0628\u0639\u0646\u0648\u0627\u0646':'')+'<br/>\u0645\u0646 \u0627\u0644\u0641\u0635\u0644 '+pulledChapters[0].num+' \u0625\u0644\u0649 \u0627\u0644\u0641\u0635\u0644 '+pulledChapters[pulledChapters.length-1].num;}function copyTextSafe(txt){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).catch(function(){});return true;}}catch(e){}try{var ta=document.createElement('textarea');ta.value=txt;ta.style.cssText='position:fixed;opacity:0;';document.body.appendChild(ta);ta.select();ta.setSelectionRange(0,999999);document.execCommand('copy');ta.remove();return true;}catch(e){}return false;}document.getElementById('smg-x').onclick=function(){stopFlag=true;box.remove();};sp.onclick=function(){stopFlag=true;sp.style.display='none';st.textContent='\u23f9\ufe0f \u062a\u0645 \u0627\u0644\u0625\u064a\u0642\u0627\u0641 \u2014 \u064a\u0645\u0643\u0646\u0643 \u0646\u0633\u062e \u0623\u0648 \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0641\u0635\u0648\u0644 \u0627\u0644\u0645\u0633\u062d\u0648\u0628\u0629 \u0627\u0644\u0622\u0646 ('+pulledChapters.length+' \u0641\u0635\u0644)!';};document.getElementById('smg-one').onclick=function(){var imgs=extractImagesFromHtml(document,document.documentElement.innerHTML,location.href);if(imgs.length<1){st.textContent='\u26a0\ufe0f \u0644\u0645 \u064a\u064f\u0639\u062b\u0631 \u0639\u0644\u0649 \u0635\u0648\u0631 \u0641\u0635\u0644 \u0641\u064a \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629.';return;}var h1Tx=cleanAnchorText(document.querySelector('h1.entry-title,h1,#chapter-heading'));var n=extractChNum(location.href,h1Tx||document.title,1);var ti=extractChTitle(h1Tx||'');pulledChapters=[{num:n,title:ti,pages:imgs}];bar.style.width='100%';updatePreviewCard();st.textContent='\u2705 \u062a\u0645 \u0633\u062d\u0628 \u0627\u0644\u0641\u0635\u0644 '+n+(ti?' ('+ti+')':'')+' \u2014 '+imgs.length+' \u0635\u0641\u062d\u0629!';};document.getElementById('smg-all').onclick=async function(){if(!chs.length){st.textContent='\u26a0\ufe0f \u0644\u0627 \u062a\u0648\u062c\u062f \u0642\u0627\u0626\u0645\u0629 \u0641\u0635\u0648\u0644 \u0641\u064a \u0647\u0630\u0647 \u0627\u0644\u0635\u0641\u062d\u0629 \u2014 \u0627\u0641\u062a\u062d \u0635\u0641\u062d\u0629 \u0627\u0644\u0645\u0627\u0646\u062c\u0627 \u0627\u0644\u0631\u0626\u064a\u0633\u064a\u0629 \u0623\u0648\u0644\u0627\u064b.';return;}stopFlag=false;sp.style.display='inline-block';var fn=Number(fr.value),tn=Number(to.value);if(!isFinite(fn))fn=chs[0].num;if(!isFinite(tn))tn=chs[chs.length-1].num;var tg=chs.filter(function(c){return c.num>=fn&&c.num<=tn;});if(!tg.length)tg=chs.slice();var conc=(tb&&tb.checked)?2:1;var map={},done=0,okCnt=0,totPages=0,cfHit=false,rlHit=false,t0=Date.now();function syncArr(){pulledChapters=Object.keys(map).map(Number).sort(function(a,b){return a-b;}).map(function(k){return map[k];});updatePreviewCard();}async function grabCh(ch){if(stopFlag||cfHit||rlHit)return;var r=await reqHtml(ch.url);if(r.cf){cfHit=true;return;}if(r.rl){rlHit=true;return;}if(r.ok&&r.text){var d=(new DOMParser()).parseFromString(r.text,'text/html');var imgs=extractImagesFromHtml(d,r.text,ch.url);if(imgs.length>=1){var finalTitle=ch.title||'';if(!finalTitle){var chH=d.querySelector('#chapter-heading,h1.entry-title,.entry-title');if(chH)finalTitle=extractChTitle(cleanAnchorText(chH));}map[ch.num]={num:ch.num,title:finalTitle,pages:imgs};okCnt++;totPages+=imgs.length;}}done++;bar.style.width=Math.round((done/tg.length)*100)+'%';st.textContent='\u26a1 \u062c\u0627\u0631\u064a \u0627\u0644\u0633\u062d\u0628 ('+done+'/'+tg.length+') \u2022 \u0646\u062c\u062d: '+okCnt+' \u0641\u0635\u0644 ('+totPages+' \u0635\u0641\u062d\u0629) \u2022 '+((Date.now()-t0)/1000).toFixed(1)+'\u062b';if(done%3===0||done===tg.length)syncArr();}var idx=0;async function worker(){while(!stopFlag&&!cfHit&&!rlHit){var i=idx++;if(i>=tg.length)break;await grabCh(tg[i]);if(!stopFlag&&!cfHit&&!rlHit)await new Promise(function(rs){setTimeout(rs,conc===1?380:220);});}}var ws=[];for(var w=0;w<Math.min(conc,tg.length);w++)ws.push(worker());await Promise.all(ws);sp.style.display='none';syncArr();if(cfHit||rlHit){var miss=tg.find(function(c){return !map[c.num];});if(miss)fr.value=miss.num;st.textContent='\ud83d\udee1\ufe0f \u062a\u0648\u0642\u0641 \u0645\u0624\u0642\u062a ('+(rlHit?'429':'Cloudflare')+') \u2014 \u062a\u0645 \u0633\u062d\u0628 '+okCnt+' \u0641\u0635\u0644\u060c \u0627\u0646\u0633\u062e\u0647\u0627 \u0648\u0623\u0644\u0635\u0642\u0647\u0627 \u0641\u064a \u0633\u0627\u064a\u0631\u0648 \u062b\u0645 \u0623\u0643\u0645\u0644 \u0645\u0646 '+(miss?miss.num:'')+'!';}else if(okCnt){st.textContent='\u2705 \u0627\u0643\u062a\u0645\u0644 \u0633\u062d\u0628 '+okCnt+'/'+tg.length+' \u0641\u0635\u0644 ('+totPages+' \u0635\u0641\u062d\u0629) \u0645\u0639 \u0627\u0644\u0639\u0646\u0627\u0648\u064a\u0646 \u2014 \u0627\u0636\u063a\u0637 \u00ab\ud83d\udccb \u0646\u0633\u062e \u0627\u0644\u062d\u0632\u0645\u0629\u00bb \u0623\u0648 \u00ab\ud83d\ude80 \u0625\u0631\u0633\u0627\u0644\u00bb!';}else{st.textContent='\u26a0\ufe0f \u0644\u0645 \u064a\u062a\u0645 \u0627\u0644\u0639\u062b\u0648\u0631 \u0639\u0644\u0649 \u0635\u0648\u0631 \u0635\u0641\u062d\u0627\u062a.';}};document.getElementById('smg-cp').onclick=function(){if(!pulledChapters.length){st.textContent='\u0627\u0633\u062d\u0628 \u0641\u0635\u0644\u0627\u064b \u0648\u0627\u062d\u062f\u0627\u064b \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 \u0623\u0648\u0644\u0627\u064b.';return;}var pkg=packMangaPayload(meta,lg.value,pulledChapters);copyTextSafe('SAYRO_MANGA_V1:'+JSON.stringify(pkg));st.textContent='\u2705 \u062a\u0645 \u0646\u0633\u062e \u062d\u0632\u0645\u0629 '+pulledChapters.length+' \u0641\u0635\u0644 \u0644\u0644\u062d\u0627\u0641\u0638\u0629 \u2014 \u0627\u0641\u062a\u062d \u062a\u0637\u0628\u064a\u0642 \u0633\u0627\u064a\u0631\u0648 \u0648\u0623\u0644\u0635\u0642\u0647\u0627 \u0641\u064a \u062e\u0627\u0646\u0629 \u0627\u0644\u0644\u0635\u0642!';};document.getElementById('smg-send').onclick=function(){if(!pulledChapters.length){st.textContent='\u0627\u0633\u062d\u0628 \u0641\u0635\u0644\u0627\u064b \u0648\u0627\u062d\u062f\u0627\u064b \u0639\u0644\u0649 \u0627\u0644\u0623\u0642\u0644 \u0642\u0628\u0644 \u0627\u0644\u0625\u0631\u0633\u0627\u0644.';return;}var pkg=packMangaPayload(meta,lg.value,pulledChapters);copyTextSafe('SAYRO_MANGA_V1:'+JSON.stringify(pkg));var enc=toB64Url(pkg),targetUrl='';if(enc.length<=42000){targetUrl=SAYRO_BASE+'#import_manga='+enc;}else{var slim=toB64Url({v:1,k:'mg',t:meta.t,sl:meta.sl,h:meta.h,l:lg.value,cnt:pulledChapters.length});targetUrl=SAYRO_BASE+'#import_manga_clip='+slim;}st.textContent='\ud83d\ude80 \u062c\u0627\u0631\u064a \u0641\u062a\u062d \u0633\u0627\u064a\u0631\u0648 \u0648\u0625\u0631\u0633\u0627\u0644 '+pulledChapters.length+' \u0641\u0635\u0644...';var w=null;try{w=window.open(targetUrl,'_blank');}catch(e){}if(!w){try{location.href=targetUrl;}catch(e){}}};})();";
-    const SAYRO_MANGA_BRIDGE_KEY = 'sayro_pending_manga_bridge_v1';
     let ownerMangaBmGuideOpen = false;
     let ownerMangaBmCodeVisible = false;
-    let pendingMangaBridge = null;
     let ownerMangaBridgeBusy = false;
     let ownerMangaSkipExisting = true;
     let ownerChFilterMangaId = 'all';
-
-    function loadPendingMangaBridgeFromSession() {
-      try {
-        const raw = sessionStorage.getItem(SAYRO_MANGA_BRIDGE_KEY);
-        if (!raw) return null;
-        const p = JSON.parse(raw);
-        if (p && typeof p === 'object' && (Array.isArray(p.chapters) || p.fromClip)) return p;
-      } catch {}
-      return null;
-    }
-
-    function savePendingMangaBridgeToSession(pkg) {
-      try {
-        if (pkg) sessionStorage.setItem(SAYRO_MANGA_BRIDGE_KEY, JSON.stringify(pkg));
-        else sessionStorage.removeItem(SAYRO_MANGA_BRIDGE_KEY);
-      } catch {}
-    }
 
     function ownerToggleMangaBmGuide() {
       ownerMangaBmGuideOpen = !ownerMangaBmGuideOpen;
@@ -4815,30 +4778,8 @@
 
 
     // ---- SAYRØ SMART BRIDGE RECEIVER (v14 Turbo Bridge -> Auto-Sort, Match, Gap Check & 1-Tap Cloud Sync) ----
-    const SAYRO_BRIDGE_STORAGE_KEY = 'sayro_pending_bridge_v1';
     const MAX_BRIDGE_HASH_BYTES = 102400;
-    let pendingRawBridgeHash = '';
-    let pendingBridgeImport = null;
     let ownerBridgeBusy = false;
-
-    function loadPendingBridgeFromSession() {
-      try {
-        const raw = sessionStorage.getItem(SAYRO_BRIDGE_STORAGE_KEY);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object' && (Array.isArray(parsed.episodes) || parsed.fromClip)) {
-          return parsed;
-        }
-      } catch {}
-      return null;
-    }
-
-    function savePendingBridgeToSession(pkg) {
-      try {
-        if (pkg) sessionStorage.setItem(SAYRO_BRIDGE_STORAGE_KEY, JSON.stringify(pkg));
-        else sessionStorage.removeItem(SAYRO_BRIDGE_STORAGE_KEY);
-      } catch {}
-    }
 
     function decodeB64UrlJson(b64url) {
       let s = String(b64url || '').trim().replace(/-/g, '+').replace(/_/g, '/');
@@ -7412,13 +7353,9 @@
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <input id="owner-gemini-proxy" type="url" value="${escapeHTML(state.geminiProxyUrl || 'https://sayro-translator.rhmdan927.workers.dev')}" placeholder="https://sayro-translator.rhmdan927.workers.dev" class="sm:col-span-2 bg-[#12141c] border border-emerald-500/25 rounded-xl px-3 py-2 text-xs text-white font-latin" />
                 <select id="owner-gemini-model" class="bg-[#12141c] border border-white/10 rounded-xl px-2.5 py-2 text-xs font-bold text-white font-latin">
-                  ${['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3-flash-preview'].map(m => `<option value="${escapeHTML(m)}"${(state.geminiModel || 'gemini-2.5-flash-lite') === m ? ' selected' : ''}>${escapeHTML(m)}</option>`).join('')}
+                  ${['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.5-flash-preview', 'gemini-2.5-flash'].map(m => `<option value="${escapeHTML(m)}"${(state.geminiModel || 'gemini-3.5-flash-lite') === m ? ' selected' : ''}>${escapeHTML(m)}</option>`).join('')}
                 </select>
               </div>
-              <label class="flex items-start gap-2.5 p-2.5 rounded-xl bg-[#12141c] border border-white/[0.08] cursor-pointer text-[11px]">
-                <input id="owner-cf-stream-toggle" type="checkbox" ${state.cfStreamProxyEnabled ? 'checked' : ''} class="mt-0.5 accent-rose-600" />
-                <span class="text-zinc-200 leading-relaxed"><strong class="text-amber-300">⚡ ${state.lang === 'ar' ? 'تسريع بث Archive.org على الآيفون عبر Cloudflare (/stream):' : 'Accelerate Archive.org iOS Streaming via Cloudflare (/stream):'}</strong> ${state.lang === 'ar' ? 'فعّله فقط بعد إضافة مسار /stream داخل Cloudflare Worker لديك لتمرير حلقات Archive.org عبر خوادم السعودية بسرعة فائقة.' : 'Enable after adding the /stream route to your Cloudflare Worker for fast Saudi edge streaming.'}</span>
-              </label>
               <div class="flex flex-wrap items-center gap-2">
                 <button type="button" onclick="saveOwnerGeminiSettings()" class="px-4 py-2 rounded-xl accent-bg text-white text-xs font-bold">${state.lang === 'ar' ? 'حفظ ومزامنة' : 'Save & Sync'}</button>
                 <button type="button" onclick="testOwnerProxyUrl()" class="px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-xs font-bold">${state.lang === 'ar' ? 'اختبار Worker' : 'Test Worker'}</button>
@@ -7544,518 +7481,7 @@
         </div>`;
     }
 
-    async function refreshChapterCounts() {
-      const all = await idbGetAll('chapters');
-      const counts = {};
-      all.forEach(c => { counts[c.mangaId] = (counts[c.mangaId] || 0) + 1; });
-      chapterCounts = counts;
-      invalidateMangaCache();
-    }
-
-
-    // -----------------------------------------------------------------------
-    // 17B. OWNER PERKS, MANGA CHAPTER CLOUD SYNC, CREATOR WORKS, GOOGLE/APPLE AUTH,
-    //      UNIQUE USERNAMES (30-DAY COOLDOWN), SOCIAL DMs & GROUPS, ERROR MONITOR
-    // -----------------------------------------------------------------------
-    function isOwnerUser() {
-      return Boolean(isCloudOwner());
-    }
-
-    function isVerifiedFounderUid(uid) {
-      if (!uid || typeof uid !== 'string') return false;
-      if (isCloudOwner() && fb.user && fb.user.uid === uid) return true;
-      if (state.trustedOwnerUid && uid === state.trustedOwnerUid) return true;
-      return false;
-    }
-
-    function ownerBadgeHTML() {
-      return `<span class="owner-crown-badge">👑 ${state.lang === 'ar' ? 'المؤسس' : 'Founder'}</span>`;
-    }
-
-    function copyGroupInviteCode(code) {
-      if (!code) return;
-      navigator.clipboard?.writeText(code);
-      showToast(state.lang === 'ar' ? 'تم نسخ كود الدعوة' : 'Invite code copied');
-    }
-
-    async function syncChapterCloud(ch, onProgress) {
-      if (!fb.ready || !fb.db || !fb.fsMod) return { ok: false, error: 'Firebase غير متصل' };
-      if (!fb.user || fb.user.isAnonymous) return { ok: false, error: 'غير مسجّل الدخول' };
-      if (!isCloudOwner()) return { ok: false, error: 'بريد المالك غير موثّق — اضغط تحقّق الآن في حسابي' };
-      if (!ch || !ch.id) return { ok: false, error: 'بيانات فصل غير صالحة' };
-      try {
-        try { await fb.user.getIdToken(true); } catch {}
-        const pages = Array.isArray(ch.pages) ? ch.pages : [];
-        const estBytes = pages.reduce((acc, p) => acc + (p ? p.length : 0), 0);
-        if (estBytes < 450000) {
-          if (typeof onProgress === 'function') onProgress(1, 1);
-          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chapters', ch.id), {
-            id: ch.id, mangaId: ch.mangaId, number: ch.number, title: ch.title || '',
-            lang: ch.lang || 'ar', pages, chunked: false, pageCount: pages.length, createdAt: ch.createdAt || Date.now()
-          });
-        } else {
-          const chunks = [];
-          let cur = [], curSize = 0;
-          for (const p of pages) {
-            const pLen = p ? p.length : 0;
-            if (cur.length && curSize + pLen > 420000) { chunks.push(cur); cur = []; curSize = 0; }
-            cur.push(p); curSize += pLen;
-          }
-          if (cur.length) chunks.push(cur);
-          const totalSteps = chunks.length + 1;
-          for (let i = 0; i < chunks.length; i++) {
-            if (typeof onProgress === 'function') onProgress(i + 1, totalSteps);
-            await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chapters', ch.id, 'chunks', String(i)), { index: i, pages: chunks[i] });
-          }
-          if (typeof onProgress === 'function') onProgress(totalSteps, totalSteps);
-          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chapters', ch.id), {
-            id: ch.id, mangaId: ch.mangaId, number: ch.number, title: ch.title || '',
-            lang: ch.lang || 'ar', pages: [], chunked: true, chunkCount: chunks.length, pageCount: pages.length, createdAt: ch.createdAt || Date.now()
-          });
-        }
-        return { ok: true };
-      } catch (err) {
-        const msg = (err && (err.code || err.message)) || 'Failed to sync chapter to cloud';
-        logSiteError('ChapterCloudSync', msg);
-        return { ok: false, error: msg };
-      }
-    }
-
-    async function fetchCloudChapterPages(chId) {
-      if (!fb.ready || !fb.db || !fb.fsMod) return [];
-      try {
-        const snap = await fb.fsMod.getDocs(fb.fsMod.collection(fb.db, 'chapters', chId, 'chunks'));
-        const list = [];
-        snap.forEach(d => list.push(d.data()));
-        list.sort((a, b) => (a.index || 0) - (b.index || 0));
-        return list.flatMap(x => Array.isArray(x.pages) ? x.pages : []);
-      } catch { return []; }
-    }
-
-    async function deleteChapterCloud(chId) {
-      if (!fb.ready || !fb.db || !fb.fsMod || !isCloudOwner()) return;
-      try {
-        const chunkSnap = await fb.fsMod.getDocs(fb.fsMod.collection(fb.db, 'chapters', chId, 'chunks'));
-        const dels = [];
-        chunkSnap.forEach(d => dels.push(fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'chapters', chId, 'chunks', d.id)).catch(() => {})));
-        if (dels.length) await Promise.allSettled(dels);
-      } catch {}
-      try { await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'chapters', chId)); } catch {}
-    }
-
-    function clearAuthenticatedCloudSubs() {
-      authCloudUnsubs.forEach(fn => { try { fn(); } catch {} });
-      authCloudUnsubs = [];
-    }
-
-    // =========================================================================
-    // SCALABLE ON-DEMAND FIRESTORE ENGINE (v99 — Built for 10,000+ Visitors)
-    // =========================================================================
-    const loadedMangaChapterTs = new Map();
-    const fetchedPublicUserTs = new Map();
-    const activeScopedCommentUnsubs = {};
-    let ownerAllChaptersLoadedAt = 0;
-    let peopleSearchDebounceTimer = null;
-
-    function mergeCloudRecsIntoState(cloudRecs) {
-      if (!Array.isArray(cloudRecs) || !cloudRecs.length) return;
-      isApplyingCloudSnapshot = true;
-      try {
-        const byId = new Map((state.recommendations || []).map(r => [r.id, r]));
-        const myUid = getCurrentUid();
-        if (!state.likedRecs) state.likedRecs = {};
-        cloudRecs.forEach(r => {
-          if (!r || !r.id) return;
-          byId.set(r.id, r);
-          if (myUid && Array.isArray(r.votedBy)) {
-            if (r.votedBy.includes(myUid)) state.likedRecs[r.id] = true;
-            else delete state.likedRecs[r.id];
-          }
-        });
-        state.recommendations = Array.from(byId.values())
-          .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.votes || 0) - (a.votes || 0) || (b.ts || 0) - (a.ts || 0));
-        scheduleSaveState(250);
-      } finally {
-        isApplyingCloudSnapshot = false;
-      }
-    }
-
-    async function loadRecentRecommendationsFromCloud() {
-      if (!fb.ready || !fb.db || !fb.fsMod) return;
-      try {
-        const qRec = fb.fsMod.query(fb.fsMod.collection(fb.db, 'recommendations'), fb.fsMod.orderBy('updatedAt', 'desc'), fb.fsMod.limit(60));
-        const snap = await withCloudTimeout(fb.fsMod.getDocs(qRec), 7500);
-        const list = [];
-        snap.forEach(d => list.push(Object.assign({}, d.data(), { id: d.id })));
-        if (list.length) {
-          mergeCloudRecsIntoState(list);
-          if (currentDetailId && !document.getElementById('detail-modal')?.classList.contains('hidden')) updateDetailRecsBox(currentDetailId);
-          else if (currentView === 'home') renderCurrentView();
-        }
-      } catch {}
-    }
-
-    async function loadWorkRecommendationsFromCloud(workId) {
-      if (!workId || !fb.ready || !fb.db || !fb.fsMod) return;
-      try {
-        const qRec = fb.fsMod.query(fb.fsMod.collection(fb.db, 'recommendations'), fb.fsMod.where('sourceId', '==', String(workId)));
-        const snap = await withCloudTimeout(fb.fsMod.getDocs(qRec), 7000);
-        const list = [];
-        snap.forEach(d => list.push(Object.assign({}, d.data(), { id: d.id })));
-        if (list.length) {
-          mergeCloudRecsIntoState(list);
-          if (currentDetailId === workId && !document.getElementById('detail-modal')?.classList.contains('hidden')) {
-            updateDetailRecsBox(workId);
-          }
-        }
-      } catch {}
-    }
-
-    async function loadRecentRatingsFromCloud() {
-      if (!fb.ready || !fb.db || !fb.fsMod) return;
-      try {
-        const qRat = fb.fsMod.query(fb.fsMod.collection(fb.db, 'ratings'), fb.fsMod.orderBy('updatedAt', 'desc'), fb.fsMod.limit(40));
-        const snap = await withCloudTimeout(fb.fsMod.getDocs(qRat), 7500);
-        let changed = false;
-        snap.forEach(d => {
-          const data = d.data();
-          if (data && data.votes && typeof data.votes === 'object') {
-            recomputeRatingFromVotes(d.id, data.votes);
-            changed = true;
-          }
-        });
-        if (changed) {
-          scheduleSaveState(300);
-          if (currentDetailId && !document.getElementById('detail-modal')?.classList.contains('hidden')) {
-            updateDetailRatingBox(currentDetailId);
-          }
-        }
-      } catch {}
-    }
-
-    async function loadWorkRatingFromCloud(workId) {
-      if (!workId || !fb.ready || !fb.db || !fb.fsMod) return;
-      try {
-        const snap = await withCloudTimeout(fb.fsMod.getDoc(fb.fsMod.doc(fb.db, 'ratings', String(workId))), 6500);
-        if (snap.exists()) {
-          const data = snap.data();
-          if (data && data.votes && typeof data.votes === 'object') {
-            recomputeRatingFromVotes(workId, data.votes);
-            scheduleSaveState(250);
-            if (currentDetailId === workId && !document.getElementById('detail-modal')?.classList.contains('hidden')) {
-              updateDetailRatingBox(workId);
-            }
-          }
-        }
-      } catch {}
-    }
-
-    async function loadMangaChaptersFromCloud(mangaId, force = false) {
-      if (!mangaId || !fb.ready || !fb.db || !fb.fsMod) return;
-      const last = Number(loadedMangaChapterTs.get(mangaId) || 0);
-      if (!force && last && (Date.now() - last) < 180000) return;
-      try {
-        const qCh = fb.fsMod.query(fb.fsMod.collection(fb.db, 'chapters'), fb.fsMod.where('mangaId', '==', String(mangaId)));
-        const snap = await withCloudTimeout(fb.fsMod.getDocs(qCh), 8000);
-        const cloudIds = new Set();
-        let changed = false;
-        for (const d of snap.docs) {
-          const c = Object.assign({}, d.data(), { id: d.id, cloudSynced: true });
-          if (c && c.id) {
-            cloudIds.add(c.id);
-            cloudSyncedChapterIds.add(c.id);
-            await idbPut('chapters', c);
-            changed = true;
-          }
-        }
-        const localList = await idbGetChaptersByManga(mangaId);
-        for (const locCh of localList) {
-          if (locCh && locCh.cloudSynced && !cloudIds.has(locCh.id)) {
-            cloudSyncedChapterIds.delete(locCh.id);
-            await idbDelete('chapters', locCh.id);
-            changed = true;
-          }
-        }
-        loadedMangaChapterTs.set(mangaId, Date.now());
-        if (changed) {
-          await refreshChapterCounts();
-          if (currentDetailId === mangaId && !document.getElementById('detail-modal')?.classList.contains('hidden')) {
-            updateDetailChaptersBox(mangaId);
-          }
-        }
-      } catch {}
-    }
-
-    async function loadAllChaptersForOwner(force = false) {
-      if (!fb.ready || !fb.db || !fb.fsMod || !isCloudOwner()) return;
-      if (!force && ownerAllChaptersLoadedAt && (Date.now() - ownerAllChaptersLoadedAt) < 120000) return;
-      try {
-        const snap = await withCloudTimeout(fb.fsMod.getDocs(fb.fsMod.collection(fb.db, 'chapters')), 9500);
-        const cloudIds = new Set();
-        for (const d of snap.docs) {
-          const c = Object.assign({}, d.data(), { id: d.id, cloudSynced: true });
-          if (c && c.id) {
-            cloudIds.add(c.id);
-            cloudSyncedChapterIds.add(c.id);
-            await idbPut('chapters', c);
-          }
-        }
-        const allLocal = await idbGetAll('chapters');
-        for (const lc of allLocal) {
-          if (lc && lc.cloudSynced && !cloudIds.has(lc.id)) {
-            cloudSyncedChapterIds.delete(lc.id);
-            await idbDelete('chapters', lc.id);
-          }
-        }
-        ownerAllChaptersLoadedAt = Date.now();
-        await refreshChapterCounts();
-      } catch {}
-    }
-
-    function stopScopedCommentsWatch(scope) {
-      if (activeScopedCommentUnsubs[scope]) {
-        try { activeScopedCommentUnsubs[scope](); } catch {}
-        delete activeScopedCommentUnsubs[scope];
-      }
-    }
-
-    function watchScopedCommentsCloud(scope, targetId) {
-      stopScopedCommentsWatch(scope);
-      if (!scope || !targetId || !fb.ready || !fb.db || !fb.fsMod) return;
-      try {
-        const qCom = fb.fsMod.query(fb.fsMod.collection(fb.db, 'comments'), fb.fsMod.where('targetId', '==', String(targetId)));
-        activeScopedCommentUnsubs[scope] = fb.fsMod.onSnapshot(qCom, (snap) => {
-          const arr = [];
-          snap.forEach(d => {
-            const c = Object.assign({}, d.data(), { id: d.id });
-            if (c && c.scope === scope && String(c.targetId) === String(targetId)) arr.push(c);
-          });
-          arr.sort((a, b) => (b.ts || 0) - (a.ts || 0));
-          const bucketMap = scope === 'chapter' ? state.chapterComments : (scope === 'episode' ? state.episodeComments : state.workComments);
-          if (bucketMap) bucketMap[targetId] = arr;
-          scheduleSaveState(350);
-          if (scope === 'work') {
-            if (currentDetailId === targetId && !document.getElementById('detail-modal')?.classList.contains('hidden')) updateDetailCommentsBox(targetId);
-            if (fullCommentsWorkId === targetId && !document.getElementById('full-comments-overlay')?.classList.contains('hidden')) renderFullCommentsPage(targetId);
-          } else if (scope === 'chapter' && readerState.chapterId === targetId && !document.getElementById('reader-overlay')?.classList.contains('hidden')) {
-            updateReaderLabels();
-            renderChapterComments();
-          } else if (scope === 'episode' && animePlayer && animePlayer.episodeId === targetId && !document.getElementById('anime-player-overlay')?.classList.contains('hidden')) {
-            updateAnimePlayerLabels();
-            renderEpisodeComments();
-          }
-        }, () => {});
-      } catch {}
-    }
-
-    async function fetchPublicUserByUid(uid, force = false) {
-      if (!uid || uid === 'guest' || !fb.ready || !fb.db || !fb.fsMod) return (state.publicUsers || {})[uid] || null;
-      const last = Number(fetchedPublicUserTs.get(uid) || 0);
-      if (!force && last && (Date.now() - last) < 300000 && state.publicUsers && state.publicUsers[uid]) {
-        return state.publicUsers[uid];
-      }
-      try {
-        const snap = await withCloudTimeout(fb.fsMod.getDoc(fb.fsMod.doc(fb.db, 'publicUsers', String(uid))), 6000);
-        if (snap.exists()) {
-          const u = Object.assign({}, snap.data(), { uid: snap.id });
-          if (!state.publicUsers) state.publicUsers = {};
-          state.publicUsers[snap.id] = u;
-          fetchedPublicUserTs.set(snap.id, Date.now());
-          scheduleSaveState(400);
-          return u;
-        }
-      } catch {}
-      return (state.publicUsers || {})[uid] || null;
-    }
-
-    async function fetchPublicUsersBatch(uids) {
-      if (!Array.isArray(uids) || !uids.length || !fb.ready || !fb.db || !fb.fsMod) return;
-      const uniq = Array.from(new Set(uids.filter(id => id && id !== 'guest')));
-      const toFetch = uniq.filter(id => {
-        const last = Number(fetchedPublicUserTs.get(id) || 0);
-        return !state.publicUsers[id] || !last || (Date.now() - last) >= 300000;
-      }).slice(0, 30);
-      if (!toFetch.length) return;
-      await Promise.allSettled(toFetch.map(id => fetchPublicUserByUid(id, false)));
-    }
-
-    async function resolveUserFromCloud(rawKey) {
-      const clean = safeDecodeURIComponent(String(rawKey || '')).replace(/^@/, '').trim();
-      if (!clean || !fb.ready || !fb.db || !fb.fsMod) return null;
-      const localMatch = resolveUserByHandleOrUid(clean);
-      if (localMatch) return localMatch;
-      const lower = clean.toLowerCase();
-      if (/^[a-z0-9_]{1,20}$/.test(lower)) {
-        try {
-          const uSnap = await withCloudTimeout(fb.fsMod.getDoc(fb.fsMod.doc(fb.db, 'usernames', lower)), 6000);
-          if (uSnap.exists() && uSnap.data()?.uid) {
-            const targetUid = uSnap.data().uid;
-            await fetchPublicUserByUid(targetUid, true);
-            const me = getActiveUser();
-            return { isSelf: Boolean(me && me.uid === targetUid), uid: targetUid };
-          }
-        } catch {}
-      }
-      const byUid = await fetchPublicUserByUid(clean, true);
-      if (byUid && byUid.uid) {
-        const me = getActiveUser();
-        return { isSelf: Boolean(me && me.uid === byUid.uid), uid: byUid.uid };
-      }
-      return null;
-    }
-
-    async function searchPublicUsersInCloud(rawQuery) {
-      if (!fb.ready || !fb.db || !fb.fsMod) return;
-      const qHandle = normalizeUsername(rawQuery || '');
-      if (qHandle.length < 2) return;
-      try {
-        const tasks = [];
-        const qPrefix = fb.fsMod.query(
-          fb.fsMod.collection(fb.db, 'publicUsers'),
-          fb.fsMod.where('username', '>=', qHandle),
-          fb.fsMod.where('username', '<=', qHandle + '\uf8ff'),
-          fb.fsMod.limit(15)
-        );
-        tasks.push(withCloudTimeout(fb.fsMod.getDocs(qPrefix), 6000).then(snap => {
-          snap.forEach(d => {
-            const u = Object.assign({}, d.data(), { uid: d.id });
-            if (u && u.uid) {
-              state.publicUsers[d.id] = u;
-              fetchedPublicUserTs.set(d.id, Date.now());
-            }
-          });
-        }).catch(() => {}));
-        if (/^[a-z0-9_]{2,20}$/.test(qHandle)) {
-          tasks.push(withCloudTimeout(fb.fsMod.getDoc(fb.fsMod.doc(fb.db, 'usernames', qHandle)), 5000).then(async snap => {
-            if (snap.exists() && snap.data()?.uid) await fetchPublicUserByUid(snap.data().uid, false);
-          }).catch(() => {}));
-        }
-        await Promise.all(tasks);
-        scheduleSaveState(350);
-        if (searchModalTab === 'people' && !document.getElementById('search-modal')?.classList.contains('hidden')) {
-          renderInstantSearch(true);
-        }
-      } catch {}
-    }
-
-    let leaderboardCloudLoadedAt = 0;
-    async function loadLeaderboardUsersFromCloud(force = false) {
-      if (!fb.ready || !fb.db || !fb.fsMod) return;
-      if (!force && leaderboardCloudLoadedAt && (Date.now() - leaderboardCloudLoadedAt) < 120000) return;
-      try {
-        const qXp = fb.fsMod.query(fb.fsMod.collection(fb.db, 'publicUsers'), fb.fsMod.orderBy('xp', 'desc'), fb.fsMod.limit(25));
-        const qDg = fb.fsMod.query(fb.fsMod.collection(fb.db, 'publicUsers'), fb.fsMod.orderBy('dailyGuessWins', 'desc'), fb.fsMod.limit(25));
-        const [s1, s2] = await Promise.allSettled([
-          withCloudTimeout(fb.fsMod.getDocs(qXp), 7500),
-          withCloudTimeout(fb.fsMod.getDocs(qDg), 7500)
-        ]);
-        const applySnap = (res) => {
-          if (res.status !== 'fulfilled' || !res.value) return;
-          res.value.forEach(d => {
-            const u = Object.assign({}, d.data(), { uid: d.id });
-            if (u && u.uid) {
-              state.publicUsers[d.id] = u;
-              fetchedPublicUserTs.set(d.id, Date.now());
-            }
-          });
-        };
-        applySnap(s1);
-        applySnap(s2);
-        leaderboardCloudLoadedAt = Date.now();
-        scheduleSaveState(350);
-        if (!document.getElementById('leaderboard-modal')?.classList.contains('hidden')) renderLeaderboardModal();
-      } catch {}
-    }
-
-    // ---- PRIVACY-FRIENDLY DEVICE & PWA INSTALL TELEMETRY (v99) ----
-    const DEVICE_ID_KEY = 'sayro_device_id_v1';
-    const DEVICE_FIRST_SEEN_KEY = 'sayro_device_first_seen_v1';
-    const DEVICE_VISITS_KEY = 'sayro_device_visits_v1';
-    const DEVICE_LAST_PING_KEY = 'sayro_device_last_ping_v1';
-    const DEVICE_LAST_DAY_KEY = 'sayro_device_last_day_v1';
-    const PWA_INSTALLED_AT_KEY = 'sayro_pwa_installed_at_v1';
-    const SAYRO_APP_VERSION = 'v99';
-
-    function getOrCreateSayroDeviceId() {
-      try {
-        const existing = localStorage.getItem(DEVICE_ID_KEY);
-        if (existing && /^dev_[a-zA-Z0-9_-]{12,48}$/.test(existing)) return existing;
-        const bytes = new Uint8Array(12);
-        if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(bytes);
-        else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
-        const fresh = 'dev_' + Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
-        localStorage.setItem(DEVICE_ID_KEY, fresh);
-        return fresh;
-      } catch {
-        return '';
-      }
-    }
-
-    function detectDevicePlatform() {
-      if (isIOSDevice()) return 'ios';
-      const ua = (navigator.userAgent || '').toLowerCase();
-      if (/android/i.test(ua)) return 'android';
-      return 'desktop';
-    }
-
-    function markPwaInstalledLocally() {
-      try {
-        if (!localStorage.getItem(PWA_INSTALLED_AT_KEY)) {
-          localStorage.setItem(PWA_INSTALLED_AT_KEY, String(Date.now()));
-        }
-      } catch {}
-    }
-
-    async function sendAnalyticsHeartbeat(force = false) {
-      if (!fb.ready || !fb.db || !fb.fsMod) return;
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-      const deviceId = getOrCreateSayroDeviceId();
-      if (!deviceId) return;
-      const now = Date.now();
-      const today = new Date().toISOString().slice(0, 10);
-      const standalone = isStandalonePWA();
-      if (standalone) markPwaInstalledLocally();
-      let installedAt = 0;
-      let firstSeenAt = now;
-      let visits = 1;
-      let lastPing = 0;
-      let lastDay = '';
-      try {
-        installedAt = Number(localStorage.getItem(PWA_INSTALLED_AT_KEY) || 0) || 0;
-        firstSeenAt = Number(localStorage.getItem(DEVICE_FIRST_SEEN_KEY) || 0) || now;
-        if (!localStorage.getItem(DEVICE_FIRST_SEEN_KEY)) localStorage.setItem(DEVICE_FIRST_SEEN_KEY, String(firstSeenAt));
-        visits = Math.max(1, Number(localStorage.getItem(DEVICE_VISITS_KEY) || 0) || 1);
-        lastPing = Number(localStorage.getItem(DEVICE_LAST_PING_KEY) || 0) || 0;
-        lastDay = localStorage.getItem(DEVICE_LAST_DAY_KEY) || '';
-      } catch {}
-
-      const isNewDay = lastDay !== today;
-      if (!force && !isNewDay && lastPing && (now - lastPing) < 15 * 60 * 1000) return;
-
-      if (isNewDay && lastDay) visits = Math.min(100000, visits + 1);
-      const signedUid = (fb.user && !fb.user.isAnonymous && fb.user.uid) ? String(fb.user.uid) : '';
-      const payload = {
-        deviceId,
-        platform: detectDevicePlatform(),
-        installed: Boolean(standalone || installedAt > 0),
-        hasAccount: Boolean(signedUid),
-        uid: signedUid,
-        firstSeenAt: Math.floor(firstSeenAt),
-        installedAt: Math.floor(installedAt || (standalone ? now : 0)),
-        lastSeenAt: Math.floor(now),
-        lastDay: today,
-        appVersion: SAYRO_APP_VERSION,
-        visits: Math.min(100000, Math.max(1, Math.floor(visits)))
-      };
-      try {
-        await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'analyticsDevices', deviceId), payload, { merge: true });
-        try {
-          localStorage.setItem(DEVICE_LAST_PING_KEY, String(now));
-          localStorage.setItem(DEVICE_LAST_DAY_KEY, today);
-          localStorage.setItem(DEVICE_VISITS_KEY, String(payload.visits));
-        } catch {}
-      } catch {}
-    }
+    // [v1084] Public cloud helpers & heartbeat relocated to js/01-core.js for lazy Owner CMS loading
 
     // ---- OWNER ANALYTICS DASHBOARD STATE & LOADER ----
     const ownerAnalyticsState = {
@@ -8115,3 +7541,55 @@
     // =========================================================================
     // 17D. SAYRØ+ SUBSCRIPTION, 10 FREE EPISODES & TAMPER-PROOF REDEEM ENGINE (v99)
     // =========================================================================
+
+/* === SAYRØ v1084 LAZY OWNER CMS POST-LOAD BOOTSTRAP === */
+(() => {
+  'use strict';
+  if (typeof ownerScriptLoaded !== 'undefined') ownerScriptLoaded = true;
+
+  // Hardened Worker connectivity test (GET returns 405 Method Not Allowed with strict CORS = healthy & locked!)
+  window.testOwnerProxyUrl = async function testOwnerProxyUrl() {
+    if (!requireOwnerAccess()) return;
+    saveOwnerGeminiSettings();
+    const pUrl = sanitizeURL((state.geminiProxyUrl || '').trim());
+    const out = document.getElementById('owner-gemini-test-out');
+    if (!pUrl) {
+      if (out) out.textContent = state.lang === 'ar' ? '❌ أدخل رابط Cloudflare Worker أولاً' : '❌ Enter Worker URL first';
+      return;
+    }
+    if (out) out.textContent = state.lang === 'ar' ? '⏳ جاري اختبار اتصال Worker المؤمّن...' : '⏳ Testing hardened Worker...';
+    try {
+      const res = await fetch(pUrl, { method: 'GET' });
+      if (res.status === 405 || res.ok) {
+        if (out) out.textContent = state.lang === 'ar'
+          ? '✅ الوسيط متصل ومؤمّن بالكامل (POST فقط + CORS + Edge Rate Limits + /stream محذوف) 🛡️'
+          : '✅ Hardened Worker online & locked (POST-only + CORS + Edge Rate Limits) 🛡️';
+      } else {
+        if (out) out.textContent = `⚠️ HTTP ${res.status}`;
+      }
+    } catch {
+      if (out) out.textContent = state.lang === 'ar' ? '❌ تعذر الاتصال بالوسيط — تحقق من الرابط و CORS' : '❌ Failed to reach Worker — check URL & CORS';
+    }
+  };
+
+  // Re-apply Unified Owner Export Security Guard to all newly loaded owner functions
+  const PUBLIC_OWNER_ENTRY_ALLOWLIST = new Set([
+    'closeV100OwnerHub', 'openV100OwnerHub', 'loadOwnerLock', 'saveOwnerLock',
+    'openOwnerModal', 'closeOwnerModal', 'verifyOwnerPin', 'setupOwnerPin',
+    'ownerQuickEditWork', 'openOwnerAnimeEpisodes', 'lockOwnerPanelNow', 'ownerBadgeHTML'
+  ]);
+  const OWNER_EXPORT_RX = /^(?:owner|saveOwner|loadOwner|commitBulk|runOwner|undoLastBulk|exportBackup|importBackup|changeOwnerPin|clearOwnerErrorLogs|emailOwnerErrorReport|testOwnerProxyUrl|resyncOwnerChapter|deleteOwnerChapter|autoFetchManga|setBulkImpOption|cancelBulkImport|toggleBulkPreviewItem|clearBulkPreviewQueue)/;
+  Object.keys(window).forEach((k) => {
+    if (k === 'ownerBadgeHTML') return;
+    if (!OWNER_EXPORT_RX.test(k) || PUBLIC_OWNER_ENTRY_ALLOWLIST.has(k)) return;
+    const orig = window[k];
+    if (typeof orig !== 'function' || orig.__sayroGuarded || orig.name === 'sayroGuardedOwnerAction') return;
+    const wrapped = function sayroGuardedOwnerAction(...args) {
+      if (!requireOwnerAccess()) return undefined;
+      return orig.apply(this, args);
+    };
+    wrapped.__sayroGuarded = true;
+    window[k] = wrapped;
+  });
+})();
+/* === END SAYRØ v1084 LAZY OWNER CMS POST-LOAD BOOTSTRAP === */

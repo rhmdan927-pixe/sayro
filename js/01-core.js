@@ -796,7 +796,7 @@
       subscriptionStoreNote: '',
       mangaTranslatorEnabled: false,
       seenTours: {},
-      geminiModel: 'gemini-2.5-flash-lite',
+      geminiModel: 'gemini-3.5-flash-lite',
       translateSfx: true,
       bubbleFontFamily: 'Tajawal',
       bubbleFontScale: 100,
@@ -2659,7 +2659,7 @@
         episodesMigratedToDocs: Boolean(state.episodesMigratedToDocs && !episodesSplitRuleMissing),
         ownerUid: (fb.user && fb.user.uid) ? fb.user.uid : (state.trustedOwnerUid || ''),
         geminiProxyUrl: sanitizeURL(state.geminiProxyUrl || ''),
-        geminiModel: (state.geminiModel || 'gemini-2.5-flash-lite').trim(),
+        geminiModel: (state.geminiModel || 'gemini-3.5-flash-lite').trim(),
         cfStreamProxyEnabled: Boolean(state.cfStreamProxyEnabled),
         anisrcEnabled: state.anisrcEnabled !== false,
         anisrcBase: sanitizeURL(state.anisrcBase || 'https://anisrc.ru') || 'https://anisrc.ru',
@@ -3096,18 +3096,21 @@
             }
             subscribeAuthenticatedCloud(user);
             if (isCloudOwner()) {
-              if (pendingRawBridgeHash) {
-                const rawH = pendingRawBridgeHash;
-                pendingRawBridgeHash = '';
-                setTimeout(() => {
-                  if (rawH.startsWith('#import_manga')) receiveMangaBridgeHash(rawH);
-                  else receiveBridgeImportHash(rawH);
-                }, 120);
-              } else if (pendingBridgeImport) {
-                setTimeout(() => routePendingBridgeImport(), 180);
-              } else if (pendingMangaBridge) {
-                setTimeout(() => routePendingMangaBridge(), 180);
-              }
+              ensureOwnerScriptLoaded().then((loaded) => {
+                if (!loaded) return;
+                if (pendingRawBridgeHash) {
+                  const rawH = pendingRawBridgeHash;
+                  pendingRawBridgeHash = '';
+                  setTimeout(() => {
+                    if (rawH.startsWith('#import_manga')) receiveMangaBridgeHash(rawH);
+                    else receiveBridgeImportHash(rawH);
+                  }, 120);
+                } else if (pendingBridgeImport) {
+                  setTimeout(() => routePendingBridgeImport(), 180);
+                } else if (pendingMangaBridge) {
+                  setTimeout(() => routePendingMangaBridge(), 180);
+                }
+              });
             } else {
               pendingRawBridgeHash = '';
               pendingBridgeImport = null;
@@ -5471,6 +5474,764 @@
     }
 
     // ---- UNIFIED COMMENT ENGINE (Works, Chapters, & Anime Episodes) ----
+
+
+
+    // =========================================================================
+    // [v1084] SHARED PUBLIC CLOUD ENGINE & LAZY OWNER CMS LOADER
+    // (04-owner.js ~555KB is NEVER downloaded for regular visitors or guests!)
+    // =========================================================================
+    const cloudSyncedChapterIds = new Set();
+    const SAYRO_MANGA_BRIDGE_KEY = 'sayro_pending_manga_bridge_v1';
+    const SAYRO_BRIDGE_STORAGE_KEY = 'sayro_pending_bridge_v1';
+    let pendingMangaBridge = null;
+    let pendingRawBridgeHash = '';
+    let pendingBridgeImport = null;
+    let ownerScriptLoaded = false;
+    let ownerScriptPromise = null;
+
+    function loadPendingMangaBridgeFromSession() {
+      try {
+        const raw = sessionStorage.getItem(SAYRO_MANGA_BRIDGE_KEY);
+        if (!raw) return null;
+        const p = JSON.parse(raw);
+        if (p && typeof p === 'object' && (Array.isArray(p.chapters) || p.fromClip)) return p;
+      } catch {}
+      return null;
+    }
+
+    function savePendingMangaBridgeToSession(pkg) {
+      try {
+        if (pkg) sessionStorage.setItem(SAYRO_MANGA_BRIDGE_KEY, JSON.stringify(pkg));
+        else sessionStorage.removeItem(SAYRO_MANGA_BRIDGE_KEY);
+      } catch {}
+    }
+
+    function loadPendingBridgeFromSession() {
+      try {
+        const raw = sessionStorage.getItem(SAYRO_BRIDGE_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && (Array.isArray(parsed.episodes) || parsed.fromClip)) {
+          return parsed;
+        }
+      } catch {}
+      return null;
+    }
+
+    function savePendingBridgeToSession(pkg) {
+      try {
+        if (pkg) sessionStorage.setItem(SAYRO_BRIDGE_STORAGE_KEY, JSON.stringify(pkg));
+        else sessionStorage.removeItem(SAYRO_BRIDGE_STORAGE_KEY);
+      } catch {}
+    }
+
+    function ensureOwnerScriptLoaded() {
+      if (!isCloudOwner()) return Promise.resolve(false);
+      if (ownerScriptLoaded) return Promise.resolve(true);
+      if (ownerScriptPromise) return ownerScriptPromise;
+      ownerScriptPromise = new Promise((resolve) => {
+        const s = document.createElement('script');
+        s.src = './js/04-owner.js?v=1084';
+        s.async = false;
+        s.onload = () => {
+          ownerScriptLoaded = true;
+          resolve(true);
+        };
+        s.onerror = () => {
+          ownerScriptPromise = null;
+          if (typeof showToast === 'function') {
+            showToast(state.lang === 'ar' ? 'تعذّر تحميل لوحة المالك — تحقق من الاتصال وحاول مجدداً' : 'Failed to load Owner CMS — check connection and retry', 'danger');
+          }
+          resolve(false);
+        };
+        (document.body || document.head || document.documentElement).appendChild(s);
+      });
+      return ownerScriptPromise;
+    }
+
+    function handleBrandTap() {
+      brandTapCount++; clearTimeout(brandTapTimer);
+      if (brandTapCount >= 5) {
+        brandTapCount = 0;
+        if (!isCloudOwner()) {
+          showToast(state.lang === 'ar' ? 'لوحة المالك تتطلب تسجيل الدخول بحساب المالك الموثّق أولاً' : 'Owner Panel requires verified owner sign-in first', 'danger');
+          switchView('profile');
+          setProfileTab('account');
+          return;
+        }
+        openOwnerModal();
+        return;
+      }
+      brandTapTimer = setTimeout(() => { brandTapCount = 0; }, 2000);
+      if (currentView !== 'home') switchView('home');
+    }
+
+    function openOwnerModal() {
+      if (!isCloudOwner()) {
+        ownerUnlocked = false;
+        updateOwnerQuickBadge();
+        const isUnverifiedOwner = Boolean(fb.user && fb.user.email && fb.user.email.toLowerCase() === OWNER_EMAIL.toLowerCase() && !fb.user.emailVerified);
+        showToast(isUnverifiedOwner
+          ? (state.lang === 'ar' ? 'أكّد بريد المالك أولاً من «حسابي ← الحساب والمزامنة» ثم اضغط تحقّق الآن' : 'Verify owner email first in Account tab, then tap Check Now')
+          : (state.lang === 'ar' ? 'سجّل الدخول بحساب المالك الموثّق أولاً' : 'Sign in with verified owner account first'), 'danger');
+        switchView('profile');
+        setProfileTab('account');
+        return;
+      }
+      if (typeof showToast === 'function' && !ownerScriptLoaded) {
+        showToast(state.lang === 'ar' ? '⏳ جاري تحميل لوحة المالك...' : '⏳ Loading Owner CMS...');
+      }
+      ensureOwnerScriptLoaded().then((ok) => {
+        if (ok && typeof window.openOwnerModal === 'function' && !window.openOwnerModal.__sayroLazyStub) {
+          window.openOwnerModal();
+        }
+      });
+    }
+    openOwnerModal.__sayroLazyStub = true;
+
+    function closeOwnerModal() {
+      document.getElementById('owner-modal')?.classList.add('hidden');
+      unlockBodyScrollIfNoneOpen();
+    }
+    closeOwnerModal.__sayroLazyStub = true;
+
+    function renderOwnerModal() {
+      if (!isCloudOwner()) return;
+      ensureOwnerScriptLoaded().then((ok) => {
+        if (ok && typeof window.renderOwnerModal === 'function' && !window.renderOwnerModal.__sayroLazyStub) {
+          window.renderOwnerModal();
+        }
+      });
+    }
+    renderOwnerModal.__sayroLazyStub = true;
+
+    function openOwnerAnimeEpisodes(animeId) {
+      if (!isCloudOwner()) return;
+      ensureOwnerScriptLoaded().then((ok) => {
+        if (ok && typeof window.openOwnerAnimeEpisodes === 'function' && !window.openOwnerAnimeEpisodes.__sayroLazyStub) {
+          window.openOwnerAnimeEpisodes(animeId);
+        }
+      });
+    }
+    openOwnerAnimeEpisodes.__sayroLazyStub = true;
+
+    function ownerQuickEditWork(mangaId) {
+      if (!isCloudOwner()) return;
+      ensureOwnerScriptLoaded().then((ok) => {
+        if (ok && typeof window.ownerQuickEditWork === 'function' && !window.ownerQuickEditWork.__sayroLazyStub) {
+          window.ownerQuickEditWork(mangaId);
+        }
+      });
+    }
+    ownerQuickEditWork.__sayroLazyStub = true;
+
+    function ownerQuickTrustHost(rawHost, reloadPlayer = false) {
+      if (!isCloudOwner()) return;
+      ensureOwnerScriptLoaded().then((ok) => {
+        if (ok && typeof window.ownerQuickTrustHost === 'function' && !window.ownerQuickTrustHost.__sayroLazyStub) {
+          window.ownerQuickTrustHost(rawHost, reloadPlayer);
+        }
+      });
+    }
+    ownerQuickTrustHost.__sayroLazyStub = true;
+
+    function receiveBridgeImportHash(rawHash) {
+      const h = String(rawHash || '').trim();
+      if (!h.startsWith('#import=') && !h.startsWith('#import_clip=')) return false;
+      if (typeof dismissSayroSplash === 'function') dismissSayroSplash();
+      try { if (window.history && window.history.replaceState) window.history.replaceState(null, '', '#owner'); } catch {}
+      if (!isCloudOwner()) {
+        if (!authStateResolved) { pendingRawBridgeHash = h; return true; }
+        if (!isAuthenticatedMember()) {
+          pendingRawBridgeHash = h;
+          showToast(state.lang === 'ar' ? '🔒 سجّل الدخول بحساب المالك الموثّق لفتح حزمة الروابط.' : '🔒 Sign in as verified Owner to open the import batch.', undefined, 7500);
+          switchView('profile');
+          setProfileTab('account');
+          return true;
+        }
+        pendingRawBridgeHash = '';
+        showToast(state.lang === 'ar' ? '🛡️ استيراد الروابط مخصص لحساب المالك الموثّق فقط.' : '🛡️ Bridge import is restricted to the verified Owner account.', 'danger', 6000);
+        return false;
+      }
+      ensureOwnerScriptLoaded().then((ok) => {
+        if (ok && typeof window.receiveBridgeImportHash === 'function' && !window.receiveBridgeImportHash.__sayroLazyStub) {
+          window.receiveBridgeImportHash(h);
+        }
+      });
+      return true;
+    }
+    receiveBridgeImportHash.__sayroLazyStub = true;
+
+    function receiveMangaBridgeHash(rawHash) {
+      const h = String(rawHash || '').trim();
+      if (!h.startsWith('#import_manga=') && !h.startsWith('#import_manga_clip=')) return false;
+      if (typeof dismissSayroSplash === 'function') dismissSayroSplash();
+      try { if (window.history && window.history.replaceState) window.history.replaceState(null, '', '#owner'); } catch {}
+      if (!isCloudOwner()) {
+        if (!authStateResolved) { pendingRawBridgeHash = h; return true; }
+        if (!isAuthenticatedMember()) {
+          pendingRawBridgeHash = h;
+          showToast(state.lang === 'ar' ? '🔒 سجّل الدخول بحساب المالك الموثّق لفتح حزمة فصول المانجا.' : '🔒 Sign in as verified Owner to open manga chapters batch.', undefined, 7500);
+          switchView('profile');
+          setProfileTab('account');
+          return true;
+        }
+        pendingRawBridgeHash = '';
+        showToast(state.lang === 'ar' ? '🛡️ استيراد الفصول مخصص لحساب المالك الموثّق فقط.' : '🛡️ Manga bridge is restricted to Owner.', 'danger', 6000);
+        return false;
+      }
+      ensureOwnerScriptLoaded().then((ok) => {
+        if (ok && typeof window.receiveMangaBridgeHash === 'function' && !window.receiveMangaBridgeHash.__sayroLazyStub) {
+          window.receiveMangaBridgeHash(h);
+        }
+      });
+      return true;
+    }
+    receiveMangaBridgeHash.__sayroLazyStub = true;
+
+    function routePendingBridgeImport() {
+      if (!isCloudOwner()) return;
+      ensureOwnerScriptLoaded().then((ok) => {
+        if (ok && typeof window.routePendingBridgeImport === 'function' && !window.routePendingBridgeImport.__sayroLazyStub) {
+          window.routePendingBridgeImport();
+        }
+      });
+    }
+    routePendingBridgeImport.__sayroLazyStub = true;
+
+    function routePendingMangaBridge() {
+      if (!isCloudOwner()) return;
+      ensureOwnerScriptLoaded().then((ok) => {
+        if (ok && typeof window.routePendingMangaBridge === 'function' && !window.routePendingMangaBridge.__sayroLazyStub) {
+          window.routePendingMangaBridge();
+        }
+      });
+    }
+    routePendingMangaBridge.__sayroLazyStub = true;
+
+    function refreshBridgeAutoMatch(keepManualSelection = false) {
+      if (!ownerScriptLoaded || !isCloudOwner()) return;
+      if (typeof window.refreshBridgeAutoMatch === 'function' && !window.refreshBridgeAutoMatch.__sayroLazyStub) {
+        window.refreshBridgeAutoMatch(keepManualSelection);
+      }
+    }
+    refreshBridgeAutoMatch.__sayroLazyStub = true;
+
+    async function refreshChapterCounts() {
+      const all = await idbGetAll('chapters');
+      const counts = {};
+      all.forEach(c => { counts[c.mangaId] = (counts[c.mangaId] || 0) + 1; });
+      chapterCounts = counts;
+      invalidateMangaCache();
+    }
+
+
+    // -----------------------------------------------------------------------
+    // 17B. OWNER PERKS, MANGA CHAPTER CLOUD SYNC, CREATOR WORKS, GOOGLE/APPLE AUTH,
+    //      UNIQUE USERNAMES (30-DAY COOLDOWN), SOCIAL DMs & GROUPS, ERROR MONITOR
+    // -----------------------------------------------------------------------
+    function isOwnerUser() {
+      return Boolean(isCloudOwner());
+    }
+
+    function isVerifiedFounderUid(uid) {
+      if (!uid || typeof uid !== 'string') return false;
+      if (isCloudOwner() && fb.user && fb.user.uid === uid) return true;
+      if (state.trustedOwnerUid && uid === state.trustedOwnerUid) return true;
+      return false;
+    }
+
+    function ownerBadgeHTML() {
+      return `<span class="owner-crown-badge">👑 ${state.lang === 'ar' ? 'المؤسس' : 'Founder'}</span>`;
+    }
+
+    function copyGroupInviteCode(code) {
+      if (!code) return;
+      navigator.clipboard?.writeText(code);
+      showToast(state.lang === 'ar' ? 'تم نسخ كود الدعوة' : 'Invite code copied');
+    }
+
+    async function syncChapterCloud(ch, onProgress) {
+      if (!fb.ready || !fb.db || !fb.fsMod) return { ok: false, error: 'Firebase غير متصل' };
+      if (!fb.user || fb.user.isAnonymous) return { ok: false, error: 'غير مسجّل الدخول' };
+      if (!isCloudOwner()) return { ok: false, error: 'بريد المالك غير موثّق — اضغط تحقّق الآن في حسابي' };
+      if (!ch || !ch.id) return { ok: false, error: 'بيانات فصل غير صالحة' };
+      try {
+        try { await fb.user.getIdToken(true); } catch {}
+        const pages = Array.isArray(ch.pages) ? ch.pages : [];
+        const estBytes = pages.reduce((acc, p) => acc + (p ? p.length : 0), 0);
+        if (estBytes < 450000) {
+          if (typeof onProgress === 'function') onProgress(1, 1);
+          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chapters', ch.id), {
+            id: ch.id, mangaId: ch.mangaId, number: ch.number, title: ch.title || '',
+            lang: ch.lang || 'ar', pages, chunked: false, pageCount: pages.length, createdAt: ch.createdAt || Date.now()
+          });
+        } else {
+          const chunks = [];
+          let cur = [], curSize = 0;
+          for (const p of pages) {
+            const pLen = p ? p.length : 0;
+            if (cur.length && curSize + pLen > 420000) { chunks.push(cur); cur = []; curSize = 0; }
+            cur.push(p); curSize += pLen;
+          }
+          if (cur.length) chunks.push(cur);
+          const totalSteps = chunks.length + 1;
+          for (let i = 0; i < chunks.length; i++) {
+            if (typeof onProgress === 'function') onProgress(i + 1, totalSteps);
+            await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chapters', ch.id, 'chunks', String(i)), { index: i, pages: chunks[i] });
+          }
+          if (typeof onProgress === 'function') onProgress(totalSteps, totalSteps);
+          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'chapters', ch.id), {
+            id: ch.id, mangaId: ch.mangaId, number: ch.number, title: ch.title || '',
+            lang: ch.lang || 'ar', pages: [], chunked: true, chunkCount: chunks.length, pageCount: pages.length, createdAt: ch.createdAt || Date.now()
+          });
+        }
+        return { ok: true };
+      } catch (err) {
+        const msg = (err && (err.code || err.message)) || 'Failed to sync chapter to cloud';
+        logSiteError('ChapterCloudSync', msg);
+        return { ok: false, error: msg };
+      }
+    }
+
+    async function fetchCloudChapterPages(chId) {
+      if (!fb.ready || !fb.db || !fb.fsMod) return [];
+      try {
+        const snap = await fb.fsMod.getDocs(fb.fsMod.collection(fb.db, 'chapters', chId, 'chunks'));
+        const list = [];
+        snap.forEach(d => list.push(d.data()));
+        list.sort((a, b) => (a.index || 0) - (b.index || 0));
+        return list.flatMap(x => Array.isArray(x.pages) ? x.pages : []);
+      } catch { return []; }
+    }
+
+    async function deleteChapterCloud(chId) {
+      if (!fb.ready || !fb.db || !fb.fsMod || !isCloudOwner()) return;
+      try {
+        const chunkSnap = await fb.fsMod.getDocs(fb.fsMod.collection(fb.db, 'chapters', chId, 'chunks'));
+        const dels = [];
+        chunkSnap.forEach(d => dels.push(fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'chapters', chId, 'chunks', d.id)).catch(() => {})));
+        if (dels.length) await Promise.allSettled(dels);
+      } catch {}
+      try { await fb.fsMod.deleteDoc(fb.fsMod.doc(fb.db, 'chapters', chId)); } catch {}
+    }
+
+    function clearAuthenticatedCloudSubs() {
+      authCloudUnsubs.forEach(fn => { try { fn(); } catch {} });
+      authCloudUnsubs = [];
+    }
+
+    // =========================================================================
+    // SCALABLE ON-DEMAND FIRESTORE ENGINE (v99 — Built for 10,000+ Visitors)
+    // =========================================================================
+    const loadedMangaChapterTs = new Map();
+    const fetchedPublicUserTs = new Map();
+    const activeScopedCommentUnsubs = {};
+    let ownerAllChaptersLoadedAt = 0;
+    let peopleSearchDebounceTimer = null;
+
+    function mergeCloudRecsIntoState(cloudRecs) {
+      if (!Array.isArray(cloudRecs) || !cloudRecs.length) return;
+      isApplyingCloudSnapshot = true;
+      try {
+        const byId = new Map((state.recommendations || []).map(r => [r.id, r]));
+        const myUid = getCurrentUid();
+        if (!state.likedRecs) state.likedRecs = {};
+        cloudRecs.forEach(r => {
+          if (!r || !r.id) return;
+          byId.set(r.id, r);
+          if (myUid && Array.isArray(r.votedBy)) {
+            if (r.votedBy.includes(myUid)) state.likedRecs[r.id] = true;
+            else delete state.likedRecs[r.id];
+          }
+        });
+        state.recommendations = Array.from(byId.values())
+          .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.votes || 0) - (a.votes || 0) || (b.ts || 0) - (a.ts || 0));
+        scheduleSaveState(250);
+      } finally {
+        isApplyingCloudSnapshot = false;
+      }
+    }
+
+    async function loadRecentRecommendationsFromCloud() {
+      if (!fb.ready || !fb.db || !fb.fsMod) return;
+      try {
+        const qRec = fb.fsMod.query(fb.fsMod.collection(fb.db, 'recommendations'), fb.fsMod.orderBy('updatedAt', 'desc'), fb.fsMod.limit(60));
+        const snap = await withCloudTimeout(fb.fsMod.getDocs(qRec), 7500);
+        const list = [];
+        snap.forEach(d => list.push(Object.assign({}, d.data(), { id: d.id })));
+        if (list.length) {
+          mergeCloudRecsIntoState(list);
+          if (currentDetailId && !document.getElementById('detail-modal')?.classList.contains('hidden')) updateDetailRecsBox(currentDetailId);
+          else if (currentView === 'home') renderCurrentView();
+        }
+      } catch {}
+    }
+
+    async function loadWorkRecommendationsFromCloud(workId) {
+      if (!workId || !fb.ready || !fb.db || !fb.fsMod) return;
+      try {
+        const qRec = fb.fsMod.query(fb.fsMod.collection(fb.db, 'recommendations'), fb.fsMod.where('sourceId', '==', String(workId)));
+        const snap = await withCloudTimeout(fb.fsMod.getDocs(qRec), 7000);
+        const list = [];
+        snap.forEach(d => list.push(Object.assign({}, d.data(), { id: d.id })));
+        if (list.length) {
+          mergeCloudRecsIntoState(list);
+          if (currentDetailId === workId && !document.getElementById('detail-modal')?.classList.contains('hidden')) {
+            updateDetailRecsBox(workId);
+          }
+        }
+      } catch {}
+    }
+
+    async function loadRecentRatingsFromCloud() {
+      if (!fb.ready || !fb.db || !fb.fsMod) return;
+      try {
+        const qRat = fb.fsMod.query(fb.fsMod.collection(fb.db, 'ratings'), fb.fsMod.orderBy('updatedAt', 'desc'), fb.fsMod.limit(40));
+        const snap = await withCloudTimeout(fb.fsMod.getDocs(qRat), 7500);
+        let changed = false;
+        snap.forEach(d => {
+          const data = d.data();
+          if (data && data.votes && typeof data.votes === 'object') {
+            recomputeRatingFromVotes(d.id, data.votes);
+            changed = true;
+          }
+        });
+        if (changed) {
+          scheduleSaveState(300);
+          if (currentDetailId && !document.getElementById('detail-modal')?.classList.contains('hidden')) {
+            updateDetailRatingBox(currentDetailId);
+          }
+        }
+      } catch {}
+    }
+
+    async function loadWorkRatingFromCloud(workId) {
+      if (!workId || !fb.ready || !fb.db || !fb.fsMod) return;
+      try {
+        const snap = await withCloudTimeout(fb.fsMod.getDoc(fb.fsMod.doc(fb.db, 'ratings', String(workId))), 6500);
+        if (snap.exists()) {
+          const data = snap.data();
+          if (data && data.votes && typeof data.votes === 'object') {
+            recomputeRatingFromVotes(workId, data.votes);
+            scheduleSaveState(250);
+            if (currentDetailId === workId && !document.getElementById('detail-modal')?.classList.contains('hidden')) {
+              updateDetailRatingBox(workId);
+            }
+          }
+        }
+      } catch {}
+    }
+
+    async function loadMangaChaptersFromCloud(mangaId, force = false) {
+      if (!mangaId || !fb.ready || !fb.db || !fb.fsMod) return;
+      const last = Number(loadedMangaChapterTs.get(mangaId) || 0);
+      if (!force && last && (Date.now() - last) < 180000) return;
+      try {
+        const qCh = fb.fsMod.query(fb.fsMod.collection(fb.db, 'chapters'), fb.fsMod.where('mangaId', '==', String(mangaId)));
+        const snap = await withCloudTimeout(fb.fsMod.getDocs(qCh), 8000);
+        const cloudIds = new Set();
+        let changed = false;
+        for (const d of snap.docs) {
+          const c = Object.assign({}, d.data(), { id: d.id, cloudSynced: true });
+          if (c && c.id) {
+            cloudIds.add(c.id);
+            cloudSyncedChapterIds.add(c.id);
+            await idbPut('chapters', c);
+            changed = true;
+          }
+        }
+        const localList = await idbGetChaptersByManga(mangaId);
+        for (const locCh of localList) {
+          if (locCh && locCh.cloudSynced && !cloudIds.has(locCh.id)) {
+            cloudSyncedChapterIds.delete(locCh.id);
+            await idbDelete('chapters', locCh.id);
+            changed = true;
+          }
+        }
+        loadedMangaChapterTs.set(mangaId, Date.now());
+        if (changed) {
+          await refreshChapterCounts();
+          if (currentDetailId === mangaId && !document.getElementById('detail-modal')?.classList.contains('hidden')) {
+            updateDetailChaptersBox(mangaId);
+          }
+        }
+      } catch {}
+    }
+
+    async function loadAllChaptersForOwner(force = false) {
+      if (!fb.ready || !fb.db || !fb.fsMod || !isCloudOwner()) return;
+      if (!force && ownerAllChaptersLoadedAt && (Date.now() - ownerAllChaptersLoadedAt) < 120000) return;
+      try {
+        const snap = await withCloudTimeout(fb.fsMod.getDocs(fb.fsMod.collection(fb.db, 'chapters')), 9500);
+        const cloudIds = new Set();
+        for (const d of snap.docs) {
+          const c = Object.assign({}, d.data(), { id: d.id, cloudSynced: true });
+          if (c && c.id) {
+            cloudIds.add(c.id);
+            cloudSyncedChapterIds.add(c.id);
+            await idbPut('chapters', c);
+          }
+        }
+        const allLocal = await idbGetAll('chapters');
+        for (const lc of allLocal) {
+          if (lc && lc.cloudSynced && !cloudIds.has(lc.id)) {
+            cloudSyncedChapterIds.delete(lc.id);
+            await idbDelete('chapters', lc.id);
+          }
+        }
+        ownerAllChaptersLoadedAt = Date.now();
+        await refreshChapterCounts();
+      } catch {}
+    }
+
+    function stopScopedCommentsWatch(scope) {
+      if (activeScopedCommentUnsubs[scope]) {
+        try { activeScopedCommentUnsubs[scope](); } catch {}
+        delete activeScopedCommentUnsubs[scope];
+      }
+    }
+
+    function watchScopedCommentsCloud(scope, targetId) {
+      stopScopedCommentsWatch(scope);
+      if (!scope || !targetId || !fb.ready || !fb.db || !fb.fsMod) return;
+      try {
+        const qCom = fb.fsMod.query(fb.fsMod.collection(fb.db, 'comments'), fb.fsMod.where('targetId', '==', String(targetId)));
+        activeScopedCommentUnsubs[scope] = fb.fsMod.onSnapshot(qCom, (snap) => {
+          const arr = [];
+          snap.forEach(d => {
+            const c = Object.assign({}, d.data(), { id: d.id });
+            if (c && c.scope === scope && String(c.targetId) === String(targetId)) arr.push(c);
+          });
+          arr.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+          const bucketMap = scope === 'chapter' ? state.chapterComments : (scope === 'episode' ? state.episodeComments : state.workComments);
+          if (bucketMap) bucketMap[targetId] = arr;
+          scheduleSaveState(350);
+          if (scope === 'work') {
+            if (currentDetailId === targetId && !document.getElementById('detail-modal')?.classList.contains('hidden')) updateDetailCommentsBox(targetId);
+            if (fullCommentsWorkId === targetId && !document.getElementById('full-comments-overlay')?.classList.contains('hidden')) renderFullCommentsPage(targetId);
+          } else if (scope === 'chapter' && readerState.chapterId === targetId && !document.getElementById('reader-overlay')?.classList.contains('hidden')) {
+            updateReaderLabels();
+            renderChapterComments();
+          } else if (scope === 'episode' && animePlayer && animePlayer.episodeId === targetId && !document.getElementById('anime-player-overlay')?.classList.contains('hidden')) {
+            updateAnimePlayerLabels();
+            renderEpisodeComments();
+          }
+        }, () => {});
+      } catch {}
+    }
+
+    async function fetchPublicUserByUid(uid, force = false) {
+      if (!uid || uid === 'guest' || !fb.ready || !fb.db || !fb.fsMod) return (state.publicUsers || {})[uid] || null;
+      const last = Number(fetchedPublicUserTs.get(uid) || 0);
+      if (!force && last && (Date.now() - last) < 300000 && state.publicUsers && state.publicUsers[uid]) {
+        return state.publicUsers[uid];
+      }
+      try {
+        const snap = await withCloudTimeout(fb.fsMod.getDoc(fb.fsMod.doc(fb.db, 'publicUsers', String(uid))), 6000);
+        if (snap.exists()) {
+          const u = Object.assign({}, snap.data(), { uid: snap.id });
+          if (!state.publicUsers) state.publicUsers = {};
+          state.publicUsers[snap.id] = u;
+          fetchedPublicUserTs.set(snap.id, Date.now());
+          scheduleSaveState(400);
+          return u;
+        }
+      } catch {}
+      return (state.publicUsers || {})[uid] || null;
+    }
+
+    async function fetchPublicUsersBatch(uids) {
+      if (!Array.isArray(uids) || !uids.length || !fb.ready || !fb.db || !fb.fsMod) return;
+      const uniq = Array.from(new Set(uids.filter(id => id && id !== 'guest')));
+      const toFetch = uniq.filter(id => {
+        const last = Number(fetchedPublicUserTs.get(id) || 0);
+        return !state.publicUsers[id] || !last || (Date.now() - last) >= 300000;
+      }).slice(0, 30);
+      if (!toFetch.length) return;
+      await Promise.allSettled(toFetch.map(id => fetchPublicUserByUid(id, false)));
+    }
+
+    async function resolveUserFromCloud(rawKey) {
+      const clean = safeDecodeURIComponent(String(rawKey || '')).replace(/^@/, '').trim();
+      if (!clean || !fb.ready || !fb.db || !fb.fsMod) return null;
+      const localMatch = resolveUserByHandleOrUid(clean);
+      if (localMatch) return localMatch;
+      const lower = clean.toLowerCase();
+      if (/^[a-z0-9_]{1,20}$/.test(lower)) {
+        try {
+          const uSnap = await withCloudTimeout(fb.fsMod.getDoc(fb.fsMod.doc(fb.db, 'usernames', lower)), 6000);
+          if (uSnap.exists() && uSnap.data()?.uid) {
+            const targetUid = uSnap.data().uid;
+            await fetchPublicUserByUid(targetUid, true);
+            const me = getActiveUser();
+            return { isSelf: Boolean(me && me.uid === targetUid), uid: targetUid };
+          }
+        } catch {}
+      }
+      const byUid = await fetchPublicUserByUid(clean, true);
+      if (byUid && byUid.uid) {
+        const me = getActiveUser();
+        return { isSelf: Boolean(me && me.uid === byUid.uid), uid: byUid.uid };
+      }
+      return null;
+    }
+
+    async function searchPublicUsersInCloud(rawQuery) {
+      if (!fb.ready || !fb.db || !fb.fsMod) return;
+      const qHandle = normalizeUsername(rawQuery || '');
+      if (qHandle.length < 2) return;
+      try {
+        const tasks = [];
+        const qPrefix = fb.fsMod.query(
+          fb.fsMod.collection(fb.db, 'publicUsers'),
+          fb.fsMod.where('username', '>=', qHandle),
+          fb.fsMod.where('username', '<=', qHandle + '\uf8ff'),
+          fb.fsMod.limit(15)
+        );
+        tasks.push(withCloudTimeout(fb.fsMod.getDocs(qPrefix), 6000).then(snap => {
+          snap.forEach(d => {
+            const u = Object.assign({}, d.data(), { uid: d.id });
+            if (u && u.uid) {
+              state.publicUsers[d.id] = u;
+              fetchedPublicUserTs.set(d.id, Date.now());
+            }
+          });
+        }).catch(() => {}));
+        if (/^[a-z0-9_]{2,20}$/.test(qHandle)) {
+          tasks.push(withCloudTimeout(fb.fsMod.getDoc(fb.fsMod.doc(fb.db, 'usernames', qHandle)), 5000).then(async snap => {
+            if (snap.exists() && snap.data()?.uid) await fetchPublicUserByUid(snap.data().uid, false);
+          }).catch(() => {}));
+        }
+        await Promise.all(tasks);
+        scheduleSaveState(350);
+        if (searchModalTab === 'people' && !document.getElementById('search-modal')?.classList.contains('hidden')) {
+          renderInstantSearch(true);
+        }
+      } catch {}
+    }
+
+    let leaderboardCloudLoadedAt = 0;
+    async function loadLeaderboardUsersFromCloud(force = false) {
+      if (!fb.ready || !fb.db || !fb.fsMod) return;
+      if (!force && leaderboardCloudLoadedAt && (Date.now() - leaderboardCloudLoadedAt) < 120000) return;
+      try {
+        const qXp = fb.fsMod.query(fb.fsMod.collection(fb.db, 'publicUsers'), fb.fsMod.orderBy('xp', 'desc'), fb.fsMod.limit(25));
+        const qDg = fb.fsMod.query(fb.fsMod.collection(fb.db, 'publicUsers'), fb.fsMod.orderBy('dailyGuessWins', 'desc'), fb.fsMod.limit(25));
+        const [s1, s2] = await Promise.allSettled([
+          withCloudTimeout(fb.fsMod.getDocs(qXp), 7500),
+          withCloudTimeout(fb.fsMod.getDocs(qDg), 7500)
+        ]);
+        const applySnap = (res) => {
+          if (res.status !== 'fulfilled' || !res.value) return;
+          res.value.forEach(d => {
+            const u = Object.assign({}, d.data(), { uid: d.id });
+            if (u && u.uid) {
+              state.publicUsers[d.id] = u;
+              fetchedPublicUserTs.set(d.id, Date.now());
+            }
+          });
+        };
+        applySnap(s1);
+        applySnap(s2);
+        leaderboardCloudLoadedAt = Date.now();
+        scheduleSaveState(350);
+        if (!document.getElementById('leaderboard-modal')?.classList.contains('hidden')) renderLeaderboardModal();
+      } catch {}
+    }
+
+    // ---- PRIVACY-FRIENDLY DEVICE & PWA INSTALL TELEMETRY (v99) ----
+    const DEVICE_ID_KEY = 'sayro_device_id_v1';
+    const DEVICE_FIRST_SEEN_KEY = 'sayro_device_first_seen_v1';
+    const DEVICE_VISITS_KEY = 'sayro_device_visits_v1';
+    const DEVICE_LAST_PING_KEY = 'sayro_device_last_ping_v1';
+    const DEVICE_LAST_DAY_KEY = 'sayro_device_last_day_v1';
+    const PWA_INSTALLED_AT_KEY = 'sayro_pwa_installed_at_v1';
+    const SAYRO_APP_VERSION = 'v1084';
+
+    function getOrCreateSayroDeviceId() {
+      try {
+        const existing = localStorage.getItem(DEVICE_ID_KEY);
+        if (existing && /^dev_[a-zA-Z0-9_-]{12,48}$/.test(existing)) return existing;
+        const bytes = new Uint8Array(12);
+        if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(bytes);
+        else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+        const fresh = 'dev_' + Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+        localStorage.setItem(DEVICE_ID_KEY, fresh);
+        return fresh;
+      } catch {
+        return '';
+      }
+    }
+
+    function detectDevicePlatform() {
+      if (isIOSDevice()) return 'ios';
+      const ua = (navigator.userAgent || '').toLowerCase();
+      if (/android/i.test(ua)) return 'android';
+      return 'desktop';
+    }
+
+    function markPwaInstalledLocally() {
+      try {
+        if (!localStorage.getItem(PWA_INSTALLED_AT_KEY)) {
+          localStorage.setItem(PWA_INSTALLED_AT_KEY, String(Date.now()));
+        }
+      } catch {}
+    }
+
+    async function sendAnalyticsHeartbeat(force = false) {
+      if (!fb.ready || !fb.db || !fb.fsMod) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      if (isStandalonePWA()) markPwaInstalledLocally();
+      if (!fb.user || fb.user.isAnonymous || !fb.user.uid) return;
+      const deviceId = getOrCreateSayroDeviceId();
+      if (!deviceId) return;
+      const now = Date.now();
+      const today = new Date().toISOString().slice(0, 10);
+      const standalone = isStandalonePWA();
+      if (standalone) markPwaInstalledLocally();
+      let installedAt = 0;
+      let firstSeenAt = now;
+      let visits = 1;
+      let lastPing = 0;
+      let lastDay = '';
+      try {
+        installedAt = Number(localStorage.getItem(PWA_INSTALLED_AT_KEY) || 0) || 0;
+        firstSeenAt = Number(localStorage.getItem(DEVICE_FIRST_SEEN_KEY) || 0) || now;
+        if (!localStorage.getItem(DEVICE_FIRST_SEEN_KEY)) localStorage.setItem(DEVICE_FIRST_SEEN_KEY, String(firstSeenAt));
+        visits = Math.max(1, Number(localStorage.getItem(DEVICE_VISITS_KEY) || 0) || 1);
+        lastPing = Number(localStorage.getItem(DEVICE_LAST_PING_KEY) || 0) || 0;
+        lastDay = localStorage.getItem(DEVICE_LAST_DAY_KEY) || '';
+      } catch {}
+
+      const isNewDay = lastDay !== today;
+      if (!force && !isNewDay && lastPing && (now - lastPing) < 15 * 60 * 1000) return;
+
+      if (isNewDay && lastDay) visits = Math.min(100000, visits + 1);
+      const signedUid = (fb.user && !fb.user.isAnonymous && fb.user.uid) ? String(fb.user.uid) : '';
+      const payload = {
+        deviceId,
+        platform: detectDevicePlatform(),
+        installed: Boolean(standalone || installedAt > 0),
+        hasAccount: Boolean(signedUid),
+        uid: signedUid,
+        firstSeenAt: Math.floor(firstSeenAt),
+        installedAt: Math.floor(installedAt || (standalone ? now : 0)),
+        lastSeenAt: Math.floor(now),
+        lastDay: today,
+        appVersion: SAYRO_APP_VERSION,
+        visits: Math.min(100000, Math.max(1, Math.floor(visits)))
+      };
+      try {
+        await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'analyticsDevices', deviceId), payload, { merge: true });
+        try {
+          localStorage.setItem(DEVICE_LAST_PING_KEY, String(now));
+          localStorage.setItem(DEVICE_LAST_DAY_KEY, today);
+          localStorage.setItem(DEVICE_VISITS_KEY, String(payload.visits));
+        } catch {}
+      } catch {}
+    }
 
 
 /* === SAYRØ v106 CORE PATCH START === */
