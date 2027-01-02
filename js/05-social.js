@@ -1508,11 +1508,34 @@ let wpLastShownReactionId = '';
       saveState();
       if (fb.ready && fb.db && fb.fsMod && fb.user && !fb.user.isAnonymous && cloudProfileUid === fb.user.uid) {
         try {
-          const cloudRec = Object.assign({}, rec);
-          if (typeof fb.fsMod.deleteField === 'function') {
+          const ref = fb.fsMod.doc(fb.db, 'publicUsers', u.uid);
+          const snap = await fb.fsMod.getDoc(ref);
+          const exists = snap.exists();
+          const d = exists ? (snap.data() || {}) : {};
+          const num = (v) => Math.max(0, Math.floor(Number(v) || 0));
+          const capUp = (local, cloud, step, maxVal) => {
+            if (!exists) return 0;
+            const l = Math.min(maxVal, num(local));
+            const c = Math.min(maxVal, num(cloud));
+            return Math.min(maxVal, Math.max(c, Math.min(l, c + step)));
+          };
+          const capStreak = (local, cloud, step, maxVal) => {
+            if (!exists) return 0;
+            const l = Math.min(maxVal, num(local));
+            const c = Math.min(maxVal, num(cloud));
+            return Math.min(maxVal, Math.min(l, c + step));
+          };
+
+          const cloudRec = Object.assign({}, rec, {
+            xp: capUp(stats.xp, d.xp, 500, 1000000),
+            dailyGuessWins: capUp(state.dailyGuess && state.dailyGuess.wins, d.dailyGuessWins, 2, 5000),
+            dailyGuessBest: capUp(state.dailyGuess && state.dailyGuess.bestStreak, d.dailyGuessBest, 2, 5000),
+            dailyGuessStreak: capStreak(state.dailyGuess && state.dailyGuess.streak, d.dailyGuessStreak, 2, 5000)
+          });
+          if (exists && typeof fb.fsMod.deleteField === 'function') {
             cloudRec.isOwner = fb.fsMod.deleteField();
           }
-          await fb.fsMod.setDoc(fb.fsMod.doc(fb.db, 'publicUsers', u.uid), cloudRec, { merge: true });
+          await fb.fsMod.setDoc(ref, cloudRec, { merge: true });
         } catch (err) {
           logSiteError('Public Profile Sync', (err && (err.code || err.message)) || 'Failed to sync public profile');
           notifySaveFailure('user_cloud', err);
