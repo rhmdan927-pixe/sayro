@@ -1526,7 +1526,19 @@ let wpLastShownReactionId = '';
             return Math.min(maxVal, Math.min(l, c + step));
           };
 
+          const clip = (v, max) => Array.from(String(v || '')).slice(0, max).join('');
+          const safeAvatarUrl = String(rec.avatarUrl || '');
+          const safeBannerUrl = String(rec.bannerUrl || '');
+
           const cloudRec = Object.assign({}, rec, {
+            name: clip(rec.name || 'SAYRØ Reader', 60),
+            username: clip(rec.username, 24),
+            bio: clip(rec.bio, 360),
+            avatarEmoji: clip(rec.avatarEmoji || '⚡', 8),
+            avatarBg: clip(rec.avatarBg || '#e11d48', 20),
+            bannerPreset: clip(rec.bannerPreset || 'crimson-moon', 40),
+            avatarUrl: safeAvatarUrl.length <= 450000 ? safeAvatarUrl : '',
+            bannerUrl: safeBannerUrl.length <= 550000 ? safeBannerUrl : '',
             xp: capUp(stats.xp, d.xp, 500, 1000000),
             dailyGuessWins: capUp(state.dailyGuess && state.dailyGuess.wins, d.dailyGuessWins, 2, 5000),
             dailyGuessBest: capUp(state.dailyGuess && state.dailyGuess.bestStreak, d.dailyGuessBest, 2, 5000),
