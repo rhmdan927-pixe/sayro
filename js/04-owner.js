@@ -335,7 +335,7 @@
       state.recommendations = (state.recommendations || []).filter(x => x.id !== recId);
       saveState(); deleteRecommendationCloud(recId); renderOwnerModal(); renderCurrentView();
     }
-    function ownerAddOfficialRec() {
+    async function ownerAddOfficialRec() {
       const srcId = document.getElementById('orec-src')?.value;
       const tgtId = document.getElementById('orec-tgt')?.value;
       const reason = (document.getElementById('orec-reason')?.value || '').trim();
@@ -343,14 +343,20 @@
         showToast(state.lang === 'ar' ? 'اختر عملين مختلفين واكتب سبب الترشيح' : 'Choose two different works and a reason', 'danger');
         return;
       }
-      state.recommendations.unshift({
+      const rec = {
         id: 'rec-owner-' + Date.now(), sourceId: srcId, targetId: tgtId,
         uid: (fb.user && fb.user.uid) ? fb.user.uid : '',
         author: state.lang === 'ar' ? 'ترشيح المالك 👑' : 'Owner Pick 👑',
         reason, baseVotes: 99, votedBy: [], votes: 99, pinned: true, hidden: false, ts: Date.now()
-      });
-      saveState(); syncRecommendationCloud(state.recommendations[0]); renderOwnerModal(); renderCurrentView();
-      showToast(state.lang === 'ar' ? 'تمت إضافة الترشيح وتثبيته' : 'Recommendation added & pinned');
+      };
+      state.recommendations.unshift(rec);
+      saveState(); renderOwnerModal(); renderCurrentView();
+      const synced = await syncRecommendationCloud(rec);
+      if (synced) {
+        showToast(state.lang === 'ar' ? 'تمت إضافة الترشيح وتثبيته ومزامنته سحابياً ☁️' : 'Recommendation added, pinned & synced ☁️');
+      } else {
+        showToast(state.lang === 'ar' ? '⚠️ حُفظ الترشيح محلياً فقط وتعذرت مزامنته مع Firestore' : '⚠️ Saved locally only — failed to sync to Firestore', 'danger');
+      }
     }
 
     function saveOwnerGeminiSettings() {

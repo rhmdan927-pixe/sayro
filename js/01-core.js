@@ -2872,15 +2872,58 @@
     }
 
     async function syncRecommendationCloud(rec) {
-      if (isApplyingCloudSnapshot || !fb.ready || !fb.db || !fb.fsMod || !rec || !rec.id) return;
-      if (!fb.user || fb.user.isAnonymous) return;
+      if (isApplyingCloudSnapshot || !fb.ready || !fb.db || !fb.fsMod || !rec || !rec.id) return false;
+      if (!fb.user || fb.user.isAnonymous) return false;
+      const ref = fb.fsMod.doc(fb.db, 'recommendations', String(rec.id));
+      const now = Date.now();
       try {
-        await fb.fsMod.setDoc(
-          fb.fsMod.doc(fb.db, 'recommendations', String(rec.id)),
-          Object.assign({}, rec, { updatedAt: Date.now() }),
-          { merge: true }
-        );
-      } catch {}
+        if (isCloudOwner()) {
+          const snap = await fb.fsMod.getDoc(ref);
+          if (!snap.exists()) {
+            const initVoted = Array.isArray(rec.votedBy) && rec.votedBy.includes(fb.user.uid) ? [fb.user.uid] : [];
+            await fb.fsMod.setDoc(ref, {
+              id: String(rec.id),
+              sourceId: rec.sourceId,
+              targetId: rec.targetId,
+              uid: fb.user.uid,
+              author: rec.author || 'Owner Pick 👑',
+              reason: rec.reason || '',
+              baseVotes: 0,
+              votedBy: initVoted,
+              votes: initVoted.length,
+              pinned: false,
+              hidden: false,
+              ts: Number(rec.ts || now),
+              updatedAt: now
+            });
+            const targetBase = Math.max(0, Number(rec.baseVotes || 0));
+            const needsOwnerPatch = Boolean(rec.pinned || rec.hidden || targetBase > 0 || Number(rec.votes || 0) !== initVoted.length);
+            if (needsOwnerPatch) {
+              await fb.fsMod.updateDoc(ref, {
+                pinned: Boolean(rec.pinned),
+                hidden: Boolean(rec.hidden),
+                baseVotes: targetBase,
+                votes: Math.max(0, targetBase + initVoted.length),
+                updatedAt: Date.now()
+              });
+            }
+            return true;
+          }
+          await fb.fsMod.updateDoc(ref, {
+            pinned: Boolean(rec.pinned),
+            hidden: Boolean(rec.hidden),
+            baseVotes: Math.max(0, Number(rec.baseVotes || 0)),
+            votes: Math.max(0, Number(rec.votes || 0)),
+            updatedAt: now
+          });
+          return true;
+        }
+        await fb.fsMod.setDoc(ref, Object.assign({}, rec, { updatedAt: now }), { merge: true });
+        return true;
+      } catch (err) {
+        logSiteError('Rec Cloud Sync', (err && (err.code || err.message)) || 'Failed to sync recommendation');
+        return false;
+      }
     }
 
     async function deleteRecommendationCloud(recId) {
@@ -3082,7 +3125,24 @@
                 renderCurrentView();
               }
               cloudProfileUid = user.uid;
-              if (!snap.exists()) syncUserCloudProfile();
+              if (!snap.exists()) {
+                syncUserCloudProfile();
+                try {
+                  const pubRef = fsMod.doc(fb.db, 'publicUsers', user.uid);
+                  const pubSnap = await fsMod.getDoc(pubRef);
+                  if (!pubSnap.exists()) {
+                    await fsMod.setDoc(pubRef, {
+                      uid: user.uid,
+                      name: (state.userProfile && state.userProfile.displayName) || user.displayName || 'SAYRØ Reader',
+                      xp: 0,
+                      dailyGuessWins: 0,
+                      dailyGuessStreak: 0,
+                      dailyGuessBest: 0,
+                      updatedAt: Date.now()
+                    });
+                  }
+                } catch {}
+              }
             } catch (err) {
               logSiteError('Cloud Profile Load', (err && (err.code || err.message)) || 'Failed to load profile');
               showToast(state.lang === 'ar' ? 'تعذر تحميل بياناتك من السحابة — حدّث الصفحة' : 'Could not load your cloud data — reload the page', 'danger');
@@ -5421,26 +5481,25 @@
               });
               syncedDoc = { votedBy: finalVotedBy, baseVotes: remoteBase, votes: finalVotes };
             } else {
-              const starterBase = typeof prevBaseVotes === 'number' ? prevBaseVotes : Math.max(0, prevVotes);
               const finalVotedBy = alreadyLiked ? [] : [uid];
-              const finalVotes = Math.max(0, starterBase + finalVotedBy.length);
+              const finalVotes = finalVotedBy.length;
               const payload = {
                 id: String(r.id),
                 sourceId: r.sourceId,
                 targetId: r.targetId,
-                uid: r.uid || uid,
+                uid: uid,
                 author: r.author || 'SAYRØ Reader',
                 reason: r.reason || '',
-                baseVotes: starterBase,
+                baseVotes: 0,
                 votedBy: finalVotedBy,
                 votes: finalVotes,
-                pinned: Boolean(r.pinned),
-                hidden: Boolean(r.hidden),
+                pinned: false,
+                hidden: false,
                 ts: Number(r.ts || Date.now()),
                 updatedAt: Date.now()
               };
               tx.set(ref, payload);
-              syncedDoc = { votedBy: finalVotedBy, baseVotes: starterBase, votes: finalVotes };
+              syncedDoc = { votedBy: finalVotedBy, baseVotes: 0, votes: finalVotes };
             }
           });
           if (syncedDoc) {
@@ -5532,7 +5591,7 @@
       if (ownerScriptPromise) return ownerScriptPromise;
       ownerScriptPromise = new Promise((resolve) => {
         const s = document.createElement('script');
-        s.src = './js/04-owner.js?v=1084';
+        s.src = './js/04-owner.js?v=1086';
         s.async = false;
         s.onload = () => {
           ownerScriptLoaded = true;
@@ -6148,7 +6207,7 @@
     const DEVICE_LAST_PING_KEY = 'sayro_device_last_ping_v1';
     const DEVICE_LAST_DAY_KEY = 'sayro_device_last_day_v1';
     const PWA_INSTALLED_AT_KEY = 'sayro_pwa_installed_at_v1';
-    const SAYRO_APP_VERSION = 'v1084';
+    const SAYRO_APP_VERSION = 'v1086';
 
     function getOrCreateSayroDeviceId() {
       try {
