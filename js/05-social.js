@@ -1526,7 +1526,14 @@ let wpLastShownReactionId = '';
             return Math.min(maxVal, Math.min(l, c + step));
           };
 
-          const clip = (v, max) => Array.from(String(v || '')).slice(0, max).join('');
+          const clip = (v, max) => {
+            let s = String(v || '').slice(0, max);
+            if (s.length) {
+              const last = s.charCodeAt(s.length - 1);
+              if (last >= 0xD800 && last <= 0xDBFF) s = s.slice(0, -1);
+            }
+            return s;
+          };
           const safeAvatarUrl = String(rec.avatarUrl || '');
           const safeBannerUrl = String(rec.bannerUrl || '');
 
